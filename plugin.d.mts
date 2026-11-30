@@ -362,8 +362,11 @@ export interface Coda {
   stream(kind: string, name: string, handler: StreamHandler): Promise<{ dispose(): Promise<void> }>;
   /**
    * Opens a record's stream as this plugin, wherever the record is held (here, on another backend of the space, or, through
-   * `coda/accord@1`'s stream `friend`, on a friend's), as the plugin's `uses` and `optionalUses` together allow (a group of the record's protocol that has the stream; for a friend's, `coda/accord@1`'s `friend-streams`): the stream's own `Response`, its body as
-   * it comes. A refusal before the first byte fails with a `CallError`, its `effects` as the one refusing said them; a body
+   * `coda/accord@1`'s stream `friend`, on a friend's): the stream's own `Response`, its body as it comes. Allowed when the
+   * protocol is one the plugin defines (`contributes.protocols`) or implements in force here, but for those only this machine
+   * keeps (Coda's `coda/accord@1`, `coda/plugin@1`, …), which implementing does not make the plugin's; else only when a
+   * group of the protocol that has the stream is in the manifest's `uses` or `optionalUses` (a stream in no group is open
+   * to no plugin; a friend's, `coda/accord@1`'s `friend-streams`). A refusal before the first byte fails with a `CallError`, its `effects` as the one refusing said them; a body
    * broken off midway errors as `interrupted`; `options.signal` gone off, with its reason.
    */
   openStream(record: Ref, name: string, options?: OpenStreamOptions): Promise<Response>;
