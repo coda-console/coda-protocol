@@ -21,6 +21,7 @@ ACP 的消息、内容块、会话指令和能力由 ACP SDK 校验，这里只�
 | `_coda/unrecognized` 通知参数 | [unrecognized.json](../schemas/agent/unrecognized.json) |
 | `_coda/quota` 通知参数 | [quota.json](../schemas/agent/quota.json) |
 | `_coda/session/compact` 参数、答复 | [compact.json](../schemas/agent/compact.json) 的 `$defs/params`、`$defs/result` |
+| `_coda/session/state` 参数、答复 | [session-state.json](../schemas/agent/session-state.json) 的 `$defs/params`、`$defs/result` |
 | `_coda/remote/code` 参数、答复 | [remote-code.json](../schemas/agent/remote-code.json) 的 `$defs/params`、`$defs/result` |
 | `_coda/remote` 参数、答复 | [remote.json](../schemas/agent/remote.json) 的 `$defs/params`、`$defs/result` |
 | `clientCapabilities._meta`、`agentCapabilities._meta` 的 Coda 声明 | [client-capabilities.json](../schemas/agent/client-capabilities.json)、[agent-capabilities.json](../schemas/agent/agent-capabilities.json) |
@@ -67,6 +68,7 @@ Coda 是 ACP 的客户端。每个会话的 Agent 进程由一个会话托管进
 | `_session/steering` | Coda → Agent | [插话](#插话)：把用户的消息加进正在进行的一轮；只对声明支持的 Agent 发 |
 | `session/cancel` | Coda → Agent | 停止：本轮在进行时取消本轮；Agent 在一轮之外处理活动（`handling`）时，停止处理 |
 | `_coda/session/compact` | Coda → Agent | [压缩上下文](#压缩上下文)：请 Agent 压缩这个会话的上下文；只对声明支持的 Agent 发，两轮之间也发 |
+| `_coda/session/state` | Coda → Agent | [会话状态对账](#会话状态对账_codasessionstate)：只读，问会话根执行是否空闲、哪些 `handling` 已退出；只对声明支持的 Agent 发，两轮之间也发 |
 | `session/set_config_option`、`session/set_mode`、`session/set_model` | Coda → Agent | 模型、推理强度与模式 |
 | `session/update` | Agent → Coda | 回复、思考、工具调用（可带它的[审核](#工具调用的审核)）、计划、用量（可带给流程的[数据](#用量里的数据)）、可用命令、会话信息；只收本会话与它的子会话的 |
 | `session/request_permission`、`elicitation/create`（`mode: form` 或 `mode: url`） | Agent → Coda | 审批与提问，作为卡片交给用户；只在一轮里受理（轮次限制无条件，见[规则](#规则)第 3 条）；拦截只适用于轮内 `mode: form` 表单：若被流程声明拦下（`coda:questionDenial`），不展示卡片，当场回 `decline` 并带 `_meta.coda.reason`（见下文「宿主当场拒绝表单」） |
@@ -404,6 +406,7 @@ Coda 存的就是这段文字，两端客户端显示时按看的那台设备的
 - Coda 在 `initialize` 的 `clientCapabilities` 里总是带 `_meta.coda.waits: {}`。没看到它的客户端不认识这条扩展，Agent 不应对它发 `_coda/wait`。
 - Agent 在 `initialize` 结果的 `agentCapabilities` 里带 `_meta.coda.waits: {}`，表示它会登记。这只是声明：Coda 把它记在托管握手里，
   健康检查（`GET /v1/health` 的会话项 `waits`）报出来；不声明的 Agent 发来的 `_coda/wait` 也照收。
+- Agent 还可在 `agentCapabilities` 里带 `_meta.coda.sessionState: {}`，表示能答[会话状态对账](#会话状态对账_codasessionstate)；Coda 没看到它就不发 `_coda/session/state`。
 - Coda 还在 `clientCapabilities` 里带 `_meta.coda.unrecognized: {}`，表示收[没适配的东西](#没适配的东西)的上报；没看到它的客户端，Agent 不发 `_coda/unrecognized`。Agent 那边没有对应的声明。
 
 ```json
@@ -469,6 +472,56 @@ Coda 发给 Agent 的请求，参数 `{ "sessionId": …, "waitId": … }`，Age
 用户点了任务或子 Agent 的停止、父会话取消这次调用时它树下的项。
 回复只表示收到；Coda 不当它已经停了，直到 Agent 随后用 `_coda/wait` 报它结束（通常是 `cancelled`）。
 
+### 会话状态对账（`_coda/session/state`）
+
+参数和答复见 [session-state.json](../schemas/agent/session-state.json)，声明见 [agent-capabilities.json](../schemas/agent/agent-capabilities.json)。
+
+`_coda/wait` 是单向通知：Agent 漏发了终态（例如某条路径提前返回），Coda 账上的 `handling` 与自主轮次就一直不结束，Coda 自己无从核对。
+对账请求让 Coda 能向 Agent 问一次原生执行是否已经空闲。它可选、只读、按能力协商。
+
+- **声明**：Agent 在 `initialize` 结果的 `agentCapabilities` 里带 `_meta.coda.sessionState: {}`，Coda 才发；没声明的不发，一切照旧。
+  只有 Agent 能读到独立于自己 `_coda/wait` 投影的权威原生执行状态时才应声明。
+- **请求** `_coda/session/state`，Coda → Agent。与[压缩上下文](#压缩上下文)一样是一来一回，不是一轮，两轮之间也发。
+
+  | 字段 | 必有 | 含义 |
+  | --- | --- | --- |
+  | `sessionId` | 是 | 会话 |
+  | `handlingWaitIds` | 否 | Coda 账上处于 `handling`、请逐项核对的 `waitId`，至多 200 项，不重复；省略同空数组 |
+
+- **答复**：
+
+  | 字段 | 必有 | 含义 |
+  | --- | --- | --- |
+  | `execution` | 是 | 会话根执行：`running` 进行中；`requires_action` 等用户审批或交互；`idle` 确认已空闲，可接下一轮；`unknown` 无法确认 |
+  | `waits` | 否 | 对 `handlingWaitIds` 的逐项答复，至多 200 项，`waitId` 不重复；省略同空数组 |
+
+  `waits` 每项：
+
+  | 字段 | 必有 | 含义 |
+  | --- | --- | --- |
+  | `waitId` | 是 | 被核对的项 |
+  | `state` | 是 | `handling` 确认仍在前台处理；`waiting` 确认已退出前台处理、回到等待；`done`、`failed`、`cancelled` 已退出且终态明确；`ended_unknown` 已退出前台处理、不再占用会话，但这次处理的成败不明；`unknown` 无法确认是否仍在处理 |
+  | `at` | 否 | 回到 `waiting` 的周期定时带下次触发的时刻 |
+  | `detail` | 否 | 终态或结果不明的说明，至多 4000 字 |
+
+约束：
+
+1. **只读无副作用**：只查询当前存活宿主内已有的会话，不发 prompt，不启动新进程，不调用模型。
+2. **独立权威数据源**：Agent 依据独立于自己 wait 表的原生权威状态作答，不得把可能已失步的内存 wait 表原样回显；无法确认状态或新鲜度时答 `unknown`。
+3. **缺省即未知**：请求了某个 `waitId` 而答复的 `waits` 没列出，或整次请求超时、报错、不支持，Coda 都按 `unknown` 处理：保持占用，不放行队列，不把「没列出」当作已完成。答复里 `waitId` 重复的整条答复不合法，同样按未知处理。
+4. **确认空闲不是确认成功**：`ended_unknown` 只说不再占用前台。Coda 据此收掉自主轮时按结果未知记账，不伪造 `end_turn` 成功。
+5. **前台与后台分离**：`execution: "idle"` 只说前台执行空闲，不能推出仍在后台的 `waiting` 命令、子 Agent 或周期定时已经结束。
+6. **只更新被问到的项，按会话匹配**：答复只更新本次请求 `handlingWaitIds` 覆盖的项；`waitId` 只在各自的 `sessionId` 内唯一，答复严格按请求的 `sessionId` 匹配，
+   子会话下的活动按它所属的 `sessionId` 归属与核对，不跨会话混配。一次问不完（超过 200 项）就分次问，或对没问到的项保持原状。
+7. **收尾条件看账上全部剩余项**：只有确认发起这一轮的会话（父／根会话）自身 `execution` 为 `idle`，且应用答复后这一轮账上已没有任何 `handling` 项，Coda 才收掉自主轮、放行队列。
+   「没有」包含单次超过 200 项时这次没问到的项，以及子会话下仍在 `handling` 的项；答复为 `running`、`requires_action`、`unknown`，或还有一项没离开 `handling`，都不收尾。按子会话的 `sessionId` 查到的 `execution: "idle"` 只说那个子会话空闲，不能代替父会话自身的 `idle`。
+8. **乱序**：对账期间会话换了宿主、换了轮或有新事件到达，过时的答复丢弃；这不等于对账只能做一次，停止自主轮时的重查见[规则](#规则)第 3 条。
+
+```json
+{"jsonrpc":"2.0","id":7,"method":"_coda/session/state","params":{"sessionId":"s1","handlingWaitIds":["build-1","hourly"]}}
+{"jsonrpc":"2.0","id":7,"result":{"execution":"idle","waits":[{"waitId":"build-1","state":"ended_unknown","detail":"进程已退出，没有留下结果"},{"waitId":"hourly","state":"waiting","at":"2026-10-12T11:00:00Z"}]}}
+```
+
 ### 规则
 
 1. **起因**：一项活动的起因是登记它时正在进行的那一轮；从子 Agent 的会话报来的（子 Agent 自己起的后台命令、再派的子 Agent），
@@ -484,7 +537,13 @@ Coda 发给 Agent 的请求，参数 `{ "sessionId": …, "waitId": … }`，Age
    （回到 `waiting`，或结束）时这一轮结束。这一轮里 Agent 的输出、审批与提问都归它，子会话发来的也一样；用户这时发的消息排队，等这一轮结束再送。
    在 Coda 发起的一轮（`session/prompt`）进行中进入 `handling` 的，算在那一轮里；那一轮结束时还有项在 `handling`，接着开一轮自主轮次。
    用户停止这一轮时，Coda 对本会话发 `session/cancel`：Agent 应停止处理，把这些项改回 `waiting` 或报结束；这一轮随之结束，
-   因为分不清停止和做完谁先到，结果记为未知。30 秒内这一轮还没结束，Coda 关掉托管连接与它的进程组，结果未知，不自动重跑。
+   因为分不清停止和做完谁先到，结果记为未知。没有 `session/prompt` 的自主轮收到 `session/cancel` 时，Agent 若依据原生状态确认会话实际已空闲，
+   对已有明确去向的项立即经 `_coda/wait` 报出：周期定时回 `waiting`，已有真实终态的报 `done`、`failed` 或 `cancelled`；已退出但成败不明的项，不伪造 `cancelled` 或 `done`
+   （`_coda/wait` 没有「结果不明」这个状态，这类项由 Coda 经[会话状态对账](#会话状态对账_codasessionstate)的 `ended_unknown` 得知）。
+   对已协商 `sessionState` 能力的 Agent，Coda 停止无 prompt 的自主轮、发出 `session/cancel` 时，立即再发一次只读的 `_coda/session/state`，核对这一轮账上的 `handling` 项（包括子会话的）；
+   答复确认发起这一轮的会话（父／根会话）自身 `execution` 为 `idle`（子会话的 `idle` 不能代替）、且应用答复后账上已没有 `handling` 项（含 `ended_unknown`），Coda 立即按结果未知收尾这一轮，不必等满 30 秒。
+   在途的答复若因同会话、同一轮的新事件到达而作废（例如 Agent 响应 `session/cancel`，立刻报出另一些项的终态），不限于只发一次：只要还是同一个宿主、同一个正在停止的轮次、账上仍有 `handling` 项，Coda 就在原有的 30 秒停止期限内，针对剩余项重新发起只读的 `_coda/session/state`；重查不重新计时。
+   没协商这项能力，或答复仍是 `running`、`requires_action`、`unknown`、还有项在 `handling`，照旧等 `_coda/wait` 或 30 秒超时。30 秒内这一轮还没结束，Coda 关掉托管连接与它的进程组，结果未知，不自动重跑。
 4. **定时**：`kind: timer` 带 `recurring`，知道下次触发的时刻就带 `at`。到点时报 `handling`，处理完反复的回到 `waiting`（可以带新的 `at`），
    一次性的报 `done`。`at` 是触发时刻，不是期限：到点没报不算过期。父会话取消这次调用时，它树下 `stoppable` 的定时经 `_coda/wait/stop` 停掉，
    其余的 Coda 不删除，改成不等，并如实告诉父会话留下了哪几个（要删得请 Agent 自己删）；到点它们仍会唤醒 Agent，但不再属于这次调用，结果不再交回。
