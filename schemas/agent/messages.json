@@ -28,6 +28,12 @@
       "params": "compact.json#/$defs/params",
       "result": "compact.json#/$defs/result"
     },
+    "_coda/session/state": {
+      "kind": "request",
+      "direction": "client-to-agent",
+      "params": "session-state.json#/$defs/params",
+      "result": "session-state.json#/$defs/result"
+    },
     "_coda/remote/code": {
       "kind": "request",
       "direction": "agent-to-client",

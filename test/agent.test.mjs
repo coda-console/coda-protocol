@@ -101,6 +101,7 @@ test('quota notifications carry the account window readings; every other shape i
 const messages = [
   ['_coda/wait/stop', { sessionId: 's1', waitId: 'w' }, {}],
   ['_coda/session/compact', { sessionId: 's1' }, { compacted: true, before: 100000, after: 20000 }],
+  ['_coda/session/state', { sessionId: 's1' }, { execution: 'idle' }],
   ['_coda/remote/code', { sessionId: 's1' }, { code: 'once', expiresAt: '2026-10-31T10:10:00Z', addresses: [] }],
   ['_coda/remote', { sessionId: 's1', method: 'talk', params: { text: 'hi' } }, { accepted: true }],
   ['_session/steering', { sessionId: 's1', prompt: [{ type: 'text', text: '先别改测试，只看实现' }], _meta: { steering: { idleBehavior: 'promptRequired' } } }, { outcome: 'injected' }],
@@ -142,14 +143,48 @@ test('compact answers retain finite numbers and long reasons; normalization belo
   assert.equal(agentResultProblem('_coda/wait/stop', { future: true }), null);
 });
 
+test('session state requests are read-only reconciliation queries with distinct wait outcomes', () => {
+  const method = '_coda/session/state', request = value => agentMessageProblem(method, value, '请求'), answer = value => agentResultProblem(method, value, '答复');
+  assert.equal(AGENT_METHODS[method].kind, 'request');
+  assert.equal(AGENT_METHODS[method].direction, 'client-to-agent');
+  assert.equal(request({ sessionId: 's1', handlingWaitIds: [] }), null);
+  assert.equal(request({ sessionId: 's1', handlingWaitIds: ['a', 'b'], future: true }), null);
+  assert.equal(request({ sessionId: 's1', handlingWaitIds: Array.from({ length: 200 }, (_, i) => `w${i}`) }), null);
+  assert.equal(request({ sessionId: 's1', handlingWaitIds: Array.from({ length: 201 }, (_, i) => `w${i}`) }), '请求.handlingWaitIds：handlingWaitIds 须为至多 200 项、不重复的 waitId 数组');
+  assert.equal(request({ sessionId: 's1', handlingWaitIds: ['a', 'a'] }), '请求.handlingWaitIds：handlingWaitIds 须为至多 200 项、不重复的 waitId 数组');
+  assert.equal(request({ sessionId: 'x'.repeat(200) }), null);
+  assert.equal(request({ sessionId: 'x'.repeat(201) }), '请求.sessionId：sessionId 须为不超过 200 字的文本');
+  assert.equal(request({}), '请求.sessionId：缺 sessionId');
+  assert.equal(request({ sessionId: 's1', handlingWaitIds: [''] }), '请求.handlingWaitIds[0]：缺 waitId');
+  assert.equal(request({ sessionId: 's1', handlingWaitIds: ['x'.repeat(201)] }), '请求.handlingWaitIds[0]：waitId 须为不超过 200 字的文本');
+  for (const value of [null, 'a', {}, [1]]) assert.ok(request({ sessionId: 's1', handlingWaitIds: value }), String(value));
+  for (const execution of ['running', 'requires_action', 'idle', 'unknown']) assert.equal(answer({ execution }), null, execution);
+  for (const execution of [undefined, '', 'busy', 'done', null, 1]) assert.ok(answer(execution === undefined ? {} : { execution }), String(execution));
+  assert.equal(answer({}), '答复.execution：execution 只能是 running、requires_action、idle、unknown');
+  for (const state of ['handling', 'waiting', 'done', 'failed', 'cancelled', 'ended_unknown', 'unknown'])
+    assert.equal(answer({ execution: 'idle', waits: [{ waitId: 'a', state }] }), null, state);
+  for (const state of [undefined, '', 'running', 'ended', null]) assert.ok(answer({ execution: 'idle', waits: [{ waitId: 'a', ...(state === undefined ? {} : { state }) }] }), String(state));
+  assert.equal(answer({ execution: 'idle', waits: [{ state: 'done' }] }), '答复.waits[0].waitId：缺 waitId');
+  assert.equal(answer({ execution: 'idle', waits: [{ waitId: 'x'.repeat(201), state: 'done' }] }), '答复.waits[0].waitId：waitId 须为不超过 200 字的文本');
+  assert.equal(answer({ execution: 'idle', waits: [{ waitId: 'a', state: 'waiting', at: '2026-10-12T10:00:00Z', detail: 'x'.repeat(4000), future: 1 }] }), null);
+  assert.equal(answer({ execution: 'idle', waits: [{ waitId: 'a', state: 'waiting', at: 'soon' }] }), '答复.waits[0].at：at 读不出时间');
+  assert.equal(answer({ execution: 'idle', waits: [{ waitId: 'a', state: 'ended_unknown', detail: 'x'.repeat(4001) }] }), '答复.waits[0].detail：detail 须为不超过 4000 字的文本');
+  assert.equal(answer({ execution: 'idle', waits: Array.from({ length: 200 }, (_, i) => ({ waitId: `w${i}`, state: 'done' })) }), null);
+  assert.ok(answer({ execution: 'idle', waits: Array.from({ length: 201 }, (_, i) => ({ waitId: `w${i}`, state: 'done' })) }));
+  assert.equal(answer({ execution: 'idle', waits: [{ waitId: 'a', state: 'done' }, { waitId: 'a', state: 'failed' }] }), '答复.waits：waits 须为至多 200 项的数组，waitId 不能重复');
+  for (const value of [null, 'x', [], 1]) assert.equal(answer(value), '答复：对账答复须为对象');
+  assert.ok(answer({ execution: 'idle', waits: 'x' }));
+  assert.equal(answer({ execution: 'unknown', future: true }), null);
+});
+
 test('remote messages describe the bridge, not the agent-defined method or payload', () => {
   const check = value => agentMessageProblem('_coda/remote', value, '请求');
-  const params = messages[3][1];
+  const params = messages.find(([method]) => method === '_coda/remote')[1];
   for (const method of ['', 1, null, [], 'x'.repeat(201)]) assert.equal(check({ ...params, method }), '请求.method：请求须为 {method, params}');
   for (const method of ['constructor', '__proto__', 'x'.repeat(200), '😀'.repeat(100)]) assert.equal(check({ ...params, method }), null);
   for (const value of [null, [], 1, 'x']) assert.equal(check({ ...params, params: value }), '请求.params：请求须为 {method, params}');
   for (const result of [null, true, 2, 'text', ['a', {}], { result: null }]) assert.equal(agentResultProblem('_coda/remote', result), null);
-  const result = messages[2][2], code = value => agentResultProblem('_coda/remote/code', value, '答复');
+  const result = messages.find(([method]) => method === '_coda/remote/code')[2], code = value => agentResultProblem('_coda/remote/code', value, '答复');
   for (const value of [null, [], 1, 'x']) assert.equal(code(value), '答复：绑定码答复须为对象');
   for (const [key, invalid, description] of [
     ['code', ['', 1, null, {}], '一次性的绑定码'], ['expiresAt', ['', 1, null, 'invalid'], 'expiresAt 读不出时间'],
@@ -167,7 +202,7 @@ test('capabilities are optional, extensible declarations; each known declaration
     for (const value of [undefined, {}, { future: true }, { coda: {} }]) assert.equal(agentCapabilitiesProblem(value, side), null);
     for (const value of [null, 0, [], 'x']) assert.equal(agentCapabilitiesProblem(value, side, '能力'), '能力：_meta 须为对象');
     for (const coda of [null, 0, [], 'x']) assert.equal(agentCapabilitiesProblem({ coda }, side, '能力'), '能力.coda：_meta.coda 须为对象');
-    for (const key of side === 'agent' ? ['waits', 'remote', 'compact', 'probe'] : ['waits', 'remote', 'unrecognized']) {
+    for (const key of side === 'agent' ? ['waits', 'remote', 'compact', 'probe', 'sessionState'] : ['waits', 'remote', 'unrecognized']) {
       assert.equal(agentCapabilitiesProblem({ coda: { [key]: { future: true } } }, side), null);
       for (const value of [null, 1, true, [], 'yes']) assert.equal(agentCapabilitiesProblem({ coda: { [key]: value } }, side, '能力'), `能力.coda.${key}：${key} 能力用对象声明（通常为 {}）`);
     }
@@ -268,7 +303,7 @@ test('review accepts unknown risks but exposes the known risk schema for host pr
 });
 
 test('steering validates only the Coda convention; ACP still owns prompt content blocks', () => {
-  const params = messages[4][1], check = value => agentMessageProblem('_session/steering', value, '插话');
+  const params = messages.find(([method]) => method === '_session/steering')[1], check = value => agentMessageProblem('_session/steering', value, '插话');
   for (const value of [{ ...params, _meta: {} }, { ...params, _meta: { steering: {} } }, { ...params, _meta: { steering: { idleBehavior: 'startNewTurn' } } }]) assert.ok(check(value));
   assert.equal(check({ ...params, _meta: { steering: { idleBehavior: false } } }), '插话._meta.steering.idleBehavior：idleBehavior 须为 promptRequired');
   for (const outcome of ['injected', 'promptRequired']) assert.equal(agentResultProblem('_session/steering', { outcome, reason: 'noRunningTurn' }), null);
@@ -372,6 +407,16 @@ test('the documentation states what the host checks and how a quota is trusted',
   for (const text of ['`coda/agent-quota@1`', '窗口按局部更新', '没带的窗口保留原值', '16 KiB', '窗口 `id` 不能重复', '有限数', '账号身份未知时不发', '替代模型服务', '会话身份建立之前',
     'Agent 注册来源', '不信任何自报', '不暂存，不补发', '丢弃', '可关联的标识，不是匿名的', '`usage`'])
     assert.ok(section.includes(text), text);
+});
+
+test('the documentation states the hard constraints of session state reconciliation', () => {
+  const doc = readFileSync(new URL('../docs/agent-protocol.md', import.meta.url), 'utf8');
+  const section = doc.slice(doc.indexOf('### 会话状态对账'), doc.indexOf('### 规则'));
+  for (const text of ['`_meta.coda.sessionState: {}`', '只读无副作用', '不发 prompt', '独立于自己 `_coda/wait` 投影', '缺省即未知', '保持占用', '`ended_unknown`', '不伪造 `end_turn` 成功',
+    '前台与后台分离', '过时的答复丢弃', '只更新被问到的项', '各自的 `sessionId` 内唯一', '账上已没有任何 `handling` 项', '超过 200 项', '子会话下仍在 `handling` 的项'])
+    assert.ok(section.includes(text), text);
+  for (const text of ['不伪造 `cancelled` 或 `done`', '没有「结果不明」这个状态', '立即再发一次只读的 `_coda/session/state`', '立即按结果未知收尾这一轮', '没协商这项能力', '子会话的 `idle` 不能代替', '不限于只发一次', '针对剩余项重新发起只读的 `_coda/session/state`', '重查不重新计时', '不能代替父会话自身的 `idle`'])
+    assert.ok(doc.includes(text), text);
 });
 
 test('the documentation states the four approval tiers and how a delegation picks one', () => {

@@ -2,6 +2,13 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.31.0 — 2026-11-30
+
+- 这是在 6.30.0 之上的次版本。依据 README「版本」一节：Agent 接入协议是内部面，新增一条可选的扩展请求与一个能力声明升次版本；`stable/` 不动，清单 schema 没改，既有的 `_coda/wait`、`compact`、`_session/steering` 字段与语义不变，旧用法一律照旧。
+- 新增 Coda → Agent 请求 `_coda/session/state`（会话状态对账，只读、可选、按能力协商）：Agent 的 `_coda/wait` 是单向通知，漏发终态时 Coda 账上的 `handling` 与自主轮次会一直悬空，Coda 自己无从核对。参数 `{ sessionId, handlingWaitIds? }`（`handlingWaitIds` 至多 200 项、不重复，省略同空数组），答复 `{ execution, waits? }`：`execution` 为 `running`、`requires_action`、`idle`、`unknown`；`waits` 逐项 `{ waitId, state, at?, detail? }`，`state` 为 `handling`、`waiting`、`done`、`failed`、`cancelled`、`ended_unknown`（已退出但成败不明）、`unknown`，`waitId` 不能重复。见新增的 `schemas/agent/session-state.json`，已登记在 `schemas/agent/messages.json`；与 `compact.json` 一样不禁止额外键。
+- `schemas/agent/agent-capabilities.json`：`_meta.coda` 新增可选的 `sessionState`（对象，通常为 `{}`）。只有 Agent 能读到独立于自己 wait 投影的权威原生执行状态时才声明。
+- 文档：`docs/agent-protocol.md` 新增「会话状态对账」一节，写明只读无副作用、必须依据独立权威数据源、缺省即未知（不得用「没列出」冒充已完成）、`ended_unknown` 不等于成功、前台空闲不推出后台已结束、逐项核对与过时答复丢弃；收尾条件看账上全部剩余的 `handling`（答复只更新被问到的项、按 `sessionId` 匹配、含超过 200 项没问到的与子会话下的项）；并在「规则」第 3 条澄清停止无 prompt 自主轮时 `session/cancel` 与对账的配合：Agent 对有明确去向的项经 `_coda/wait` 报出，成败不明的不伪造 `cancelled` 或 `done`（`_coda/wait` 的状态集合不变，`ended_unknown` 只出现在对账答复里）；对已声明 `sessionState` 的 Agent，Coda 发出 `session/cancel` 后立即对账，确认发起该轮的父／根会话自身 `idle`（子会话的 `idle` 不能代替）且账上无剩余 `handling`（含 `ended_unknown`）就按结果未知收尾，不等满 30 秒，否则照旧；在途答复被同轮新事件作废时，在原 30 秒期限内针对剩余项重新对账。`agentMessageProblem('_coda/session/state', params)`、`agentResultProblem('_coda/session/state', result)`、`agentCapabilitiesProblem` 可校验。
+
 ## 6.30.0 — 2026-11-28
 
 - 这是在 6.29.0 之上的次版本。依据 README「版本」一节：Agent 接入协议是内部面，新增一条扩展通知升次版本；`stable/` 不动，清单 schema 没改，旧用法一律照旧。

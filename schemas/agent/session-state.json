@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schemas/agent/v1/session-state.json",
+  "description": "会话状态对账：只读，查询当前存活宿主内这个会话根执行的权威状态与待核对的活动；额外字段由宿主忽略。",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "description": "params 须为对象",
+      "properties": {
+        "sessionId": {
+          "$ref": "wait.json#/properties/sessionId"
+        },
+        "handlingWaitIds": {
+          "type": "array",
+          "description": "handlingWaitIds 须为至多 200 项、不重复的 waitId 数组",
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "wait.json#/properties/waitId"
+          }
+        }
+      },
+      "required": [
+        "sessionId"
+      ]
+    },
+    "result": {
+      "type": "object",
+      "description": "对账答复须为对象",
+      "properties": {
+        "execution": {
+          "enum": [
+            "running",
+            "requires_action",
+            "idle",
+            "unknown"
+          ],
+          "description": "execution 只能是 running、requires_action、idle、unknown"
+        },
+        "waits": {
+          "type": "array",
+          "description": "waits 须为至多 200 项的数组，waitId 不能重复",
+          "maxItems": 200,
+          "x-unique-by": [
+            "waitId"
+          ],
+          "items": {
+            "type": "object",
+            "description": "waits 的每一项须为对象",
+            "properties": {
+              "waitId": {
+                "$ref": "wait.json#/properties/waitId"
+              },
+              "state": {
+                "enum": [
+                  "handling",
+                  "waiting",
+                  "done",
+                  "failed",
+                  "cancelled",
+                  "ended_unknown",
+                  "unknown"
+                ],
+                "description": "state 只能是 handling、waiting、done、failed、cancelled、ended_unknown、unknown"
+              },
+              "at": {
+                "$ref": "wait.json#/properties/at"
+              },
+              "detail": {
+                "$ref": "wait.json#/properties/detail"
+              }
+            },
+            "required": [
+              "waitId",
+              "state"
+            ]
+          }
+        }
+      },
+      "required": [
+        "execution"
+      ]
+    }
+  }
+}
