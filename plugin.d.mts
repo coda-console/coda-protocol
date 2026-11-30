@@ -346,7 +346,7 @@ export interface Coda {
    * effect if it never started, of `unknown` if it started and could not be registered (killed with its group at once).
    */
   spawn(command: string, args?: string[], options?: SpawnOptions): Promise<Process>;
-  /** Starts an agent installed on this machine (manifest `uses`: `"coda/plugin@1": ["spawn-agent"]`); the process has only its own plugin's environment and ends with this generation of the module. */
+  /** Starts an agent installed on this machine (manifest `uses` or `optionalUses`: `"coda/plugin@1": ["spawn-agent"]`; with neither it fails as `forbidden`, nothing started); the process has only its own plugin's environment and ends with this generation of the module. */
   spawnAgent(agent: string, options: { cwd: string; signal?: AbortSignal }): Promise<Process>;
   /**
    * Serves the plugin's own bytes at `/v1/plugins/<plugin>/services/<id>/…`, any method a standard
@@ -362,7 +362,7 @@ export interface Coda {
   stream(kind: string, name: string, handler: StreamHandler): Promise<{ dispose(): Promise<void> }>;
   /**
    * Opens a record's stream as this plugin, wherever the record is held (here, on another backend of the space, or, through
-   * `coda/accord@1`'s stream `friend`, on a friend's), as the plugin's `uses` allow: the stream's own `Response`, its body as
+   * `coda/accord@1`'s stream `friend`, on a friend's), as the plugin's `uses` and `optionalUses` together allow (a group of the record's protocol that has the stream; for a friend's, `coda/accord@1`'s `friend-streams`): the stream's own `Response`, its body as
    * it comes. A refusal before the first byte fails with a `CallError`, its `effects` as the one refusing said them; a body
    * broken off midway errors as `interrupted`; `options.signal` gone off, with its reason.
    */

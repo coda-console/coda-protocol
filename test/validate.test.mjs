@@ -186,11 +186,11 @@ test('executors is no type of Coda\'s: no schema checks it', () => {
 
 test('the manifest\'s schema names only the general types; those of Coda\'s points are kept beside them, by file', () => {
   assert.deepEqual(TYPES, ['configuration', 'services', 'setup', 'environment', 'path', 'views',
-    'protocols', 'protocolImplementations', 'optionalProtocolImplementations', 'reservedAccordKinds', 'friendStreams', 'records']);
+    'protocols', 'protocolImplementations', 'optionalProtocolImplementations', 'reservedAccordKinds', 'records']);
   for (const type of TYPES) assert.ok(SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref.endsWith('.json'), type);
   assert.deepEqual(Object.keys(SCHEMAS).filter(file => !TYPES.some(type => SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref === file)).sort(),
     ['agents.json', 'capabilities.json', 'commands.json', 'common.json', 'composer-modes.json',
-      'git-credentials.json', 'instructions.json', 'mcp-servers.json', 'model-providers.json', 'plugin.json',
+      'friend-streams.json', 'git-credentials.json', 'instructions.json', 'mcp-servers.json', 'model-providers.json', 'plugin.json',
       'repositories.json', 'setting.json', 'skills.json']);
   for (const [file, schema] of Object.entries(SCHEMAS)) assert.equal(schema.$id, `https://coda.pub/schemas/plugin/v2/${file}`);
 });
@@ -475,9 +475,12 @@ test('optionalProtocolImplementations and reservedAccordKinds: shape, and the tw
   assert.equal(check({ optionalProtocolImplementations: ['p/n@1', 'p/n@1'] }), `contributes.optionalProtocolImplementations：${SCHEMAS['optional-protocol-implementations.json'].description}`);
 });
 
-test('friendStreams: a kind and its streams, once each, and nothing across keys', () => {
-  const check = (friendStreams, contributes = {}) => manifestProblem({ id: 'my-plugin', contributes: { ...contributes, friendStreams } });
+test('friendStreams: a kind and its streams, once each, checked by its own schema and nothing across keys', () => {
+  const check = (friendStreams, contributes = {}) => checked({ id: 'my-plugin', contributes: { ...contributes, friendStreams } });
   const streams = n => Array.from({ length: n }, (_, i) => `s${i}`);
+  // not a general type: the manifest's schema takes it as it is, as it does the other keys of Coda's points
+  assert.ok(!TYPES.includes('friendStreams'));
+  assert.equal(manifestProblem({ id: 'my-plugin', contributes: { friendStreams: 'draft' } }), null);
   assert.equal(check([{ kind: 'drafts/box@1', streams: ['draft', 'lines'] }]), null);
   assert.equal(check([]), null);
   assert.equal(check([{ kind: 'drafts/box@1', streams: ['draft'] }]), null, 'no rule of its kind being implemented here');

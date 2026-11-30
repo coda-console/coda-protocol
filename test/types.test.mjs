@@ -28,6 +28,8 @@ test('Coda declares openStream and spawnAgent, a friend is a caller of a stream 
   const coda = /export interface Coda \{([\s\S]*?)\n\}\n/.exec(source)?.[1];
   assert.match(coda, /^  openStream\(record: Ref, name: string, options\?: OpenStreamOptions\): Promise<Response>;$/m);
   assert.match(coda, /^  spawnAgent\(agent: string, options: \{ cwd: string; signal\?: AbortSignal \}\): Promise<Process>;$/m);
+  for (const member of ['openStream', 'spawnAgent']) // both judged by `uses` and `optionalUses` together, as the comment says
+    assert.match(new RegExp(`/\\*(?:(?!\\*/)[^])*\\*/\\s*\n\\s*${member}\\(`).exec(coda)?.[0] ?? '', /optionalUses/, member);
   const options = /export interface OpenStreamOptions \{([^}]*)\}/.exec(source)?.[1];
   for (const member of ['method?: \'GET\' | \'POST\'', 'suffix?: string', 'search?: string', 'headers?: Record<string, string>', 'body?: BodyInit | null', 'signal?: AbortSignal'])
     assert.ok(options.includes(member), member);
