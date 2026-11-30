@@ -69,7 +69,7 @@ export interface CallOptions {
  * The page's opener (`device`, `name`, `local`) is relayed by the originating backend as well.
  *
  * Read where a call came from by value, not by whether a property exists. Since 6.25.0 `machine` and `plugin` may be on any
- * branch of `Caller` and `StreamCaller`, so `'machine' in caller` and `'plugin' in caller` no longer tell the branches apart,
+ * branch of `Caller` and `StreamCaller` but a friend's (`FriendCaller`, which has neither), so `'machine' in caller` and `'plugin' in caller` no longer tell the branches apart,
  * and TypeScript types the field as `string | undefined` after such a check. Tell this machine's own client (`local`), a
  * device (`device`, and `role` of a `StreamCaller`) and a plugin by those fields and the values of `machine` and `plugin`.
  * The two mean the same on every branch: `machine` is always the ID of the backend the call was made from, which the
@@ -136,18 +136,44 @@ export interface Context {
 /** Its return value is the result; what it throws, the failure (`coda.error`, or anything else as `handler_error`). */
 export type Handler = (input: Json, ctx: Context) => Json | Promise<Json>;
 /**
- * Who asks a service or a stream: this machine's own client or tools, a device, another backend of the space (the last hop,
- * of one sent on), or a plugin (by its token, or from its page; a stream's only).
+ * Who asks a service: this machine's own client or tools, a device, another backend of the space (the last hop, of one sent
+ * on), or a plugin (by its token, or from its page).
  */
-export type StreamCaller = ({ local: true } | { device: string; role: 'client' | 'backend'; name?: string } | { plugin: string }) & CallerOrigin;
+export type ServiceCaller = ({ local: true } | { device: string; role: 'client' | 'backend'; name?: string } | { plugin: string }) & CallerOrigin;
+/**
+ * A friend (outside the space, bound to this machine now) who asks a stream the plugin has opened to friends
+ * (`contributes.friendStreams`). All three are of the binding the host matched the request to, never what the request says
+ * of itself.
+ */
+export interface FriendCaller {
+  friend: {
+    /** The author's public key the friend is bound as now (`ed25519:…`). */
+    author: string;
+    /** The channel's identity: `link:<link ID>` or `node:<node ID>`. */
+    channel: string;
+    /** The scope the binding was admitted in (`coda-space/…`, `coda-tailnet/…`, or the one given when the link was registered). */
+    scope: string;
+  };
+  /** A friend's call carries no `CallerOrigin`. */
+  machine?: never;
+  plugin?: never;
+  parent?: never;
+}
+/**
+ * Who asks a stream: any of those who ask a service, or a friend (`friend`), which only a stream the plugin has opened to
+ * friends is asked by. A friend is none of the others: there is no `local`, `device` or `plugin` on it, nor `machine` or
+ * `parent`. The host does not ask whether the friend may use the stream; the handler does, by `friend.author` as a rule.
+ */
+export type StreamCaller = ServiceCaller | FriendCaller;
 /** What a handler of a service (`coda.serve`) is given beside its request. */
 export interface ServeContext {
-  caller: StreamCaller;
+  caller: ServiceCaller;
   /** Goes off when the caller leaves before the answer is done; `request.signal` goes off with it. */
   signal: AbortSignal;
 }
 /** What a handler of a record's stream (`coda.stream`) is given beside its request. */
-export interface StreamContext extends ServeContext {
+export interface StreamContext extends Omit<ServeContext, 'caller'> {
+  caller: StreamCaller;
   /** The record the stream is of; with its `key` when it is this plugin's own. */
   record: HandledRef;
   /** Its parameters, from the query string, as the definition's `input` has them; none (`{}`) of an `http` stream. */
@@ -219,6 +245,22 @@ export interface Process {
   exited: Promise<{ code: number | null; signal: string | null }>;
   /** Sends it `signal` (SIGTERM by default), the process alone, as `ChildProcess.kill` does. */
   kill(signal?: string): void;
+}
+
+/** How `openStream` asks a record's stream. */
+export interface OpenStreamOptions {
+  /** `GET` or `POST`; by default `POST` with a `body`, else `GET`. */
+  method?: 'GET' | 'POST';
+  /** What is below the stream's path: none, or from its `/` on (an `http` stream's only); any other is refused, nothing sent. */
+  suffix?: string;
+  /** The query string: none, or from its `?` on: a `read` or `write` stream's parameters, an `http` stream's subprotocol's; any other is refused, nothing sent. */
+  search?: string;
+  /** Of these only those of content and negotiation are sent; with no `Content-Type`, the one the body's encoding gives (a form's boundary in it). */
+  headers?: Record<string, string>;
+  /** The request's body, as a `Response` takes one; sent as it is read. */
+  body?: BodyInit | null;
+  /** Gone off, whether waiting to be answered or reading the body, the stream ends with its reason. */
+  signal?: AbortSignal;
 }
 
 export interface Settings {
@@ -304,6 +346,8 @@ export interface Coda {
    * effect if it never started, of `unknown` if it started and could not be registered (killed with its group at once).
    */
   spawn(command: string, args?: string[], options?: SpawnOptions): Promise<Process>;
+  /** Starts an agent installed on this machine (manifest `uses`: `"coda/plugin@1": ["spawn-agent"]`); the process has only its own plugin's environment and ends with this generation of the module. */
+  spawnAgent(agent: string, options: { cwd: string; signal?: AbortSignal }): Promise<Process>;
   /**
    * Serves the plugin's own bytes at `/v1/plugins/<plugin>/services/<id>/…`, any method a standard
    * `Request` takes: all but `CONNECT`, `TRACE` and `TRACK`. Done once Coda has it; the handle's
@@ -316,6 +360,13 @@ export interface Coda {
    * has; otherwise it throws at once. Done once Coda has it; `dispose()` as `serve`'s.
    */
   stream(kind: string, name: string, handler: StreamHandler): Promise<{ dispose(): Promise<void> }>;
+  /**
+   * Opens a record's stream as this plugin, wherever the record is held (here, on another backend of the space, or, through
+   * `coda/accord@1`'s stream `friend`, on a friend's), as the plugin's `uses` allow: the stream's own `Response`, its body as
+   * it comes. A refusal before the first byte fails with a `CallError`, its `effects` as the one refusing said them; a body
+   * broken off midway errors as `interrupted`; `options.signal` gone off, with its reason.
+   */
+  openStream(record: Ref, name: string, options?: OpenStreamOptions): Promise<Response>;
   /** Frame streams: ndjson, one JSON object a line, a blank line a heartbeat. As `@coda-console/protocol/frames` has them. */
   frames: Readonly<{
     /** The frames of a body, heartbeats skipped; fails with `code` `truncated`, `too_large` (a line over `maxBytes`, by default 1 MiB) or `invalid`. */
@@ -425,7 +476,7 @@ export interface ViewInstance {
 }
 
 /**
- * The keys of the manifest's `contributes` that are typed here: only these two so far, the rest of the manifest has no type
+ * The keys of the manifest's `contributes` that are typed here: only these three so far, the rest of the manifest has no type
  * here yet. Their shape is checked by `schemas/plugin/`; whether a protocol is on this machine and who is refused is the host's.
  */
 export interface ManifestContributions {
@@ -433,4 +484,6 @@ export interface ManifestContributions {
   optionalProtocolImplementations?: string[];
   /** Accord signature record kinds (`namespace/name`, the namespace the plugin's own ID) that only this plugin may publish, revoke or read. */
   reservedAccordKinds?: string[];
+  /** Which streams of the records this plugin holds are open to friends as well, a kind (`namespace/name@major`) once, up to 100; the handler decides which friend may use one (`ctx.caller.friend`). */
+  friendStreams?: { kind: string; streams: string[] }[];
 }
