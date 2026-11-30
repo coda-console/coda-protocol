@@ -364,6 +364,16 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 
 这两个键协议包只校验形状与上面两条跨键规则；协议在不在、这一项生不生效、谁被拒绝由 Coda 宿主判定。
 
+`contributes.friendStreams` 声明插件持有的记录里，哪个种类的哪几条流也对此刻绑定着的好友（空间之外、与本机互认的节点）开放：
+
+```json
+"friendStreams": [{"kind": "my-plugin/box@1", "streams": ["draft", "lines"]}]
+```
+
+- 数组，至多 100 项，每项 `{ kind, streams }`，不收别的键。`kind` 是协议名，同一种类只写一项；`streams` 是 1 到 64 个不重复的流名（格式同定义里 `streams` 的键）。不写就是都不开放。
+- 它的 schema 是 `schemas/plugin/friend-streams.json`，不在通用清单 `plugin.json` 里（同 `agents`、`modelProviders` 等 Coda 自己的键）：由登记这个键的 Coda 组件引用，用 `contributionProblem` 在整份清单里查；`manifestProblem` 对它不作判断。
+- 这里只校验形状：没有跨键规则，`kind` 不要求写在 `protocolImplementations` 里，流在不在协议定义里也不在这里查。只对本插件持有的记录起作用、后端怎么放行好友、`ctx.caller.friend` 的内容，都由 Coda 宿主定；好友能不能用由流的处理函数自己判。
+
 `contributes.records` 声明哪些种类的记录由命令给出，每种一项，至多 20 项：
 
 ```json

@@ -13,14 +13,39 @@ test('the public types of a plugin are all declared', () => {
   for (const name of ['Json', 'Ref', 'KeyRef', 'HandledRef', 'Effects', 'BlobPointer', 'CallError', 'QueryOptions', 'CallOptions', 'Caller', 'Context',
     'Handler', 'StreamCaller', 'ServeContext', 'StreamContext', 'ServeHandler', 'StreamHandler', 'Interrupted', 'Resume', 'Disposable',
     'SpawnOptions', 'Process', 'Settings', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'Coda', 'ProtocolObject',
-    'Contribution', 'ViewInstance']) assert.ok(declared.includes(name), `${name} 没有导出`);
+    'Contribution', 'ViewInstance', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller']) assert.ok(declared.includes(name), `${name} 没有导出`);
 });
 
-test('ManifestContributions types the two optional manifest keys, both optional', () => {
+test('ManifestContributions types the three optional manifest keys, all optional', () => {
   assert.ok(declared.includes('ManifestContributions'));
-  const body = /export interface ManifestContributions \{([^}]*)\}/.exec(source)?.[1];
+  const body = /export interface ManifestContributions \{([\s\S]*?)\n\}/.exec(source)?.[1];
   assert.match(body, /\boptionalProtocolImplementations\?: string\[\];/);
   assert.match(body, /\breservedAccordKinds\?: string\[\];/);
+  assert.match(body, /\bfriendStreams\?: \{ kind: string; streams: string\[\] \}\[\];/);
+});
+
+test('Coda declares openStream and spawnAgent, a friend is a caller of a stream only', () => {
+  const coda = /export interface Coda \{([\s\S]*?)\n\}\n/.exec(source)?.[1];
+  assert.match(coda, /^  openStream\(record: Ref, name: string, options\?: OpenStreamOptions\): Promise<Response>;$/m);
+  assert.match(coda, /^  spawnAgent\(agent: string, options: \{ cwd: string; signal\?: AbortSignal \}\): Promise<Process>;$/m);
+  // the comment of each says how the host judges it: `coda/plugin@1` and `coda/accord@1` are Coda's own that only this machine keeps,
+  // so for them no defining or implementing opens anything, only a group in `uses` or `optionalUses`
+  const comment = member => new RegExp(`/\\*(?:(?!\\*/)[^])*\\*/\\s*\n\\s*${member}\\(`).exec(coda)?.[0] ?? '';
+  const open = comment('openStream'), agent = comment('spawnAgent');
+  for (const word of [/`contributes\.protocols`/, /implements in force/, /only this machine\s+\* keeps/, /implementing does not make/, /`uses` or `optionalUses`/, /no group is open\s+\* to no plugin/, /`friend-streams`/])
+    assert.match(open, word, `openStream: ${word}`);
+  assert.match(agent, /`uses` or `optionalUses`/);
+  assert.match(agent, /spawn-agent/);
+  assert.doesNotMatch(agent, /defin|implement/i, 'spawnAgent: Coda\'s own protocol, no owner passes');
+  const options = /export interface OpenStreamOptions \{([^}]*)\}/.exec(source)?.[1];
+  for (const member of ['method?: \'GET\' | \'POST\'', 'suffix?: string', 'search?: string', 'headers?: Record<string, string>', 'body?: BodyInit | null', 'signal?: AbortSignal'])
+    assert.ok(options.includes(member), member);
+  assert.match(source, /export type StreamCaller = ServiceCaller \| FriendCaller;/);
+  assert.match(source, /export interface ServeContext \{\s+caller: ServiceCaller;/);
+  assert.match(source, /export interface StreamContext extends Omit<ServeContext, 'caller'> \{\s+caller: StreamCaller;/);
+  const friend = /export interface FriendCaller \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  for (const member of ['author', 'channel', 'scope']) assert.match(friend, new RegExp(`^    ${member}: string;$`, 'm'));
+  for (const origin of ['machine', 'plugin', 'parent']) assert.match(friend, new RegExp(`\\b${origin}\\?: never;`));
 });
 
 test('nothing of a test host is declared or named', () => {

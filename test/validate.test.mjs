@@ -190,7 +190,7 @@ test('the manifest\'s schema names only the general types; those of Coda\'s poin
   for (const type of TYPES) assert.ok(SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref.endsWith('.json'), type);
   assert.deepEqual(Object.keys(SCHEMAS).filter(file => !TYPES.some(type => SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref === file)).sort(),
     ['agents.json', 'capabilities.json', 'commands.json', 'common.json', 'composer-modes.json',
-      'git-credentials.json', 'instructions.json', 'mcp-servers.json', 'model-providers.json', 'plugin.json',
+      'friend-streams.json', 'git-credentials.json', 'instructions.json', 'mcp-servers.json', 'model-providers.json', 'plugin.json',
       'repositories.json', 'setting.json', 'skills.json']);
   for (const [file, schema] of Object.entries(SCHEMAS)) assert.equal(schema.$id, `https://coda.pub/schemas/plugin/v2/${file}`);
 });
@@ -473,6 +473,27 @@ test('optionalProtocolImplementations and reservedAccordKinds: shape, and the tw
   // a repeat is refused by uniqueItems, said with the schema's own description
   assert.equal(check({ reservedAccordKinds: ['my-plugin/a', 'my-plugin/a'] }), `contributes.reservedAccordKinds：${SCHEMAS['reserved-accord-kinds.json'].description}`);
   assert.equal(check({ optionalProtocolImplementations: ['p/n@1', 'p/n@1'] }), `contributes.optionalProtocolImplementations：${SCHEMAS['optional-protocol-implementations.json'].description}`);
+});
+
+test('friendStreams: a kind and its streams, once each, checked by its own schema and nothing across keys', () => {
+  const check = (friendStreams, contributes = {}) => checked({ id: 'my-plugin', contributes: { ...contributes, friendStreams } });
+  const streams = n => Array.from({ length: n }, (_, i) => `s${i}`);
+  // not a general type: the manifest's schema takes it as it is, as it does the other keys of Coda's points
+  assert.ok(!TYPES.includes('friendStreams'));
+  assert.equal(manifestProblem({ id: 'my-plugin', contributes: { friendStreams: 'draft' } }), null);
+  assert.equal(check([{ kind: 'drafts/box@1', streams: ['draft', 'lines'] }]), null);
+  assert.equal(check([]), null);
+  assert.equal(check([{ kind: 'drafts/box@1', streams: ['draft'] }]), null, 'no rule of its kind being implemented here');
+  assert.equal(check([{ kind: 'drafts/box@1', streams: streams(64) }]), null);
+  assert.equal(check(Array.from({ length: 100 }, (_, i) => ({ kind: `p/k${i}@1`, streams: ['a'] }))), null);
+  assert.equal(valueProblem('friend-streams.json', [{ kind: 'drafts/box@1', streams: ['draft'] }], 'friendStreams'), null);
+  for (const bad of [[{ kind: 'drafts/box@1', streams: [] }], [{ kind: 'drafts/box@1', streams: ['a', 'a'] }], [{ kind: 'drafts/box@1', streams: streams(65) }],
+    [{ kind: 'drafts/box@1', streams: ['Draft'] }], [{ kind: 'drafts/box@1', streams: [1] }], [{ kind: 'drafts/box@1', streams: 'draft' }], [{ kind: 'drafts/box@1' }],
+    [{ streams: ['draft'] }], [{ kind: 'drafts/box', streams: ['draft'] }], [{ kind: 'Drafts/box@1', streams: ['draft'] }], [{ kind: 'drafts/box@1', streams: ['draft'], extra: true }],
+    [{ kind: 'drafts/box@1', streams: ['a'] }, { kind: 'drafts/box@1', streams: ['b'] }], Array.from({ length: 101 }, (_, i) => ({ kind: `p/k${i}@1`, streams: ['a'] })),
+    ['drafts/box@1'], { kind: 'drafts/box@1', streams: ['a'] }, 'draft', null])
+    assert.match(check(bad), /^contributes\.friendStreams/, JSON.stringify(bad).slice(0, 80));
+  assert.equal(check([{ kind: 'p/n@1', streams: ['a'] }, { kind: 'p/n@1', streams: ['b'] }]), 'contributes.friendStreams：kind 不能重复：p/n@1');
 });
 
 test('optionalProtocolImplementations and reservedAccordKinds refuse a repeat in a plain Ajv, with no Coda keyword', () => {

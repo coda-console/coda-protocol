@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schemas/plugin/v2/friend-streams.json",
+  "title": "contributes.friendStreams：对好友开放的记录的流",
+  "description": "插件持有的记录里，哪个种类的哪几条流也对此刻绑定着的好友（空间之外、与本机互认的节点）开放：数组，每项 { kind, streams }，同一种类只写一项，至多 100 项；streams 是 1 到 64 个不重复的流名。不写就是都不开放。只对本插件持有的记录起作用；好友能不能用、能用到哪由流的处理函数自己判。协议、流在不在由 Coda 宿主判定，这里只管清单形状。",
+  "type": "array",
+  "maxItems": 100,
+  "x-unique-by": ["kind"],
+  "items": {
+    "type": "object",
+    "properties": {
+      "kind": {"description": "协议名「命名空间/名字@大版本」；同一种类只写一项", "$ref": "https://coda.pub/schemas/protocol/v1/definition.json#/$defs/name"},
+      "streams": {
+        "description": "对好友开放的流名，1 到 64 个，不重复",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 64,
+        "uniqueItems": true,
+        "items": {"$ref": "https://coda.pub/schemas/protocol/v1/definition.json#/$defs/operationName"}
+      }
+    },
+    "required": ["kind", "streams"],
+    "additionalProperties": false
+  }
+}

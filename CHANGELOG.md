@@ -2,6 +2,16 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.32.0 — 2026-12-01
+
+- 这是在 6.31.0 之上的次版本。依据 README「版本」一节：模块的 `coda` 对象与清单的 `contributes` 键属于内部面，只加可选的成员、类型与键，升次版本；`stable/` 不动，旧清单、旧插件一律照旧。对应 Coda 的 API Level 28（需求分支 `req/67644b48-4e15-47a4-a9a2-17235870c476`）。
+- `./types`（`plugin.d.mts`）：`Coda` 新增 `openStream(record, name, options?)`（以插件的身份打开一条记录的流，本机的、空间里别台的、经 `coda/accord@1` 的流 `friend` 的好友的都行，回答 Web 标准的 `Response`）与 `spawnAgent(agent, { cwd, signal? })`（起这台机器上已装的 Agent 程序，回答 `Process`）；新增导出 `OpenStreamOptions`（`method`、`suffix`、`search`、`headers`、`body`、`signal`）。
+- `./types`：流处理函数的 `caller` 多了一种好友 `{ friend: { author, channel, scope } }`，只出现在对好友开放的流，不带 `machine`、`plugin`、`parent`。新增导出 `FriendCaller`、`ServiceCaller`（原 `StreamCaller` 的三种）；`StreamCaller` 现为 `ServiceCaller | FriendCaller`，`StreamContext.caller` 是它，`ServeContext.caller`（`coda.serve`，好友到不了）改用 `ServiceCaller`，形状与原来相同。读 `StreamCaller` 的插件用 `'friend' in caller` 先分出好友（别的分支上没有 `friend`，直接写 `caller.friend` 编译不过）。
+- `Coda.openStream` 与 `Coda.spawnAgent` 的注释写明权限口径（同 Coda 文档「用到的权限」）：`openStream` 打开的协议是插件自己定义（`contributes.protocols`）或生效实现的，直接放行，Coda 自己维护、记录只在本机的协议（`coda/accord@1`、`coda/plugin@1` 等）除外；否则要在清单 `uses` 或 `optionalUses` 里写了含这条流的权限组，不在任何组里的流对插件不开放；向好友开流是 `coda/accord@1` 的 `friend-streams`。`spawnAgent` 的协议 `coda/plugin@1` 属于除外的那些，只看 `uses` 或 `optionalUses` 里有没有 `spawn-agent`。
+- 清单 `contributes.friendStreams`（`schemas/plugin/friend-streams.json`，作公开数据放在包里，**不**接进通用清单 `plugin.json`、不在 `TYPES` 里，同 `agents`、`modelProviders`、`gitCredentials`、`repositories`：由登记这个键的 Coda 贡献点引用 `SCHEMAS['friend-streams.json']`，用 `contributionProblem` 校验；`manifestProblem` 不查它）：每项 `{ kind, streams }`，`kind` 是协议名，同一种类只写一项，至多 100 项；`streams` 是 1 到 64 个不重复的流名；不收别的键。只校验形状，没有跨键规则。同一个键因此只有包里这一份 schema。`ManifestContributions` 加可选的 `friendStreams`。这个键暂不进稳定面。
+- 文档：`docs/protocol.md` 在 `optionalProtocolImplementations`、`reservedAccordKinds` 之后写 `friendStreams`；README 的清单键与类型清单同步。
+- 没有补的：权限组 `coda/accord@1` 的 `friend-streams`、`coda/plugin@1` 的 `spawn-agent` 与 `coda/accord@1` 的流 `friend`。这两个协议由 Coda 自己登记，定义不在本包里（本包没有它们的协议定义、权限组清单），所以这里不新开一类。
+
 ## 6.31.0 — 2026-11-30
 
 - 这是在 6.30.0 之上的次版本。依据 README「版本」一节：Agent 接入协议是内部面，新增一条可选的扩展请求与一个能力声明升次版本；`stable/` 不动，清单 schema 没改，既有的 `_coda/wait`、`compact`、`_session/steering` 字段与语义不变，旧用法一律照旧。
