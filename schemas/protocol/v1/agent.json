@@ -103,6 +103,37 @@
       }
     }
   },
+  "streams": {
+    "acp-out": {
+      "description": "在持有这条记录的机器上干净启动这个 Agent，把它的 ACP 接出来（下行，常开）。participant 是借用方会话里这个参与者的 UUID，持有方用它连同来访机器、记录一起定出工作目录；connection 是这一次接入的 UUID，每次接入新取，acp-in 用同一个。握手成功后第一帧是一个不是 JSON-RPC 的对象 {\"cwd\":\"<持有方实际使用的工作目录，绝对路径>\"}，其后每帧是真 Agent 输出的一条 ACP JSON-RPC 消息；空闲时每 30 秒补一个空行保活。读的一方断开，持有方就结束这个 Agent 进程。握手之前的失败按开流错误回答。不在任何权限组里：只有 Coda 自己的组件开和答，插件不能开。",
+      "shape": "read",
+      "frames": true,
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "participant": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", "description": "借用方会话里这个参与者的 UUID"},
+          "connection": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", "description": "这一次接入的 UUID，每次接入新取"}
+        },
+        "required": ["participant", "connection"],
+        "additionalProperties": false
+      }
+    },
+    "acp-in": {
+      "description": "把一条 ACP JSON-RPC 消息交给 acp-out 那次接入起的 Agent（上行，逐条提交；记录的流是半双工的，拿到响应后不再读请求体，所以上行与 acp-out 分开）。connection 是同一次接入的 UUID。一次请求交一条完整的消息，至多 16 MiB；持有方收齐、校验、按到达顺序写进真 Agent 的标准输入后回 204。204 只表示已交给 Agent，ACP 的回答从 acp-out 回来。连接号对不上活着的进程时拒绝。不在任何权限组里：只有 Coda 自己的组件开和答，插件不能开。",
+      "shape": "write",
+      "frames": true,
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "connection": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", "description": "这一次接入的 UUID，每次接入新取"}
+        },
+        "required": ["connection"],
+        "additionalProperties": false
+      }
+    }
+  },
   "permissions": {
     "read": {"title": "查看机器上装着哪些 Agent，以及它们的模型与模式", "trial": true, "read": true},
     "spawn": {"title": "用 Agent 开一个新会话并交给它任务", "trial": true, "operations": ["spawn"]}

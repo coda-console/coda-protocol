@@ -2,6 +2,16 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.35.0 — 2026-12-01
+
+- 这是在 6.34.0 之上的次版本。依据 README「版本」一节：协议定义属于内部面，`coda/agent@1` 只加两条流，升次版本；`stable/` 不动，`spawn` 与权限组（`read`、`spawn`）一字未改，旧记录照旧通过。两条流不进任何权限组，不影响 Coda 的插件接口面，所以这一版不对应新的 API Level。
+- 更正：6.34.0 一节说「给 Coda API Level 31 用」，实际落在 Level 33（main 上先后合进了别的需求）；6.34.0 一节的原文不改。
+- `schemas/protocol/v1/agent.json`：`coda/agent@1` 新增 `streams`，让会话用空间里另一台机器上的 Agent（会话和项目在这台，Agent 程序在那台）：另一台的后端打开这两条流，就等于在持有记录的机器上干净启动这个 Agent、把 ACP 接上。记录的流是半双工的，所以分成一条常开的下行和一条逐条提交的上行。
+  - `acp-out`（`read`，`frames: true`）：查询参数 `participant`（借用方会话里这个参与者的 UUID，持有方用它连同来访机器、记录一起定出工作目录）与 `connection`（这一次接入的 UUID，每次新取），都必填，不收别的参数。打开即启动 Agent；成功后第一帧是不是 JSON-RPC 的 `{"cwd":"<实际工作目录，绝对路径>"}`，其后每帧是 Agent 输出的一条 ACP JSON-RPC 消息；空闲时每 30 秒补一个空行；读的一方断开，持有方就结束这个 Agent 进程；握手之前的失败按开流错误回答。
+  - `acp-in`（`write`，`frames: true`）：查询参数 `connection`（同一次接入的那个，必填）。一次请求交一条完整的 ACP JSON-RPC 消息，至多 16 MiB，持有方收齐、校验、按到达顺序写进 Agent 的标准输入后回 204；204 只表示已交给 Agent，回答从 `acp-out` 回来；连接号对不上活着的进程时拒绝。
+  - 两条流都不放进任何权限组（组仍只有 `read`、`spawn`），不对插件开放，由 Coda 自己的组件开和答。UUID 用 `pattern` 约束；16 MiB 的上限与 30 秒保活写在说明文字里：流的声明里没有大小字段。
+- 文档：`docs/protocol.md` 的 `coda/agent@1` 部分、README 的 `coda/agent@1` 一句同步；`test/protocol.test.mjs` 守住两条流的声明、`spawn` 与权限组不变、旧记录照旧通过。
+
 ## 6.34.0 — 2026-12-01
 
 - 这是在 6.33.0（模型服务的 `scope` 与 `modelServices`）之上的次版本。依据 README「版本」一节：协议定义、清单的 `contributes` 键与流程方言属于内部面，只加可选的字段与键，升次版本；`stable/` 不动，旧记录（没有 `tiers`）一律照旧被接受。这是给 Coda API Level 31 用的：各台机器发布 Agent 记录时多带审批档位，Agent 选择器里选别台的 Agent、派子会话时按那台的档位选模式。

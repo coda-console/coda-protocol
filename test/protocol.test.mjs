@@ -249,6 +249,35 @@ test('agent records name the plugin of their program, and spawn takes a child\'s
     assert.equal(spawn.input(value), false, JSON.stringify(value));
 });
 
+test('coda/agent@1 has the streams acp-out (read, frames) and acp-in (write, frames), each taking UUID parameters only and open to no plugin; spawn and the groups stay as they were', () => {
+  assert.deepEqual(Object.keys(AGENT_PROTOCOL.streams), ['acp-out', 'acp-in']);
+  const { 'acp-out': out, 'acp-in': inn } = AGENT_PROTOCOL.streams;
+  assert.deepEqual({ shape: out.shape, frames: out.frames }, { shape: 'read', frames: true });
+  assert.deepEqual({ shape: inn.shape, frames: inn.frames }, { shape: 'write', frames: true });
+  assert.match(out.description, /participant.*connection.*"cwd".*每 30 秒补一个空行.*读的一方断开.*握手之前的失败按开流错误回答/s);
+  assert.match(inn.description, /至多 16 MiB.*204.*连接号对不上活着的进程时拒绝/s);
+  assert.equal(definitionProblem(AGENT_PROTOCOL), null);
+  const [one, two] = ['3f2a9c1e-5b7d-4e8a-9c01-2d4f6a8b0c1e', '3F2A9C1E-5B7D-4E8A-9C01-2D4F6A8B0C1F'];
+  const ajv = new Ajv({ strict: false });
+  const acceptOut = ajv.compile(out.input), acceptIn = ajv.compile(inn.input);
+  for (const query of [{ participant: one, connection: two }, { participant: two, connection: one }]) assert.equal(acceptOut(query), true, JSON.stringify(query));
+  for (const query of [{}, { participant: one }, { connection: one }, { participant: one, connection: 'not-a-uuid' }, { participant: '', connection: one },
+    { participant: one, connection: two, extra: 'x' }, { participant: 1, connection: one }, { participant: one, connection: `${two}0`, }])
+    assert.equal(acceptOut(query), false, JSON.stringify(query));
+  assert.equal(acceptIn({ connection: one }), true);
+  for (const query of [{}, { connection: 'x' }, { connection: 1 }, { participant: one, connection: two }, { connection: one, extra: 'x' }]) assert.equal(acceptIn(query), false, JSON.stringify(query));
+  // open to no plugin: neither stream is in a group, and the groups and the operation are what they were
+  for (const group of Object.values(AGENT_PROTOCOL.permissions)) assert.equal(group.streams, undefined);
+  assert.deepEqual(Object.keys(AGENT_PROTOCOL.permissions), ['read', 'spawn']);
+  assert.deepEqual(AGENT_PROTOCOL.permissions.spawn.operations, ['spawn']);
+  assert.deepEqual(Object.keys(AGENT_PROTOCOL.operations), ['spawn']);
+  // records written before the streams were declared, and ones with tiers, still pass
+  const { spec } = checks(AGENT_PROTOCOL);
+  const record = { agent: 'codex', title: 'Codex', defaultModel: 'gpt-5', models: [], modes: [] };
+  assert.equal(spec(record), true);
+  assert.equal(spec({ ...record, plugin: 'codex', tiers: null }), true);
+});
+
 test('session records, messages, posts and drafts follow coda/session@1', () => {
   const { spec, status, operations: { read, post, draft } } = checks(SESSION_PROTOCOL);
   assert.deepEqual(Object.keys(SESSION_PROTOCOL.operations), ['read', 'post', 'draft']);
