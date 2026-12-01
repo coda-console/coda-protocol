@@ -440,6 +440,62 @@ export interface Coda {
   tell(session: string, text: string): Promise<{ told: boolean }>;
   /** Trial. Runs an installed plugin's environment setup again, asked as this plugin. */
   pluginSetup: Readonly<{ retry(plugin: string): Promise<Json> }>;
+  /**
+   * Trial. Model services of the space. `listPhysical` lists the physical ones (`scope: "space"` in a plugin's
+   * `contributes.modelProviders`, or omitted), of every machine of the space, as this machine reaches them; never a `scope: "local"` one.
+   * `registerLocal` gives the address a `scope: "local"` provider the plugin declares runs at on this machine (a loopback one, which stands for the
+   * manifest's `url` if it has none) and the revision of its model catalog. `onPhysicalChanged` calls back when the list changes.
+   */
+  modelServices: Readonly<{
+    listPhysical(options?: { api?: ModelServiceApi }): Promise<PhysicalModelService[]>;
+    registerLocal(id: string, entry: { url: string; revision?: string }): LocalModelServiceHandle;
+    onPhysicalChanged(fn: () => void): Disposable;
+  }>;
+}
+
+/** The interfaces a model service speaks, as `contributes.modelProviders[].api` has them. */
+export type ModelServiceApi = 'openai-completions' | 'openai-responses' | 'anthropic-messages' | 'openai-speech';
+
+/** A physical model service of the space (`scope: "space"`): one a machine of the space publishes, as this machine reaches it. */
+export interface PhysicalModelService {
+  kind: ModelServiceApi;
+  /** The physical resource's UUID. */
+  id: string;
+  /** The full setting name, `models/s-…`. */
+  name: string;
+  /** The ID of the backend that holds it. */
+  owner: string;
+  /** The display name of the machine it is on. */
+  location: string;
+  /** `<plugin>/<id>`: the plugin that provides it and its ID in that plugin's `contributes.modelProviders`. */
+  ref: string;
+  /** Its display title. */
+  title: string;
+  /** The base URL of this machine's own proxy to it; callable at once with a placeholder credential. */
+  url: string;
+  /** The prefix of the paths a client asks, such as `/v1`, or `""`. */
+  path: string;
+  /** The model catalog's cache stamp. */
+  stamp: string;
+  /** Whether it is on this machine. */
+  local: boolean;
+  /** Whether its holder is offline now (a hint). */
+  offline: boolean;
+  /** When its holder was last heard from (ms since the epoch); `null` when it is on this machine or not known. */
+  heardAt: number | null;
+}
+
+/** What `modelServices.registerLocal` gives back: the handle of one local model service; `dispose()` withdraws it. */
+export interface LocalModelServiceHandle extends Disposable {
+  /** The provider's ID in the manifest. */
+  readonly id: string;
+  readonly api: ModelServiceApi;
+  /** The same on every machine: the stable setting name, `models/l-…`. */
+  readonly name: string;
+  /** This machine's usage identity of it, `coda://<api>/<uuid>`, for what folds usage by service (a token ranking, say). */
+  readonly service: string;
+  /** Changes the address it runs at, or its model catalog's `revision`; a refresh follows only when one of the two differs from what it was. */
+  update(entry: { url?: string; revision?: string }): void;
 }
 
 /** The record or draft a protocol hands a contributor, without who created it: its `spec` and `status` are objects the protocol's schemas describe. */
