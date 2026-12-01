@@ -127,7 +127,7 @@ optionsProblem([{ id: 'release', name: '发布正式版', default: false, inputs
 
 ## 插件的类型
 
-`@coda-console/protocol/types`（`plugin.d.mts`）是插件模块的公开 TypeScript 类型：调用与处理（`Context`、`Handler`、`Caller`）、记录（`Ref`、`KeyRef`、`RecordValue`、`RecordFilter`、`RecordChange`）、记录的流（`StreamCaller`、`FriendCaller`、`OpenStreamOptions`）、页面（`ViewInstance`）和模块里的 `coda` 对象（`Coda`）等。它们属于内部面，随 Coda 的版本可能变。TypeScript 与 `// @ts-check` 的 JSDoc 都能解析（`moduleResolution` 为 `node16`、`nodenext` 或 `bundler`）：
+`@coda-console/protocol/types`（`plugin.d.mts`）是插件模块的公开 TypeScript 类型：调用与处理（`Context`、`Handler`、`Caller`）、记录（`Ref`、`KeyRef`、`RecordValue`、`RecordFilter`、`RecordChange`）、记录的流（`StreamCaller`、`FriendCaller`、`OpenStreamOptions`）、模型服务（`ModelServiceApi`、`PhysicalModelService`、`LocalModelServiceHandle`）、页面（`ViewInstance`）和模块里的 `coda` 对象（`Coda`）等。它们属于内部面，随 Coda 的版本可能变。TypeScript 与 `// @ts-check` 的 JSDoc 都能解析（`moduleResolution` 为 `node16`、`nodenext` 或 `bundler`）：
 
 ```js
 // @ts-check

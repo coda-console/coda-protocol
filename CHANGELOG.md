@@ -2,13 +2,20 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
-## 6.33.0 — 2026-12-01
+## 6.34.0 — 2026-12-01
 
-- 这是在 6.32.0 之上的次版本。依据 README「版本」一节：协议定义、清单的 `contributes` 键与流程方言属于内部面，只加可选的字段与键，升次版本；`stable/` 不动，旧记录（没有 `tiers`）一律照旧被接受。这是给 Coda API Level 31 用的（需求分支 `req/adca8190-9555-407d-b38e-40bc323b6a0b`）：各台机器发布 Agent 记录时多带审批档位，Agent 选择器里选别台的 Agent、派子会话时按那台的档位选模式。
+- 这是在 6.33.0（模型服务的 `scope` 与 `modelServices`）之上的次版本。依据 README「版本」一节：协议定义、清单的 `contributes` 键与流程方言属于内部面，只加可选的字段与键，升次版本；`stable/` 不动，旧记录（没有 `tiers`）一律照旧被接受。这是给 Coda API Level 31 用的（需求分支 `req/adca8190-9555-407d-b38e-40bc323b6a0b`）：各台机器发布 Agent 记录时多带审批档位，Agent 选择器里选别台的 Agent、派子会话时按那台的档位选模式。
 - `schemas/protocol/v1/agent.json`：`coda/agent@1` 的 spec 多了可选的 `tiers`（不进 `required`）：对象或 `null`；对象的 `manual`、`auto`、`full` 各是 `modes` 里哪个 id（字符串，1–200 个字符，或 `null` 为没有这一档），`safe` 是安全模式的 id 数组，`default` 是 ACP 没报当前模式时相当于哪一档（`safe`、`manual`、`auto`、`full` 或 `null`），五个键都必填，不收别的键；提供它的插件没声明档位的为 `null`。
 - 清单 `contributes.agentEntrances`（接线入口；`schemas/plugin/agent-entrances.json`，后端按 `SCHEMAS['agent-entrances.json']` 取，作公开数据放在包里，**不**接进通用清单 `plugin.json`、不在 `TYPES` 里，同 `friendStreams`、`agents`：由登记这个键的 Coda 贡献点引用，用 `contributionProblem` 校验；`manifestProblem` 不查它）：会话用别台的 Agent（会话和项目在这台，Agent 程序在那台）时，Coda 不起本机 Agent，而是起本机插件声明的入口，经 ACP 驱动它。每项 `{ command, via }`，`command` 是一行命令，`via` 是它靠目标机器上的哪种记录接过去（协议名，如 `relay/host@1`），同一种记录只写一项（`x-unique-by: ["via"]`），至多 16 项，不收别的键。入口不是 Agent：不出现在 Agent 列表里、不被探测、不发布。只校验形状。`ManifestContributions` 加可选的 `agentEntrances`。这个键暂不进稳定面。
 - 流程方言：`coda:input` 类型 `agent` 的值（Agent 组合：`agent`，可选 `model`、`effort`、`mode`、`options`）多一个可选的 `agentTarget`：用别台的 Agent、会话在这台时，写那台 Agent 记录的 `coda://agents/<UUID>` 引用或 UUID，`agent` 仍写真 Agent 的 ID。`workflow/moddle.json` 里 `coda:input` 的说明同步；包里没有别处用 schema 穷举这组字段（设置的 `coda-agent` 格式只要求对象），所以没有别的 schema 要改。
 - 文档：`docs/protocol.md`、README 的 `coda/agent@1` 字段表与 `agentEntrances` 同步；`test/protocol.test.mjs` 守住 `tiers` 的取值与拒收，`test/validate.test.mjs`、`test/types.test.mjs` 守住 `agentEntrances`。
+
+## 6.33.0 — 2026-12-01
+
+- 这是在 6.32.0 之上的次版本。依据 README「版本」一节：模块的 `coda` 对象与清单的 `contributes` 键属于内部面，只加可选的成员、类型与键，升次版本；`stable/` 不动，旧清单、旧插件一律照旧（`node scripts/stable-grows.mjs npm:latest` 通过）。为 Coda 的「去中心化空间模型路由」基座原语补齐协议：本机作用域的逻辑模型服务，以及查询全空间物理模型服务的模块接口。
+- `schemas/plugin/model-providers.json`：每项新增可选的 `scope`（`space` 或 `local`，省略即 `space`）。`space` 是发布为空间里这台机器的物理模型服务；`local` 只在本机作为不带机器哈希的稳定名逻辑入口提供，不进空间目录、不跨机交付，其本机回环地址可在运行时经 `coda.modelServices.registerLocal()` 登记。`url` 不再无条件必填：`scope` 省略或为 `space` 时仍必填（行为与原来一致，错误说「缺 url：scope 省略或为 space 时 url 必填」），`scope` 为 `local` 时可写可不写；用 `if/then/else` 写成（`required` 只剩 `id`、`title`、`api`）。`key` 不受 `scope` 限制，只在 description 里说明 `local` 入口通常不配 `key`。`scope` 为别的值被拒绝。
+- `./types`（`plugin.d.mts`）：`Coda` 新增 Trial 成员 `modelServices`：`listPhysical(options?: { api?: ModelServiceApi })`（只列 `scope` 为 `space` 的物理模型服务，不含 `local`）、`registerLocal(id, { url, revision? })`（登记本插件声明的 `scope: "local"` 模型服务的运行时本机地址与模型目录 revision，回答 `LocalModelServiceHandle`）、`onPhysicalChanged(fn)`（物理模型服务列表变化时回调，回答 `Disposable`）。新增导出 `ModelServiceApi`、`PhysicalModelService`（`kind`、`id`、`name`、`owner`、`location`、`ref`、`title`、`url`、`path`、`stamp`、`local`、`offline`、`heardAt`）、`LocalModelServiceHandle`（继承 `Disposable`；`id`、`api`、`name`、`service` 只读，`update({ url?, revision? })`，仅地址或 revision 变了才触发刷新）。
+- 文档：`docs/protocol.md` 在 `friendStreams` 之后写 `modelProviders` 的 `scope` 与 `coda.modelServices`；README 的类型清单同步。
 
 ## 6.32.0 — 2026-12-01
 

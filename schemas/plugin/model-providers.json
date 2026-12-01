@@ -14,6 +14,10 @@
         "description": "接口：openai-completions、openai-responses、anthropic-messages、openai-speech",
         "enum": ["openai-completions", "openai-responses", "anthropic-messages", "openai-speech"]
       },
+      "scope": {
+        "description": "scope 是 space（省略即 space）或 local：space 是发布为空间里这台机器的物理模型服务，url 必填；local 只在本机作为不带机器哈希的稳定名逻辑入口提供，不进空间目录、不跨机交付，url 可以不写，运行时经 coda.modelServices.registerLocal() 登记本机回环地址；local 入口通常不配 key",
+        "enum": ["space", "local"]
+      },
       "url": {
         "description": "一行地址，只能引用本插件的单值设置（${config:<设置名>}，不能是密文）",
         "type": "string",
@@ -32,7 +36,9 @@
         }
       }
     },
-    "required": ["id", "title", "api", "url"],
+    "required": ["id", "title", "api"],
+    "if": {"properties": {"scope": {"const": "local"}}, "required": ["scope"]},
+    "else": {"description": "scope 省略或为 space 时 url 必填", "required": ["url"]},
     "additionalProperties": false
   },
   "x-unique-by": ["id"]
