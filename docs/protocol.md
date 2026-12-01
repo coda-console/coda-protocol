@@ -523,7 +523,7 @@ status：
 | 流 | 形状 | 查询参数 | 约定 |
 | --- | --- | --- | --- |
 | `acp-out` | `read`，`frames: true` | `participant`、`connection`（都必填） | 打开即在持有这条记录的机器上启动这个 Agent。`participant` 是借用方会话里这个参与者的 UUID，持有方用它连同来访机器、记录一起定出工作目录；`connection` 是这一次接入的 UUID，每次接入新取。成功后第一帧是一个非 JSON-RPC 的对象 `{"cwd":"<持有方实际使用的工作目录，绝对路径>"}`，其后每帧是 Agent 标准输出的一行 JSON，持有方原样转发、不校验它是不是 ACP 消息（正常情况下就是一条 ACP JSON-RPC 消息，但不作保证）；单帧至多 16 MiB，Agent 的一条输出超过它，这条流出错结束，这次接入随之结束、Agent 进程被结束。空闲时每 30 秒补一个空行保活。读的一方断开，持有方就结束这个 Agent 进程。握手之前的失败按开流错误回答。 |
-| `acp-in` | `write`，`frames: true` | `connection`（必填，同一次接入的那个） | 一次请求交一帧 JSON-RPC 消息，至多 16 MiB。持有方只核对这一帧形如 JSON-RPC 2.0（`jsonrpc` 是 `"2.0"`；要么是带字符串 `method` 的请求或通知，要么是带 `id`、且 `result` 与 `error` 恰有其一的答复），不核对 ACP 的方法和参数；通过了才按到达顺序写进真 Agent 的标准输入、回 204。多于一帧、形状不对、超过 16 MiB、请求体没传完，都拒绝且什么也不写。204 只表示已交给 Agent，ACP 的回答从 `acp-out` 回来。连接号对不上活着的进程时拒绝。 |
+| `acp-in` | `write`，`frames: true` | `connection`（必填，同一次接入的那个） | 一次请求交一帧 JSON-RPC 消息，至多 16 MiB。持有方只核对这一帧形如 JSON-RPC 2.0（`jsonrpc` 是 `"2.0"`；要么是带字符串 `method` 的请求或通知，要么是带 `id`、且 `result` 与 `error` 恰有其一的答复），不核对 ACP 的方法和参数；通过了才按到达顺序写进真 Agent 的标准输入、回 204。写进去的不保证与交来的逐字相同：借出什么由持有方说了算，它可以在写入前改写消息。现在只改两种：方法是 `session/new`、`session/load` 的，`params.cwd` 换成持有方的工作目录（就是 `acp-out` 问候里的 `cwd`），`params.mcpServers` 置为空数组，`params.additionalDirectories` 去掉；别的消息、别的字段原样。多于一帧、形状不对、超过 16 MiB、请求体没传完，都拒绝且什么也不写。204 只表示已交给 Agent，ACP 的回答从 `acp-out` 回来。连接号对不上活着的进程时拒绝。 |
 
 两个限制写在说明文字里，定义格式没有地方写：一是 16 MiB 的单帧上限，两个方向都是（流的声明里没有大小字段；`readFrames` 的默认单帧上限是 1 MiB，用的一方要自己放宽）：`acp-in` 超过的请求被拒绝，`acp-out` 上 Agent 的一条输出超过它则这条流出错、接入结束、Agent 进程被结束；二是参数是 UUID（查询参数的 schema 用 `pattern` 约束，不依赖 `format` 断言）。
 
