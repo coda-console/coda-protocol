@@ -16,12 +16,13 @@ test('the public types of a plugin are all declared', () => {
     'Contribution', 'ViewInstance', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller', 'ModelServiceApi', 'PhysicalModelService', 'LocalModelServiceHandle']) assert.ok(declared.includes(name), `${name} 没有导出`);
 });
 
-test('ManifestContributions types the three optional manifest keys, all optional', () => {
+test('ManifestContributions types the optional manifest keys, all optional', () => {
   assert.ok(declared.includes('ManifestContributions'));
   const body = /export interface ManifestContributions \{([\s\S]*?)\n\}/.exec(source)?.[1];
   assert.match(body, /\boptionalProtocolImplementations\?: string\[\];/);
   assert.match(body, /\breservedAccordKinds\?: string\[\];/);
   assert.match(body, /\bfriendStreams\?: \{ kind: string; streams: string\[\] \}\[\];/);
+  assert.match(body, /\bagentEntrances\?: \{ command: string; via: string \}\[\];/);
 });
 
 test('Coda declares openStream and spawnAgent, a friend is a caller of a stream only', () => {

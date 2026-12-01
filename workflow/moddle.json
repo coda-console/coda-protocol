@@ -125,7 +125,7 @@
     {
       "name": "Input",
       "superClass": ["Element"],
-      "description": "运行的一个输入：label 是表单上的名字，defaultFrom 是从会话发起、没给值时从哪里取（在 default 之前）；type 为 agent 的值是一组 Agent 选择（agent，以及可选的 model、effort、mode、options）",
+      "description": "运行的一个输入：label 是表单上的名字，defaultFrom 是从会话发起、没给值时从哪里取（在 default 之前）；type 为 agent 的值是一组 Agent 选择（agent，以及可选的 model、effort、mode、options、agentTarget；agentTarget 用别台的 Agent、会话在这台时写那台 Agent 记录的 coda://agents/<UUID> 引用或 UUID，agent 仍写真 Agent 的 ID）",
       "properties": [
         {"name": "name", "isAttr": true, "type": "String"},
         {"name": "type", "isAttr": true, "type": "String"},

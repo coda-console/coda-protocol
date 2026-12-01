@@ -535,7 +535,7 @@ export interface ViewInstance {
 }
 
 /**
- * The keys of the manifest's `contributes` that are typed here: only these three so far, the rest of the manifest has no type
+ * The keys of the manifest's `contributes` that are typed here; the rest of the manifest has no type
  * here yet. Their shape is checked by `schemas/plugin/`; whether a protocol is on this machine and who is refused is the host's.
  */
 export interface ManifestContributions {
@@ -545,4 +545,6 @@ export interface ManifestContributions {
   reservedAccordKinds?: string[];
   /** Which streams of the records this plugin holds are open to friends as well, a kind (`namespace/name@major`) once, up to 100; the handler decides which friend may use one (`ctx.caller.friend`). */
   friendStreams?: { kind: string; streams: string[] }[];
+  /** Entrances for sessions that use another machine's Agent: `command` is the one-line command Coda starts here in place of an Agent, which speaks ACP; `via` is the kind of record (`namespace/name@major`) it goes through on the target machine, once each, up to 16. Not an Agent: not listed, not probed, not published. */
+  agentEntrances?: { command: string; via: string }[];
 }

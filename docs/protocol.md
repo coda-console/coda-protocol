@@ -387,6 +387,15 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 - `key` 不受 `scope` 限制；`local` 入口通常不配 `key`。其余键与形状不变。
 - 模块里的 `coda.modelServices`（Trial）：`listPhysical({ api? })` 列空间里全部物理模型服务（只含 `scope` 为 `space` 的，绝不含 `local`），`registerLocal` 登记本插件的 `local` 入口，`onPhysicalChanged` 在列表变化时回调；类型见 `PhysicalModelService`、`LocalModelServiceHandle`。
 
+`contributes.agentEntrances` 声明接线入口：会话可以用别台的 Agent（会话和项目在这台，Agent 程序在那台）。这种会话起进程时，Coda 不起本机 Agent，而是起本机插件声明的入口，像驱动本机 Agent 一样经 ACP 驱动它。入口不是 Agent：不出现在 Agent 列表里、不被探测、不发布。
+
+```json
+"agentEntrances": [{"command": "exec \"$CODA_NODE\" \"$CODA_PLUGIN_PATH/entrance.mjs\"", "via": "relay/host@1"}]
+```
+
+- 数组，至多 16 项，每项 `{ command, via }`，不收别的键。`command` 是一行命令（同其他贡献点的 `command`）；`via` 是它靠目标机器上的哪种记录接过去，协议名「命名空间/名字@大版本」，同一种记录只写一项。
+- 它的 schema 是 `schemas/plugin/agent-entrances.json`（`SCHEMAS['agent-entrances.json']`），不在通用清单 `plugin.json` 里（同 `agents`、`friendStreams` 等 Coda 自己的键）：由登记这个键的 Coda 组件引用，用 `contributionProblem` 在整份清单里查；`manifestProblem` 对它不作判断。只校验形状，没有跨键规则：`via` 的协议在不在、入口怎么起由 Coda 宿主判定。
+
 `contributes.records` 声明哪些种类的记录由命令给出，每种一项，至多 20 项：
 
 ```json
@@ -489,6 +498,7 @@ status：
 | `defaultModel` | 不指定模型时用的模型 ID；读到目录前为空 |
 | `models` | `[{ id, name?, shortName?, group?, efforts, options }]` |
 | `modes` | `[{ id, name?, shortName? }]` |
+| `tiers` | 权限档位，可选（旧记录没有）：`{ manual, auto, full, safe, default }` 或 `null`。`manual`、`auto`、`full` 各是哪个模式的 id（插件声明的档位各对应哪个模式，`null` 为没有这一档），`safe` 是安全模式的 id 列表，`default` 是 ACP 没报当前模式时相当于哪一档（`safe`、`manual`、`auto`、`full` 或 `null`）；五个键都必填，不收别的键；提供它的插件没声明档位的为 `null`。这些 id 取自提供它的插件声明的档位，**不保证出现在这条记录的 `modes` 里**（`modes` 是 Agent 报上来的，目录没读到时为空）；读它的一方用之前自己看它在不在 `modes` 里 |
 
 `models[].efforts` 是 `[{ id, name?, shortName? }]`；`models[].options` 是 `{ id, name?, shortName?, type: "boolean"|"select", choices? }`，`select` 带 `choices`，`boolean` 不带。status 是空对象。
 
