@@ -22,6 +22,7 @@ test('ManifestContributions types the three optional manifest keys, all optional
   assert.match(body, /\boptionalProtocolImplementations\?: string\[\];/);
   assert.match(body, /\breservedAccordKinds\?: string\[\];/);
   assert.match(body, /\bfriendStreams\?: \{ kind: string; streams: string\[\] \}\[\];/);
+  assert.match(body, /\bagentEntrances\?: \{ command: string; via: string \}\[\];/);
 });
 
 test('Coda declares openStream and spawnAgent, a friend is a caller of a stream only', () => {

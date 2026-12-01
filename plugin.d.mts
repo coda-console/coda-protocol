@@ -489,4 +489,6 @@ export interface ManifestContributions {
   reservedAccordKinds?: string[];
   /** Which streams of the records this plugin holds are open to friends as well, a kind (`namespace/name@major`) once, up to 100; the handler decides which friend may use one (`ctx.caller.friend`). */
   friendStreams?: { kind: string; streams: string[] }[];
+  /** Entrances for sessions that use another machine's Agent: `command` is the one-line command Coda starts here in place of an Agent, which speaks ACP; `via` is the kind of record (`namespace/name@major`) it goes through on the target machine, once each, up to 16. Not an Agent: not listed, not probed, not published. */
+  agentEntrances?: { command: string; via: string }[];
 }

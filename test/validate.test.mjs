@@ -189,7 +189,7 @@ test('the manifest\'s schema names only the general types; those of Coda\'s poin
     'protocols', 'protocolImplementations', 'optionalProtocolImplementations', 'reservedAccordKinds', 'records']);
   for (const type of TYPES) assert.ok(SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref.endsWith('.json'), type);
   assert.deepEqual(Object.keys(SCHEMAS).filter(file => !TYPES.some(type => SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref === file)).sort(),
-    ['agents.json', 'capabilities.json', 'commands.json', 'common.json', 'composer-modes.json',
+    ['agent-entrances.json', 'agents.json', 'capabilities.json', 'commands.json', 'common.json', 'composer-modes.json',
       'friend-streams.json', 'git-credentials.json', 'instructions.json', 'mcp-servers.json', 'model-providers.json', 'plugin.json',
       'repositories.json', 'setting.json', 'skills.json']);
   for (const [file, schema] of Object.entries(SCHEMAS)) assert.equal(schema.$id, `https://coda.pub/schemas/plugin/v2/${file}`);
@@ -494,6 +494,23 @@ test('friendStreams: a kind and its streams, once each, checked by its own schem
     ['drafts/box@1'], { kind: 'drafts/box@1', streams: ['a'] }, 'draft', null])
     assert.match(check(bad), /^contributes\.friendStreams/, JSON.stringify(bad).slice(0, 80));
   assert.equal(check([{ kind: 'p/n@1', streams: ['a'] }, { kind: 'p/n@1', streams: ['b'] }]), 'contributes.friendStreams：kind 不能重复：p/n@1');
+});
+
+test('agentEntrances: a command and the kind of record it goes through, once each, checked by its own schema and nothing across keys', () => {
+  const check = (agentEntrances, contributes = {}) => checked({ id: 'my-plugin', contributes: { ...contributes, agentEntrances } });
+  const entrance = { command: 'exec "$CODA_NODE" "$CODA_PLUGIN_PATH/entrance.mjs"', via: 'relay/host@1' };
+  // not a general type: the manifest's schema takes it as it is, as it does the other keys of Coda's points
+  assert.ok(!TYPES.includes('agentEntrances'));
+  assert.equal(manifestProblem({ id: 'my-plugin', contributes: { agentEntrances: 'entrance' } }), null);
+  assert.equal(check([entrance]), null);
+  assert.equal(check([]), null);
+  assert.equal(check(Array.from({ length: 16 }, (_, i) => ({ ...entrance, via: `p/k${i}@1` }))), null);
+  assert.equal(valueProblem('agent-entrances.json', [entrance], 'agentEntrances'), null);
+  for (const bad of [[{ command: entrance.command }], [{ via: entrance.via }], [{ ...entrance, command: '' }], [{ ...entrance, command: 'a\nb' }], [{ ...entrance, command: 1 }],
+    [{ ...entrance, via: 'relay/host' }], [{ ...entrance, via: 'Relay/host@1' }], [{ ...entrance, via: 1 }], [{ ...entrance, extra: true }],
+    Array.from({ length: 17 }, (_, i) => ({ ...entrance, via: `p/k${i}@1` })), [entrance.command], entrance, 'entrance', null])
+    assert.match(check(bad), /^contributes\.agentEntrances/, JSON.stringify(bad).slice(0, 80));
+  assert.equal(check([entrance, { ...entrance, command: 'other' }]), 'contributes.agentEntrances：via 不能重复：relay/host@1');
 });
 
 test('optionalProtocolImplementations and reservedAccordKinds refuse a repeat in a plain Ajv, with no Coda keyword', () => {
