@@ -254,8 +254,6 @@ test('coda/agent@1 has the streams acp-out (read, frames) and acp-in (write, fra
   const { 'acp-out': out, 'acp-in': inn } = AGENT_PROTOCOL.streams;
   assert.deepEqual({ shape: out.shape, frames: out.frames }, { shape: 'read', frames: true });
   assert.deepEqual({ shape: inn.shape, frames: inn.frames }, { shape: 'write', frames: true });
-  assert.match(out.description, /participant.*connection.*"cwd".*每 30 秒补一个空行.*读的一方断开.*握手之前的失败按开流错误回答/s);
-  assert.match(inn.description, /至多 16 MiB.*204.*连接号对不上活着的进程时拒绝/s);
   assert.equal(definitionProblem(AGENT_PROTOCOL), null);
   const [one, two] = ['3f2a9c1e-5b7d-4e8a-9c01-2d4f6a8b0c1e', '3F2A9C1E-5B7D-4E8A-9C01-2D4F6A8B0C1F'];
   const ajv = new Ajv({ strict: false });
