@@ -2,6 +2,12 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.33.0 — 2026-12-01
+
+- 这是在 6.32.0 之上的次版本。依据 README「版本」一节：协议定义属于内部面，`coda/agent@1` 的 spec 只加一个可选字段，升次版本；`stable/` 不动，旧记录（没有 `tiers`）一律照旧被接受。这是给 Coda API Level 29 用的（需求分支 `req/adca8190-9555-407d-b38e-40bc323b6a0b`）：各台机器发布 Agent 记录时多带审批档位，Agent 选择器里选别台的 Agent、派子会话时按那台的档位选模式。
+- `schemas/protocol/v1/agent.json`：`coda/agent@1` 的 spec 多了可选的 `tiers`（不进 `required`）：对象或 `null`；对象的 `manual`、`auto`、`full` 各是 `modes` 里哪个 id（字符串，1–200 个字符，或 `null` 为没有这一档），`safe` 是安全模式的 id 数组，`default` 是 ACP 没报当前模式时相当于哪一档（`safe`、`manual`、`auto`、`full` 或 `null`），五个键都必填，不收别的键；提供它的插件没声明档位的为 `null`。
+- 文档：`docs/protocol.md`、README 的 `coda/agent@1` 字段表同步；`test/protocol.test.mjs` 守住新字段的取值与拒收。
+
 ## 6.32.0 — 2026-12-01
 
 - 这是在 6.31.0 之上的次版本。依据 README「版本」一节：模块的 `coda` 对象与清单的 `contributes` 键属于内部面，只加可选的成员、类型与键，升次版本；`stable/` 不动，旧清单、旧插件一律照旧。对应 Coda 的 API Level 28（需求分支 `req/67644b48-4e15-47a4-a9a2-17235870c476`）。

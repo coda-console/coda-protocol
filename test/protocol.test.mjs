@@ -226,6 +226,13 @@ test('agent records name the plugin of their program, and spawn takes a child\'s
   for (const plugin of ['', 'Codex', '1codex', 'my_agent', 'a'.repeat(41), 1])
     assert.equal(spec({ ...record, plugin }), false, JSON.stringify(plugin));
   assert.equal(spec({ ...record, provider: 'codex' }), false);
+  const tiers = { manual: 'default', auto: 'acceptEdits', full: null, safe: ['plan'], default: 'manual' };
+  for (const value of [null, tiers, { ...tiers, safe: [], default: null }, { manual: null, auto: null, full: null, safe: [], default: 'safe' }])
+    assert.equal(spec({ ...record, tiers: value }), true, JSON.stringify(value));
+  const { safe, ...noSafe } = tiers;
+  for (const value of [{}, noSafe, { ...tiers, extra: 1 }, { ...tiers, manual: '' }, { ...tiers, auto: 1 }, { ...tiers, safe: [''] }, { ...tiers, safe: 'plan' },
+    { ...tiers, default: 'root' }, { ...tiers, default: undefined }, 'manual', []])
+    assert.equal(spec({ ...record, tiers: value }), false, JSON.stringify(value));
   assert.equal(status({}), true);
 
   const input = { projectId: 'p1', threadId: 't1', title: '修 bug', text: '先读 README', parentTitle: '主会话', parentUnattended: false };

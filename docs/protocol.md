@@ -476,6 +476,7 @@ status：
 | `defaultModel` | 不指定模型时用的模型 ID；读到目录前为空 |
 | `models` | `[{ id, name?, shortName?, group?, efforts, options }]` |
 | `modes` | `[{ id, name?, shortName? }]` |
+| `tiers` | 权限档位，可选（旧记录没有）：`{ manual, auto, full, safe, default }` 或 `null`。`manual`、`auto`、`full` 各是 `modes` 里哪个 id（`null` 为没有这一档），`safe` 是安全模式的 id 列表，`default` 是 ACP 没报当前模式时相当于哪一档（`safe`、`manual`、`auto`、`full` 或 `null`）；五个键都必填，不收别的键；提供它的插件没声明档位的为 `null` |
 
 `models[].efforts` 是 `[{ id, name?, shortName? }]`；`models[].options` 是 `{ id, name?, shortName?, type: "boolean"|"select", choices? }`，`select` 带 `choices`，`boolean` 不带。status 是空对象。
 
