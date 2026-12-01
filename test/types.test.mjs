@@ -13,7 +13,7 @@ test('the public types of a plugin are all declared', () => {
   for (const name of ['Json', 'Ref', 'KeyRef', 'HandledRef', 'Effects', 'BlobPointer', 'CallError', 'QueryOptions', 'CallOptions', 'Caller', 'Context',
     'Handler', 'StreamCaller', 'ServeContext', 'StreamContext', 'ServeHandler', 'StreamHandler', 'Interrupted', 'Resume', 'Disposable',
     'SpawnOptions', 'Process', 'Settings', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'Coda', 'ProtocolObject',
-    'Contribution', 'ViewInstance', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller']) assert.ok(declared.includes(name), `${name} 没有导出`);
+    'Contribution', 'ViewInstance', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller', 'ModelServiceApi', 'PhysicalModelService', 'LocalModelServiceHandle']) assert.ok(declared.includes(name), `${name} 没有导出`);
 });
 
 test('ManifestContributions types the three optional manifest keys, all optional', () => {
@@ -46,6 +46,24 @@ test('Coda declares openStream and spawnAgent, a friend is a caller of a stream 
   const friend = /export interface FriendCaller \{([\s\S]*?)\n\}/.exec(source)?.[1];
   for (const member of ['author', 'channel', 'scope']) assert.match(friend, new RegExp(`^    ${member}: string;$`, 'm'));
   for (const origin of ['machine', 'plugin', 'parent']) assert.match(friend, new RegExp(`\\b${origin}\\?: never;`));
+});
+
+test('Coda declares modelServices (Trial), with the types it speaks in', () => {
+  assert.match(source, /export type ModelServiceApi = 'openai-completions' \| 'openai-responses' \| 'anthropic-messages' \| 'openai-speech';/);
+  const physical = /export interface PhysicalModelService \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  for (const member of ['kind: ModelServiceApi', 'id: string', 'name: string', 'owner: string', 'location: string', 'ref: string', 'title: string', 'url: string',
+    'path: string', 'stamp: string', 'local: boolean', 'offline: boolean', 'heardAt: number | null'])
+    assert.ok(physical.includes(`  ${member};`), member);
+  const handle = /export interface LocalModelServiceHandle extends Disposable \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  for (const member of ['readonly id: string', 'readonly api: ModelServiceApi', 'readonly name: string', 'readonly service: string'])
+    assert.ok(handle.includes(`  ${member};`), member);
+  assert.match(handle, /^  update\(entry: \{ url\?: string; revision\?: string \}\): void;$/m);
+  const coda = /export interface Coda \{([\s\S]*?)\n\}\n/.exec(source)?.[1];
+  const services = /modelServices: Readonly<\{([\s\S]*?)\n  \}>;/.exec(coda)?.[1];
+  assert.match(services, /^    listPhysical\(options\?: \{ api\?: ModelServiceApi \}\): Promise<PhysicalModelService\[\]>;$/m);
+  assert.match(services, /^    registerLocal\(id: string, entry: \{ url: string; revision\?: string \}\): LocalModelServiceHandle;$/m);
+  assert.match(services, /^    onPhysicalChanged\(fn: \(\) => void\): Disposable;$/m);
+  assert.match(coda, /\* Trial\. Model services of the space/);
 });
 
 test('nothing of a test host is declared or named', () => {

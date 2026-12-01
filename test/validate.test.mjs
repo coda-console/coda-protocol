@@ -210,6 +210,21 @@ test('a key of no general type passes the manifest\'s schema, whatever its shape
   assert.match(pointProblem(SCHEMAS['model-providers.json'], providers.contributes.modelProviders, 'contributes.modelProviders'), /key/);
 });
 
+test('modelProviders: scope is space (by default) or local; url is required unless it is local', () => {
+  const check = provider => contributionProblem(SCHEMAS['model-providers.json'], { contributes: { configuration: settings, modelProviders: [{ id: 'p', title: 'P', api: 'openai-completions', ...provider }] } }, 'modelProviders');
+  assert.equal(check({ url: 'https://p' }), null, 'no scope, as before');
+  assert.match(check({}), /^contributes\.modelProviders\[0\] 缺 url：/);
+  assert.equal(check({ scope: 'space', url: 'https://p' }), null);
+  assert.match(check({ scope: 'space' }), /^contributes\.modelProviders\[0\] 缺 url：/);
+  assert.equal(check({ scope: 'local' }), null, 'bound at run time by registerLocal');
+  assert.equal(check({ scope: 'local', url: 'http://127.0.0.1:8080' }), null);
+  assert.equal(check({ scope: 'local', url: 'https://p', key: '${config:kit.key}' }), null, 'key is not forbidden by scope');
+  for (const scope of ['remote', 'Local', '', null, 1, true, ['local']]) assert.match(check({ scope, url: 'https://p' }), /^contributes\.modelProviders\[0\]\.scope：/, JSON.stringify(scope));
+  assert.match(check({ scope: 'local', extra: 1 }), /不认识的键：extra/);
+  assert.deepEqual(SCHEMAS['model-providers.json'].items.properties.scope.enum, ['space', 'local']);
+  assert.deepEqual(SCHEMAS['model-providers.json'].items.required, ['id', 'title', 'api'], 'url is no longer required outright');
+});
+
 test('contributes.groups is no longer Coda\'s: it is a key of no type, whatever its shape, and passes as any other', () => {
   for (const groups of [[{ name: 'host', capacity: 'host.capacity' }], {}, 'host'])
     assert.equal(checked({ name: 'kit', contributes: { configuration: settings, groups } }), null);
