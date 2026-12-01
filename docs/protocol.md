@@ -498,7 +498,7 @@ status：
 | `defaultModel` | 不指定模型时用的模型 ID；读到目录前为空 |
 | `models` | `[{ id, name?, shortName?, group?, efforts, options }]` |
 | `modes` | `[{ id, name?, shortName? }]` |
-| `tiers` | 权限档位，可选（旧记录没有）：`{ manual, auto, full, safe, default }` 或 `null`。`manual`、`auto`、`full` 各是 `modes` 里哪个 id（`null` 为没有这一档），`safe` 是安全模式的 id 列表，`default` 是 ACP 没报当前模式时相当于哪一档（`safe`、`manual`、`auto`、`full` 或 `null`）；五个键都必填，不收别的键；提供它的插件没声明档位的为 `null` |
+| `tiers` | 权限档位，可选（旧记录没有）：`{ manual, auto, full, safe, default }` 或 `null`。`manual`、`auto`、`full` 各是哪个模式的 id（插件声明的档位各对应哪个模式，`null` 为没有这一档），`safe` 是安全模式的 id 列表，`default` 是 ACP 没报当前模式时相当于哪一档（`safe`、`manual`、`auto`、`full` 或 `null`）；五个键都必填，不收别的键；提供它的插件没声明档位的为 `null`。这些 id 取自提供它的插件声明的档位，**不保证出现在这条记录的 `modes` 里**（`modes` 是 Agent 报上来的，目录没读到时为空）；读它的一方用之前自己看它在不在 `modes` 里 |
 
 `models[].efforts` 是 `[{ id, name?, shortName? }]`；`models[].options` 是 `{ id, name?, shortName?, type: "boolean"|"select", choices? }`，`select` 带 `choices`，`boolean` 不带。status 是空对象。
 
