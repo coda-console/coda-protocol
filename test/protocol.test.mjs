@@ -251,7 +251,7 @@ test('agent records name the plugin of their program, and spawn takes a child\'s
 });
 
 test('coda/agent@1 has the streams acp-out (read, frames) and acp-in (write, frames), each taking UUID parameters, and in no group but lend; spawn and the groups read and spawn stay as they were', () => {
-  assert.deepEqual(Object.keys(AGENT_PROTOCOL.streams), ['acp-out', 'acp-in', 'project-in', 'project-out']);
+  assert.deepEqual(Object.keys(AGENT_PROTOCOL.streams), ['acp-out', 'acp-in', 'project-in', 'project-out', 'attachment-in']);
   const { 'acp-out': out, 'acp-in': inn } = AGENT_PROTOCOL.streams;
   assert.deepEqual({ shape: out.shape, frames: out.frames }, { shape: 'read', frames: true });
   assert.deepEqual({ shape: inn.shape, frames: inn.frames }, { shape: 'write', frames: true });
@@ -289,10 +289,33 @@ test('coda/agent@1 has the streams project-in (write) and project-out (read), by
     assert.equal(accept(query), false, JSON.stringify(query));
 });
 
-test('coda/agent@1: grant is optional on the four streams, forget takes a grant, lend holds those five and the groups read and spawn are as before', () => {
+test('coda/agent@1 has the stream attachment-in (write, bytes): a participant, an attachment and a file name, an optional grant, and a name that is a file name', () => {
+  const stream = AGENT_PROTOCOL.streams['attachment-in'];
+  assert.deepEqual({ shape: stream.shape, frames: stream.frames }, { shape: 'write', frames: undefined });
+  assert.deepEqual(Object.keys(stream.input.properties), ['participant', 'attachment', 'name', 'grant']);
+  assert.deepEqual(stream.input.required, ['participant', 'attachment', 'name']);
+  assert.equal(stream.input.additionalProperties, false);
+  assert.equal(definitionProblem(AGENT_PROTOCOL), null);
+  const UUID = '3f2a9c1e-5b7d-4e8a-9c01-2d4f6a8b0c1e', OTHER = '3F2A9C1E-5B7D-4E8A-9C01-2D4F6A8B0C1F';
+  const accept = new Ajv({ strict: false }).compile(stream.input), query = { participant: UUID, attachment: OTHER, name: 'photo.png' };
+  assert.equal(accept(query), true);
+  assert.equal(accept({ ...query, grant: OTHER }), true);
+  // a file name: what the schema can say of it; the 255 bytes of UTF-8 is not among them (a code point is one to four bytes), so the bound
+  // here is the 255 characters that no name of more than 255 bytes can be under
+  for (const name of ['a', 'photo.png', '图片 1.png', '.hidden', '...', 'a b', 'a\\b', "it's", 'a'.repeat(255)]) assert.equal(accept({ ...query, name }), true, JSON.stringify(name));
+  for (const name of ['', '.', '..', '/', 'a/b', '/a', 'a/', 'a\u0000b', 'a\nb', 'a\tb', 'a\r', '\u001f', 'a\u007f', 'a'.repeat(256), '图'.repeat(256), 1, null, ['a'], { a: 1 }])
+    assert.equal(accept({ ...query, name }), false, JSON.stringify(name));
+  const without = key => Object.fromEntries(Object.entries(query).filter(([name]) => name !== key));
+  for (const value of [{}, without('participant'), without('attachment'), without('name'), { ...query, participant: 'x' }, { ...query, attachment: 'x' }, { ...query, attachment: '' }, { ...query, attachment: 1 },
+    { ...query, grant: 'x' }, { ...query, grant: '' }, { ...query, target: UUID }, { ...query, connection: UUID }, { ...query, turn: UUID }, { ...query, extra: 'x' }])
+    assert.equal(accept(value), false, JSON.stringify(value));
+});
+
+test('coda/agent@1: grant is optional on the five streams, forget takes a grant, lend holds those six and the groups read and spawn are as before', () => {
   const UUID = '3f2a9c1e-5b7d-4e8a-9c01-2d4f6a8b0c1e', OTHER = '3F2A9C1E-5B7D-4E8A-9C01-2D4F6A8B0C1F';
   const ajv = new Ajv({ strict: false });
-  const queries = { 'acp-out': { participant: UUID, connection: OTHER }, 'acp-in': { connection: UUID }, 'project-in': { participant: UUID, turn: OTHER }, 'project-out': { participant: UUID, turn: OTHER } };
+  const queries = { 'acp-out': { participant: UUID, connection: OTHER }, 'acp-in': { connection: UUID }, 'project-in': { participant: UUID, turn: OTHER }, 'project-out': { participant: UUID, turn: OTHER },
+    'attachment-in': { participant: UUID, attachment: OTHER, name: 'photo.png' } };
   for (const [name, query] of Object.entries(queries)) {
     const accept = ajv.compile(AGENT_PROTOCOL.streams[name].input);
     assert.deepEqual(AGENT_PROTOCOL.streams[name].input.required, Object.keys(query), name);
@@ -308,7 +331,7 @@ test('coda/agent@1: grant is optional on the four streams, forget takes a grant,
   assert.equal(forget.result({}), true);
   assert.equal(forget.result({ forgotten: true }), false);
   const { lend, ...others } = AGENT_PROTOCOL.permissions;
-  assert.deepEqual([...lend.operations, ...lend.streams].sort(), ['acp-in', 'acp-out', 'forget', 'project-in', 'project-out']);
+  assert.deepEqual([...lend.operations, ...lend.streams].sort(), ['acp-in', 'acp-out', 'attachment-in', 'forget', 'project-in', 'project-out']);
   assert.deepEqual(others, { read: { title: '查看机器上装着哪些 Agent，以及它们的模型与模式', trial: true, read: true },
     spawn: { title: '用 Agent 开一个新会话并交给它任务', trial: true, operations: ['spawn'] } });
   assert.equal(definitionProblem(AGENT_PROTOCOL), null);
@@ -317,7 +340,7 @@ test('coda/agent@1: grant is optional on the four streams, forget takes a grant,
   assert.equal(spec({ agent: 'codex', title: 'Codex', defaultModel: 'gpt-5', models: [], modes: [] }), true);
 });
 
-test('coda/agent-gateway@1 is a source of lendable agents: an empty spec, a revision, the query catalog, and the four streams of coda/agent@1 each with a target', () => {
+test('coda/agent-gateway@1 is a source of lendable agents: an empty spec, a revision, the query catalog, and the five streams of coda/agent@1 each with a target', () => {
   const UUID = '3f2a9c1e-5b7d-4e8a-9c01-2d4f6a8b0c1e', OTHER = '3F2A9C1E-5B7D-4E8A-9C01-2D4F6A8B0C1F';
   assert.equal(AGENT_GATEWAY_PROTOCOL.name, 'coda/agent-gateway@1');
   assert.equal(definitionProblem(AGENT_GATEWAY_PROTOCOL), null);
@@ -361,8 +384,8 @@ test('coda/agent-gateway@1 is a source of lendable agents: an empty spec, a revi
   }
   assert.deepEqual([...seen].sort(), ['#/$defs/level', '#/$defs/option']);
 
-  // the four streams: those of coda/agent@1 by name and shape, each with a required target and no grant
-  assert.deepEqual(Object.keys(AGENT_GATEWAY_PROTOCOL.streams), ['acp-out', 'acp-in', 'project-in', 'project-out']);
+  // the five streams: those of coda/agent@1 by name and shape, each with a required target and no grant
+  assert.deepEqual(Object.keys(AGENT_GATEWAY_PROTOCOL.streams), ['acp-out', 'acp-in', 'project-in', 'project-out', 'attachment-in']);
   const ajv = new Ajv({ strict: false });
   for (const [name, { shape, frames, input }] of Object.entries(AGENT_GATEWAY_PROTOCOL.streams)) {
     const own = AGENT_PROTOCOL.streams[name];
@@ -679,7 +702,7 @@ test('an operation sits in at most one permission group; core groups follow the 
   const groups = ({ permissions }) => Object.fromEntries(Object.entries(permissions).map(([name, { title, ...rest }]) => [name, rest]));
   assert.deepEqual(groups(RUN_PROTOCOL), { read: { trial: true, read: true }, cancel: { trial: true, operations: ['cancel'] } });
   assert.deepEqual(groups(AGENT_PROTOCOL), { read: { trial: true, read: true }, spawn: { trial: true, operations: ['spawn'] },
-    lend: { trial: true, operations: ['forget'], streams: ['acp-out', 'acp-in', 'project-in', 'project-out'] } });
+    lend: { trial: true, operations: ['forget'], streams: ['acp-out', 'acp-in', 'project-in', 'project-out', 'attachment-in'] } });
   assert.deepEqual(groups(SESSION_PROTOCOL), { read: { trial: true, read: true, operations: ['read'] }, post: { trial: true, operations: ['post'] } });
   assert.deepEqual(groups(ENVIRONMENT_PROTOCOL), { read: { trial: true, read: true, operations: ['list', 'read'] } });
   assert.deepEqual(groups(RESOURCE_PROTOCOL), { read: { trial: true, read: true }, act: { trial: true, operations: ['act', 'sign-in', 'install'] } });

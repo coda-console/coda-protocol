@@ -2,6 +2,13 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.41.0 — 2026-12-02
+
+- 这是在 6.40.0 之上的次版本。依据 README「版本」一节：协议定义属于内部面，新增流升次版本；`stable/` 不动，已有的流、操作与权限组不变（`acp-in` 的说明改了一句），旧记录照旧通过。
+- `schemas/protocol/v1/agent.json`：新增流 `attachment-in`（`write`，字节流）：借用方把一个附件文件交给持有方，查询参数 `participant`、`attachment`（UUID）、`name`（文件名）必填，`grant` 可选；成功回 `200`、`application/json`，应答体 `{"path":"<绝对路径>"}`，是这个参与者的 Agent 进程能打开的路径。请求体大小、文件名的字节数上限、替换与保留的约定写在说明里。加入权限组 `lend`。`acp-in` 的说明：借用方给的 `params.additionalDirectories` 不采用，持有方可以换成自己的目录。
+- `schemas/protocol/v1/agent-gateway.json`：新增同名代理流 `attachment-in`，各多一个必填的 `target`，没有 `grant`，不进权限组；成功的应答体和失败都原样带回给调用方。
+- 文档：README、`docs/protocol.md` 同步；`test/protocol.test.mjs` 守住新流的参数与文件名、权限组与两处流清单。
+
 ## 6.40.0 — 2026-12-02
 
 - 这是在 6.39.0 之上的次版本。依据 README「版本」一节：新增核心协议与 `coda/agent@1` 的新操作、新权限组、可选入参属于内部面，升次版本；`stable/` 不动，`read`、`spawn` 两组与 `spawn` 操作一字未改，四条流加了可选的 `grant`、改了说明，旧记录照旧通过。

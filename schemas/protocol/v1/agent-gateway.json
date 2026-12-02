@@ -108,6 +108,22 @@
         "required": ["target", "participant", "turn"],
         "additionalProperties": false
       }
+    },
+    "attachment-in": {
+      "description": "同 `coda/agent@1` 的 `attachment-in`，`target` 选这个来源里的哪个目标。成功的应答体和失败都原样带回给调用方，不能只转完请求体就回 204。",
+      "shape": "write",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "target": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
+          "participant": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
+          "attachment": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[^/\\u0000-\\u001f\\u007f]+$", "not": {"enum": [".", ".."]}}
+        },
+        "required": ["target", "participant", "attachment", "name"],
+        "additionalProperties": false
+      }
     }
   }
 }
