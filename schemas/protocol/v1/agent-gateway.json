@@ -24,7 +24,7 @@
   },
   "operations": {
     "catalog": {
-      "description": "此刻可借的全部目标。只列可见，不代表授权；真正使用时由出借端复查。结果编码后须在 Coda 对一次调用结果的上限（1 MiB）之内，超出时整次查询失败。",
+      "description": "此刻可借的全部目标。只列可见，不代表授权；真正使用时由出借端复查。按 { \"result\": { \"targets\": [...] } } 整个编码后的 UTF-8 字节数计，不超过 1 MiB，超出时整次查询失败。",
       "safe": true,
       "input": {
         "type": "object",
