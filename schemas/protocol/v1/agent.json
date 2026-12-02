@@ -132,6 +132,34 @@
         "required": ["connection"],
         "additionalProperties": false
       }
+    },
+    "project-in": {
+      "description": "把借用方这一轮的起点交给持有方（请求体是 git bundle），持有方据此准备这个参与者的工作目录，准备好回 204；缺前置对象时以 conflict 拒绝。不在任何权限组里。",
+      "shape": "write",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "participant": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
+          "turn": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"}
+        },
+        "required": ["participant", "turn"],
+        "additionalProperties": false
+      }
+    },
+    "project-out": {
+      "description": "取回这一轮结束时的结果（应答体是 git bundle，以这一轮的起点为前置）；这一轮还没结束时以 not_found 拒绝。不在任何权限组里。",
+      "shape": "read",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "participant": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
+          "turn": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"}
+        },
+        "required": ["participant", "turn"],
+        "additionalProperties": false
+      }
     }
   },
   "permissions": {
