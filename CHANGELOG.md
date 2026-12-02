@@ -2,6 +2,11 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.41.0 — 2026-12-03
+
+- 这是在 6.40.0 之上的次版本，只改版本号与这条记录，包里的声明一字未动。对应 Coda 的 API Level 44：浮窗新增页面事件 `screens`（`window.coda.on('screens', 函数)`，只在浮窗里发出），载荷 `{ screens, frame }`，`screens` 与 `coda.screens()` 的回答同形（每块屏幕 `{ frame, visible, main }`，坐标同 `place`），`frame` 是窗口现在的位置 `{ x, y, width, height }`；屏幕变了或窗口被挪了，发一次，屏幕没变也没被挪就不发（只有缩放比例变了也算变了，载荷里没有缩放比例）；只有 iPhone 上，同一轮布局里的变化合并成一次通知，是这一轮结算后的状态，之后再变化会再通知一次。契约见 Coda 仓库 `docs/plugins.md` 的「视图」与「浮窗」两节。
+- 为什么没有声明：包里没有任何页面事件的类型（`plugin.d.mts` 没有页面端的 `coda.on`），`stable/view.json` 的 `window.coda.on` 也只列 `toolbar`、`visibility`、`back`、`theme`、`context`，后加的 `header`、`keyboard`、`input`、`pointer` 同样没有。`screens` 照同样的做法，不进稳定面，`stable/` 不动、`revision` 不变。
+
 ## 6.40.0 — 2026-12-02
 
 - 这是在 6.39.0 之上的次版本。依据 README「版本」一节：新增核心协议与 `coda/agent@1` 的新操作、新权限组、可选入参属于内部面，升次版本；`stable/` 不动，`read`、`spawn` 两组与 `spawn` 操作一字未改，四条流加了可选的 `grant`、改了说明，旧记录照旧通过。
