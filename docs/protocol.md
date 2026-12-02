@@ -525,7 +525,7 @@ status：
 
 ## coda/agent-gateway@1
 
-本机一个「可借 Agent 的来源」。每个提供方在本机写一条，由提供方插件实现；Coda 的会话配置组件只在本机调用它。没有权限组：插件不能调用它的操作和流，提供方只经 `protocolImplementations` 实现。
+本机一个「可借 Agent 的来源」，复数名是 `agent-gateways`。每个提供方在本机写一条，由提供方插件实现；Coda 的会话配置组件只在本机调用它。没有权限组：插件不能调用它的操作和流，提供方只经 `protocolImplementations` 实现。
 
 | 字段 | 含义 |
 | --- | --- |

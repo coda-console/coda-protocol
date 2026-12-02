@@ -1,6 +1,7 @@
 {
   "name": "coda/agent-gateway@1",
   "title": "Agent 网关",
+  "plural": "agent-gateways",
   "description": "本机一个「可借 Agent 的来源」。每个提供方在本机写一条，由提供方插件实现；Coda 的会话配置组件只在本机调用它。",
   "spec": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

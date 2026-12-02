@@ -78,7 +78,7 @@ test('core definitions validate, and definitions reject malformed names, operati
   assert.deepEqual(safe, ['coda/agent-gateway@1 catalog', 'coda/session@1 read', 'coda/environment@1 list', 'coda/environment@1 read']);
   const idempotent = Object.values(CORE_PROTOCOLS).flatMap(protocol =>
     Object.entries(protocol.operations).filter(([, operation]) => operation.idempotent).map(([name]) => `${protocol.name} ${name}`));
-  assert.deepEqual(idempotent, ['coda/session@1 draft']);
+  assert.deepEqual(idempotent, ['coda/agent@1 forget', 'coda/session@1 draft']);
 
   const without = (value, key) => Object.fromEntries(Object.entries(value).filter(([name]) => name !== key));
   for (const definition of [null, [], {}, without(own, 'spec'), without(own, 'status'), without(own, 'operations'),
@@ -118,6 +118,7 @@ test('core protocols are addressed by plurals of their own: coda/agent@1 by agen
   const plurals = Object.values(CORE_PROTOCOLS).map(protocol => protocol.plural ?? protocolShortName(protocol.name));
   assert.equal(new Set(plurals).size, plurals.length, plurals.join(', '));
   assert.equal(AGENT_PROTOCOL.plural, 'agents');
+  assert.equal(AGENT_GATEWAY_PROTOCOL.plural, 'agent-gateways');
   assert.equal(CARD_PROTOCOL.plural, 'cards');
   assert.equal(RESOURCE_PROTOCOL.plural, 'resource-types');
 });
