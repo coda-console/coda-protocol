@@ -536,12 +536,12 @@ status：
 
 `file-out` 的取法：
 
-- `path` 是这个参与者的 Agent 进程看到的绝对文件路径，也可以写成以 `acp-out` 问候里的 `cwd` 为根的路径；带 `grant` 时问候里的 `cwd` 是逻辑路径，`path` 以问候里的 `cwd` 所在的逻辑根（`/project`）开头的，一律按逻辑路径解读，其余的按 Agent 进程看到的真实路径解读；不带 `grant` 时问候里的 `cwd` 本来就是真实路径，没有两种解读。`path` 以 `/` 开头，不含 NUL、ASCII 控制字符和 DEL，UTF-8 至多 4096 字节。
+- `path` 是这个参与者的 Agent 进程看到的绝对文件路径，也可以写成以 `acp-out` 问候里的 `cwd` 为根的路径；带 `grant` 时，`path` 恰好是逻辑根 `/project`，或以 `/project/` 开头的，是逻辑路径，指这个参与者工作目录里的对应位置；按路径段比较，`/project-cache/x` 不是逻辑路径。带 `grant` 时可取的文件的真实路径不会落在 `/project` 之下，所以这条规则不会挡住任何可取的文件；其余的 `path` 按 Agent 进程看到的真实路径解读。不带 `grant` 时没有逻辑路径，问候里的 `cwd` 就是真实路径。`path` 以 `/` 开头，不含 NUL、ASCII 控制字符和 DEL，UTF-8 至多 4096 字节。
 - 能取：这个参与者的 Agent 的工作目录、经 `attachment-in` 收到的附件、它的临时目录里的普通文件；按真实路径判断，符号链接指到外面的不给，别处一律拒绝；带不带 `grant` 都是这条规则。不设文件大小上限。
 - 没有 `Range`：`200`，`application/octet-stream`，带 `Content-Length` 和 `Accept-Ranges: bytes`；空文件也是 `200`、长度 0。
 - 有效的单段 `Range`（`bytes=a-b`、`a-`、`-n`）：`206`，带 `Content-Range: bytes a-b/size` 和实际的 `Content-Length`。与文件没有交集：`416`，`Content-Range: bytes */size`，空正文，是正常应答，不是出错。解析不了的或多段的 `Range` 按没有 `Range` 处理。
 - 一次读取以打开文件那一刻的长度为准；文件之后又变长的部分下次再取。
-- 失败：`path` 不合上面的形状、或指向的不是普通文件，`invalid_input`；不在可取范围内、或调用方身份与 `grant` 不允许，`forbidden`；范围内但文件不存在、或这个参与者的工作目录已经不在了，`not_found`，读取不会为此新建或恢复工作目录。已经开始回文件之后读出错，中断应答，不把错误文字写进正文。
+- 失败：`path` 不合上面的形状、或指向的不是普通文件，`invalid_input`；不在可取范围内、或调用方身份与 `grant` 不允许，`forbidden`；`path` 在可取范围内、但指向的文件不存在（不管是文件本身没了，还是它所在的目录已被清理），`not_found`；读取不会为此新建或恢复任何目录。已经开始回文件之后读出错，中断应答，不把错误文字写进正文。
 
 三个限制写在说明文字里，定义格式没有地方写：一是 16 MiB 的单帧上限，两个方向都量一行（流的声明里没有大小字段；`readFrames` 的默认单帧上限是 1 MiB，用的一方要自己放宽）：`acp-in` 量的是请求体里的那一帧，超过的请求被拒绝；`acp-out` 量的是持有方从 Agent 读到的那一行，超过则这条流出错、接入结束、Agent 进程被结束，发出的帧因重新编码长度可能不同；二是参数是 UUID（查询参数的 schema 用 `pattern` 约束，不依赖 `format` 断言；`attachment-in` 的 `name`、`file-out` 的 `path` 不在此列）；三是 `attachment-in` 的请求体大小，和 `name`、`path` 的 UTF-8 字节数：`maxLength` 量的是字符不是字节，schema 里写的 255、4096 只是较宽的上界，字节上限写在说明里。
 
