@@ -333,18 +333,33 @@ test('coda/agent-gateway@1 is a source of lendable agents: an empty spec, a revi
   for (const input of [{ extra: 1 }, { target: UUID }]) assert.equal(catalog.input(input), false, JSON.stringify(input));
   const agent = { agent: 'codex', title: 'Codex', defaultModel: 'gpt-5', models: [{ id: 'gpt-5', efforts: [{ id: 'high' }], options: [{ id: 'fast', type: 'boolean' }] }], modes: [{ id: 'auto' }] };
   const target = { id: UUID, location: '好友 · 小明 · 工作站', spec: agent };
+  // the target numbers are unique, said in the description only: the keyword for it is not one of a strict Ajv, which the host compiles with
+  const ids = n => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
   for (const value of [{ targets: [] }, { targets: [target] }, { targets: [target, { ...target, id: OTHER, spec: { ...agent, plugin: 'codex', tiers: null } }] },
-    { targets: Array.from({ length: 500 }, () => target) }]) assert.equal(catalog.result(value), true, JSON.stringify(value).slice(0, 80));
+    { targets: ids(500).map(id => ({ ...target, id })) }]) assert.equal(catalog.result(value), true, JSON.stringify(value).slice(0, 80));
   const without = key => Object.fromEntries(Object.entries(target).filter(([name]) => name !== key));
   for (const value of [{}, { targets: 'x' }, { targets: [{}] }, { targets: [without('id')] }, { targets: [without('location')] }, { targets: [without('spec')] },
     { targets: [{ ...target, id: 'x' }] }, { targets: [{ ...target, location: '' }] }, { targets: [{ ...target, location: 'x'.repeat(201) }] },
     { targets: [{ ...target, extra: 1 }] }, { targets: [{ ...target, spec: { ...agent, provider: 'x' } }] }, { targets: [{ ...target, spec: { ...agent, models: [{ id: 'm' }] } }] },
     { targets: [{ ...target, spec: { ...agent, models: [{ id: 'm', efforts: [], options: [{ id: 'o', type: 'select' }] }] } }] },
-    { targets: Array.from({ length: 501 }, () => target) }, { targets: [target], extra: 1 }])
+    { targets: ids(501).map(id => ({ ...target, id })) }, { targets: [target], extra: 1 }])
     assert.equal(catalog.result(value), false, JSON.stringify(value).slice(0, 80));
-  // its target spec is the spec of coda/agent@1: the same properties and the same $defs
-  const { $schema, $defs, ...agentSpec } = AGENT_PROTOCOL.spec, { $defs: kept } = AGENT_GATEWAY_PROTOCOL.operations.catalog.result;
-  assert.deepEqual({ level: kept.level, option: kept.option, agentSpec: kept.agentSpec }, { level: $defs.level, option: $defs.option, agentSpec });
+  // its target spec is the spec of coda/agent@1: followed from the result's items through the references to what they name, the same
+  // properties, and every reference inside it names there what it names in the spec of coda/agent@1
+  const root = AGENT_GATEWAY_PROTOCOL.operations.catalog.result;
+  const pointed = (schema, ref) => { assert.match(ref, /^#\//); return ref.slice(2).split('/').reduce((node, key) => node[key], schema); };
+  const targetSchema = pointed(root, root.properties.targets.items.$ref), specSchema = pointed(root, targetSchema.properties.spec.$ref);
+  const { $schema, $defs, ...agentSpec } = AGENT_PROTOCOL.spec;
+  assert.deepEqual(specSchema, agentSpec);
+  const refsOf = node => node === null || typeof node !== 'object' ? [] : Object.entries(node).flatMap(([key, value]) => key === '$ref' ? [value] : refsOf(value));
+  const seen = new Set(), pending = refsOf(specSchema);
+  for (let ref; (ref = pending.pop()) !== undefined;) {
+    if (seen.has(ref)) continue;
+    seen.add(ref);
+    assert.deepEqual(pointed(root, ref), pointed(AGENT_PROTOCOL.spec, ref), ref);
+    pending.push(...refsOf(pointed(root, ref)));
+  }
+  assert.deepEqual([...seen].sort(), ['#/$defs/level', '#/$defs/option']);
 
   // the four streams: those of coda/agent@1 by name and shape, each with a required target and no grant
   assert.deepEqual(Object.keys(AGENT_GATEWAY_PROTOCOL.streams), ['acp-out', 'acp-in', 'project-in', 'project-out']);
@@ -354,6 +369,9 @@ test('coda/agent-gateway@1 is a source of lendable agents: an empty spec, a revi
     assert.deepEqual({ shape, frames }, { shape: own.shape, frames: own.frames }, name);
     const { grant, ...params } = own.input.properties;
     assert.deepEqual(Object.keys(input.properties), ['target', ...Object.keys(params)], name);
+    for (const [key, schema] of Object.entries(params)) assert.deepEqual(input.properties[key], schema, `${name} ${key}`);
+    const { description, ...uuid } = AGENT_PROTOCOL.streams['acp-in'].input.properties.connection;
+    assert.deepEqual(input.properties.target, uuid, `${name} target`);
     assert.deepEqual(input.required, ['target', ...own.input.required], name);
     const accept = ajv.compile(input);
     const query = Object.fromEntries(input.required.map(key => [key, UUID]));

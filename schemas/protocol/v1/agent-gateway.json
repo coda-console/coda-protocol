@@ -24,7 +24,7 @@
   },
   "operations": {
     "catalog": {
-      "description": "此刻可借的全部目标。只列可见，不代表授权；真正使用时由出借端复查。",
+      "description": "此刻可借的全部目标。只列可见，不代表授权；真正使用时由出借端复查。结果编码后须在 Coda 对一次调用结果的上限（1 MiB）之内，超出时整次查询失败。",
       "safe": true,
       "input": {
         "type": "object",
@@ -37,7 +37,7 @@
           "level": {"type": "object", "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 200}, "name": {"type": "string", "maxLength": 200}, "shortName": {"type": "string", "maxLength": 40}}, "required": ["id"], "additionalProperties": false},
           "option": {"type": "object", "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 200}, "name": {"type": "string", "maxLength": 200}, "shortName": {"type": "string", "maxLength": 40}, "type": {"enum": ["boolean", "select"], "description": "开关，或几个选项里选一个"}, "choices": {"type": "array", "items": {"$ref": "#/$defs/level"}, "description": "能选的选项"}}, "required": ["id", "type"], "additionalProperties": false, "if": {"properties": {"type": {"const": "select"}}, "required": ["type"]}, "then": {"required": ["choices"]}, "else": {"not": {"required": ["choices"]}}},
           "agentSpec": {"type": "object", "properties": {"agent": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Agent 的 ID：spawn 的 agent 写它"}, "title": {"type": "string", "maxLength": 200, "description": "给人看的名字"}, "plugin": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$", "description": "提供这个 Agent 程序的插件 ID；不是记录的 provider"}, "defaultModel": {"type": "string", "maxLength": 200, "description": "不指定模型时用的模型 ID；读到目录前为空"}, "models": {"type": "array", "description": "它在那台能用的模型，最近读到的目录", "items": {"type": "object", "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 200}, "name": {"type": "string", "maxLength": 200}, "shortName": {"type": "string", "maxLength": 40}, "group": {"type": "string", "maxLength": 200, "description": "来源：Agent 自带的没有，模型服务的是服务的标题"}, "efforts": {"type": "array", "items": {"$ref": "#/$defs/level"}}, "options": {"type": "array", "items": {"$ref": "#/$defs/option"}}}, "required": ["id", "efforts", "options"], "additionalProperties": false}}, "modes": {"type": "array", "description": "它的审批模式", "items": {"$ref": "#/$defs/level"}}, "tiers": {"type": ["object", "null"], "description": "它的权限档位：manual、auto、full 各是哪个模式的 id（插件声明的档位各对应哪个模式，null 为没有这一档），safe 是安全模式的 id 列表，default 是 ACP 没报当前模式时相当于哪一档；提供它的插件没声明档位的为 null。这些 id 取自提供它的插件声明的档位，不保证出现在这条记录的 modes 里（modes 是 Agent 报上来的，目录没读到时为空）；读它的一方用之前自己看它在不在 modes 里", "properties": {"manual": {"type": ["string", "null"], "minLength": 1, "maxLength": 200}, "auto": {"type": ["string", "null"], "minLength": 1, "maxLength": 200}, "full": {"type": ["string", "null"], "minLength": 1, "maxLength": 200}, "safe": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}}, "default": {"enum": ["safe", "manual", "auto", "full",null]}}, "required": ["manual", "auto", "full", "safe", "default"], "additionalProperties": false}}, "required": ["agent", "title", "defaultModel", "models", "modes"], "additionalProperties": false},
-          "target": {"type": "object", "properties": {"id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", "description": "本机稳定的目标号，用作会话的 agentTarget，也是 acp-out、acp-in、project-in、project-out 的 target"}, "location": {"type": "string", "minLength": 1, "maxLength": 200, "description": "选择器里的分节名，如「好友 · 昵称 · 机器」"}, "spec": {"$ref": "#/$defs/agentSpec", "description": "与 coda/agent@1 的 spec 相同"}}, "required": ["id", "location", "spec"], "additionalProperties": false}
+          "target": {"type": "object", "properties": {"id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", "description": "本机稳定的目标号，用作会话的 agentTarget，也是 acp-out、acp-in、project-in、project-out 的 target。目标号与借用端和空间里 Agent 记录的 UUID、其他网关的目标号共用一个寻址范围，按小写比较，须唯一"}, "location": {"type": "string", "minLength": 1, "maxLength": 200, "description": "选择器里的分节名，如「好友 · 昵称 · 机器」"}, "spec": {"$ref": "#/$defs/agentSpec", "description": "与 coda/agent@1 的 spec 相同"}}, "required": ["id", "location", "spec"], "additionalProperties": false}
         },
         "properties": {
           "targets": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/target"}}
@@ -57,8 +57,8 @@
         "type": "object",
         "properties": {
           "target": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
-          "participant": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
-          "connection": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"}
+          "participant": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", "description": "借用方会话里这个参与者的 UUID"},
+          "connection": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", "description": "这一次接入的 UUID，每次接入新取"}
         },
         "required": ["target", "participant", "connection"],
         "additionalProperties": false
@@ -73,7 +73,7 @@
         "type": "object",
         "properties": {
           "target": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
-          "connection": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"}
+          "connection": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", "description": "这一次接入的 UUID，每次接入新取"}
         },
         "required": ["target", "connection"],
         "additionalProperties": false

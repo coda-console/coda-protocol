@@ -4,9 +4,9 @@
 
 ## 6.40.0 — 2026-12-02
 
-- 这是在 6.39.0 之上的次版本。依据 README「版本」一节：新增核心协议与 `coda/agent@1` 的新操作、新权限组、可选入参属于内部面，升次版本；`stable/` 不动，`read`、`spawn` 两组与已有的操作、流一字未改，旧记录照旧通过。
-- 新种类 `coda/agent-gateway@1`（`schemas/protocol/v1/agent-gateway.json`，复数名 `agent-gateways`，`AGENT_GATEWAY_PROTOCOL`，在 `CORE_PROTOCOLS` 里）：本机一个「可借 Agent 的来源」，由提供方插件实现。spec 为空；status `{ catalogRevision }`；查询操作 `catalog`，结果 `{ targets }`（至多 500 项，每项 `{ id, location, spec }`，`spec` 与 `coda/agent@1` 的相同）；四条流 `acp-out`、`acp-in`、`project-in`、`project-out` 同 `coda/agent@1` 的同名流、各多一个必填的 `target`。不进任何权限组。
-- `schemas/protocol/v1/agent.json`：四条流各加可选入参 `grant`；新操作 `forget`（`idempotent`，输入 `{ grant }`，清掉这份授权在本机的借出状态）；新权限组 `lend`（四条流加 `forget`）。
+- 这是在 6.39.0 之上的次版本。依据 README「版本」一节：新增核心协议与 `coda/agent@1` 的新操作、新权限组、可选入参属于内部面，升次版本；`stable/` 不动，`read`、`spawn` 两组与 `spawn` 操作一字未改，四条流加了可选的 `grant`、改了说明，旧记录照旧通过。
+- 新种类 `coda/agent-gateway@1`（`schemas/protocol/v1/agent-gateway.json`，复数名 `agent-gateways`，`AGENT_GATEWAY_PROTOCOL`，在 `CORE_PROTOCOLS` 里）：本机一个「可借 Agent 的来源」，由提供方插件实现。spec 为空；status `{ catalogRevision }`；查询操作 `catalog`，结果 `{ targets }`（至多 500 项，每项 `{ id, location, spec }`，`spec` 与 `coda/agent@1` 的相同）；四条流 `acp-out`、`acp-in`、`project-in`、`project-out` 同 `coda/agent@1` 的同名流、各多一个必填的 `target`，网关一侧没有 `grant`。不在任何权限组里：除 Coda 自己的组件外，只有提供方插件（定义或实现这个种类的）能调。目标号与借用端和空间里 Agent 记录的 UUID、其他网关的目标号共用一个寻址范围，按小写比较，须唯一（只写在说明里，机器不校验）；`catalog` 的结果编码后须在一次调用结果的上限（1 MiB）之内，超出时整次查询失败。
+- `schemas/protocol/v1/agent.json`：四条流各加可选入参 `grant`；新操作 `forget`（`idempotent`，输入 `{ grant }`，清掉这份授权在本机的借出状态；不要求这条 Agent 此刻可借，记录在就能调；清不干净时调用以错误失败，可以重试；这条 Agent 记录已不在（Agent 已卸载）时调不到，本机留下的状态由持有方按期回收）；新权限组 `lend`（四条流加 `forget`）；四条流的说明改为只在 `lend` 组里，`acp-out`、`acp-in` 的说明另写带 `grant` 时的不同。
 - 文档：README、`docs/protocol.md` 同步。
 
 ## 6.39.0 — 2026-12-02

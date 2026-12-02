@@ -525,25 +525,25 @@ status：
 
 | 流 | 形状 | 查询参数 | 约定 |
 | --- | --- | --- | --- |
-| `acp-out` | `read`，`frames: true` | `participant`、`connection`（都必填） | 打开即在持有这条记录的机器上启动这个 Agent。`participant` 是借用方会话里这个参与者的 UUID，持有方用它连同来访机器、记录一起定出工作目录；`connection` 是这一次接入的 UUID，每次接入新取。成功后第一帧是一个非 JSON-RPC 的对象 `{"cwd":"<持有方实际使用的工作目录，绝对路径>"}`，其后每帧是 Agent 标准输出的一行 JSON 对象：持有方把读到的每一行用 JavaScript 的 JSON 解析后重新序列化成一帧，不保证逐字节相同（如 `{ "x": 1 }` 发出去是 `{"x":1}`，超出双精度的数字会变），也不校验它是不是 ACP 消息（正常情况下就是一条 ACP JSON-RPC 消息，但不作保证）；持有方从 Agent 读到的一行超过 16 MiB（量的是读到的那一行，不是发出的帧：重新序列化后长度可能不同；读的一方按自己的上限量收到的帧，Coda 的借用方也是 16 MiB，超过的同样结束这次接入），或非空白的一行不是 JSON 对象（数组、坏的 JSON 等；空白行跳过），这条流出错结束，这次接入随之结束、Agent 进程被结束。空闲时每 30 秒补一个空行保活。读的一方断开，持有方就结束这个 Agent 进程。握手之前的失败按开流错误回答。 |
-| `acp-in` | `write`，`frames: true` | `connection`（必填，同一次接入的那个） | 一次请求交一帧 JSON-RPC 消息，至多 16 MiB。持有方只核对这一帧形如 JSON-RPC 2.0（`jsonrpc` 是 `"2.0"`；要么是带字符串 `method` 的请求或通知，要么是带 `id`、且 `result` 与 `error` 恰有其一的答复；`id` 出现时须是字符串、数字或 `null`，请求、答复都一样），不核对 ACP 的方法和参数；通过了才按到达顺序写进真 Agent 的标准输入、回 204。写进去的不保证与交来的逐字相同：借出什么由持有方说了算，它可以在写入前改写消息。现在只改两种：方法是 `session/new`、`session/load` 的，`params.cwd` 换成持有方的工作目录（就是 `acp-out` 问候里的 `cwd`），`params.mcpServers` 置为空数组，`params.additionalDirectories` 去掉；别的消息、别的字段持有方不改写（同样是 JSON 解析后重新序列化）。多于一帧、形状不对、超过 16 MiB、请求体没传完，都拒绝且什么也不写。204 只表示已交给 Agent，ACP 的回答从 `acp-out` 回来。连接号对不上活着的进程时拒绝。 |
+| `acp-out` | `read`，`frames: true` | `participant`、`connection`（都必填） | 打开即在持有这条记录的机器上启动这个 Agent。`participant` 是借用方会话里这个参与者的 UUID，持有方用它连同来访机器、记录一起定出工作目录；`connection` 是这一次接入的 UUID，每次接入新取。成功后第一帧是一个非 JSON-RPC 的对象 `{"cwd":"<持有方实际使用的工作目录，绝对路径>"}`（带 `grant` 时，`cwd` 是 `/project` 或其下 Agent 工作的目录，不是持有方的真实目录），其后每帧是 Agent 标准输出的一行 JSON 对象：持有方把读到的每一行用 JavaScript 的 JSON 解析后重新序列化成一帧，不保证逐字节相同（如 `{ "x": 1 }` 发出去是 `{"x":1}`，超出双精度的数字会变），也不校验它是不是 ACP 消息（正常情况下就是一条 ACP JSON-RPC 消息，但不作保证）；持有方从 Agent 读到的一行超过 16 MiB（量的是读到的那一行，不是发出的帧：重新序列化后长度可能不同；读的一方按自己的上限量收到的帧，Coda 的借用方也是 16 MiB，超过的同样结束这次接入），或非空白的一行不是 JSON 对象（数组、坏的 JSON 等；空白行跳过），这条流出错结束，这次接入随之结束、Agent 进程被结束。空闲时每 30 秒补一个空行保活。读的一方断开，持有方就结束这个 Agent 进程。握手之前的失败按开流错误回答。带 `grant` 时另有：两个方向的消息里，项目副本的真实路径与 `/project` 下的路径由持有方互换；借用端的会话号与持有方的原生会话号不一定相同，`session/load` 时持有方按记下的对应关系互换；原生上下文已丢失时，`session/load` 被当作 `session/new` 处理并按 load 应答，下一轮开始时先下发一条提示。 |
+| `acp-in` | `write`，`frames: true` | `connection`（必填，同一次接入的那个） | 一次请求交一帧 JSON-RPC 消息，至多 16 MiB。持有方只核对这一帧形如 JSON-RPC 2.0（`jsonrpc` 是 `"2.0"`；要么是带字符串 `method` 的请求或通知，要么是带 `id`、且 `result` 与 `error` 恰有其一的答复；`id` 出现时须是字符串、数字或 `null`，请求、答复都一样），不核对 ACP 的方法和参数；通过了才按到达顺序写进真 Agent 的标准输入、回 204。写进去的不保证与交来的逐字相同：借出什么由持有方说了算，它可以在写入前改写消息。现在只改两种：方法是 `session/new`、`session/load` 的，`params.cwd` 换成持有方的工作目录（就是 `acp-out` 问候里的 `cwd`），`params.mcpServers` 置为空数组，`params.additionalDirectories` 去掉；别的消息、别的字段持有方不改写（同样是 JSON 解析后重新序列化）。带 `grant` 时，消息里的路径与会话号照 `acp-out` 说的换算，原生上下文已丢失时 `session/load` 被当作 `session/new` 处理。多于一帧、形状不对、超过 16 MiB、请求体没传完，都拒绝且什么也不写。204 只表示已交给 Agent，ACP 的回答从 `acp-out` 回来。连接号对不上活着的进程时拒绝。 |
 | `project-in` | `write` | `participant`、`turn`（都必填） | 把借用方这一轮的起点（git bundle）交给持有方，准备好回 204；缺前置对象时以 `conflict` 拒绝。 |
 | `project-out` | `read` | `participant`、`turn`（都必填） | 取回这一轮结束时的结果（git bundle，以这一轮的起点为前置）；这一轮还没结束时以 `not_found` 拒绝。 |
 
 两个限制写在说明文字里，定义格式没有地方写：一是 16 MiB 的单帧上限，两个方向都量一行（流的声明里没有大小字段；`readFrames` 的默认单帧上限是 1 MiB，用的一方要自己放宽）：`acp-in` 量的是请求体里的那一帧，超过的请求被拒绝；`acp-out` 量的是持有方从 Agent 读到的那一行，超过则这条流出错、接入结束、Agent 进程被结束，发出的帧因重新编码长度可能不同；二是参数是 UUID（查询参数的 schema 用 `pattern` 约束，不依赖 `format` 断言）。
 
-操作 `forget`：输入 `{ grant }`（UUID，必填），清掉这份授权在本机的全部借出状态（活连接、项目副本、原生会话）。幂等，没有状态也成功；寻址这份授权指向的那条 Agent 记录。
+操作 `forget`：输入 `{ grant }`（UUID，必填），清掉这份授权在本机的全部借出状态（活连接、项目副本、原生会话）。幂等，没有状态也成功；寻址这份授权指向的那条 Agent 记录。不要求这条 Agent 此刻可借，记录在就能调；清不干净时调用以错误失败，可以重试；这条 Agent 记录已不在（Agent 已卸载）时调不到，本机留下的状态由持有方按期回收。
 
 ## coda/agent-gateway@1
 
-本机一个「可借 Agent 的来源」，复数名是 `agent-gateways`。每个提供方在本机写一条，由提供方插件实现；Coda 的会话配置组件只在本机调用它。没有权限组：插件不能调用它的操作和流，提供方只经 `protocolImplementations` 实现。
+本机一个「可借 Agent 的来源」，复数名是 `agent-gateways`。每个提供方在本机写一条，由提供方插件实现；Coda 的会话配置组件只在本机调用它。不在任何权限组里：除 Coda 自己的组件外，只有网关的提供方（定义或实现这个种类的插件）自己能调，别的插件不能。
 
 | 字段 | 含义 |
 | --- | --- |
 | spec | 空对象，不收别的键 |
 | status | `{ catalogRevision }`，必填，1–200 字符：不透明的变更标记，目录变了就换一个值，以触发记录变更通知；不含目录内容 |
 
-操作 `catalog`（`safe`）：输入空对象；结果 `{ targets }`，至多 500 项，每项 `{ id, location, spec }` 都必填：`id` 是本机稳定的目标号（UUID，用作会话的 `agentTarget`，也是下面四条流的 `target`），`location` 是选择器里的分节名（1–200 字符），`spec` 与 `coda/agent@1` 的 spec 相同。只列可见，不代表授权；真正使用时由出借端复查。
+操作 `catalog`（`safe`）：输入空对象；结果 `{ targets }`，至多 500 项，每项 `{ id, location, spec }` 都必填：`id` 是本机稳定的目标号（UUID，用作会话的 `agentTarget`，也是下面四条流的 `target`；目标号与借用端和空间里 Agent 记录的 UUID、其他网关的目标号共用一个寻址范围，按小写比较，须唯一），`location` 是选择器里的分节名（1–200 字符），`spec` 与 `coda/agent@1` 的 spec 相同。只列可见，不代表授权；真正使用时由出借端复查。结果编码后须在 Coda 对一次调用结果的上限（1 MiB）之内，超出时整次查询失败（`handler_error`）。
 
 四条流同 `coda/agent@1` 的同名流（形状、帧、参数都一样），各多一个必填的 `target`（UUID，取 `catalog` 的 `id`），没有 `grant`：
 
