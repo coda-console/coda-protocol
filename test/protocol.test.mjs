@@ -250,7 +250,7 @@ test('agent records name the plugin of their program, and spawn takes a child\'s
 });
 
 test('coda/agent@1 has the streams acp-out (read, frames) and acp-in (write, frames), each taking UUID parameters only and open to no plugin; spawn and the groups stay as they were', () => {
-  assert.deepEqual(Object.keys(AGENT_PROTOCOL.streams), ['acp-out', 'acp-in']);
+  assert.deepEqual(Object.keys(AGENT_PROTOCOL.streams), ['acp-out', 'acp-in', 'project-in', 'project-out']);
   const { 'acp-out': out, 'acp-in': inn } = AGENT_PROTOCOL.streams;
   assert.deepEqual({ shape: out.shape, frames: out.frames }, { shape: 'read', frames: true });
   assert.deepEqual({ shape: inn.shape, frames: inn.frames }, { shape: 'write', frames: true });
@@ -274,6 +274,22 @@ test('coda/agent@1 has the streams acp-out (read, frames) and acp-in (write, fra
   const record = { agent: 'codex', title: 'Codex', defaultModel: 'gpt-5', models: [], modes: [] };
   assert.equal(spec(record), true);
   assert.equal(spec({ ...record, plugin: 'codex', tiers: null }), true);
+});
+
+test('coda/agent@1 has the streams project-in (write) and project-out (read), bytes not frames, each taking a participant and a turn, both UUIDs, and open to no plugin', () => {
+  const { 'project-in': inn, 'project-out': out } = AGENT_PROTOCOL.streams;
+  assert.deepEqual({ shape: inn.shape, frames: inn.frames }, { shape: 'write', frames: undefined });
+  assert.deepEqual({ shape: out.shape, frames: out.frames }, { shape: 'read', frames: undefined });
+  assert.equal(definitionProblem(AGENT_PROTOCOL), null);
+  assert.deepEqual(inn.input, out.input);
+  const [one, two] = ['3f2a9c1e-5b7d-4e8a-9c01-2d4f6a8b0c1e', '3F2A9C1E-5B7D-4E8A-9C01-2D4F6A8B0C1F'];
+  const accept = new Ajv({ strict: false }).compile(inn.input);
+  for (const query of [{ participant: one, turn: two }, { participant: two, turn: one }]) assert.equal(accept(query), true, JSON.stringify(query));
+  for (const query of [{}, { participant: one }, { turn: one }, { participant: one, turn: 'not-a-uuid' }, { participant: '', turn: one }, { participant: 1, turn: one },
+    { participant: one, turn: `${two}0` }, { participant: one, turn: two, connection: one }, { participant: one, turn: two, extra: 'x' }])
+    assert.equal(accept(query), false, JSON.stringify(query));
+  for (const group of Object.values(AGENT_PROTOCOL.permissions)) assert.equal(group.streams, undefined);
+  assert.deepEqual(Object.keys(AGENT_PROTOCOL.permissions), ['read', 'spawn']);
 });
 
 test('session records, messages, posts and drafts follow coda/session@1', () => {
