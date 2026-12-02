@@ -13,12 +13,13 @@ export const INVOCATION_REQUEST = read('request.json');
 export const INVOCATION_RESPONSE = read('response.json');
 export const RUN_PROTOCOL = read('run.json');
 export const AGENT_PROTOCOL = read('agent.json');
+export const AGENT_GATEWAY_PROTOCOL = read('agent-gateway.json');
 export const SESSION_PROTOCOL = read('session.json');
 export const ENVIRONMENT_PROTOCOL = read('environment.json');
 export const CARD_PROTOCOL = read('card.json');
 export { RESOURCE_PROTOCOL };
 export const CORE_PROTOCOLS = Object.freeze(Object.fromEntries(
-  [RUN_PROTOCOL, AGENT_PROTOCOL, SESSION_PROTOCOL, ENVIRONMENT_PROTOCOL, CARD_PROTOCOL, RESOURCE_PROTOCOL].map(protocol => [protocol.name, protocol])));
+  [RUN_PROTOCOL, AGENT_PROTOCOL, AGENT_GATEWAY_PROTOCOL, SESSION_PROTOCOL, ENVIRONMENT_PROTOCOL, CARD_PROTOCOL, RESOURCE_PROTOCOL].map(protocol => [protocol.name, protocol])));
 
 const ajv = newAjv({ ownProperties: true, addUsedSchema: false, strict: false });
 const definitionCheck = ajv.compile(PROTOCOL_DEFINITION);

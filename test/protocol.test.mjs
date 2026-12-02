@@ -8,7 +8,7 @@ import Ajv from 'ajv/dist/2020.js';
 import { agentMessageProblem } from '../agent.mjs';
 import { manifestProblem } from '../validate.mjs';
 import {
-  AGENT_PROTOCOL, CARD_PROTOCOL, CORE_PROTOCOLS, ENVIRONMENT_PROTOCOL, RUN_PROTOCOL, RESOURCE_PROTOCOL, RUN_STATES, RUN_TERMINAL_STATES,
+  AGENT_GATEWAY_PROTOCOL, AGENT_PROTOCOL, CARD_PROTOCOL, CORE_PROTOCOLS, ENVIRONMENT_PROTOCOL, RUN_PROTOCOL, RESOURCE_PROTOCOL, RUN_STATES, RUN_TERMINAL_STATES,
   SESSION_PROTOCOL,
   definitionProblem, formatProtocolName, invocationRequestProblem, invocationResponseProblem,
   ownedProtocolsProblem, parseProtocolName, protocolHasRecords, protocolNameProblem, protocolShortName, runStatusProblem,
@@ -69,13 +69,13 @@ test('short names are deterministic, DNS-safe and keep every canonical name apar
 test('core definitions validate, and definitions reject malformed names, operations and schemas', () => {
   for (const protocol of Object.values(CORE_PROTOCOLS)) assert.equal(definitionProblem(protocol), null, protocol.name);
   assert.deepEqual(Object.keys(CORE_PROTOCOLS),
-    ['coda/run@1', 'coda/agent@1', 'coda/session@1', 'coda/environment@1', 'coda/card@1', 'coda/resource@1']);
+    ['coda/run@1', 'coda/agent@1', 'coda/agent-gateway@1', 'coda/session@1', 'coda/environment@1', 'coda/card@1', 'coda/resource@1']);
   assert.equal(definitionProblem(own), null);
   assert.deepEqual(Object.keys(RUN_PROTOCOL.operations), ['cancel']);
   assert.equal(AGENT_PROTOCOL.operations.spawn.run, true);
   const safe = Object.values(CORE_PROTOCOLS).flatMap(protocol =>
     Object.entries(protocol.operations).filter(([, operation]) => operation.safe).map(([name]) => `${protocol.name} ${name}`));
-  assert.deepEqual(safe, ['coda/session@1 read', 'coda/environment@1 list', 'coda/environment@1 read']);
+  assert.deepEqual(safe, ['coda/agent-gateway@1 catalog', 'coda/session@1 read', 'coda/environment@1 list', 'coda/environment@1 read']);
   const idempotent = Object.values(CORE_PROTOCOLS).flatMap(protocol =>
     Object.entries(protocol.operations).filter(([, operation]) => operation.idempotent).map(([name]) => `${protocol.name} ${name}`));
   assert.deepEqual(idempotent, ['coda/session@1 draft']);
@@ -219,7 +219,7 @@ function checks(protocol) {
 
 test('agent records name the plugin of their program, and spawn takes a child\'s project, thread, settings and first task', () => {
   const { spec, status, operations: { spawn } } = checks(AGENT_PROTOCOL);
-  assert.deepEqual(Object.keys(AGENT_PROTOCOL.operations), ['spawn']);
+  assert.deepEqual(Object.keys(AGENT_PROTOCOL.operations), ['spawn', 'forget']);
   const record = { agent: 'codex', title: 'Codex', defaultModel: 'gpt-5', models: [{ id: 'gpt-5', efforts: [], options: [] }],
     modes: [{ id: 'auto', name: '自动' }] };
   for (const value of [record, { ...record, plugin: 'codex' }, { ...record, plugin: 'my-agent-2' }]) assert.equal(spec(value), true, JSON.stringify(value));
@@ -249,7 +249,7 @@ test('agent records name the plugin of their program, and spawn takes a child\'s
     assert.equal(spawn.input(value), false, JSON.stringify(value));
 });
 
-test('coda/agent@1 has the streams acp-out (read, frames) and acp-in (write, frames), each taking UUID parameters only and open to no plugin; spawn and the groups stay as they were', () => {
+test('coda/agent@1 has the streams acp-out (read, frames) and acp-in (write, frames), each taking UUID parameters, and in no group but lend; spawn and the groups read and spawn stay as they were', () => {
   assert.deepEqual(Object.keys(AGENT_PROTOCOL.streams), ['acp-out', 'acp-in', 'project-in', 'project-out']);
   const { 'acp-out': out, 'acp-in': inn } = AGENT_PROTOCOL.streams;
   assert.deepEqual({ shape: out.shape, frames: out.frames }, { shape: 'read', frames: true });
@@ -264,11 +264,9 @@ test('coda/agent@1 has the streams acp-out (read, frames) and acp-in (write, fra
     assert.equal(acceptOut(query), false, JSON.stringify(query));
   assert.equal(acceptIn({ connection: one }), true);
   for (const query of [{}, { connection: 'x' }, { connection: 1 }, { participant: one, connection: two }, { connection: one, extra: 'x' }]) assert.equal(acceptIn(query), false, JSON.stringify(query));
-  // open to no plugin: neither stream is in a group, and the groups and the operation are what they were
-  for (const group of Object.values(AGENT_PROTOCOL.permissions)) assert.equal(group.streams, undefined);
-  assert.deepEqual(Object.keys(AGENT_PROTOCOL.permissions), ['read', 'spawn']);
+  // the groups read and spawn are what they were; the streams are in lend only
+  for (const name of ['read', 'spawn']) assert.equal(AGENT_PROTOCOL.permissions[name].streams, undefined);
   assert.deepEqual(AGENT_PROTOCOL.permissions.spawn.operations, ['spawn']);
-  assert.deepEqual(Object.keys(AGENT_PROTOCOL.operations), ['spawn']);
   // records written before the streams were declared, and ones with tiers, still pass
   const { spec } = checks(AGENT_PROTOCOL);
   const record = { agent: 'codex', title: 'Codex', defaultModel: 'gpt-5', models: [], modes: [] };
@@ -276,7 +274,7 @@ test('coda/agent@1 has the streams acp-out (read, frames) and acp-in (write, fra
   assert.equal(spec({ ...record, plugin: 'codex', tiers: null }), true);
 });
 
-test('coda/agent@1 has the streams project-in (write) and project-out (read), bytes not frames, each taking a participant and a turn, both UUIDs, and open to no plugin', () => {
+test('coda/agent@1 has the streams project-in (write) and project-out (read), bytes not frames, each taking a participant and a turn, both UUIDs', () => {
   const { 'project-in': inn, 'project-out': out } = AGENT_PROTOCOL.streams;
   assert.deepEqual({ shape: inn.shape, frames: inn.frames }, { shape: 'write', frames: undefined });
   assert.deepEqual({ shape: out.shape, frames: out.frames }, { shape: 'read', frames: undefined });
@@ -288,8 +286,82 @@ test('coda/agent@1 has the streams project-in (write) and project-out (read), by
   for (const query of [{}, { participant: one }, { turn: one }, { participant: one, turn: 'not-a-uuid' }, { participant: '', turn: one }, { participant: 1, turn: one },
     { participant: one, turn: `${two}0` }, { participant: one, turn: two, connection: one }, { participant: one, turn: two, extra: 'x' }])
     assert.equal(accept(query), false, JSON.stringify(query));
-  for (const group of Object.values(AGENT_PROTOCOL.permissions)) assert.equal(group.streams, undefined);
-  assert.deepEqual(Object.keys(AGENT_PROTOCOL.permissions), ['read', 'spawn']);
+});
+
+test('coda/agent@1: grant is optional on the four streams, forget takes a grant, lend holds those five and the groups read and spawn are as before', () => {
+  const UUID = '3f2a9c1e-5b7d-4e8a-9c01-2d4f6a8b0c1e', OTHER = '3F2A9C1E-5B7D-4E8A-9C01-2D4F6A8B0C1F';
+  const ajv = new Ajv({ strict: false });
+  const queries = { 'acp-out': { participant: UUID, connection: OTHER }, 'acp-in': { connection: UUID }, 'project-in': { participant: UUID, turn: OTHER }, 'project-out': { participant: UUID, turn: OTHER } };
+  for (const [name, query] of Object.entries(queries)) {
+    const accept = ajv.compile(AGENT_PROTOCOL.streams[name].input);
+    assert.deepEqual(AGENT_PROTOCOL.streams[name].input.required, Object.keys(query), name);
+    assert.equal(accept(query), true, name);
+    assert.equal(accept({ ...query, grant: OTHER }), true, `${name} with a grant`);
+    for (const grant of ['', 'not-a-uuid', 1, null]) assert.equal(accept({ ...query, grant }), false, `${name} grant ${JSON.stringify(grant)}`);
+    assert.equal(accept({ ...query, extra: 'x' }), false, name);
+  }
+  const { forget } = checks(AGENT_PROTOCOL).operations;
+  assert.equal(AGENT_PROTOCOL.operations.forget.run, undefined);
+  for (const input of [{ grant: UUID }, { grant: OTHER }]) assert.equal(forget.input(input), true, JSON.stringify(input));
+  for (const input of [{}, { grant: '' }, { grant: 'x' }, { grant: 1 }, { grant: UUID, extra: 1 }, { participant: UUID }]) assert.equal(forget.input(input), false, JSON.stringify(input));
+  assert.equal(forget.result({}), true);
+  assert.equal(forget.result({ forgotten: true }), false);
+  const { lend, ...others } = AGENT_PROTOCOL.permissions;
+  assert.deepEqual([...lend.operations, ...lend.streams].sort(), ['acp-in', 'acp-out', 'forget', 'project-in', 'project-out']);
+  assert.deepEqual(others, { read: { title: '查看机器上装着哪些 Agent，以及它们的模型与模式', trial: true, read: true },
+    spawn: { title: '用 Agent 开一个新会话并交给它任务', trial: true, operations: ['spawn'] } });
+  assert.equal(definitionProblem(AGENT_PROTOCOL), null);
+  // records of before pass as they did
+  const { spec } = checks(AGENT_PROTOCOL);
+  assert.equal(spec({ agent: 'codex', title: 'Codex', defaultModel: 'gpt-5', models: [], modes: [] }), true);
+});
+
+test('coda/agent-gateway@1 is a source of lendable agents: an empty spec, a revision, the query catalog, and the four streams of coda/agent@1 each with a target', () => {
+  const UUID = '3f2a9c1e-5b7d-4e8a-9c01-2d4f6a8b0c1e', OTHER = '3F2A9C1E-5B7D-4E8A-9C01-2D4F6A8B0C1F';
+  assert.equal(AGENT_GATEWAY_PROTOCOL.name, 'coda/agent-gateway@1');
+  assert.equal(definitionProblem(AGENT_GATEWAY_PROTOCOL), null);
+  assert.equal(AGENT_GATEWAY_PROTOCOL.permissions, undefined);
+  const { spec, status, operations: { catalog } } = checks(AGENT_GATEWAY_PROTOCOL);
+  assert.deepEqual(Object.keys(AGENT_GATEWAY_PROTOCOL.operations), ['catalog']);
+  assert.equal(spec({}), true);
+  assert.equal(spec({ extra: 1 }), false);
+  for (const value of [{ catalogRevision: 'r1' }, { catalogRevision: 'x'.repeat(200) }]) assert.equal(status(value), true, JSON.stringify(value));
+  for (const value of [{}, { catalogRevision: '' }, { catalogRevision: 'x'.repeat(201) }, { catalogRevision: 1 }, { catalogRevision: 'r', extra: 1 }]) assert.equal(status(value), false, JSON.stringify(value));
+
+  assert.equal(catalog.input({}), true);
+  for (const input of [{ extra: 1 }, { target: UUID }]) assert.equal(catalog.input(input), false, JSON.stringify(input));
+  const agent = { agent: 'codex', title: 'Codex', defaultModel: 'gpt-5', models: [{ id: 'gpt-5', efforts: [{ id: 'high' }], options: [{ id: 'fast', type: 'boolean' }] }], modes: [{ id: 'auto' }] };
+  const target = { id: UUID, location: '好友 · 小明 · 工作站', spec: agent };
+  for (const value of [{ targets: [] }, { targets: [target] }, { targets: [target, { ...target, id: OTHER, spec: { ...agent, plugin: 'codex', tiers: null } }] },
+    { targets: Array.from({ length: 500 }, () => target) }]) assert.equal(catalog.result(value), true, JSON.stringify(value).slice(0, 80));
+  const without = key => Object.fromEntries(Object.entries(target).filter(([name]) => name !== key));
+  for (const value of [{}, { targets: 'x' }, { targets: [{}] }, { targets: [without('id')] }, { targets: [without('location')] }, { targets: [without('spec')] },
+    { targets: [{ ...target, id: 'x' }] }, { targets: [{ ...target, location: '' }] }, { targets: [{ ...target, location: 'x'.repeat(201) }] },
+    { targets: [{ ...target, extra: 1 }] }, { targets: [{ ...target, spec: { ...agent, provider: 'x' } }] }, { targets: [{ ...target, spec: { ...agent, models: [{ id: 'm' }] } }] },
+    { targets: [{ ...target, spec: { ...agent, models: [{ id: 'm', efforts: [], options: [{ id: 'o', type: 'select' }] }] } }] },
+    { targets: Array.from({ length: 501 }, () => target) }, { targets: [target], extra: 1 }])
+    assert.equal(catalog.result(value), false, JSON.stringify(value).slice(0, 80));
+  // its target spec is the spec of coda/agent@1: the same properties and the same $defs
+  const { $schema, $defs, ...agentSpec } = AGENT_PROTOCOL.spec, { $defs: kept } = AGENT_GATEWAY_PROTOCOL.operations.catalog.result;
+  assert.deepEqual({ level: kept.level, option: kept.option, agentSpec: kept.agentSpec }, { level: $defs.level, option: $defs.option, agentSpec });
+
+  // the four streams: those of coda/agent@1 by name and shape, each with a required target and no grant
+  assert.deepEqual(Object.keys(AGENT_GATEWAY_PROTOCOL.streams), ['acp-out', 'acp-in', 'project-in', 'project-out']);
+  const ajv = new Ajv({ strict: false });
+  for (const [name, { shape, frames, input }] of Object.entries(AGENT_GATEWAY_PROTOCOL.streams)) {
+    const own = AGENT_PROTOCOL.streams[name];
+    assert.deepEqual({ shape, frames }, { shape: own.shape, frames: own.frames }, name);
+    const { grant, ...params } = own.input.properties;
+    assert.deepEqual(Object.keys(input.properties), ['target', ...Object.keys(params)], name);
+    assert.deepEqual(input.required, ['target', ...own.input.required], name);
+    const accept = ajv.compile(input);
+    const query = Object.fromEntries(input.required.map(key => [key, UUID]));
+    assert.equal(accept(query), true, name);
+    for (const key of input.required) assert.equal(accept(Object.fromEntries(Object.entries(query).filter(([k]) => k !== key))), false, `${name} without ${key}`);
+    assert.equal(accept({ ...query, target: 'x' }), false, name);
+    assert.equal(accept({ ...query, grant: UUID }), false, `${name}: no grant`);
+    assert.equal(accept({ ...query, extra: 'x' }), false, name);
+  }
 });
 
 test('session records, messages, posts and drafts follow coda/session@1', () => {
@@ -587,7 +659,8 @@ test('an operation sits in at most one permission group; core groups follow the 
   assert.equal(definitionProblem({ ...own, operations: ops }), null);
   const groups = ({ permissions }) => Object.fromEntries(Object.entries(permissions).map(([name, { title, ...rest }]) => [name, rest]));
   assert.deepEqual(groups(RUN_PROTOCOL), { read: { trial: true, read: true }, cancel: { trial: true, operations: ['cancel'] } });
-  assert.deepEqual(groups(AGENT_PROTOCOL), { read: { trial: true, read: true }, spawn: { trial: true, operations: ['spawn'] } });
+  assert.deepEqual(groups(AGENT_PROTOCOL), { read: { trial: true, read: true }, spawn: { trial: true, operations: ['spawn'] },
+    lend: { trial: true, operations: ['forget'], streams: ['acp-out', 'acp-in', 'project-in', 'project-out'] } });
   assert.deepEqual(groups(SESSION_PROTOCOL), { read: { trial: true, read: true, operations: ['read'] }, post: { trial: true, operations: ['post'] } });
   assert.deepEqual(groups(ENVIRONMENT_PROTOCOL), { read: { trial: true, read: true, operations: ['list', 'read'] } });
   assert.deepEqual(groups(RESOURCE_PROTOCOL), { read: { trial: true, read: true }, act: { trial: true, operations: ['act', 'sign-in', 'install'] } });

@@ -6,7 +6,7 @@
 
 - 协议定义文档的 JSON Schema 与校验：`schemas/protocol/v1/definition.json`、`@coda-console/protocol/protocol`；
 - 统一调用信封：`schemas/protocol/v1/request.json`、`response.json`；
-- 六个核心协议：`coda/run@1`、`coda/agent@1`、`coda/session@1`、`coda/environment@1`、`coda/card@1`、`coda/resource@1`；
+- 七个核心协议：`coda/run@1`、`coda/agent@1`、`coda/agent-gateway@1`、`coda/session@1`、`coda/environment@1`、`coda/card@1`、`coda/resource@1`；
 - 插件清单里的 `contributes.protocols`、`contributes.protocolImplementations` 与 `contributes.records`。
 
 `executor` 与 `execution` 两个旧对象协议和 `@coda-console/protocol/executor` 在 3.0.0 删除。
@@ -322,6 +322,7 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 | | `cancel` | 取消正在进行的运行 | `cancel` |
 | `coda/agent@1` | `read` | 查看机器上装着哪些 Agent，以及它们的模型与模式 | 读记录 |
 | | `spawn` | 用 Agent 开一个新会话并交给它任务 | `spawn` |
+| | `lend` | 把本机 Agent 借给不在空间里的一方：只给受信的本机桥插件 | `forget`、流 `acp-out`、`acp-in`、`project-in`、`project-out` |
 | `coda/session@1` | `read` | 读取外部会话的标题、参与者与消息 | 读记录、`read` |
 | | `post` | 以你的身份往外部会话里发消息 | `post` |
 | `coda/environment@1` | `read` | 浏览并读取外部环境里的目录与文件 | 读记录、`list`、`read` |
@@ -509,7 +510,7 @@ status：
 }
 ```
 
-会话可以用空间里另一台机器上的 Agent（会话和项目在这台，Agent 程序跑在那台）：这台的后端打开那台这条记录的 `acp-out`、`acp-in`，就等于在持有记录的机器上干净启动这个 Agent、把 ACP 接上。记录的流是半双工的（拿到响应后不再读请求体），所以 `acp-out`、`acp-in` 分成一条常开的下行和一条逐条提交的上行。这四条流都不在任何权限组里，不对插件开放（权限组仍只有 `read`、`spawn`），由 Coda 自己的组件开和答；`spawn` 不变。查询参数都是 UUID 字符串，不收别的参数。
+会话可以用空间里另一台机器上的 Agent（会话和项目在这台，Agent 程序跑在那台）：这台的后端打开那台这条记录的 `acp-out`、`acp-in`，就等于在持有记录的机器上干净启动这个 Agent、把 ACP 接上。记录的流是半双工的（拿到响应后不再读请求体），所以 `acp-out`、`acp-in` 分成一条常开的下行和一条逐条提交的上行。这四条流不在 `read`、`spawn` 里，只在权限组 `lend` 里（连同操作 `forget`）：`lend` 把本机 Agent 借给不在空间里的一方，只给受信的本机桥插件；空间里别台后端的调用由 Coda 自己的组件开和答；`spawn` 不变。查询参数都是 UUID 字符串，不收别的参数；四条流各有可选的 `grant`（出借端本机授权号）：经 `lend` 权限的本机插件调用时必带，空间里别台后端的调用不能带。
 
 | 流 | 形状 | 查询参数 | 约定 |
 | --- | --- | --- | --- |
@@ -519,6 +520,28 @@ status：
 | `project-out` | `read` | `participant`、`turn`（都必填） | 取回这一轮结束时的结果（git bundle，以这一轮的起点为前置）；这一轮还没结束时以 `not_found` 拒绝。 |
 
 两个限制写在说明文字里，定义格式没有地方写：一是 16 MiB 的单帧上限，两个方向都量一行（流的声明里没有大小字段；`readFrames` 的默认单帧上限是 1 MiB，用的一方要自己放宽）：`acp-in` 量的是请求体里的那一帧，超过的请求被拒绝；`acp-out` 量的是持有方从 Agent 读到的那一行，超过则这条流出错、接入结束、Agent 进程被结束，发出的帧因重新编码长度可能不同；二是参数是 UUID（查询参数的 schema 用 `pattern` 约束，不依赖 `format` 断言）。
+
+操作 `forget`：输入 `{ grant }`（UUID，必填），清掉这份授权在本机的全部借出状态（活连接、项目副本、原生会话）。幂等，没有状态也成功；寻址这份授权指向的那条 Agent 记录。
+
+## coda/agent-gateway@1
+
+本机一个「可借 Agent 的来源」。每个提供方在本机写一条，由提供方插件实现；Coda 的会话配置组件只在本机调用它。没有权限组：插件不能调用它的操作和流，提供方只经 `protocolImplementations` 实现。
+
+| 字段 | 含义 |
+| --- | --- |
+| spec | 空对象，不收别的键 |
+| status | `{ catalogRevision }`，必填，1–200 字符：不透明的变更标记，目录变了就换一个值，以触发记录变更通知；不含目录内容 |
+
+操作 `catalog`（`safe`）：输入空对象；结果 `{ targets }`，至多 500 项，每项 `{ id, location, spec }` 都必填：`id` 是本机稳定的目标号（UUID，用作会话的 `agentTarget`，也是下面四条流的 `target`），`location` 是选择器里的分节名（1–200 字符），`spec` 与 `coda/agent@1` 的 spec 相同。只列可见，不代表授权；真正使用时由出借端复查。
+
+四条流同 `coda/agent@1` 的同名流（形状、帧、参数都一样），各多一个必填的 `target`（UUID，取 `catalog` 的 `id`），没有 `grant`：
+
+| 流 | 形状 | 查询参数（都必填，不收别的参数） |
+| --- | --- | --- |
+| `acp-out` | `read`，`frames: true` | `target`、`participant`、`connection` |
+| `acp-in` | `write`，`frames: true` | `target`、`connection` |
+| `project-in` | `write` | `target`、`participant`、`turn` |
+| `project-out` | `read` | `target`、`participant`、`turn` |
 
 ## coda/session@1
 
