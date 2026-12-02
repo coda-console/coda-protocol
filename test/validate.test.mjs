@@ -307,6 +307,65 @@ test('presets only extend composer parameters containing object rows', () => {
   assert.match(valueProblem('setting.json', { ...rows, presets }, '设置'), /presets/);
 });
 
+test('coda-record: a record of the space, by the protocols it may be of', () => {
+  const record = { type: 'string', format: 'coda-record', recordKinds: ['feishu/account@1'] };
+  const check = (setting, valid) => {
+    const manifest = { contributes: { configuration: { properties: { 'kit.record': setting } } } };
+    const results = [checked(manifest), valueProblem('setting.json', setting, '设置')];
+    for (const result of results) {
+      if (valid) assert.equal(result, null, JSON.stringify(setting));
+      else assert.equal(typeof result, 'string', JSON.stringify(setting));
+    }
+  };
+  const column = { type: 'object', properties: { account: record }, required: ['account'] };
+  for (const setting of [
+    record,
+    { ...record, recordKinds: ['feishu/account@1', 'github/account@2'] },
+    { ...record, default: '' },
+    { type: 'array', items: record },
+    { type: 'array', uniqueItems: true, items: record },
+    { type: 'object', additionalProperties: record },
+    { type: 'object', additionalProperties: column },
+    { type: 'array', items: column },
+    { type: 'array', items: { type: 'object', properties: { account: record } } },
+  ]) check(setting, true);
+  const many = Array.from({ length: 20 }, (_, i) => `kit/kind-${i}@1`);
+  check({ ...record, recordKinds: many }, true);
+  const { recordKinds, ...bare } = record;
+  const kinds = value => ({ ...record, recordKinds: value });
+  for (const setting of [
+    bare,
+    kinds([]), kinds(['feishu/account@1', 'feishu/account@1']), kinds([...many, 'kit/more@1']),
+    kinds(['feishu/account']), kinds(['Feishu/account@1']), kinds(['feishu/Account@1']), kinds(['feishu/account@0']), kinds([1]),
+    kinds('feishu/account@1'), kinds(null),
+    { ...record, type: 'array' }, { ...record, type: 'object' }, { ...record, type: 'integer' },
+    { ...record, enum: ['feishu/account@1'] },
+    { ...record, writeOnly: true },
+    { type: 'string', recordKinds: ['feishu/account@1'] },
+    { type: 'string', format: 'coda-model-provider', recordKinds: ['feishu/account@1'] },
+    { type: 'string', format: 'duration', recordKinds: ['feishu/account@1'] },
+    { type: 'string', writeOnly: true, recordKinds: ['feishu/account@1'] },
+    { type: 'array', recordKinds: ['feishu/account@1'], items: record },
+    { type: 'array', format: 'coda-record', recordKinds: ['feishu/account@1'], items: record },
+    { type: 'array', items: bare },
+    { type: 'array', items: kinds([]) },
+    { type: 'array', items: { ...record, extra: true } },
+    { type: 'array', items: { ...record, enum: ['feishu/account@1'] } },
+    { type: 'array', items: { ...record, type: 'integer' } },
+    { type: 'array', items: { format: 'coda-record', recordKinds: record.recordKinds } },
+    { type: 'array', items: { ...record, writeOnly: true } },
+    { type: 'array', uniqueItems: false, items: record },
+    { type: 'array', minimum: 1, items: record },
+    { type: 'object', additionalProperties: bare },
+    { type: 'object', additionalProperties: { ...record, enum: ['feishu/account@1'] } },
+    { type: 'object', additionalProperties: { type: 'object', properties: { account: bare } } },
+    { type: 'object', additionalProperties: { type: 'object', properties: { account: { ...record, writeOnly: true } } } },
+    { type: 'object', additionalProperties: { type: 'object', properties: { account: { ...record, type: 'object' } } } },
+    { type: 'array', items: { type: 'object', properties: { account: bare } } },
+    { type: 'array', items: { type: 'object', properties: { account: { type: 'string', recordKinds: ['feishu/account@1'] } } } },
+  ]) check(setting, false);
+});
+
 test('x-unique-by: a property of an array\'s objects, or a part of its texts, once', () => {
   const mode = { id: 'go', title: '走', icon: 'bolt' };
   assert.equal(checked({ contributes: { composerModes: [mode, mode] } }), 'contributes.composerModes：id 不能重复：go');

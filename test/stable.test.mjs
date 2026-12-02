@@ -13,7 +13,15 @@ const resource = read('./fixtures/stable/sealiu1997-coda_plugins_resource_manage
 const agent = structuredClone(pi.contributes.agents[0]);
 Object.assign(agent.modes, { unset: '默认', manual: 'default', auto: '自动', full: '完全', safe: ['plan'], default: 'manual' });
 Object.assign(agent.icon, { dark: 'dark.pdf', template: true });
-const witnesses = [pi, company, resource, { contributes: { agents: [agent] } }, { uses: { 'coda/thread@1': ['location'] }, engines: { coda: 1, node: '>=24' } }];
+const record = { type: 'string', format: 'coda-record', recordKinds: ['feishu/account@1'] };
+const records = { contributes: { configuration: { properties: {
+  'kit.one': record,
+  'kit.many': { type: 'array', uniqueItems: true, items: record },
+  'kit.table': { type: 'object', additionalProperties: record },
+  'kit.rows': { type: 'array', items: { type: 'object', properties: { account: record }, required: ['account'] } },
+  'kit.cells': { type: 'object', additionalProperties: { type: 'object', properties: { account: record } } },
+} } } };
+const witnesses = [pi, company, resource, { contributes: { agents: [agent] } }, records, { uses: { 'coda/thread@1': ['location'] }, engines: { coda: 1, node: '>=24' } }];
 const ajv = newAjv({ strict: false });
 // Manifest schemas also reference the protocol definition's $defs (group names).
 const documents = [...Object.values(SCHEMAS), PROTOCOL_DEFINITION];

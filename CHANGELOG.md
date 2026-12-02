@@ -2,10 +2,19 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.38.0 — 2026-12-02
+
+- 这是在 6.37.0 之上的次版本。依据 README「版本」一节：`coda/agent@1` 只加两条流，升次版本；`stable/` 不动，`spawn`、权限组与已有的流不变。
+- `schemas/protocol/v1/agent.json`：新增流 `project-in`（`write`）与 `project-out`（`read`），都是字节流，查询参数 `participant`、`turn`（UUID，都必填，不收别的参数）：借用方把一轮的起点交给持有方，轮末取回结果，传的是 git bundle。不在任何权限组里。
+
 ## 6.37.0 — 2026-12-02
 
-- 这是在 6.36.0 之上的次版本。依据 README「版本」一节：`coda/agent@1` 只加两条流，升次版本；`stable/` 不动，`spawn`、权限组与已有的流不变。
-- `schemas/protocol/v1/agent.json`：新增流 `project-in`（`write`）与 `project-out`（`read`），都是字节流，查询参数 `participant`、`turn`（UUID，都必填，不收别的参数）：借用方把一轮的起点交给持有方，轮末取回结果，传的是 git bundle。不在任何权限组里。
+- 这是在 6.36.0 之上的次版本。依据 README「版本」一节：只加可选的 format 与字段、放宽限制，升次版本；`stable/manifest.json` 只增不减，`revision` 由 6 增到 16（新增 9 条路径，另有 1 个新取值，每项加一），旧设置照旧通过。
+- `schemas/plugin/setting.json`：设置新增通用的空间记录选择格式 `format: coda-record`（文本），用新字段 `recordKinds` 声明能选哪些协议的记录，不再为每种业务对象新增 `coda-xxx` 格式（例如飞书账号写 `recordKinds: ["feishu/account@1"]`）。原有 7 个 format 不变。
+  - `recordKinds` 是 1–20 个不重复的协议名（与协议定义的 `name` 同一写法，如 `feishu/account@1`）；写了 `format: coda-record` 必须写 `recordKinds`，写了 `recordKinds` 必须是 `format: coda-record`，所以普通文本、`coda-model-provider`、密文（`writeOnly`）、数组顶层都不能写它。`coda-record` 不能同时写 `enum`。
+  - 能用在顶层的单值设置、表格的单值项（`additionalProperties`）、表格与一列行的列；多选写成 `type: array`、`items: { type: string, format: coda-record, recordKinds }`（可写 `uniqueItems: true`），`items` 只收这三个键，数组层不写 `format`、`minimum`、`maximum`、`recordKinds`。
+- `stable/manifest.json`：新增 `contributes.configuration.properties.*` 下的 `format`（`coda-record`）、`recordKinds`、`items.format`、`items.recordKinds`、`additionalProperties.format`、`additionalProperties.recordKinds`、`additionalProperties.properties.*.recordKinds`、`items.properties.*.format`、`items.properties.*.recordKinds`；`additionalProperties.properties.*.format` 的取值加 `coda-record`。
+- 测试：`test/validate.test.mjs` 加正反例，`test/stable.test.mjs` 加覆盖这些路径的样本。
 
 ## 6.36.0 — 2026-12-02
 

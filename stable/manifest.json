@@ -1,5 +1,5 @@
 {
-  "revision": 6,
+  "revision": 16,
   "entries": [
     {
       "path": "name"
@@ -107,7 +107,34 @@
       "path": "contributes.configuration.properties.*.default"
     },
     {
+      "path": "contributes.configuration.properties.*.format",
+      "values": [
+        "coda-record"
+      ]
+    },
+    {
+      "path": "contributes.configuration.properties.*.recordKinds"
+    },
+    {
+      "path": "contributes.configuration.properties.*.items.format",
+      "values": [
+        "coda-record"
+      ]
+    },
+    {
+      "path": "contributes.configuration.properties.*.items.recordKinds"
+    },
+    {
       "path": "contributes.configuration.properties.*.additionalProperties.type"
+    },
+    {
+      "path": "contributes.configuration.properties.*.additionalProperties.format",
+      "values": [
+        "coda-record"
+      ]
+    },
+    {
+      "path": "contributes.configuration.properties.*.additionalProperties.recordKinds"
     },
     {
       "path": "contributes.configuration.properties.*.additionalProperties.properties.*"
@@ -137,8 +164,12 @@
       "path": "contributes.configuration.properties.*.additionalProperties.properties.*.format",
       "values": [
         "coda-model-provider",
-        "coda-model-url"
+        "coda-model-url",
+        "coda-record"
       ]
+    },
+    {
+      "path": "contributes.configuration.properties.*.additionalProperties.properties.*.recordKinds"
     },
     {
       "path": "contributes.configuration.properties.*.additionalProperties.properties.*.writeOnly"
@@ -148,6 +179,15 @@
     },
     {
       "path": "contributes.configuration.properties.*.additionalProperties.properties.*.modelApi"
+    },
+    {
+      "path": "contributes.configuration.properties.*.items.properties.*.format",
+      "values": [
+        "coda-record"
+      ]
+    },
+    {
+      "path": "contributes.configuration.properties.*.items.properties.*.recordKinds"
     },
     {
       "path": "contributes.setup.command"

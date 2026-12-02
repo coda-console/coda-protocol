@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://coda.pub/schemas/plugin/v2/setting.json",
   "title": "一项设置的声明",
-  "description": "插件用 JSON Schema 声明设置，Coda 读的是其中一部分：单个值；多选（items.anyOf 的常量）；多个模型服务；一列行；表格（additionalProperties 是每一项）。表格的每一项是单个值、Agent 组合或几列；一列是单个值或 Agent 组合。格式只认 coda-agent（新会话用什么启动）、coda-agent-match（表格的行名：哪些会话）、duration（ISO 8601 时长）、coda-repo、coda-directory、coda-model-provider（别的插件提供的模型服务）、coda-model-url（模型服务的地址，Key 与接口写在同组的 modelKey、modelApi）。writeOnly 是密文：只写不读，放在数据库旁的文件里。",
+  "description": "插件用 JSON Schema 声明设置，Coda 读的是其中一部分：单个值；多选（items.anyOf 的常量）；多个模型服务；多个空间记录；一列行；表格（additionalProperties 是每一项）。表格的每一项是单个值、Agent 组合或几列；一列是单个值或 Agent 组合。格式只认 coda-agent（新会话用什么启动）、coda-agent-match（表格的行名：哪些会话）、duration（ISO 8601 时长）、coda-repo、coda-directory、coda-model-provider（别的插件提供的模型服务）、coda-model-url（模型服务的地址，Key 与接口写在同组的 modelKey、modelApi）、coda-record（空间里的一条记录，协议名写在 recordKinds）。writeOnly 是密文：只写不读，放在数据库旁的文件里。",
   "$ref": "#/$defs/setting",
   "unevaluatedProperties": false,
   "$defs": {
@@ -21,9 +21,10 @@
         "minimum": {"type": "number"},
         "maximum": {"type": "number"},
         "format": {
-          "description": "format 只认 coda-agent、coda-agent-match、duration、coda-repo、coda-directory、coda-model-provider、coda-model-url",
-          "enum": ["coda-agent", "coda-agent-match", "duration", "coda-repo", "coda-directory", "coda-model-provider", "coda-model-url"]
-        }
+          "description": "format 只认 coda-agent、coda-agent-match、duration、coda-repo、coda-directory、coda-model-provider、coda-model-url、coda-record",
+          "enum": ["coda-agent", "coda-agent-match", "duration", "coda-repo", "coda-directory", "coda-model-provider", "coda-model-url", "coda-record"]
+        },
+        "recordKinds": {"$ref": "#/$defs/recordKinds"}
       },
       "required": ["type"],
       "allOf": [
@@ -33,10 +34,18 @@
         },
         {
           "if": {
-            "properties": {"format": {"enum": ["duration", "coda-repo", "coda-directory", "coda-model-provider", "coda-model-url"]}},
+            "properties": {"format": {"enum": ["duration", "coda-repo", "coda-directory", "coda-model-provider", "coda-model-url", "coda-record"]}},
             "required": ["format"]
           },
-          "then": {"description": "duration、coda-repo、coda-directory、coda-model-provider、coda-model-url 是文本", "properties": {"type": {"const": "string"}}}
+          "then": {"description": "duration、coda-repo、coda-directory、coda-model-provider、coda-model-url、coda-record 是文本", "properties": {"type": {"const": "string"}}}
+        },
+        {
+          "if": {"properties": {"format": {"const": "coda-record"}}, "required": ["format"]},
+          "then": {"description": "coda-record 要写 recordKinds，不写 enum", "required": ["recordKinds"], "not": {"required": ["enum"]}}
+        },
+        {
+          "if": {"required": ["recordKinds"]},
+          "then": {"description": "recordKinds 只写在 coda-record 上", "properties": {"format": {"const": "coda-record"}}, "required": ["format"]}
         },
         {"if": {"required": ["enum"]}, "then": {"description": "enum 只用于文本与数字", "properties": {"type": {"enum": ["string", "integer", "number"]}}}},
         {"if": {"required": ["enumItemLabels"]}, "then": {"description": "enumItemLabels 跟着 enum 写", "required": ["enum"]}},
@@ -49,6 +58,14 @@
           }
         }
       ]
+    },
+    "recordKinds": {
+      "description": "recordKinds 是 1–20 个协议名，不重复：能选哪些协议的记录",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {"$ref": "https://coda.pub/schemas/protocol/v1/definition.json#/$defs/name"}
     },
     "secret": {"description": "writeOnly 是开或关", "type": "boolean"},
     "modelKey": {
@@ -114,15 +131,19 @@
       ]
     },
     "array": {
-      "description": "多选、多个模型服务与一列行写 items，不写 format、minimum 与 maximum",
+      "description": "多选、多个模型服务、多个空间记录与一列行写 items，不写 format、minimum、maximum 与 recordKinds",
       "required": ["items"],
       "not": {"anyOf": [{"required": ["format"]}, {"required": ["minimum"]}, {"required": ["maximum"]}]},
       "if": {"properties": {"items": {"properties": {"format": {"const": "coda-model-provider"}}, "required": ["format"]}}},
       "then": {"properties": {"items": {"$ref": "#/$defs/modelProviders"}}},
       "else": {
-        "if": {"properties": {"items": {"properties": {"type": {"const": "object"}}, "required": ["type"]}}},
-        "then": {"description": "一列行不写 uniqueItems", "not": {"required": ["uniqueItems"]}, "properties": {"items": {"$ref": "#/$defs/rows"}}},
-        "else": {"properties": {"items": {"$ref": "#/$defs/options"}}}
+        "if": {"properties": {"items": {"properties": {"format": {"const": "coda-record"}}, "required": ["format"]}}},
+        "then": {"properties": {"items": {"$ref": "#/$defs/records"}}},
+        "else": {
+          "if": {"properties": {"items": {"properties": {"type": {"const": "object"}}, "required": ["type"]}}},
+          "then": {"description": "一列行不写 uniqueItems", "not": {"required": ["uniqueItems"]}, "properties": {"items": {"$ref": "#/$defs/rows"}}},
+          "else": {"properties": {"items": {"$ref": "#/$defs/options"}}}
+        }
       }
     },
     "modelProviders": {
@@ -140,6 +161,17 @@
         }
       },
       "required": ["type", "format"],
+      "additionalProperties": false
+    },
+    "records": {
+      "description": "多个空间记录写 items: { type: string, format: coda-record, recordKinds }",
+      "type": "object",
+      "properties": {
+        "type": {"const": "string"},
+        "format": {"const": "coda-record"},
+        "recordKinds": {"$ref": "#/$defs/recordKinds"}
+      },
+      "required": ["type", "format", "recordKinds"],
       "additionalProperties": false
     },
     "rows": {
