@@ -346,8 +346,6 @@ export interface Coda {
    * effect if it never started, of `unknown` if it started and could not be registered (killed with its group at once).
    */
   spawn(command: string, args?: string[], options?: SpawnOptions): Promise<Process>;
-  /** Starts an agent installed on this machine (manifest `uses` or `optionalUses`: `"coda/plugin@1": ["spawn-agent"]`; with neither it fails as `forbidden`, nothing started); the process has only its own plugin's environment and ends with this generation of the module. */
-  spawnAgent(agent: string, options: { cwd: string; signal?: AbortSignal }): Promise<Process>;
   /**
    * Serves the plugin's own bytes at `/v1/plugins/<plugin>/services/<id>/…`, any method a standard
    * `Request` takes: all but `CONNECT`, `TRACE` and `TRACK`. Done once Coda has it; the handle's
@@ -545,6 +543,4 @@ export interface ManifestContributions {
   reservedAccordKinds?: string[];
   /** Which streams of the records this plugin holds are open to friends as well, a kind (`namespace/name@major`) once, up to 100; the handler decides which friend may use one (`ctx.caller.friend`). */
   friendStreams?: { kind: string; streams: string[] }[];
-  /** Entrances for sessions that use another machine's Agent: `command` is the one-line command Coda starts here in place of an Agent, which speaks ACP; `via` is the kind of record (`namespace/name@major`) it goes through on the target machine, once each, up to 16. Not an Agent: not listed, not probed, not published. */
-  agentEntrances?: { command: string; via: string }[];
 }

@@ -2,6 +2,14 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.36.0 — 2026-12-02
+
+- 这是在 6.35.0 之上的次版本。依据 README「版本」一节：两样都是内部面（清单的 `contributes` 键、模块的 `coda` 对象），移除升次版本；`stable/` 不动。
+- 撤掉清单 `contributes.agentEntrances`（6.34.0 加入）：删 `schemas/plugin/agent-entrances.json`，`SCHEMAS` 里不再有 `agent-entrances.json`；`./types` 的 `ManifestContributions` 去掉 `agentEntrances`；README、`docs/protocol.md` 的说明同步。仍写着这个键的清单照旧：它不在任何已登记的类型里，`manifestProblem` 不作判断，返回 `null`。
+- 撤掉模块方法 `coda.spawnAgent` 及其权限说明 `spawn-agent`（6.32.0 加入）：`./types` 的 `Coda` 去掉它。
+- 原因：唯一的使用者 relay 插件已退役，跨机器接 Agent 由 Coda 后端自带。
+- `coda/agent@1` 的 `tiers`、`acp-out`、`acp-in` 与 `coda.openStream` 不变。
+
 ## 6.35.0 — 2026-12-01
 
 - 这是在 6.34.0 之上的次版本。依据 README「版本」一节：协议定义属于内部面，`coda/agent@1` 只加两条流，升次版本；`stable/` 不动，`spawn` 与权限组（`read`、`spawn`）一字未改，旧记录照旧通过。两条流不进任何权限组，不影响 Coda 的插件接口面，所以这一版不对应新的 API Level。
