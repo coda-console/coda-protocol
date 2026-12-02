@@ -374,6 +374,17 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 - 它的 schema 是 `schemas/plugin/friend-streams.json`，不在通用清单 `plugin.json` 里（同 `agents`、`modelProviders` 等 Coda 自己的键）：由登记这个键的 Coda 组件引用，用 `contributionProblem` 在整份清单里查；`manifestProblem` 对它不作判断。
 - 这里只校验形状：没有跨键规则，`kind` 不要求写在 `protocolImplementations` 里，流在不在协议定义里也不在这里查。只对本插件持有的记录起作用、后端怎么放行好友、`ctx.caller.friend` 的内容，都由 Coda 宿主定；好友能不能用由流的处理函数自己判。
 
+`contributes.friendTunnels` 声明插件在多跳好友隧道（端到端认证、可经好友中继）里担任的角色：
+
+```json
+"friendTunnels": {"relay": true, "endpoints": ["files"]}
+```
+
+- 对象，不收别的键。`relay` 为 `true` 表示本插件是中继放行策略的所有者（票据的 `policy` 指向本插件 ID）；`endpoints` 是本插件对外开放的端到端认证隧道端点名，1 到 64 个不重复（格式同定义里 `streams` 的键）。不写就是都不参与。
+- 至少要有效声明一项：`relay` 为 `true`，或 `endpoints` 非空。所以 `{}`、`{"relay": false}`、`{"endpoints": []}` 都不收；`{"relay": false, "endpoints": ["a"]}` 收。
+- 它的 schema 是 `schemas/plugin/friend-tunnels.json`，不在通用清单 `plugin.json` 里（同 `friendStreams`）：由登记这个键的 Coda 组件引用，用 `contributionProblem` 在整份清单里查，报错以 `contributes.friendTunnels` 开头；`manifestProblem` 对它不作判断。
+- 模块里用 `coda.serveTunnel({ relay, endpoints })` 注册，`coda.openTunnel({ route, endpoint, policy?, context?, signal? })` 拨号，类型见 `./types`。用 `openTunnel` 要在清单 `uses` 或 `optionalUses` 里写 `coda/accord@1` 的 `friend-tunnels` 权限组，这个权限组由 Coda 宿主定义，不在本包里。端点看到的对端身份来自端到端独立认证，不含中继身份或可继承的中继权限。隧道在不在、谁被放行都由 Coda 宿主定。
+
 `contributes.modelProviders` 声明插件提供的模型服务（`schemas/plugin/model-providers.json`，不在通用清单 `plugin.json` 里，由登记这个键的 Coda 组件引用），6.33.0 起每项可写 `scope`：
 
 ```json

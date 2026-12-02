@@ -2,7 +2,7 @@
 // records (coda#2749 3.7), as `@coda-console/protocol/types`. All on the trial surface: they may change from one version of
 // Coda to the next. Only these members of `coda` are typed here; the others are not yet.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Readable, Writable } from 'node:stream';
+import type { Duplex, Readable, Writable } from 'node:stream';
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 /** A record: its protocol and its ID, the space's one. */
@@ -263,6 +263,103 @@ export interface OpenStreamOptions {
   signal?: AbortSignal;
 }
 
+/** A node of a friend tunnel's route: a friend's root author and the machine key pinned for it. */
+export interface TunnelNode {
+  /** The root author's public key, `ed25519:<64 hex>`. */
+  author: string;
+  /** The pinned machine's public key, `ed25519:<64 hex>`. */
+  machine: string;
+}
+
+/** The endpoint a tunnel ends at: the plugin that owns it and its name. */
+export interface TunnelEndpoint {
+  /** The ID of the plugin that owns the endpoint. */
+  plugin: string;
+  /** The endpoint's name, as that plugin declares it in `contributes.friendTunnels.endpoints`. */
+  name: string;
+}
+
+/** A failed tunnel call: a `CallError`, with the edge that broke when one did. */
+export interface TunnelError extends CallError {
+  /** The index of the failed edge of the route, from 0, so a caller can tell which one broke and route around it. */
+  edge?: number;
+}
+
+/** How `openTunnel` dials a tunnel. */
+export interface OpenTunnelOptions {
+  /** The nodes to pass, this machine not among them: 1 to 6, `[hop1, ..., target]`. */
+  route: TunnelNode[];
+  /** The endpoint at the target. */
+  endpoint: TunnelEndpoint;
+  /** The ID of the plugin whose relay policy lets the tunnel through. Required for a route of two nodes or more; optional for a direct one. */
+  policy?: string;
+  /** An opaque short label, at most 128 bytes of UTF-8, seen by every hop: never a key, a token or the business content. */
+  context?: string;
+  /** Going off while dialing gives the dial up; once the tunnel is up, it destroys the whole tunnel. */
+  signal?: AbortSignal;
+}
+
+/** What a relay's policy is asked about a tunnel it is to carry. */
+export interface TunnelRelayOpening {
+  tunnelId: string;
+  /** The node the tunnel starts at. */
+  source: TunnelNode;
+  /** The node the tunnel ends at. */
+  target: TunnelNode;
+  /** The node before this machine on the route. */
+  prevHop: TunnelNode;
+  /** The node after this machine on the route. */
+  nextHop: TunnelNode;
+  /** The whole route, the source and the target in it: 2 to 7 nodes. */
+  route: TunnelNode[];
+  /** This machine's index in `route`: `1 <= hopIndex <= route.length - 2`. */
+  hopIndex: number;
+  endpoint: TunnelEndpoint;
+  /** The ID of this plugin, as the ticket names it. */
+  policy: string;
+  context?: string;
+}
+
+/**
+ * What a relay's policy answers: a boolean, or `{ allow: true, signal }` so that it can cut a tunnel it has let through,
+ * the moment its local qualification is withdrawn, by going off.
+ */
+export type TunnelRelayDecision = boolean | { allow: boolean; signal?: AbortSignal };
+
+/**
+ * The peer at the other end of a tunnel as an endpoint sees it. `author` and `machine` are authenticated end to end
+ * (X25519 key agreement, Ed25519 signatures and a certificate in force, valid 24 hours) on their own: they carry
+ * neither the relays' identities nor any permission a relay has.
+ */
+export interface TunnelPeer {
+  author: string;
+  machine: string;
+  /** The name of the endpoint dialed. */
+  endpoint: string;
+  policy?: string;
+  context?: string;
+  tunnelId: string;
+}
+
+/** An endpoint of this plugin, named in `contributes.friendTunnels.endpoints`. */
+export interface TunnelEndpointHandler {
+  /**
+   * Asked once the host has authenticated the peer end to end, before it answers `READY`; only `true`, and this machine's
+   * bridge being set up, lets `handle` run.
+   */
+  authorize(peer: TunnelPeer, options: { signal: AbortSignal }): boolean | Promise<boolean>;
+  /** Serves the tunnel; `stream` can be half-closed. */
+  handle(peer: TunnelPeer, stream: Duplex, options: { signal: AbortSignal }): void | Promise<void>;
+}
+
+/** What `serveTunnel` registers: a relay policy, endpoints, or both. */
+export interface ServeTunnelHandlers {
+  /** Decides whether to carry a tunnel through this machine. */
+  relay?: (opening: TunnelRelayOpening, options: { signal: AbortSignal }) => TunnelRelayDecision | Promise<TunnelRelayDecision>;
+  /** The endpoints by name. */
+  endpoints?: Record<string, TunnelEndpointHandler>;
+}
+
 export interface Settings {
   /** This plugin's own settings as they are now (secrets are not among them); asked each time. */
   get(): Promise<Json>;
@@ -368,6 +465,19 @@ export interface Coda {
    * broken off midway errors as `interrupted`; `options.signal` gone off, with its reason.
    */
   openStream(record: Ref, name: string, options?: OpenStreamOptions): Promise<Response>;
+  /**
+   * Opens an end-to-end authenticated tunnel to an endpoint of a friend's plugin, directly or through relays. The manifest's
+   * `uses` or `optionalUses` must have `coda/accord@1`'s `friend-tunnels` permission. Resolves only once the whole route is up,
+   * both ends have authenticated each other end to end, the target endpoint's `authorize` has let it in and the authenticated
+   * `READY` has come: a `Duplex` that can be half-closed (`allowHalfOpen`). Fails with a `TunnelError`, with `edge` when an edge broke.
+   */
+  openTunnel(options: OpenTunnelOptions): Promise<Duplex>;
+  /**
+   * Serves friend tunnels as this plugin. `relay` needs `contributes.friendTunnels.relay` to be `true` in the manifest, and
+   * every key of `endpoints` to be named in `contributes.friendTunnels.endpoints`. Done once they are registered; the handle's
+   * `dispose()` withdraws them and breaks off the exchanges that are going on, as `serve`'s and `stream`'s do.
+   */
+  serveTunnel(handlers: ServeTunnelHandlers): Promise<{ dispose(): Promise<void> }>;
   /** Frame streams: ndjson, one JSON object a line, a blank line a heartbeat. As `@coda-console/protocol/frames` has them. */
   frames: Readonly<{
     /** The frames of a body, heartbeats skipped; fails with `code` `truncated`, `too_large` (a line over `maxBytes`, by default 1 MiB) or `invalid`. */
@@ -543,4 +653,6 @@ export interface ManifestContributions {
   reservedAccordKinds?: string[];
   /** Which streams of the records this plugin holds are open to friends as well, a kind (`namespace/name@major`) once, up to 100; the handler decides which friend may use one (`ctx.caller.friend`). */
   friendStreams?: { kind: string; streams: string[] }[];
+  /** What this plugin does in friend tunnels: whether it owns a relay policy (`relay`), and the endpoints it opens (`endpoints`, up to 64, once each); at least one must be declared. */
+  friendTunnels?: { relay?: boolean; endpoints?: string[] };
 }
