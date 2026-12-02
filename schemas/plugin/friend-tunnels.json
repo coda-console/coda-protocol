@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schemas/plugin/v2/friend-tunnels.json",
+  "title": "contributes.friendTunnels：好友隧道的中继与端点",
+  "description": "插件在多跳好友隧道里担任的角色：对象，relay 为 true 表示本插件是中继放行策略的所有者（票据的 policy 指向本插件 ID），endpoints 是本插件对外开放的端到端认证隧道端点名，1 到 64 个不重复。至少要有效声明一项：relay 为 true，或 endpoints 非空；都不写、relay 为 false 且没有端点都不收。不写就是都不参与。协议、隧道在不在由 Coda 宿主判定，这里只管清单形状。",
+  "type": "object",
+  "properties": {
+    "relay": {"description": "是否作为多跳好友隧道的中继放行策略所有者（票据的 policy 指向本插件 ID）", "type": "boolean"},
+    "endpoints": {
+      "description": "本插件对外开放的端到端认证隧道端点名，1 到 64 个，不重复",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {"$ref": "https://coda.pub/schemas/protocol/v1/definition.json#/$defs/operationName"}
+    }
+  },
+  "anyOf": [
+    {"required": ["relay"], "properties": {"relay": {"const": true}}},
+    {"required": ["endpoints"]}
+  ],
+  "additionalProperties": false
+}

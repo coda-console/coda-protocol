@@ -190,7 +190,7 @@ test('the manifest\'s schema names only the general types; those of Coda\'s poin
   for (const type of TYPES) assert.ok(SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref.endsWith('.json'), type);
   assert.deepEqual(Object.keys(SCHEMAS).filter(file => !TYPES.some(type => SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref === file)).sort(),
     ['agents.json', 'capabilities.json', 'commands.json', 'common.json', 'composer-modes.json',
-      'friend-streams.json', 'git-credentials.json', 'instructions.json', 'mcp-servers.json', 'model-providers.json', 'plugin.json',
+      'friend-streams.json', 'friend-tunnels.json', 'git-credentials.json', 'instructions.json', 'mcp-servers.json', 'model-providers.json', 'plugin.json',
       'repositories.json', 'setting.json', 'skills.json']);
   for (const [file, schema] of Object.entries(SCHEMAS)) assert.equal(schema.$id, `https://coda.pub/schemas/plugin/v2/${file}`);
 });
@@ -568,6 +568,19 @@ test('friendStreams: a kind and its streams, once each, checked by its own schem
     ['drafts/box@1'], { kind: 'drafts/box@1', streams: ['a'] }, 'draft', null])
     assert.match(check(bad), /^contributes\.friendStreams/, JSON.stringify(bad).slice(0, 80));
   assert.equal(check([{ kind: 'p/n@1', streams: ['a'] }, { kind: 'p/n@1', streams: ['b'] }]), 'contributes.friendStreams：kind 不能重复：p/n@1');
+});
+
+test('friendTunnels: a relay or endpoints, at least one declared, checked by its own schema and nothing across keys', () => {
+  const check = (friendTunnels, contributes = {}) => checked({ id: 'my-plugin', contributes: { ...contributes, friendTunnels } });
+  const endpoints = n => Array.from({ length: n }, (_, i) => `e${i}`);
+  assert.ok(!TYPES.includes('friendTunnels'));
+  assert.equal(manifestProblem({ id: 'my-plugin', contributes: { friendTunnels: 'files' } }), null);
+  for (const good of [{ relay: true }, { endpoints: ['files'] }, { relay: true, endpoints: ['a', 'b'] }, { relay: false, endpoints: ['a'] }, { endpoints: endpoints(64) }])
+    assert.equal(check(good), null, JSON.stringify(good).slice(0, 80));
+  assert.equal(valueProblem('friend-tunnels.json', { relay: true }, 'friendTunnels'), null);
+  for (const bad of [{}, { relay: false }, { endpoints: [] }, { relay: false, endpoints: [] }, { relay: true, endpoints: [] }, { endpoints: ['a', 'a'] }, { endpoints: ['Files'] },
+    { endpoints: [1] }, { endpoints: 'files' }, { endpoints: endpoints(65) }, { relay: 'yes' }, { relay: true, extra: 1 }, [], ['files'], 'files', null])
+    assert.match(check(bad), /^contributes\.friendTunnels/, JSON.stringify(bad).slice(0, 80));
 });
 
 test('a contributes key of no registered type is not checked: agentEntrances, once a point of Coda\'s, is now one of them', () => {
