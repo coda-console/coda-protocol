@@ -13,7 +13,8 @@ test('the public types of a plugin are all declared', () => {
   for (const name of ['Json', 'Ref', 'KeyRef', 'HandledRef', 'Effects', 'BlobPointer', 'CallError', 'QueryOptions', 'CallOptions', 'Caller', 'Context',
     'Handler', 'StreamCaller', 'ServeContext', 'StreamContext', 'ServeHandler', 'StreamHandler', 'Interrupted', 'Resume', 'Disposable',
     'SpawnOptions', 'Process', 'Settings', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'Coda', 'ProtocolObject',
-    'Contribution', 'ViewInstance', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller', 'ModelServiceApi', 'PhysicalModelService', 'LocalModelServiceHandle']) assert.ok(declared.includes(name), `${name} 没有导出`);
+    'Contribution', 'ViewInstance', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller', 'ModelServiceApi', 'PhysicalModelService', 'LocalModelServiceHandle',
+    'TunnelNode', 'TunnelEndpoint', 'TunnelError', 'OpenTunnelOptions', 'TunnelRelayOpening', 'TunnelRelayDecision', 'TunnelPeer', 'TunnelEndpointHandler', 'ServeTunnelHandlers']) assert.ok(declared.includes(name), `${name} 没有导出`);
 });
 
 test('ManifestContributions types the optional manifest keys, all optional', () => {
@@ -22,6 +23,7 @@ test('ManifestContributions types the optional manifest keys, all optional', () 
   assert.match(body, /\boptionalProtocolImplementations\?: string\[\];/);
   assert.match(body, /\breservedAccordKinds\?: string\[\];/);
   assert.match(body, /\bfriendStreams\?: \{ kind: string; streams: string\[\] \}\[\];/);
+  assert.match(body, /\bfriendTunnels\?: \{ relay\?: boolean; endpoints\?: string\[\] \};/);
 });
 
 test('Coda declares openStream, a friend is a caller of a stream only', () => {
@@ -42,6 +44,26 @@ test('Coda declares openStream, a friend is a caller of a stream only', () => {
   const friend = /export interface FriendCaller \{([\s\S]*?)\n\}/.exec(source)?.[1];
   for (const member of ['author', 'channel', 'scope']) assert.match(friend, new RegExp(`^    ${member}: string;$`, 'm'));
   for (const origin of ['machine', 'plugin', 'parent']) assert.match(friend, new RegExp(`\\b${origin}\\?: never;`));
+});
+
+test('Coda declares openTunnel and serveTunnel, with the permission and manifest rules in their comments, and no business word', () => {
+  assert.match(source, /^import type \{ Duplex, Readable, Writable \} from 'node:stream';$/m);
+  const coda = /export interface Coda \{([\s\S]*?)\n\}\n/.exec(source)?.[1];
+  assert.match(coda, /^  openTunnel\(options: OpenTunnelOptions\): Promise<Duplex>;$/m);
+  assert.match(coda, /^  serveTunnel\(handlers: ServeTunnelHandlers\): Promise<\{ dispose\(\): Promise<void> \}>;$/m);
+  const comment = member => new RegExp(`/\\*(?:(?!\\*/)[^])*\\*/\\s*\n\\s*${member}\\(`).exec(coda)?.[0] ?? '';
+  for (const word of [/`uses` or `optionalUses`/, /`friend-tunnels`/, /end-to-end authenticated/, /`authorize`/, /`READY`/, /allowHalfOpen/, /`TunnelError`/])
+    assert.match(comment('openTunnel'), word, `openTunnel: ${word}`);
+  for (const word of [/`contributes\.friendTunnels\.relay`/, /`contributes\.friendTunnels\.endpoints`/, /`dispose\(\)`/])
+    assert.match(comment('serveTunnel'), word, `serveTunnel: ${word}`);
+  assert.match(source, /export interface TunnelError extends CallError \{\s+[^}]*edge\?: number;/);
+  assert.match(source, /export type TunnelRelayDecision = boolean \| \{ allow: boolean; signal\?: AbortSignal \};/);
+  assert.match(source, /authenticated end to end/);
+  assert.match(source, /neither the relays' identities nor any permission a relay has/);
+  assert.match(source, /1 <= hopIndex <= route\.length - 2/);
+  const tunnel = source.slice(source.indexOf('export interface TunnelNode'), source.indexOf('export interface Settings'));
+  assert.doesNotMatch(tunnel, /group/i);
+  assert.doesNotMatch(coda.slice(coda.indexOf('openTunnel'), coda.indexOf('serveTunnel')), /group/i);
 });
 
 test('Coda declares modelServices (Trial), with the types it speaks in', () => {

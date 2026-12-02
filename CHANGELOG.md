@@ -2,12 +2,20 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
-## 6.39.0 — 2026-12-02
+## 6.40.0 — 2026-12-02
 
-- 这是在 6.38.0 之上的次版本。依据 README「版本」一节：新增核心协议与 `coda/agent@1` 的新操作、新权限组、可选入参属于内部面，升次版本；`stable/` 不动，`read`、`spawn` 两组与已有的操作、流一字未改，旧记录照旧通过。
+- 这是在 6.39.0 之上的次版本。依据 README「版本」一节：新增核心协议与 `coda/agent@1` 的新操作、新权限组、可选入参属于内部面，升次版本；`stable/` 不动，`read`、`spawn` 两组与已有的操作、流一字未改，旧记录照旧通过。
 - 新种类 `coda/agent-gateway@1`（`schemas/protocol/v1/agent-gateway.json`，复数名 `agent-gateways`，`AGENT_GATEWAY_PROTOCOL`，在 `CORE_PROTOCOLS` 里）：本机一个「可借 Agent 的来源」，由提供方插件实现。spec 为空；status `{ catalogRevision }`；查询操作 `catalog`，结果 `{ targets }`（至多 500 项，每项 `{ id, location, spec }`，`spec` 与 `coda/agent@1` 的相同）；四条流 `acp-out`、`acp-in`、`project-in`、`project-out` 同 `coda/agent@1` 的同名流、各多一个必填的 `target`。不进任何权限组。
 - `schemas/protocol/v1/agent.json`：四条流各加可选入参 `grant`；新操作 `forget`（`idempotent`，输入 `{ grant }`，清掉这份授权在本机的借出状态）；新权限组 `lend`（四条流加 `forget`）。
 - 文档：README、`docs/protocol.md` 同步。
+
+## 6.39.0 — 2026-12-02
+
+- 这是在 6.38.0 之上的次版本。依据 README「版本」一节：只加清单的 `contributes` 键与模块的 `coda` 方法（内部面），升次版本；`stable/` 不动。
+- 清单 `contributes.friendTunnels`（`schemas/plugin/friend-tunnels.json`，作公开数据放在包里，**不**接进通用清单 `plugin.json`、不在 `TYPES` 里、不改 `stable/manifest.json`，同 `friendStreams`：由登记这个键的 Coda 贡献点引用 `SCHEMAS['friend-tunnels.json']`，用 `contributionProblem` 校验；`manifestProblem` 不查它）：对象 `{ relay?, endpoints? }`，`relay` 是布尔，`endpoints` 是 1 到 64 个不重复的端点名；至少有效声明一项（`relay` 为 `true` 或 `endpoints` 非空），不收别的键。只校验形状。`ManifestContributions` 加可选的 `friendTunnels`。
+- `./types`（`plugin.d.mts`）：`Coda` 新增 `openTunnel(options)`（拨一条端到端认证的好友隧道，直连或经中继，返回支持半关闭的 `Duplex`）与 `serveTunnel(handlers)`（注册中继放行策略与端点，`dispose()` 撤回并中断活动交换）。新增导出 `TunnelNode`、`TunnelEndpoint`、`TunnelError`、`OpenTunnelOptions`、`TunnelRelayOpening`、`TunnelRelayDecision`、`TunnelPeer`、`TunnelEndpointHandler`、`ServeTunnelHandlers`；`node:stream` 的导入加了 `Duplex`。
+- 文档：`docs/protocol.md` 在 `friendStreams` 之后写 `friendTunnels`；README 的清单键与类型清单同步。
+- 没有补的：权限组 `coda/accord@1` 的 `friend-tunnels`。同 `friend-streams`，这个协议由 Coda 自己登记，定义不在本包里。
 
 ## 6.38.0 — 2026-12-02
 
