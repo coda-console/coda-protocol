@@ -193,7 +193,7 @@
       }
     },
     "file-out": {
-      "description": "取回这个参与者的 Agent 那边的一个文件（应答体是文件的原始字节）。path 是这个参与者的 Agent 进程看到的绝对文件路径，也可以写成以 acp-out 问候里的 cwd 为根的路径（带 grant 时问候里的 cwd 是逻辑路径，所以那时两种写法不同）；以 / 开头，不含 NUL、ASCII 控制字符和 DEL，UTF-8 至多 4096 字节。没有 connection：接入结束后文件还在的话照样能取。只能取这个参与者的 Agent 的工作目录、经 attachment-in 收到的附件、它的临时目录里的普通文件，按真实路径判断，符号链接指到外面的不给，别处一律拒绝，带不带 grant 都一样。不设文件大小上限。支持单段 Range：没有 Range 回 200，有效的回 206 带 Content-Range，与文件没有交集回 416；各种情形与失败的分类见 docs/protocol.md。只在 lend 权限组里：除 Coda 自己的组件外，只有持有 lend 的本机桥插件能开。`grant` 是出借端本机授权号：经 `lend` 权限的本机插件调用时必带，空间里别台后端的调用不能带。",
+      "description": "取回这个参与者的 Agent 那边的一个文件（应答体是文件的原始字节）。path 是这个参与者的 Agent 进程看到的绝对文件路径，也可以写成以 acp-out 问候里的 cwd 为根的路径；带 grant 时问候里的 cwd 是逻辑路径，以逻辑根 /project 开头的一律按逻辑路径解读，其余按真实路径解读，不带 grant 时没有两种解读。path 以 / 开头，不含 NUL、ASCII 控制字符和 DEL，UTF-8 至多 4096 字节。没有 connection：接入结束后文件还在的话照样能取。只能取这个参与者的 Agent 的工作目录、经 attachment-in 收到的附件、它的临时目录里的普通文件，按真实路径判断，符号链接指到外面的不给，别处一律拒绝，带不带 grant 都一样。不设文件大小上限。支持单段 Range：没有 Range 回 200，有效的回 206 带 Content-Range，与文件没有交集回 416；各种情形与失败的分类见 docs/protocol.md。只在 lend 权限组里：除 Coda 自己的组件外，只有持有 lend 的本机桥插件能开。`grant` 是出借端本机授权号：经 `lend` 权限的本机插件调用时必带，空间里别台后端的调用不能带。",
       "shape": "read",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",

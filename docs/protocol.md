@@ -199,6 +199,8 @@ invocationResponseProblem(response); // 恰好有 result 或 run 之一
 
 `http` 是原样的 HTTP，给自带 HTTP 语义的子协议用（如 git smart HTTP）：地址后面可以带路径后缀，里面跑的是什么由 `subprotocol` 说。
 
+`read` 的字节流可以认 HTTP 的 `Range` 请求头，认不认由流的说明写明。认的流，`206`（带 `Content-Range`）和 `416`（带 `Content-Range: bytes */size`、空正文）是正常应答，不是出错；说明里没写认 `Range` 的流，调用方不要带。
+
 参数都来自查询串，取值都是字符串，所以 `input` 里的属性按字符串写约束。流名可以和操作名相同，两者各管各的。定义里不写 `streams` 就是没有流。本包只管声明的形状；怎样寻址、怎样传字节是宿主的事。
 
 ```json
@@ -534,7 +536,7 @@ status：
 
 `file-out` 的取法：
 
-- `path` 是这个参与者的 Agent 进程看到的绝对文件路径，也可以写成以 `acp-out` 问候里的 `cwd` 为根的路径（带 `grant` 时问候里的 `cwd` 是逻辑路径，所以那时两种写法不同）；以 `/` 开头，不含 NUL、ASCII 控制字符和 DEL，UTF-8 至多 4096 字节。
+- `path` 是这个参与者的 Agent 进程看到的绝对文件路径，也可以写成以 `acp-out` 问候里的 `cwd` 为根的路径；带 `grant` 时问候里的 `cwd` 是逻辑路径，`path` 以问候里的 `cwd` 所在的逻辑根（`/project`）开头的，一律按逻辑路径解读，其余的按 Agent 进程看到的真实路径解读；不带 `grant` 时问候里的 `cwd` 本来就是真实路径，没有两种解读。`path` 以 `/` 开头，不含 NUL、ASCII 控制字符和 DEL，UTF-8 至多 4096 字节。
 - 能取：这个参与者的 Agent 的工作目录、经 `attachment-in` 收到的附件、它的临时目录里的普通文件；按真实路径判断，符号链接指到外面的不给，别处一律拒绝；带不带 `grant` 都是这条规则。不设文件大小上限。
 - 没有 `Range`：`200`，`application/octet-stream`，带 `Content-Length` 和 `Accept-Ranges: bytes`；空文件也是 `200`、长度 0。
 - 有效的单段 `Range`（`bytes=a-b`、`a-`、`-n`）：`206`，带 `Content-Range: bytes a-b/size` 和实际的 `Content-Length`。与文件没有交集：`416`，`Content-Range: bytes */size`，空正文，是正常应答，不是出错。解析不了的或多段的 `Range` 按没有 `Range` 处理。
