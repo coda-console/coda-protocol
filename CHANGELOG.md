@@ -5,10 +5,10 @@
 ## 6.42.0 — 2026-12-03
 
 - 这是在 6.41.0 之上的次版本。依据 README「版本」一节：协议定义属于内部面，新增两条流升次版本；`stable/` 不动，已有流的声明和查询参数不变，`acp-out` 的问候新增可选字段 `root`，`acp-in` 的说明有变化，权限组 `read`、`spawn` 不变，`lend` 增加 `attachment-in` 和 `file-out`，旧记录照旧通过。
-- `schemas/protocol/v1/agent.json`：新增流 `attachment-in`（`write`，字节流）：借用方把一个附件文件交给持有方，查询参数 `participant`、`attachment`（UUID）、`name`（文件名）必填，`grant` 可选；成功回 `200`、`application/json`，应答体 `{"path":"<绝对路径>"}`，是这个参与者的 Agent 进程能打开的路径。请求体大小、文件名的字节数上限、替换与保留的约定写在说明里。这个参与者此刻没有活着的接入时拒绝，什么也不留。加入权限组 `lend`。`acp-in` 的说明：借用方给的 `params.additionalDirectories` 不采用，持有方可以换成自己的目录。
-- `schemas/protocol/v1/agent.json`：新增流 `file-out`（`read`，字节流）：借用方把 Agent 那边的一个文件取回来，查询参数 `participant`（UUID）、`path` 必填，`grant` 可选，没有 `connection`；只能取这个参与者的项目副本（没有项目副本时是工作目录）、经 `attachment-in` 收到的附件、它的临时目录里的普通文件；支持单段 `Range`（`200`、`206`、`416`），不设文件大小上限；失败是 `invalid_input`、`forbidden`、`not_found`。加入权限组 `lend`。
+- `schemas/protocol/v1/agent.json`：新增流 `attachment-in`（`write`，字节流）：借用方把一个附件文件交给持有方，查询参数 `participant`、`attachment`（UUID）、`name`（文件名）必填，`grant` 可选；成功回 `200`、`application/json`，应答体 `{"path":"<绝对路径>"}`，是这个参与者的 Agent 进程能打开的路径。请求体大小、文件名的字节数上限、替换与保留的约定写在说明里。这个参与者此刻没有活着的接入时拒绝，什么也不留（按开始接收时判断）。加入权限组 `lend`。`acp-in` 的说明：借用方给的 `params.additionalDirectories` 不采用，持有方可以换成自己的目录。
+- `schemas/protocol/v1/agent.json`：新增流 `file-out`（`read`，字节流）：借用方把 Agent 那边的一个文件取回来，查询参数 `participant`（UUID）、`path` 必填，`grant` 可选，没有 `connection`；只能取这个参与者的项目副本（没有项目副本时是工作目录）、经 `attachment-in` 收到的附件、它的临时目录里的普通文件；支持单段 `Range`（`200`、`206`、`416`），不设文件大小上限；失败是 `invalid_input`、`forbidden`、`not_found`，带 `grant` 时持有方另有出借限制，不满足时 `conflict`。加入权限组 `lend`。
 - `schemas/protocol/v1/agent-gateway.json`：新增同名代理流 `attachment-in`、`file-out`，各多一个必填的 `target`，没有 `grant`，不进权限组；请求的 `Range`、成功的应答（状态与头）和失败都原样带回给调用方。
-- `schemas/protocol/v1/agent.json`：`acp-out` 的问候多一个可选字段 `root`（字符串）：Agent 进程看到的项目副本根的绝对路径。这次接入有项目副本、且问候里的 `cwd` 不是按 Agent 进程看到的路径写的（现在就是带 `grant` 的接入）时才给；借用方只用它认出 Agent 发出的内容里落在它之下的路径，不得当成自己这台能打开的路径。`file-out` 的 `path` 的说法改清楚：必须是绝对路径，不收相对路径；可以是真实绝对路径，带 `grant` 时也可以是 `/project`、`/project/…` 的逻辑路径。
+- `schemas/protocol/v1/agent.json`：`acp-out` 的问候多一个可选字段 `root`（字符串）：Agent 进程看到的项目副本根的绝对路径。这次接入有项目副本、且问候里的 `cwd` 不是按 Agent 进程看到的路径写的（现在就是带 `grant` 的接入）时才给；借用方只用它认出 Agent 发出的内容里落在它之下的路径，不得当成自己这台能打开的路径。`file-out` 的 `path` 的说法改清楚：必须是绝对路径，不收相对路径；可以是真实绝对路径，带 `grant` 时也可以是 `/project`、`/project/…` 的逻辑路径，指项目副本里的对应位置，没有项目副本时指 Agent 的工作目录。
 - 文档：README、`docs/protocol.md` 同步（记录流一节补一段通用的话：`read` 的字节流可以认 `Range`，认不认由流的说明写明）；`test/protocol.test.mjs` 守住新流的参数、文件名与路径、权限组与两处流清单。
 
 ## 6.41.0 — 2026-12-03
