@@ -116,7 +116,7 @@
   },
   "streams": {
     "acp-out": {
-      "description": "在持有这条记录的机器上干净启动这个 Agent，把它的输出接出来（下行，常开）。participant 是借用方会话里这个参与者的 UUID，持有方用它连同来访机器、记录一起定出工作目录；connection 是这一次接入的 UUID，每次接入新取。握手成功后第一帧是一个非 JSON-RPC 的对象 {\"cwd\":\"<持有方实际使用的工作目录，绝对路径>\"}，其后每帧是 Agent 标准输出的一行 JSON 对象：持有方把读到的每一行用 JavaScript 的 JSON 解析后重新序列化成一帧，不保证逐字节相同（如 { \"x\": 1 } 发出去是 {\"x\":1}，超出双精度的数字会变），也不校验它是不是 ACP 消息（通常是，不作保证）；持有方从 Agent 读到的一行超过 16 MiB（量的是读到的那一行，不是发出的帧：重新序列化后长度可能不同；读的一方按自己的上限量收到的帧，Coda 的借用方也是 16 MiB，超过的同样结束这次接入），或非空白的一行不是 JSON 对象（数组、坏的 JSON 等；空白行跳过），这条流出错结束，这次接入随之结束、Agent 进程被结束。空闲时每 30 秒补一个空行保活。读的一方断开，持有方就结束这个 Agent 进程。握手之前的失败按开流错误回答。带 grant 时另有：首帧 cwd 是 /project 或其下 Agent 工作的目录；session/update 的 tool_call、tool_call_update 更新（params.update）与 session/request_permission 的 params.toolCall 里的路径，副本的真实路径换成 /project 下的路径（file: URI 同）；session/load 时按记下的对应，此后双向消息的 params.sessionId 互换；session/load 被当作 session/new 处理后，第一个 session/prompt 到达后，Agent 产出的下一帧之前插入提示上下文已过期的 agent_message_chunk。只在 lend 权限组里：除 Coda 自己的组件外，只有持有 lend 的本机桥插件能开。`grant` 是出借端本机授权号：经 `lend` 权限的本机插件调用时必带，空间里别台后端的调用不能带。",
+      "description": "在持有这条记录的机器上干净启动这个 Agent，把它的输出接出来（下行，常开）。握手成功后第一帧是一个非 JSON-RPC 的对象 {\"cwd\":\"<持有方实际使用的工作目录，绝对路径>\"}，其后每帧是 Agent 标准输出的一行 JSON 对象：持有方把读到的每一行用 JavaScript 的 JSON 解析后重新序列化成一帧，不保证逐字节相同，也不校验它是不是 ACP 消息（通常是，不作保证）；持有方从 Agent 读到的一行超过 16 MiB（量的是读到的那一行，不是发出的帧：重新序列化后长度可能不同；读的一方按自己的上限量收到的帧，Coda 的借用方也是 16 MiB，超过的同样结束这次接入），或非空白的一行不是 JSON 对象（数组、坏的 JSON 等；空白行跳过），这条流出错结束，这次接入随之结束、Agent 进程被结束。空闲时每 30 秒补一个空行保活。读的一方断开，持有方就结束这个 Agent 进程。握手之前的失败按开流错误回答。带 grant 时另有：首帧 cwd 是 /project 或其下 Agent 工作的目录，另给可选的 root（Agent 进程看到的项目副本根的绝对路径，没有项目副本时不给；完整约定见 docs/protocol.md「coda/agent@1」一节 acp-out 一行）；session/update 的 tool_call、tool_call_update 更新（params.update）与 session/request_permission 的 params.toolCall 里的路径，副本的真实路径换成 /project 下的路径（file: URI 同）；session/load 时按记下的对应，此后双向消息的 params.sessionId 互换；session/load 被当作 session/new 处理后，第一个 session/prompt 到达后，Agent 产出的下一帧之前插入提示上下文已过期的 agent_message_chunk。只在 lend 权限组里：除 Coda 自己的组件外，只有持有 lend 的本机桥插件能开。`grant` 是出借端本机授权号：经 `lend` 权限的本机插件调用时必带，空间里别台后端的调用不能带。",
       "shape": "read",
       "frames": true,
       "input": {
@@ -132,7 +132,7 @@
       }
     },
     "acp-in": {
-      "description": "把一帧 JSON-RPC 消息交给 acp-out 那次接入起的 Agent（上行，逐条提交；记录的流是半双工的，拿到响应后不再读请求体，所以上行与 acp-out 分开）。connection 是同一次接入的 UUID。一次请求交一帧，至多 16 MiB。持有方只核对这一帧形如 JSON-RPC 2.0（jsonrpc 是 \"2.0\"；要么是带字符串 method 的请求或通知，要么是带 id、且 result 与 error 恰有其一的答复；id 出现时须是字符串、数字或 null，请求、答复都一样），不核对 ACP 的方法和参数；通过了才按到达顺序写进真 Agent 的标准输入、回 204。写进去的不保证与交来的逐字相同：借出什么由持有方说了算，它可以在写入前改写消息。方法是 session/new、session/load 的，params.cwd 写成持有方实际的工作目录（副本里有工作子目录时包含它），params.mcpServers 置为空数组，params.additionalDirectories 去掉。不带 grant 时，这个目录就是 acp-out 问候里的 cwd，别的消息、别的字段持有方不改写（同样是 JSON 解析后重新序列化）。带 grant 时，这个目录是真实目录，不是问候里的逻辑目录；另外 prompt 里 resource_link 块的 uri 与 resource 块的 resource.uri 中 /project 下的绝对路径（file: URI 同）换成真实路径；原生状态整个重建过（目录里有重建标记）时，session/load 被当作 session/new 处理并按 load 应答，没有这个标记而单个原生会话找不到时，照常转交。多于一帧、形状不对、超过 16 MiB、请求体没传完，都拒绝，什么也不写。204 只表示已交给 Agent，ACP 的回答从 acp-out 回来。连接号对不上活着的进程时拒绝。只在 lend 权限组里：除 Coda 自己的组件外，只有持有 lend 的本机桥插件能开。`grant` 是出借端本机授权号：经 `lend` 权限的本机插件调用时必带，空间里别台后端的调用不能带。",
+      "description": "把一帧 JSON-RPC 消息交给 acp-out 那次接入起的 Agent（上行，逐条提交；记录的流是半双工的，拿到响应后不再读请求体，所以上行与 acp-out 分开）。connection 是同一次接入的 UUID。一次请求交一帧，至多 16 MiB。持有方只核对这一帧形如 JSON-RPC 2.0（jsonrpc 是 \"2.0\"；要么是带字符串 method 的请求或通知，要么是带 id、且 result 与 error 恰有其一的答复；id 出现时须是字符串、数字或 null，请求、答复都一样），不核对 ACP 的方法和参数；通过了才按到达顺序写进真 Agent 的标准输入、回 204。写进去的不保证与交来的逐字相同：借出什么由持有方说了算，它可以在写入前改写消息。方法是 session/new、session/load 的，params.cwd 写成持有方实际的工作目录（副本里有工作子目录时包含它），params.mcpServers 置为空数组，借用方给的 params.additionalDirectories 不采用，持有方可以换成自己的目录。不带 grant 时，写进去的 params.cwd 就是 acp-out 问候里的 cwd，别的消息、别的字段持有方不改写（同样是 JSON 解析后重新序列化）。带 grant 时，写进去的 params.cwd 是真实目录，不是问候里的逻辑目录；另外 prompt 里 resource_link 块的 uri 与 resource 块的 resource.uri 中 /project 下的绝对路径（file: URI 同）换成真实路径；原生状态整个重建过（目录里有重建标记）时，session/load 被当作 session/new 处理并按 load 应答，没有这个标记而单个原生会话找不到时，照常转交。多于一帧、形状不对、超过 16 MiB、请求体没传完，都拒绝，什么也不写。204 只表示已交给 Agent，ACP 的回答从 acp-out 回来。连接号对不上活着的进程时拒绝。只在 lend 权限组里：除 Coda 自己的组件外，只有持有 lend 的本机桥插件能开。`grant` 是出借端本机授权号：经 `lend` 权限的本机插件调用时必带，空间里别台后端的调用不能带。",
       "shape": "write",
       "frames": true,
       "input": {
@@ -175,11 +175,42 @@
         "required": ["participant", "turn"],
         "additionalProperties": false
       }
+    },
+    "attachment-in": {
+      "description": "把借用方的一个附件交给持有方（请求体是这个文件的原始字节，1 至 104857600 字节，含上限；空的、超过上限的、没传完的都拒绝，什么也不留）。attachment 是借用方那边这个附件的 UUID；name 是文件名：非空，不含 /，不是 . 或 ..，不含 ASCII 控制字符和 DEL，UTF-8 至多 255 字节。文件完整收下、Agent 能读之后，回 200、application/json，应答体 {\"path\":\"<绝对路径>\"}：path 是这个参与者的 Agent 进程能打开的绝对文件路径，借用方把它当不透明字符串，只用来告诉 Agent 文件在哪，不拿它读自己这台的文件。同一个参与者（带 grant 时连同 grant）下，attachment 与 name 都相同的再送一次，替换原来的；替换完成前读到的仍是原来那份完整文件，失败时原来那份不变。这个参与者此刻没有活着的接入（acp-out 还没开，或已经结束）时拒绝，什么也不留，拒绝的方式同 acp-in 连接号对不上活着的进程时；按开始接收时判断，接收途中接入结束的，结果不作保证（可能成功，成功时文件也可能随即被回收）。只保证保留到这个参与者此刻的接入（acp-out）结束，之后是否还在不作保证，需要时重新送。只在 lend 权限组里：除 Coda 自己的组件外，只有持有 lend 的本机桥插件能开。`grant` 是出借端本机授权号：经 `lend` 权限的本机插件调用时必带，空间里别台后端的调用不能带。",
+      "shape": "write",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "participant": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
+          "attachment": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[^/\\u0000-\\u001f\\u007f]+$", "not": {"enum": [".", ".."]}},
+          "grant": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"}
+        },
+        "required": ["participant", "attachment", "name"],
+        "additionalProperties": false
+      }
+    },
+    "file-out": {
+      "description": "取回这个参与者的 Agent 那边的一个文件（应答体是文件的原始字节）。path 必须是绝对路径，不收相对路径：可以是这个参与者的 Agent 进程看到的真实绝对路径，带 grant 时也可以是逻辑路径，即恰好是 /project 或以 /project/ 开头的（按路径段匹配，/project-cache/x 不是），指项目副本里的对应位置（/project 是副本根），没有项目副本时指 Agent 的工作目录（/project 就是它）；带 grant 时 /project 这个前缀留给逻辑路径，持有方不把可取的文件放在真实的 /project 之下；其余的按真实路径解读。不带 grant 时没有逻辑路径，问候里的 cwd 就是真实路径。path 不含 NUL、ASCII 控制字符和 DEL，UTF-8 至多 4096 字节，也不收 file: URI：手上是 file: URI 的，取出其中的绝对路径再填。没有 connection，不需要活着的接入：接入结束后文件还在的话照样能取（带 grant 时仍受出借限制）。只能取这个参与者的项目副本（没有项目副本时是工作目录）、经 attachment-in 收到的附件、它的临时目录里的普通文件，按真实路径判断，符号链接指到外面的不给，别处一律拒绝，带不带 grant 都一样；acp-out 问候里的 root 只用于对应路径，可取与否只看这个范围。不设文件大小上限。支持单段 Range：没有 Range 回 200，能解析、且与文件有交集的单段回 206 带 Content-Range，没有交集回 416；各种情形与失败的分类见 docs/protocol.md。只在 lend 权限组里：除 Coda 自己的组件外，只有持有 lend 的本机桥插件能开。`grant` 是出借端本机授权号：经 `lend` 权限的本机插件调用时必带，空间里别台后端的调用不能带。",
+      "shape": "read",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "participant": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
+          "path": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^/[^\\u0000-\\u001f\\u007f]*$"},
+          "grant": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"}
+        },
+        "required": ["participant", "path"],
+        "additionalProperties": false
+      }
     }
   },
   "permissions": {
     "read": {"title": "查看机器上装着哪些 Agent，以及它们的模型与模式", "trial": true, "read": true},
     "spawn": {"title": "用 Agent 开一个新会话并交给它任务", "trial": true, "operations": ["spawn"]},
-    "lend": {"title": "把本机 Agent 借给不在空间里的一方：只给受信的本机桥插件", "trial": true, "operations": ["forget"], "streams": ["acp-out", "acp-in", "project-in", "project-out"]}
+    "lend": {"title": "把本机 Agent 借给不在空间里的一方：只给受信的本机桥插件", "trial": true, "operations": ["forget"], "streams": ["acp-out", "acp-in", "project-in", "project-out", "attachment-in", "file-out"]}
   }
 }
