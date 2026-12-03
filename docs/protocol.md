@@ -532,16 +532,16 @@ status：
 | `project-in` | `write` | `participant`、`turn`（都必填） | 把借用方这一轮的起点（git bundle）交给持有方，准备好回 204；缺前置对象时以 `conflict` 拒绝。 |
 | `project-out` | `read` | `participant`、`turn`（都必填） | 取回这一轮结束时的结果（git bundle，以这一轮的起点为前置）；这一轮还没结束时以 `not_found` 拒绝。 |
 | `attachment-in` | `write` | `participant`、`attachment`、`name`（都必填） | 把借用方的一个附件交给持有方：请求体是这个文件的原始字节，1 至 104857600 字节（含上限），空的、超过上限的、没传完的都拒绝，什么也不留。`attachment` 是借用方那边这个附件的 UUID；`name` 是文件名：非空，不含 `/`，不是 `.` 或 `..`，不含 ASCII 控制字符和 DEL，UTF-8 至多 255 字节。文件完整收下、Agent 能读之后回 200、`application/json`，应答体 `{"path":"<绝对路径>"}`：`path` 是这个参与者的 Agent 进程能打开的绝对文件路径，借用方把它当不透明字符串，只用来告诉 Agent 文件在哪，不拿它读自己这台的文件。同一个参与者（带 `grant` 时连同 `grant`）下，`attachment` 与 `name` 都相同的再送一次，替换原来的；替换完成前读到的仍是原来那份完整文件，失败时原来那份不变。这个参与者此刻没有活着的接入（`acp-out` 还没开，或已经结束）时拒绝，什么也不留，拒绝的方式同 `acp-in` 连接号对不上活着的进程时；按开始接收时判断，接收途中接入结束的，结果不作保证（可能成功，成功时文件也可能随即被回收）。只保证保留到这个参与者此刻的接入（`acp-out`）结束，之后是否还在不作保证，需要时重新送。 |
-| `file-out` | `read` | `participant`、`path`（都必填） | 取回这个参与者的 Agent 那边的一个文件，应答体是文件的原始字节。没有 `connection`：接入结束后文件还在的话照样能取。取法、`Range` 与失败见表后。 |
+| `file-out` | `read` | `participant`、`path`（都必填） | 取回这个参与者的 Agent 那边的一个文件，应答体是文件的原始字节。不需要活着的接入（没有 `connection`）：接入结束后文件还在的话照样能取（带 `grant` 时仍受出借限制）。取法、`Range` 与失败见表后。 |
 
 `file-out` 的取法：
 
 - `path` 必须是绝对路径，不收相对路径：可以是这个参与者的 Agent 进程看到的真实绝对路径（包括问候里 `root` 之下的路径），带 `grant` 时也可以是逻辑路径，即恰好是 `/project`，或以 `/project/` 开头的，指项目副本里的对应位置（`/project` 是副本根，问候里的 `cwd` 是 `/project` 或其下 Agent 工作的子目录）；没有项目副本时指 Agent 的工作目录（问候是 `{"cwd":"/project"}`、不给 `root`，`/project` 就是它）；按路径段匹配，`/project-cache/x` 不是逻辑路径。带 `grant` 时 `/project` 这个前缀留给逻辑路径，持有方不把可取的文件放在真实的 `/project` 之下；其余的 `path` 按 Agent 进程看到的真实路径解读。不带 `grant` 时没有逻辑路径，问候里的 `cwd` 就是真实路径。`path` 以 `/` 开头，不含 NUL、ASCII 控制字符和 DEL，UTF-8 至多 4096 字节。这条流只收绝对路径，不收 `file:` URI：手上是 `file:` URI 的，调用方取出其中的绝对路径再填（`acp-out`、`acp-in` 段里「`file:` URI 同」说的是持有方对 ACP 结构化字段里路径的对应，是另一层）。
 - 能取：这个参与者的项目副本（没有项目副本时是 Agent 的工作目录）、经 `attachment-in` 收到的附件、它的临时目录里的普通文件；按真实路径判断，符号链接指到外面的不给，别处一律拒绝；空间内与带 `grant` 是同一条规则。问候里的 `root` 只用于对应路径，可取与否只看上面的范围。不设文件大小上限。
 - 没有 `Range`：`200`，`application/octet-stream`，带 `Content-Length` 和 `Accept-Ranges: bytes`；空文件也是 `200`、长度 0。
-- 只认小写 `bytes=` 开头的三种单段写法（`bytes=a-b`、`a-`、`-n`），能解析的：`206`，带 `Content-Range: bytes a-b/size` 和实际的 `Content-Length`。与文件没有交集：`416`，`Content-Range: bytes */size`，空正文，是正常应答，不是出错。其余（多段、解析不了、别的写法）的 `Range` 按没有 `Range` 处理。
+- 只认小写 `bytes=` 开头的三种单段写法（`bytes=a-b`、`a-`、`-n`），能解析、且与文件有交集的：`206`，带 `Content-Range: bytes a-b/size` 和实际的 `Content-Length`。没有交集：`416`，`Content-Range: bytes */size`，空正文，是正常应答，不是出错。其余（多段、解析不了、别的写法）的 `Range` 按没有 `Range` 处理。
 - 一次读取以打开文件那一刻的长度为准；文件之后又变长的部分下次再取。
-- 失败：`path` 不合上面的形状、或指向的不是普通文件，`invalid_input`；文件存在、但真实路径不在可取范围内，或调用方身份与 `grant` 不允许，`forbidden`；文件不存在时，只要 `path` 落在这个参与者现在或曾经可取的位置之下（位置已被回收、可取范围后来变了的都算），就是 `not_found`（不管是文件本身没了，还是它所在的目录已被清理），其余 `forbidden`；读取不会为此新建或恢复任何目录。带 `grant` 时，持有方另有自己的出借限制（例如同一时刻只借给一份授权），不满足时以 `conflict` 拒绝。已经开始回文件之后读出错，中断应答，不把错误文字写进正文。
+- 失败：`path` 不合上面的形状、或指向的不是普通文件，`invalid_input`；文件存在、但真实路径不在可取范围内，或调用方身份与 `grant` 不允许，`forbidden`；`path` 在可取范围内、但指向的文件不存在或路径解析不了（文件本身没了，或它所在的目录已被清理），`not_found`；既不存在、又不在可取范围内的，`forbidden` 或 `not_found`，由持有方定，调用方不要依赖这两者的分界。读取不会为此新建或恢复任何目录。带 `grant` 时，持有方另有自己的出借限制（例如同一时刻只借给一份授权），不满足时以 `conflict` 拒绝。已经开始回文件之后读出错，中断应答，不把错误文字写进正文。
 
 三个限制写在说明文字里，定义格式没有地方写：一是 16 MiB 的单帧上限，两个方向都量一行（流的声明里没有大小字段；`readFrames` 的默认单帧上限是 1 MiB，用的一方要自己放宽）：`acp-in` 量的是请求体里的那一帧，超过的请求被拒绝；`acp-out` 量的是持有方从 Agent 读到的那一行，超过则这条流出错、接入结束、Agent 进程被结束，发出的帧因重新编码长度可能不同；二是参数是 UUID（查询参数的 schema 用 `pattern` 约束，不依赖 `format` 断言；`attachment-in` 的 `name`、`file-out` 的 `path` 不在此列）；三是 `attachment-in` 的请求体大小，和 `name`、`path` 的 UTF-8 字节数：`maxLength` 量的是字符不是字节，schema 里写的 255、4096 只是较宽的上界，字节上限写在说明里。
 
