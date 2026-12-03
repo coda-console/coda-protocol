@@ -655,4 +655,57 @@ export interface ManifestContributions {
   friendStreams?: { kind: string; streams: string[] }[];
   /** What this plugin does in friend tunnels: whether it owns a relay policy (`relay`), and the endpoints it opens (`endpoints`, up to 64, once each); at least one must be declared. */
   friendTunnels?: { relay?: boolean; endpoints?: string[] };
+  /** The agents this plugin brings (`schemas/plugin/agents.json`); `packaged: true` says its agent may run a packaged agent (API Level 48), keeping `CODA_AGENT_POLICY=packaged`. */
+  agents?: AgentDeclaration[];
+  /** Packaged agents this plugin declares (API Level 48): an agent wrapped to do one thing, which may call only what `grants` names. `grants: []` means it can only chat. */
+  packagedAgents?: PackagedAgentDeclaration[];
+}
+
+/** One `contributes.agents` entry (`schemas/plugin/agents.json`): a program that speaks ACP, how clients draw it and how Coda starts it. */
+export interface AgentDeclaration {
+  /** The ID, unique in the plugin. */
+  id: string;
+  /** One line, up to 40 characters. */
+  displayName: string;
+  /** The icon: `light` is a PDF in the plugin's directory (required), `dark` and `template` optional. */
+  icon: { light: string; dark?: string; template?: boolean };
+  /** One line, run by `sh`, up to 4000 characters. */
+  command: string;
+  /** The approval tiers' wording and ACP mode IDs; `manual`, `auto` and `full` are written all three from API Level 21, `null` for a tier the agent does not have. */
+  modes?: {
+    title?: string;
+    unset?: string;
+    note?: string;
+    manual?: string | null;
+    auto?: string | null;
+    full?: string | null;
+    safe?: string[];
+    default?: 'safe' | 'manual' | 'auto' | 'full' | null;
+  };
+  /** The directory the agent reads Skills from, a relative path inside the workspace of at most 3 segments. */
+  skillsDir?: string;
+  /** The model configuration files the agent reads, up to 16. */
+  configFiles?: string[];
+  /** One line, up to 200 characters. */
+  setupHint?: string;
+  /** Supports a packaged agent (API Level 48): only `true`, a promise its process keeps to `CODA_AGENT_POLICY=packaged`. */
+  packaged?: true;
+}
+
+/** One `contributes.packagedAgents` entry (`schemas/plugin/packaged-agents.json`); `<plugin ID>/<id>` names it. */
+export interface PackagedAgentDeclaration {
+  /** The ID, unique in the plugin; a reference is `<plugin ID>/<id>`. */
+  id: string;
+  /** One line, up to 40 characters. */
+  displayName: string;
+  /** One line, up to 200 characters. */
+  description: string;
+  /** The underlying agents' IDs, in order of preference; at least one. Each must support packaging (`packaged: true`). */
+  agents: string[];
+  /** Text (up to 200 characters), or `{ command }` whose output is added to the session's instructions. */
+  instructions?: string | { command: string };
+  /** Skills of this plugin, by their `SKILL.md` name. */
+  skills?: string[];
+  /** Each `tool:<name>`, `group:<protocol>:<group>`, `operation:<protocol>:<operation or stream>`, `capability:<plugin>/<capability>` or `control:<protocol>:<operation>`; a fixed refusal is not accepted. Empty: only chat. */
+  grants: string[];
 }

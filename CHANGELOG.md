@@ -2,6 +2,16 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.44.0 — 2026-12-03
+
+- 这是在 6.43.0 之上的次版本。依据 README「版本」一节：清单的 `contributes` 键与 `agents[]` 的可选字段属于内部面，只加可选的键与字段，升次版本；`stable/` 不动（`packagedAgents` 与 `packaged` 不在稳定面里），旧清单一律照旧通过。对应 Coda 的 API Level 48（封装 Agent）。
+- 新增 `schemas/plugin/packaged-agents.json`：`contributes.packagedAgents`，每项 `id`、`displayName`、`description`、`agents`、`grants` 必填，`instructions`、`skills` 可省；`grants: []` 是只能对话。`id` 在插件里不重复。
+- `schemas/plugin/agents.json`：`contributes.agents[]` 新增可选的 `packaged`，只能写 `true`（承诺启动环境带 `CODA_AGENT_POLICY=packaged` 时关掉自带工具与外部配置）。
+- 固定禁授直接在清单校验时拒绝：`tool:spawn`、`new_session`、`send`、`answer_card`、`workflow_run`、`workflow_resume`、`plugin_check`、`workflow_check`；`coda/` 开头协议与 `remote-exec/machine@1` 的 `group:`、`operation:`；能力 `approve-command/approve-command`、`host/run-held`。写法不对的授予也拒绝。
+- 有效的 `group:` 或 `operation:` 落到写流上，清单校验照常接受：展开时过滤、调用时拦截属于 Coda 后端行为，协议包不另造展开机制。
+- 测试：`test/packaged-agents.test.mjs` 分开守住三件事：合法形状与空授予、固定禁授即拒，写流由 Coda 处理（清单不拒）；`test/validate.test.mjs` 的 schema 清单加上 `packaged-agents.json`。
+- 文档：README 新增「封装 Agent」一节，写明清单只核对形状与禁授，不验证进程行为。
+
 ## 6.43.0 — 2026-12-03
 
 - 这是在 6.42.0 之上的次版本，只改说明文字：流的声明、查询参数、形状与权限组一字未动，`stable/` 不动，旧记录照旧通过。依据 README「版本」一节，说明的含义有变化（`project-out` 多接受一种 `turn`）属于内部面，升次版本。

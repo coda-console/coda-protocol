@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schemas/plugin/v2/packaged-agents.json",
+  "title": "contributes.packagedAgents：封装 Agent（API Level 48）",
+  "description": "把一个 Agent 包成只做一件事的成品：默认什么都不能调，只能调 grants 里显式授予的。这里只查写法与固定禁授；授予展开成哪些工具、写流怎样过滤、调用时怎样拦截，由 Coda 后端在展开与调用时处理。",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "id": {"$ref": "common.json#/$defs/id"},
+      "displayName": {"$ref": "common.json#/$defs/line40"},
+      "description": {"$ref": "common.json#/$defs/line200"},
+      "agents": {"description": "必填、非空：可用的底层 Agent 的 ID，按优先顺序；底层 Agent 的插件还须声明 packaged", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "common.json#/$defs/id"}},
+      "instructions": {"description": "给 Agent 的说明：一段文字（不超过 200 字），或 { command }：开会话时运行，输出拼进会话指令", "anyOf": [{"$ref": "instructions.json"}, {"$ref": "common.json#/$defs/commandHolder"}]},
+      "skills": {"description": "本插件 contributes.skills 里的 Skill，按 SKILL.md 的 name", "type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"}},
+      "grants": {
+        "description": "必填的授予清单：写空数组就是只能对话、什么都不能调。每项是 tool:<Coda 自带工具名>、group:<协议>:<权限组>、operation:<协议>:<操作或流>、capability:<插件 ID>/<能力>、control:<协议>:<操作>。固定禁授：tool: 不能是 spawn、new_session、send、answer_card、workflow_run、workflow_resume、plugin_check、workflow_check；capability: 不能是 approve-command/approve-command、host/run-held；group:、operation: 不能指向 coda/ 开头的协议或 remote-exec/machine@1；control: 不能指向 remote-exec/machine@1",
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "授予写法：tool:<Coda 自带工具名>、group:<协议>:<权限组>、operation:<协议>:<操作或流>、capability:<插件 ID>/<能力>、control:<协议>:<操作>",
+          "anyOf": [
+            {"pattern": "^tool:[a-z][a-z0-9_]{0,63}$", "not": {"pattern": "^tool:(spawn|new_session|send|answer_card|workflow_run|workflow_resume|plugin_check|workflow_check)$"}},
+            {"pattern": "^(group|operation):[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*:[a-z][a-z0-9-]{0,63}$", "not": {"pattern": "^(group|operation):(coda/|remote-exec/machine@1:)"}},
+            {"pattern": "^capability:[a-z][a-z0-9-]{0,39}/[a-z][a-z0-9-]{0,39}$", "not": {"pattern": "^capability:(approve-command/approve-command|host/run-held)$"}},
+            {"pattern": "^control:[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*:[a-z][a-z0-9-]{0,63}$", "not": {"pattern": "^control:remote-exec/machine@1:"}}
+          ]
+        }
+      }
+    },
+    "required": ["id", "displayName", "description", "agents", "grants"],
+    "additionalProperties": false
+  },
+  "x-unique-by": ["id"]
+}

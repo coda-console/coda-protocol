@@ -145,6 +145,16 @@ export async function handle(ctx) {}
 
 宿主按每台目标后端自己的安装记录判断，不按 Mac / iPhone 客户端版本判断；没有通道记录的后端不满足显式限制。商店和直接从 npm、Git 安装执行同一限制。这是 Coda 的安装约束，不改变 npm 包的公开性，也不能约束不认识该字段的旧宿主。
 
+## 封装 Agent
+
+API Level 48 起，清单 `contributes.packagedAgents`（[packaged-agents.json](schemas/plugin/packaged-agents.json)）声明封装 Agent：把一个 Agent 包成只做一件事的成品，默认什么都不能调，只能调 `grants` 里显式授予的。每项的 `id`、`displayName`、`description`、`agents`、`grants` 必填，`instructions`、`skills` 可省；`grants: []` 就是只能对话。授予写成 `tool:`、`group:`、`operation:`、`capability:`、`control:` 打头的字符串。
+
+Agent 插件在 `contributes.agents[]` 的一项里写 `"packaged": true`（[agents.json](schemas/plugin/agents.json)），承诺进程在启动环境带 `CODA_AGENT_POLICY=packaged` 时关掉自带工具与外部配置；只能写 `true`。
+
+- 清单校验只查写法与**固定禁授**：`tool:spawn`、`tool:send` 这类 Coda 自带工具，`coda/` 开头协议与 `remote-exec/machine@1` 的 `group:`、`operation:`，`approve-command/approve-command`、`host/run-held` 等能力，写了就拒。固定禁授的完整名单见 Coda 仓库 `docs/plugins.md` 的「封装 Agent」一节。
+- 写流（`write` 形状的流）不在清单层拒绝：有效的 `group:` 或 `operation:` 指向写流，清单照常接受。它在授予展开时被忽略，实际调用再被拒；这是 Coda 后端的行为，协议包不另造一套展开机制。
+- 本包只核对清单形状，不能验证 Agent 进程实际关没关工具，也不验证 `tool:` 名字是否真是 Coda 自带的工具（那份名单在 Coda 里）。封装不是系统级隔离。
+
 ## 输入框模式
 
 从 2.0.0 起，`contributes.composerModes` 可写 `once: true`：这个模式里发出的一条被收下后，它从输入框退出。`once` 是可选布尔值。模式不再接受 `agent`，工具栏始终使用输入框自己的执行者；旧清单须删除模式级的 `agent` 字段。
