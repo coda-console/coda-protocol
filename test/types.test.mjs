@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { contributionProblem, manifestProblem, SCHEMAS } from '../validate.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const source = read('../plugin.d.mts'), manifest = JSON.parse(read('../package.json'));
@@ -14,7 +15,8 @@ test('the public types of a plugin are all declared', () => {
     'Handler', 'StreamCaller', 'ServeContext', 'StreamContext', 'ServeHandler', 'StreamHandler', 'Interrupted', 'Resume', 'Disposable',
     'SpawnOptions', 'Process', 'Settings', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'Coda', 'ProtocolObject',
     'Contribution', 'ViewInstance', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller', 'ModelServiceApi', 'PhysicalModelService', 'LocalModelServiceHandle',
-    'TunnelNode', 'TunnelEndpoint', 'TunnelError', 'OpenTunnelOptions', 'TunnelRelayOpening', 'TunnelRelayDecision', 'TunnelPeer', 'TunnelEndpointHandler', 'ServeTunnelHandlers']) assert.ok(declared.includes(name), `${name} 没有导出`);
+    'TunnelNode', 'TunnelEndpoint', 'TunnelError', 'OpenTunnelOptions', 'TunnelRelayOpening', 'TunnelRelayDecision', 'TunnelPeer', 'TunnelEndpointHandler', 'ServeTunnelHandlers',
+    'ManifestContributions', 'AgentDeclaration', 'PackagedAgentDeclaration']) assert.ok(declared.includes(name), `${name} 没有导出`);
 });
 
 test('ManifestContributions types the optional manifest keys, all optional', () => {
@@ -24,6 +26,33 @@ test('ManifestContributions types the optional manifest keys, all optional', () 
   assert.match(body, /\breservedAccordKinds\?: string\[\];/);
   assert.match(body, /\bfriendStreams\?: \{ kind: string; streams: string\[\] \}\[\];/);
   assert.match(body, /\bfriendTunnels\?: \{ relay\?: boolean; endpoints\?: string\[\] \};/);
+});
+
+test('ManifestContributions types agents and packagedAgents, shaped as the schemas have them', () => {
+  const body = /export interface ManifestContributions \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  assert.match(body, /\bagents\?: AgentDeclaration\[\];/);
+  assert.match(body, /\bpackagedAgents\?: PackagedAgentDeclaration\[\];/);
+  const agent = /export interface AgentDeclaration \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  for (const member of ['id: string;', 'displayName: string;', 'icon: \\{ light: string; dark\\?: string; template\\?: boolean \\};', 'command: string;'])
+    assert.match(agent, new RegExp(`^  ${member}$`, 'm'), `必填 ${member}`);
+  for (const member of ['modes\\?:', 'skillsDir\\?: string;', 'configFiles\\?: string\\[\\];', 'setupHint\\?: string;', 'packaged\\?: true;'])
+    assert.match(agent, new RegExp(`^  ${member}`, 'm'), `可选 ${member}`);
+  assert.doesNotMatch(agent, /^  (?:id|displayName|icon|command)\?:/m);
+  const declaration = /export interface PackagedAgentDeclaration \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  for (const member of ['id: string;', 'displayName: string;', 'description: string;', 'agents: string[];', 'grants: string[];'])
+    assert.ok(declaration.includes(`  ${member}`), `必填 ${member}`);
+  assert.match(declaration, /^  instructions\?: string \| \{ command: string \};$/m);
+  assert.match(declaration, /^  skills\?: string\[\];$/m);
+  assert.doesNotMatch(declaration, /^  (?:id|displayName|description|agents|grants)\?:/m);
+});
+
+test('a manifest that uses neither packagedAgents nor packaged still passes, and a packaged one passes too', () => {
+  const agent = { id: 'claude', displayName: 'Claude', icon: { light: 'icon.pdf' }, command: 'run' };
+  assert.equal(manifestProblem({ name: 'kit', engines: { coda: 12 }, contributes: { agents: [agent] } }), null);
+  assert.equal(contributionProblem(SCHEMAS['agents.json'], { contributes: { agents: [agent] } }, 'agents'), null);
+  const packaged = { name: 'space-butler', contributes: { agents: [{ ...agent, packaged: true }], packagedAgents: [{ id: 'butler', displayName: 'B', description: 'd', agents: ['claude'], grants: [] }] } };
+  assert.equal(contributionProblem(SCHEMAS['packaged-agents.json'], packaged, 'packagedAgents'), null);
+  assert.equal(contributionProblem(SCHEMAS['agents.json'], packaged, 'agents'), null);
 });
 
 test('Coda declares openStream, a friend is a caller of a stream only', () => {

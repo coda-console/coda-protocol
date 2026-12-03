@@ -190,8 +190,8 @@ test('the manifest\'s schema names only the general types; those of Coda\'s poin
   for (const type of TYPES) assert.ok(SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref.endsWith('.json'), type);
   assert.deepEqual(Object.keys(SCHEMAS).filter(file => !TYPES.some(type => SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref === file)).sort(),
     ['agents.json', 'capabilities.json', 'commands.json', 'common.json', 'composer-modes.json',
-      'friend-streams.json', 'friend-tunnels.json', 'git-credentials.json', 'instructions.json', 'mcp-servers.json', 'model-providers.json', 'plugin.json',
-      'repositories.json', 'setting.json', 'skills.json']);
+      'friend-streams.json', 'friend-tunnels.json', 'git-credentials.json', 'instructions.json', 'mcp-servers.json', 'model-providers.json', 'packaged-agents.json',
+      'plugin.json', 'repositories.json', 'setting.json', 'skills.json']);
   for (const [file, schema] of Object.entries(SCHEMAS)) assert.equal(schema.$id, `https://coda.pub/schemas/plugin/v2/${file}`);
 });
 
