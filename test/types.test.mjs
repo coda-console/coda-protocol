@@ -55,6 +55,12 @@ test('a manifest that uses neither packagedAgents nor packaged still passes, and
   assert.equal(contributionProblem(SCHEMAS['agents.json'], packaged, 'agents'), null);
 });
 
+test('Coda types stopping an owned isolated runtime by runtime, scope and participant', () => {
+  const coda = /export interface Coda \{([\s\S]*?)\n\}\n/.exec(source)?.[1];
+  assert.match(coda, /Core API Level 61\. Stops the Core-hosted isolated session owned by this plugin/);
+  assert.match(coda, /^  isolated: Readonly<\{ stop\(input: \{ runtime: string; scope: string; participant: string \}\): Promise<void> \}>;$/m);
+});
+
 test('Coda declares openStream, a friend is a caller of a stream only', () => {
   const coda = /export interface Coda \{([\s\S]*?)\n\}\n/.exec(source)?.[1];
   assert.match(coda, /^  openStream\(record: Ref, name: string, options\?: OpenStreamOptions\): Promise<Response>;$/m);

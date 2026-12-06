@@ -544,6 +544,14 @@ export interface Coda {
     register(kind: string, key: string, handler: (object: ProtocolObject, key: string) => Contribution | null | Promise<Contribution | null>): Disposable;
     upload(id: string): Promise<{ id: string; name: string; size: number; path: string; mime?: string; duration?: number; [key: string]: Json | undefined }>;
   }>;
+  /**
+   * Trial, Core API Level 61. Stops the Core-hosted isolated session owned by this plugin for the
+   * given local runtime record ID, authorization scope and participant UUID. The plugin checks
+   * its cleanup authorization and resolves the same scope used to open the session before calling.
+   * Resolves after the process has stopped, or if there is no matching process. The plugin then
+   * cleans the session directory.
+   */
+  isolated: Readonly<{ stop(input: { runtime: string; scope: string; participant: string }): Promise<void> }>;
   /** Trial. Tells a session's agent something, told with its next turn and waking nothing; `told` is `false` for a session archived. */
   tell(session: string, text: string): Promise<{ told: boolean }>;
   /** Trial. Runs an installed plugin's environment setup again, asked as this plugin. */

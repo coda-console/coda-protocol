@@ -2,6 +2,11 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.45.0 — 2026-12-06
+
+- 模块类型新增 `coda.isolated.stop({ runtime, scope, participant })`，需要 Core API Level 61。出借插件在核实清理授权后，等待自己托管的隔离进程退出，再清理会话目录。
+- 这是模块内部面的新增接口，沿用次版本规则。`stable/` 和协议 Schema 不变。
+
 ## 6.44.0 — 2026-12-03
 
 - 这是在 6.43.0 之上的次版本。依据 README「版本」一节：清单的 `contributes` 键与 `agents[]` 的可选字段属于内部面，只加可选的键与字段，升次版本；`stable/` 不动（`packagedAgents` 与 `packaged` 不在稳定面里），旧清单一律照旧通过。对应 Coda 的 API Level 48（封装 Agent）。
