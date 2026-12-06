@@ -77,7 +77,7 @@
       }
     },
     "requestId": {
-      "description": "写操作的身份，由客户端生成（通常是 UUID），至多 100 个字符。同一身份、同一内容再发一次，得到第一次的回执，不再做一遍；同一身份换了内容，以 409 idempotency_conflict 拒绝。",
+      "description": "写操作的身份，由客户端生成（通常是 UUID），至多 100 个字符。同一身份、同一内容再发一次，不再做一遍，回的是此刻重新读出的回执（见 submission）；同一身份换了内容，以 409 idempotency_conflict 拒绝。",
       "type": "string",
       "minLength": 1,
       "maxLength": 100
@@ -131,20 +131,20 @@
       }
     },
     "submission": {
-      "description": "一次写入被接收后的回执：发消息、新建会话、重试准备都回这个形状。同一 requestId 重放时回的是第一次的回执。",
+      "description": "一次写入被接收后的回执：发消息、新建会话、重试准备都回这个形状。每次应答（包括同一 requestId 的重放）都按此刻的状态重新读出：operation.stage、thread、input、checkout 是应答时的样子，发消息时的 draft 是应答时的草稿（另一台设备之后存的新草稿也会出现在重放里）。第一次写入定下、重放不变的只有 operation 的 requestId、threadId、inputId 与 clearedDraftRevision。客户端不要缓存回执，也不要断言两次应答整份相等。",
       "type": "object",
       "required": ["operation", "thread", "input"],
       "properties": {
         "operation": {
           "type": "object",
-          "required": ["requestId"],
+          "required": ["requestId", "threadId", "inputId", "stage", "clearedDraftRevision"],
           "properties": {
             "requestId": { "$ref": "#/$defs/requestId" },
-            "threadId": { "type": "string" },
-            "inputId": { "type": "string" },
-            "stage": { "type": "string" },
+            "threadId": { "description": "第一次写入定下，重放不变。", "type": "string" },
+            "inputId": { "description": "第一次写入定下，重放不变；合并进已排着的消息时是那条消息的输入。", "type": "string" },
+            "stage": { "description": "应答时的阶段（accepted、preparing、dispatching、failed 等），重放时可能已经推进。", "type": "string" },
             "clearedDraftRevision": {
-              "description": "这次写入在同一事务里清掉了匹配的草稿时，是清除后的草稿版本；没清为 null。重放保留第一次的值。",
+              "description": "第一次写入在同一事务里清掉草稿时，是清除后的草稿版本；没清为 null。这是存下的第一次的结果，重放不变，不随此刻的草稿变。",
               "type": ["integer", "null"]
             }
           }

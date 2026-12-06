@@ -1,5 +1,6 @@
 {
   "$schema": "./telemetry-gap.schema.json",
+  "receivedAt": 1792137600000,
   "event": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "gap",
@@ -33,6 +34,10 @@
       },
       "outcome": {
         "const": "ok"
+      },
+      "commit": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{1,40}(-dirty)?$"
       },
       "reason": {
         "enum": [
@@ -226,7 +231,7 @@
       "event": {
         "id": "00000000-0000-4000-8000-000000000001",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -270,7 +275,7 @@
       "event": {
         "id": "00000000-0000-4000-8000-000000000002",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "between",
         "points": 255,
@@ -283,11 +288,29 @@
       }
     },
     {
+      "name": "as queued by a build that knows its commit",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "estimate",
+        "commit": "0123456789abcdef0123456789abcdef01234567-dirty",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "widthChanged": false,
+        "touched": false,
+        "trail": []
+      }
+    },
+    {
       "name": "the width just changed under the reader's hand",
       "event": {
         "id": "00000000-0000-4000-8000-000000000003",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "width",
         "device": "iPhone18,2",
@@ -314,11 +337,28 @@
   ],
   "invalid": [
     {
+      "name": "a commit not a hexadecimal object name",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001001",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "estimate",
+        "commit": "v1.2.3",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "widthChanged": false,
+        "touched": false,
+        "trail": []
+      }
+    },
+    {
       "name": "a reason not named",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001002",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "guess",
         "device": "iPhone18,2",
@@ -360,9 +400,9 @@
     {
       "name": "no reason",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001003",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "device": "iPhone18,2",
         "points": 255,
@@ -403,9 +443,9 @@
     {
       "name": "another outcome",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001004",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ended",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -447,9 +487,9 @@
     {
       "name": "negative points",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001005",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -491,9 +531,9 @@
     {
       "name": "points not whole",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001006",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -535,9 +575,9 @@
     {
       "name": "no points",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001007",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -578,9 +618,9 @@
     {
       "name": "no viewport",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001008",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -621,9 +661,9 @@
     {
       "name": "a row kind that is text",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001009",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -665,9 +705,9 @@
     {
       "name": "a row kind of 17 characters",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001010",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -709,9 +749,9 @@
     {
       "name": "no row kind",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001011",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -752,9 +792,9 @@
     {
       "name": "a row identity as the kind below",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001012",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -797,9 +837,9 @@
     {
       "name": "held for no known reason",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001013",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -841,9 +881,9 @@
     {
       "name": "widthChanged as text",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001014",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -885,9 +925,9 @@
     {
       "name": "no touched",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001015",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -928,9 +968,9 @@
     {
       "name": "no trail",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001016",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -945,9 +985,9 @@
     {
       "name": "a step naming a row",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001017",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -980,9 +1020,9 @@
     {
       "name": "a step of an unknown code",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001018",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -1009,9 +1049,9 @@
     {
       "name": "41 steps",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001019",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "iPhone18,2",
@@ -1643,9 +1683,9 @@
     {
       "name": "a device named by its owner",
       "event": {
-        "id": "00000000-0000-4000-8000-000000000001",
+        "id": "00000000-0000-4000-8000-000000001020",
         "kind": "gap",
-        "at": 1800000000000,
+        "at": 1792137540000,
         "outcome": "ok",
         "reason": "retainedShrink",
         "device": "Test’s iPhone",

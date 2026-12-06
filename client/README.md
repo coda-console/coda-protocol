@@ -20,13 +20,16 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 **来源**：主库 `coda-console/coda` 的提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`（当时 `main` 的最新提交）。`http.json` 每个操作的 `source` 列出它在这个提交里的实现与客户端调用点。主库以后改了这里写的行为，先改这里、发版，两端再升依赖。
 
-**自检**：`test/client.test.mjs` 检查每份 schema 本身合法、`http.json` 与 `push.json` 符合各自的 schema；每个操作的 schema 都能编译，每个样例的路径合乎路径模板，成功样例的查询参数、请求体与应答体符合操作的 schema，失败样例的应答体是共用错误体、且状态码与 `code` 列在该操作的 `errors` 里；推送样例符合载荷 schema、编码后不超过 4096 字节，客户端能否认出目标、能否存成回复预览与样例所标相符，反例都不符合。
+**自检**：`test/client.test.mjs` 检查每份 schema 本身合法、`http.json` 与 `push.json` 符合各自的 schema；每个操作的 schema 都能编译，每个样例的方法与路径合乎操作，成功样例的查询参数、请求体与应答体符合操作的 schema，失败样例的应答体是共用错误体、且状态码与 `code` 列在该操作的 `errors` 里（操作声明了 `answered` 时，凭那个响应头而不凭状态码判断样例是操作自己的应答还是入口的拒绝），400 以外的失败样例的查询参数与请求体也符合操作的 schema（只有 400 说请求本身不合）；标了 `replays` 的重放样例与原样例请求相同、`operation` 里第一次写入定下的字段相同、整份应答不同；历史页里执行过程摘要的 `data` 正好构成展开它的请求；推送样例符合载荷 schema、编码后不超过 4096 字节，客户端能否认出目标、能否存成回复预览与样例所标相符，反例都不符合。
 
 ## 连接与认证
 
 客户端手里是一个基地址：本机后端是回环端口 `http://127.0.0.1:<端口>`，经空间节点或状态层转发时可以带路径前缀。产品接口都在 `<基地址>/v1/<路径>`，门房在 `<基地址>/porter/v1/<路径>`，同一个前缀。
 
-- **认证**：每个请求带 `Authorization: Bearer <令牌>`。缺了或不对回 `401`、`unauthorized`。门房的状况（`porter-status`）是例外：不带或认不出也答，只给公开部分，从不回 401。
+- **认证**：每个请求带 `Authorization: Bearer <令牌>`。认不出时怎么回按入口分，每个操作的 `auth` 与 `errors` 写明：
+  - `/v1` 的产品接口（`auth: "bearer"`）：缺了或不对回 `401`、`unauthorized`。
+  - 门房的状况（`porter-status`，`bearer-optional`）：不带或认不出也答，只给公开部分，从不回 401。
+  - 门房的重启（`porter-restart`，`porter-caller`）：认不出调用方（没带令牌、令牌不对、带了 `Origin`）与认出了但不让重启一样回 `403`、`forbidden`，从不回 401。
 - **回环入口**：`Host` 必须是 `127.0.0.1:<端口>`，不能带 `Origin`，否则回 `403`、`forbidden`。不启用 CORS。
 - **请求头**：`X-Coda-Client` 说这是哪个客户端（Mac 写 `macos:<UUID>`），后端只用它归类网络采样。写请求带 `X-Coda-Request`，值与请求体里的 `requestId` 相同（没有时客户端另生成一个）。带 `Accept-Encoding: gzip` 时，1024 字节以上的 JSON 应答会压缩（`Content-Encoding: gzip`、`Vary: accept-encoding`）。
 - **应答头**：JSON 应答是 `Content-Type: application/json`、`Cache-Control: no-store`。每个应答带 `Server-Timing: app;dur=<毫秒>`，是后端自己的处理时间，客户端可以用它把后端慢和路上慢分开。
@@ -50,8 +53,8 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | 状态码 | 什么时候 |
 | --- | --- |
 | 400 | `code` 以 `invalid` 开头：`invalid_input`、`invalid_state`、`invalid_directory` 等 |
-| 401 | `unauthorized`：令牌缺了或不对 |
-| 403 | `forbidden`：只在入口直接拒绝时（回环入口的 Host 或 Origin 不对、用插件的令牌访问别的插件、门房不让这个调用方重启） |
+| 401 | `unauthorized`：`/v1` 的令牌缺了或不对（门房从不回 401） |
+| 403 | `forbidden`：只在入口直接拒绝时（回环入口的 Host 或 Origin 不对、用插件的令牌访问别的插件、门房认不出或不让这个调用方重启） |
 | 404 | `not_found`：路由不存在，或要的对象不存在 |
 | 405 | `method_not_allowed`：带 `Allow` 响应头 |
 | 413 | `payload_too_large` |
@@ -126,28 +129,29 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 - **读版本**：详情与历史页（`thread-history`）都带 `readVersion { epoch, revision, itemCursor }`，是读出时列表的位置。`epoch` 与客户端跟随的不同的读取不接纳。
 - **会话视图**：`history?view=conversation`。`before`、`after`、`around` 三选一：`before` 往更早翻，游标是条目的起始 `seq`；`after` 往更新翻，游标是条目覆盖的最后 `seq`（摘要取 `data.lastSeq`）；`around` 读目标 `seq` 所在条目及前后各约半页，同时给 `nextBefore` 与 `nextAfter`。读到最新一条的页没有 `nextAfter`（为 null 或不带）。页边界只落在条目之间，不切开摘要。`limit` 为 1–200，默认 50。
 - **历史版本**：会话视图的应答带 `historyVersion`。续页时带上第一页的 `historyVersion`，历史被改写过就回 409 `history_changed`，从最新页重读。
-- **执行过程摘要**：会话视图里一段连续的工具调用折成一条 `kind: "process_summary"`（`id` 为 `process:<第一条的 ID>`，`data` 里有 `startItemId`、`lastSeq`、`revision`、`historyVersion`）。点开时读 `thread-history-process`，必须带这三个值；摘要变了回 409 `history_changed`。
+- **执行过程摘要**：会话视图里一段连续的工具调用折成一条 `kind: "process_summary"`（`id` 为 `process:<第一条的 ID>`，`data` 里有 `startItemId`、`firstSeq`、`lastSeq`、`itemCount` 等计数、`historyVersion` 与 `revision`；`revision` 是覆盖的记录的 SHA-256，64 位小写十六进制）。点开时读 `thread-history-process`：路径带 `startItemId`，查询带 `historyVersion`、`lastSeq`、`revision`，都原样取自这条摘要；摘要变了回 409 `history_changed`。
 - **原始历史**：不带 `view` 时按 `seq` 只能往更早翻（只收 `before`、`limit`）。带 `task=<任务记录 ID>` 只读这个原生子 Agent 的过程。
 - **一条记录的全文**：`thread-item`。
 
 ## 写操作：身份、重放与回执
 
-- **身份**：会产生效果的写入（新建会话、发消息、重试等）带客户端生成的 `requestId`（至多 100 个字符）。同一身份、同一内容再发一次，回第一次的回执，不再做一遍；同一身份换了内容，回 409 `idempotency_conflict`。所以结果不明（超时、断线）时用原来的身份原样重发。
-- **回执**：发消息、新建会话、重试准备都回写入回执（`common.schema.json#/$defs/submission`）：`operation`（含 `requestId`、`stage`、`clearedDraftRevision`）、`thread`、`input`，发消息时另有当前的 `draft`。带 `draftRevision` 发消息时，草稿内容与这条消息相同就在同一事务里清掉，`clearedDraftRevision` 是清除后的版本（没清为 null）；重放保留第一次的结果。
+- **身份**：会产生效果的写入（新建会话、发消息等）带客户端生成的 `requestId`（至多 100 个字符）。同一身份、同一内容再发一次，不再做一遍；同一身份换了内容，回 409 `idempotency_conflict`。所以结果不明（超时、断线）时用原来的身份原样重发。请求先按形状校验、再查身份：形状不合的请求回 400，不论身份用没用过。
+- **回执**：发消息、新建会话、重试准备都回写入回执（`common.schema.json#/$defs/submission`）：`operation`（`requestId`、`threadId`、`inputId`、`stage`、`clearedDraftRevision`）、`thread`、`input`、`checkout`，发消息时另有 `draft`。每次应答（包括重放）都按应答时的状态重新读出：重放回的不是第一次的整份回执，`stage` 可能已推进，`draft` 是此刻的草稿（另一台设备之后存的新草稿也在里面）。第一次写入定下、重放不变的只有 `operation` 的 `requestId`、`threadId`、`inputId` 与 `clearedDraftRevision`。客户端不要缓存回执，也不要断言两次应答整份相等。
+- **发消息清草稿**：带 `draftRevision` 发消息时，以下都满足才在同一事务里清掉草稿：服务端草稿的当前版本正好等于 `draftRevision`；草稿文字与消息文字去掉首尾空白后相同；草稿附件的 ID 与消息的 `attachments` 相同、顺序一致。清掉时 `clearedDraftRevision` 是清除后的版本（`draftRevision + 1`）。不满足时消息照样发送成功，草稿不动，`clearedDraftRevision` 为 null：比如另一台设备把草稿改掉又改回同样的内容，版本已经前进，用旧版本发出的消息不清草稿。
 - **写版本**：路径以 `/v1/threads`、`/v1/projects`、`/v1/plugins`、`/v1/machine` 开头的 POST，只要应答是对象，就带 `writeVersion { epoch, revision }`：本机列表到达这个版本时已含这次写入的效果，客户端的本地预期由列表接替，不必整份重读。没带的（旧后端）由确认之后发出的读取接替。
 - **草稿**（`thread-draft-read`、`thread-draft-save`）：存草稿带基于的 `revision`。内容与服务端相同算成功；版本不对且内容不同时不覆盖，仍回 200，带当前草稿与 `conflict: true`。
-- **失败**：准备失败、确认还没投递给 Agent 的写入，用 `thread-retry` 带原来的 `requestId` 重试。
+- **重试**：准备失败、确认还没投递给 Agent 的写入，用 `thread-retry` 重试。请求里两个身份各管一件事：`requestId` 选中那次失败的写入（原来的 `requestId`），不是这次重试的身份；`commandId` 是这一次重试的身份，客户端在用户决定重试时生成一次并存下，这次重试的每一次投递都带同一个 `commandId` 原样重发。同一 `commandId` 再到达时不再重试，回此刻的回执；同一 `commandId` 用在别的会话或别的 `requestId` 上回 409 `idempotency_conflict`。用户再决定重试一次时生成新的 `commandId`。不带 `commandId` 时每次到达都是新的重试：第一次已执行而回执丢了，只带 `requestId` 重发可能回 409 `unsafe_retry`，准备又失败了还会再重试一遍，所以客户端总要带它。
 - **取消**：先读 `thread-cancel-preview` 拿到计划与 `fingerprint`，再 `thread-cancel` 带上它；计划变了回 409 `plan_changed`，什么也不做；相同就在后台执行、立即回答。**停止**（`thread-stop`）停整个会话，用户排着、随之取消的消息回到草稿。
 
 ## 附件与文件
 
 - **上传**（`upload`）：`POST /v1/uploads?name=<文件名>[&mime=&width=&height=&duration=&thumb=]`，请求体就是文件字节（`application/octet-stream`），上限 100 MB，空文件拒绝。查询值只有字母和数字保持原样，其余都百分号编码（解析器把 `+` 当空格）。回执 `{ id, name, size, … }` 的 `id` 用在草稿、消息与新建会话的 `attachments` 里，一条消息至多 20 个。图片与视频随后可以补一张 JPEG 预览（`upload-preview`）。
-- **读回附件**（`upload-read`）：`GET /v1/uploads/<id>` 与 `GET /v1/uploads/<id>/preview`，支持单段 `Range`，同一 ID 下不变，可长期缓存。
-- **记录的流**（`record-stream`）：`/v1/records/<kind…>/<id>/streams/<name>[/<路径>][?<参数>]`，任何方法都进这个入口，一次交换一条流。`kind` 以主版本结尾（如 `coda/thread@1`），其中的 `/` 可以原样写成几段，也可以编码在一段里；`id`、`name` 各一段，按 URL 编码；路径里不能有 `.` 或 `..` 段。请求体只随 POST 送。开始写字节之前被拒，应答是普通的 JSON 错误体；开始之后出错，连接断开。流自己的应答（任何状态码）带 `X-Coda-Stream: answered`，凭它把流自己回的状态和入口的拒绝分开。
+- **读回附件**（`upload-read`、`upload-preview-read`）：`GET /v1/uploads/<id>` 与 `GET /v1/uploads/<id>/preview`，只收 GET，支持单段 `Range`（200、206，超出末尾 416），同一 ID 下不变，可长期缓存。附件的 `Content-Type` 是上传时给的 `mime`（没给为 `application/octet-stream`），预览图是 `image/jpeg`。
+- **记录的流**（`record-stream`）：`/v1/records/<kind…>/<id>/streams/<name>[/<路径>][?<参数>]`，任何方法都进这个入口，一次交换一条流。`kind` 以主版本结尾（如 `coda/thread@1`），其中的 `/` 可以原样写成几段，也可以编码在一段里；`id`、`name` 各一段，按 URL 编码；路径里不能有 `.` 或 `..` 段。请求体只随 POST 送。流名后面可以接 `/<路径>`，原样交给流（如 `friends/session-share@1` 的 `read/status`）。流自己的应答可以是任何状态码，都带 `X-Coda-Stream: answered`，`Content-Type` 是流给的（没给为 `application/octet-stream`）；凭这个头、不凭状态码把流自己回的状态和入口的拒绝分开。入口在开始写字节之前的拒绝不带这个头，应答是普通的 JSON 错误体；开始之后出错，连接断开。
   - 会话机器上的文件：`/v1/records/coda/thread@1/<会话>/streams/file?path=<路径>[&item=<条目>]`，相对路径按会话工作目录补全；`item` 是提到这个文件的回复、步骤或任务，需要 API Level ≥ 45。
   - 机器上的文件：`/v1/records/coda/machine@1/<机器 ID>/streams/file?path=<绝对路径>`。
   - 两种 `file` 流都支持单段 `Range`（200、206，超出末尾 416），不设大小上限；不是普通文件回 400，不存在或读不了回 404。
-- **Blob 指针**（`blob-read`）：`/v1/blobs/<owner>/<path>`，可经空间里任何一台的连接读；`path` 的种类由本包的 `parseBlobPath`（`@coda-console/protocol/blob`）判定。只收 GET、HEAD。
+- **Blob 指针**（`blob-read`）：`/v1/blobs/<owner>/<path>`，可经空间里任何一台的连接读；`path` 的种类由本包的 `parseBlobPath`（`@coda-console/protocol/blob`）判定。只收 GET 与 HEAD（HEAD 只回头），`Content-Type` 是内容自己的媒体类型；插件服务的那种由服务自己回答。
 - **上传 Blob 内容**（`blob-upload`）：`POST /v1/blobs/content`，请求体就是内容的字节（不是 JSON，可带 `Content-Length` 整份发，也可分块发；客户端整份发），`Content-Type` 是内容的媒体类型，不带查询串。可选的 `X-Coda-Content-SHA256`（64 位小写十六进制）是内容必须有的摘要，不符回 400、不保存。单份至多 5 MiB：声明的长度超了在读请求体之前就回 413，没声明的读到超出时回 413 并断开连接。回 `{ owner, path: "content/<sha256>", size, mime, sha256 }`，即指向这份内容的 Blob 指针，之后经 `blob-read` 读；同一份内容只存一次，再传回第一次存的 `mime`。这台后端不收内容时回 404。
 - **旧的整份读文件**（`thread-file-legacy`，以及同形的 `POST /v1/files`）：base64 整份返回、上限 20 MiB、两个并发名额（满了回 429）。将退役，由上面的 `file` 流取代，新代码不要再用。
 
@@ -166,7 +170,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 - **有没有门房**凭响应头，不凭状态码：带头就是有。没有门房的旧后端对 `/porter/v1/status` 回 404 且不带头；节点或状态层自己的 404、502、503 也不带头。所以只有连接本身连着、回了不带头的 404，才能记作「没有门房」。超时和断开什么也不说明。
 - **状况**：认出调用方时回 `porter`、`backend`、`machine`、`recent`、`caller`；认不出时只回 `porter` 与 `backend` 的 `state`、`since`。`backend.state` 取 `ready`、`busy`、`starting`、`restarting`、`absent`，不认识的值按正常处理。`waitingMs` 是后端多久没回答了。
 - **后端不在时转发的请求**：门房代答 `503`、`code: "service_unavailable"`，带 `X-Coda-Porter` 与 `error.reason`（`backend_starting`、`backend_restarting`、`backend_unavailable`、`forwards_full`）。客户端按断线重连处理，不当作凭据被拒。
-- **请求重启**：`POST /porter/v1/restart`，只有状况里带 `caller` 的调用方能请求。`202 { accepted: true }` 是接受；`403` 不让；`429` 刚请求过；`409` 管理进程拒绝（`code`、`message` 照它说的）；`503` 管理进程没有回答。接受之后读到 `backend.state` 为 `ready` 且 `pid` 变了，才算重启完成。
+- **请求重启**：`POST /porter/v1/restart`，只有状况里带 `caller`（`local`、`device`、`space`）的调用方能请求。`202 { accepted: true }` 是接受；`403` 是认不出调用方（没带令牌、令牌不对、带了 `Origin`）或不让它重启，从不回 401，客户端不要当作凭据被拒；`429` 刚请求过；`409` 管理进程拒绝（`code`、`message` 照它说的）；`503` 管理进程没有回答。接受之后读到 `backend.state` 为 `ready` 且 `pid` 变了，才算重启完成。
 
 ## 推送载荷
 
@@ -209,9 +213,10 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | `thread-stop` | POST `/v1/threads/<id>/stop` | 停止 |
 | `upload` | POST `/v1/uploads` | 上传附件 |
 | `upload-preview` | POST `/v1/uploads/<id>/preview` | 上传附件的预览图 |
-| `upload-read` | GET `/v1/uploads/<id>[/preview]` | 读回附件或预览 |
-| `record-stream` | 任意 `/v1/records/<kind…>/<id>/streams/<name>` | 记录的流 |
-| `blob-read` | GET `/v1/blobs/<owner>/<path>` | Blob 指针的内容 |
+| `upload-read` | GET `/v1/uploads/<id>` | 读回附件 |
+| `upload-preview-read` | GET `/v1/uploads/<id>/preview` | 读回附件的预览图 |
+| `record-stream` | 任意 `/v1/records/<kind…>/<id>/streams/<name>[/<路径>]` | 记录的流 |
+| `blob-read` | GET、HEAD `/v1/blobs/<owner>/<path>` | Blob 指针的内容 |
 | `blob-upload` | POST `/v1/blobs/content` | 上传内容寻址的 Blob |
 | `thread-file-legacy` | POST `/v1/threads/<id>/file` | 整份读会话文件（将退役） |
 | `client-protocols` | POST `/v1/client-protocols` | 上报本机协议 |

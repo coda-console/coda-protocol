@@ -116,13 +116,16 @@ header 恰好是 11 个字段。
 
 ## telemetry-gap
 
-**用途**：客户端上报的遥测事件 `gap`：会话正文静止时视口里出现的空白。`event` 是这个事件的 JSON Schema，它的 `properties` 列出客户端发送的每个字段，以及字段的类型和取值：
+**用途**：客户端上报的遥测事件 `gap`：会话正文静止时视口里出现的空白。`event` 是这个事件在上报请求 `events[]` 里的样子（已经入队，带 `id`、`at`，构建知道自己的提交时带 `commit`）的 JSON Schema，它的 `properties` 列出客户端发送的每个字段，以及字段的类型和取值：
 
 - `reason`：空白从哪里来。
 - `held`：这一行的最小高度为什么被保留。
 - `trail[]`：此前的步骤，只含固定代码和计数。
+- `commit`：发出它的构建的提交号（`Telemetry` 入队时补上），`[a-f0-9]{1,40}`，可带 `-dirty`。
 
 客户端不发 `event` 里没有的字段。`valid` 的每个样例都符合 `event`，服务端会存下；`invalid` 的样例都不符合，服务端一个也不存。
+
+**接收时刻**：`receivedAt` 是服务端收到每个样例的时刻（毫秒，`2026-10-16T08:00:00Z`）。服务端只信 `at` 在接收时刻之前 7 天到之后 1 天之间的事件，每个样例的 `at` 都在这个范围里（接收时刻前一分钟），所以正例按时间不会被丢、反例只因它说的那个字段被拒。接入时把服务端的时钟固定在 `receivedAt`，不要改样例的 `at`。每个样例的 `id` 各不相同，正反例可以送进同一个库，按 `id` 查存没存。
 
 **来源**：主库提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`，取以下文件：
 
@@ -135,8 +138,8 @@ header 恰好是 11 个字段。
 
 - 客户端：遥测检查读这份向量，断言：
   - `RowGaps.Kind` 的取值等于 `event.properties.reason.enum`，`RowGaps.Retention` 的取值等于 `event.properties.held.enum`。
-  - `BlankTrail.gap` 发出的事件符合 `event`，键都在 `event.properties` 里。
-- 后端：`telemetry/test/telemetry.test.mjs` 读这份向量，不再读客户端源码，断言：
+  - `BlankTrail.gap` 的事件经 `Telemetry.summary` 入队后（补上 `id`、`at` 与 `commit`，也就是上报请求 `events[]` 里的那一项）符合 `event`，键都在 `event.properties` 里。`BlankTrail.gap` 自己的输出还没有 `id` 与 `at`，不在那一步断言。
+- 后端：`telemetry/test/telemetry.test.mjs` 读这份向量，不再读客户端源码，服务端的时钟取 `receivedAt`（与那里 `fixture` 的时钟 `Date.parse('2026-10-16T08:00:00Z')` 相同），断言：
   - `valid` 的样例都存下，`invalid` 的样例都不存。
   - 服务端接受的 `gap` 取值与 `reason.enum`、`held.enum` 相等。
 

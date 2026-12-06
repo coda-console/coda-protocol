@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://coda.pub/client/http.schema.json",
   "title": "客户端与后端的 HTTP 操作清单",
-  "description": "client/http.json 的形状。每个操作写方法、路径模板、认证、请求与响应的 JSON Schema、错误、版本或能力条件、主库里的实现位置，以及至少一对请求/响应样例。路径模板里 {名字} 是一段，{名字*} 是一段或多段（如 kind 里的 /）。查询参数在样例里都是字符串，按 query 的 schema 核对。",
+  "description": "client/http.json 的形状。每个操作写方法、路径模板、认证、请求与响应的 JSON Schema、错误、版本或能力条件、主库里的实现位置，以及至少一对请求/响应样例。路径模板里 {名字} 是一段，{名字*} 是一段或多段（如 kind 里的 /），{/名字*} 是零段或多段、每段前面一个 /（如记录的流在流名后面接的路径）。查询参数在样例里都是字符串，按 query 的 schema 核对。",
   "type": "object",
   "additionalProperties": false,
   "required": ["source", "operations"],
@@ -32,11 +32,17 @@
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
         "title": { "type": "string", "minLength": 1 },
-        "method": { "description": "ANY：任何方法都进同一个入口（记录的流）。", "enum": ["GET", "POST", "PUT", "DELETE", "ANY"] },
+        "method": {
+          "description": "一个方法；几个方法进同一个入口、应答相同时写成数组（如 GET 与 HEAD）；ANY：任何方法都进同一个入口（记录的流）。",
+          "anyOf": [
+            { "enum": ["GET", "HEAD", "POST", "PUT", "DELETE", "ANY"] },
+            { "type": "array", "minItems": 2, "uniqueItems": true, "items": { "enum": ["GET", "HEAD", "POST", "PUT", "DELETE"] } }
+          ]
+        },
         "path": { "type": "string", "pattern": "^/(v1|porter/v1)/" },
         "auth": {
-          "description": "bearer：Authorization: Bearer <令牌>，缺了或不对回 401 unauthorized。bearer-optional：门房的状况，带不带都答，认出时多回内容。",
-          "enum": ["bearer", "bearer-optional"]
+          "description": "调用方怎么证明自己、认不出时怎么回，按入口分：bearer：/v1 的产品接口，Authorization: Bearer <令牌>，缺了或不对回 401 unauthorized。porter-caller：门房的重启，凭令牌或空间节点的签名认出调用方（local、device、space），认不出与认出了但不让重启一样回 403 forbidden，从不回 401。bearer-optional：门房的状况，带不带都答，认出时多回内容，从不回 401。",
+          "enum": ["bearer", "porter-caller", "bearer-optional"]
         },
         "description": { "type": "string", "minLength": 1 },
         "requires": { "description": "版本或能力条件：客户端凭什么判断可以用它。", "type": "string" },
@@ -55,10 +61,25 @@
           "additionalProperties": false,
           "required": ["status", "contentType"],
           "properties": {
-            "status": { "description": "成功时可能的状态码。", "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 200, "maximum": 499 } },
-            "contentType": { "type": "string" },
+            "status": {
+              "description": "成功时可能的状态码；any：任何状态码都可能是操作自己的应答，这时凭 answered 的响应头把它与入口的拒绝分开。",
+              "anyOf": [
+                { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 200, "maximum": 499 } },
+                { "const": "any" }
+              ]
+            },
+            "contentType": { "description": "成功应答的媒体类型；*/* 表示由应答自己给出（是什么、没给时取什么写在 description 里）。", "type": "string" },
+            "answered": {
+              "description": "操作自己的应答都带这个响应头与值，入口的拒绝不带；有它时客户端凭它、不凭状态码判断是谁回的。",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["header", "value"],
+              "properties": { "header": { "type": "string", "minLength": 1 }, "value": { "type": "string", "minLength": 1 } }
+            },
             "schema": { "description": "JSON 应答体的 schema；字节应答没有。", "$ref": "#/$defs/schema" }
-          }
+          },
+          "if": { "properties": { "status": { "const": "any" } } },
+          "then": { "properties": { "answered": true }, "required": ["answered"] }
         },
         "errors": {
           "type": "array",
@@ -69,7 +90,8 @@
             "properties": {
               "status": { "type": "integer", "minimum": 400, "maximum": 599 },
               "code": { "description": "error.code；* 表示照转来的说法。", "type": "string", "minLength": 1 },
-              "when": { "type": "string", "minLength": 1 }
+              "when": { "type": "string", "minLength": 1 },
+              "schema": { "description": "这条失败的应答体；没写时是 https://coda.pub/client/common.schema.json#/$defs/errorBody。", "$ref": "#/$defs/schema" }
             }
           }
         },
@@ -83,6 +105,7 @@
             "required": ["name", "request", "response"],
             "properties": {
               "name": { "type": "string", "minLength": 1 },
+              "replays": { "description": "这是同一操作里名为它的样例的重放：请求相同，应答是重放时此刻的回执。", "type": "string", "minLength": 1 },
               "request": {
                 "type": "object",
                 "additionalProperties": false,
@@ -108,7 +131,10 @@
             }
           }
         }
-      }
+      },
+      "if": { "properties": { "path": { "type": "string", "pattern": "^/porter/" } } },
+      "then": { "properties": { "auth": { "enum": ["porter-caller", "bearer-optional"] } } },
+      "else": { "properties": { "auth": { "const": "bearer" } } }
     }
   }
 }

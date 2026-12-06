@@ -114,7 +114,11 @@ test('composer protocol: each section holds records of its own kind', () => {
 });
 
 test('telemetry gap: the event schema takes every valid sample and no invalid one', () => {
-  const { event, valid, invalid } = vector['telemetry-gap'];
+  const { receivedAt, event, valid, invalid } = vector['telemetry-gap'];
+  // What the service believes of a clock at receivedAt (telemetry/server.mjs): a week back, a day ahead; and an ID once.
+  const DAY = 86400_000, ids = [...valid, ...invalid].map(({ event: sample }) => sample.id);
+  for (const { name, event: sample } of [...valid, ...invalid]) assert.ok(sample.at >= receivedAt - 7 * DAY && sample.at <= receivedAt + DAY, `${name}: at`);
+  assert.equal(new Set(ids).size, ids.length, 'every sample has an ID of its own');
   const validate = ajv().compile(event);
   for (const { name, event: sample } of valid) assert.equal(validate(sample), true, `${name}: ${JSON.stringify(validate.errors)}`);
   for (const { name, event: sample } of invalid) assert.equal(validate(sample), false, name);
