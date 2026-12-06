@@ -1,0 +1,15 @@
+{
+  "$schema": "./timeline-kinds.schema.json",
+  "stored": [
+    "user_message",
+    "agent_message",
+    "tool",
+    "child",
+    "child_result",
+    "system"
+  ],
+  "derived": [
+    "process_summary",
+    "place"
+  ]
+}

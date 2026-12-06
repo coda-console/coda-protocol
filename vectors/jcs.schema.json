@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/jcs.schema.json",
+  "title": "JCS (RFC 8785) vectors",
+  "description": "`json` is JSON text, given as text so that key order, escapes and number spellings reach the implementation as written. `canonicalize`: parse `json`, canonicalize it, and the UTF-8 of the result is exactly `jcs`. `reject`: the value `json` spells has no canonical form (a lone UTF-16 surrogate); an implementation refuses it, whether its parser or its canonicalizer does.",
+  "type": "object",
+  "required": ["canonicalize", "reject"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "canonicalize": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "json", "jcs"],
+        "additionalProperties": false,
+        "properties": { "name": { "type": "string", "minLength": 1 }, "json": { "type": "string" }, "jcs": { "type": "string" } }
+      }
+    },
+    "reject": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "json"],
+        "additionalProperties": false,
+        "properties": { "name": { "type": "string", "minLength": 1 }, "json": { "type": "string" } }
+      }
+    }
+  }
+}

@@ -2,6 +2,19 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.47.0 — 2026-12-06
+
+- 新增共用测试向量（`vectors/`），后端与各客户端各自对照同一版本核对实现，不再互相读源码。每个向量一份 JSON 正本加一份 JSON Schema（`$id` 为 `https://coda.pub/vectors/<名字>.schema.json`），说明见 `vectors/README.md`：
+  - `timeline-kinds`：会话历史里的 kind，`stored`（存储的条目种类）与 `derived`（历史分页插入的 `process_summary`、`place`）。
+  - `jcs`：RFC 8785 规范化，输入以 JSON 文本给出，含键序、转义、数字写法与必须拒绝的落单代理项。
+  - `friend-invite-seal`：好友邀请封装 EnvelopeV1（X25519、HKDF-SHA256、AES-256-GCM），给出固定测试密钥、盐与 nonce 下的封装结果和中间值、改动后必须打不开的封装、不能封装的弱公钥、严格 base64url 的接受与拒绝。密钥都是仅供测试的固定值。
+  - `composer-protocol`：`coda/composer@1` 与 `coda/submission@1` 的清单样例，作为唯一正本。
+  - `telemetry-gap`：遥测事件 `gap` 的 JSON Schema（字段、类型、取值）和正反样例。
+  - `view-bridge`：插件页面桥 `window.coda` 的成员，按 API Level 分组列出（截至 Level 61）；只列名字，承诺内容仍在 `stable/view.json`，那里的每个 `window.coda.*` 成员都在其中。
+- 导出新增 `./vectors/*`（`./vectors/accord.json` 照旧）。
+- 测试：`test/vectors.test.mjs` 检查每份 schema 本身合法、正本符合 schema，并用测试内的 JCS 参考实现与 `node:crypto` 重新算出 JCS 输出和封装结果，逐条核对遥测正反样例、页面桥成员与 `stable/view.json` 对齐。
+- 依据 README「版本」一节：新增内容，升次版本；`stable/` 不动，已有导出不变。
+
 ## 6.46.0 — 2026-12-06
 
 - Agent 清单及 `AgentDeclaration` 支持 Core API Level 60 已有的可选 `isolated.command`。对象只收必填的 `command` 字段，字符串长度为 1–4096。

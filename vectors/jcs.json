@@ -1,0 +1,184 @@
+{
+  "$schema": "./jcs.schema.json",
+  "canonicalize": [
+    {
+      "name": "key order is by UTF-16 code units",
+      "json": "{\"Z\":1,\"a\":2,\"\\ud83d\\ude00\":3,\"\\uff5e\":4,\"\":0,\"\\u00e9\":5,\"e\":6}",
+      "jcs": "{\"\":0,\"Z\":1,\"a\":2,\"e\":6,\"é\":5,\"😀\":3,\"～\":4}"
+    },
+    {
+      "name": "capitals sort before lowercase, the empty key first",
+      "json": "{\"b\":1,\"a\":2,\"B\":3,\"\":0}",
+      "jcs": "{\"\":0,\"B\":3,\"a\":2,\"b\":1}"
+    },
+    {
+      "name": "a supplementary character sorts before U+E000",
+      "json": "{\"\\ue000\":1,\"\\ud834\\udd1e\":2}",
+      "jcs": "{\"𝄞\":2,\"\":1}"
+    },
+    {
+      "name": "nested objects are sorted, arrays keep their order",
+      "json": "{\"b\":[1,2.5,{\"y\":null,\"x\":\"\\u00e9\"}],\"a\":true}",
+      "jcs": "{\"a\":true,\"b\":[1,2.5,{\"x\":\"é\",\"y\":null}]}"
+    },
+    {
+      "name": "the literals and empty containers",
+      "json": "[null,true,false,\"\",[],{}]",
+      "jcs": "[null,true,false,\"\",[],{}]"
+    },
+    {
+      "name": "insignificant whitespace is dropped",
+      "json": " { \"a\" : [ 1 , 2 ] ,\n\t\"b\" : { } } ",
+      "jcs": "{\"a\":[1,2],\"b\":{}}"
+    },
+    {
+      "name": "quote, backslash and the named controls are escaped; slash, DEL and non-ASCII are not",
+      "json": "\"\\\"\\\\\\/\\b\\t\\n\\f\\r\\u0001\\u001f\\u007f\\u4e2d\\u6587\\ud83d\\ude00\\u2028\"",
+      "jcs": "\"\\\"\\\\/\\b\\t\\n\\f\\r\\u0001\\u001f中文😀 \""
+    },
+    {
+      "name": "other controls are \\u00xx in lowercase hex",
+      "json": "\"\\u0000\\u000b\\u0010\\u001a\"",
+      "jcs": "\"\\u0000\\u000b\\u0010\\u001a\""
+    },
+    {
+      "name": "escapes in the input are not kept",
+      "json": "\"\\u0061\\u002f\\u00e9\\u20ac\"",
+      "jcs": "\"a/é€\""
+    },
+    {
+      "name": "number 0",
+      "json": "0",
+      "jcs": "0"
+    },
+    {
+      "name": "number -0",
+      "json": "-0",
+      "jcs": "0"
+    },
+    {
+      "name": "number 1.0",
+      "json": "1.0",
+      "jcs": "1"
+    },
+    {
+      "name": "number 100",
+      "json": "100",
+      "jcs": "100"
+    },
+    {
+      "name": "number 1E2",
+      "json": "1E2",
+      "jcs": "100"
+    },
+    {
+      "name": "number -1.5",
+      "json": "-1.5",
+      "jcs": "-1.5"
+    },
+    {
+      "name": "number -42.5",
+      "json": "-42.5",
+      "jcs": "-42.5"
+    },
+    {
+      "name": "number 0.1",
+      "json": "0.1",
+      "jcs": "0.1"
+    },
+    {
+      "name": "number 4.35",
+      "json": "4.35",
+      "jcs": "4.35"
+    },
+    {
+      "name": "number 1234567.125",
+      "json": "1234567.125",
+      "jcs": "1234567.125"
+    },
+    {
+      "name": "number 0.000001",
+      "json": "0.000001",
+      "jcs": "0.000001"
+    },
+    {
+      "name": "number 1e-7",
+      "json": "1e-7",
+      "jcs": "1e-7"
+    },
+    {
+      "name": "number 5e-7",
+      "json": "5e-7",
+      "jcs": "5e-7"
+    },
+    {
+      "name": "number 123e-20",
+      "json": "123e-20",
+      "jcs": "1.23e-18"
+    },
+    {
+      "name": "number 1e16",
+      "json": "1e16",
+      "jcs": "10000000000000000"
+    },
+    {
+      "name": "number 1e20",
+      "json": "1e20",
+      "jcs": "100000000000000000000"
+    },
+    {
+      "name": "number 1e21",
+      "json": "1e21",
+      "jcs": "1e+21"
+    },
+    {
+      "name": "number -1e21",
+      "json": "-1e21",
+      "jcs": "-1e+21"
+    },
+    {
+      "name": "number 9007199254740991",
+      "json": "9007199254740991",
+      "jcs": "9007199254740991"
+    },
+    {
+      "name": "number 1800000000123",
+      "json": "1800000000123",
+      "jcs": "1800000000123"
+    },
+    {
+      "name": "number 123456789012345680000",
+      "json": "123456789012345680000",
+      "jcs": "123456789012345680000"
+    },
+    {
+      "name": "number 1.5e300",
+      "json": "1.5e300",
+      "jcs": "1.5e+300"
+    },
+    {
+      "name": "number 5e-324",
+      "json": "5e-324",
+      "jcs": "5e-324"
+    },
+    {
+      "name": "number 1.7976931348623157e308",
+      "json": "1.7976931348623157e308",
+      "jcs": "1.7976931348623157e+308"
+    }
+  ],
+  "reject": [
+    {
+      "name": "a lone high surrogate",
+      "json": "\"\\ud800\""
+    },
+    {
+      "name": "a lone low surrogate",
+      "json": "\"\\udc00x\""
+    },
+    {
+      "name": "a lone surrogate in a key",
+      "json": "{\"\\ud800\":1}"
+    }
+  ]
+}

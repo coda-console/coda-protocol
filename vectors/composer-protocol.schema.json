@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/composer-protocol.schema.json",
+  "title": "Composer protocol listing sample",
+  "description": "A listing of protocol records by kind as the backend serializes it and both clients decode it: one `coda/composer@1` record (a composer's active modes and their status) and one `coda/submission@1` record (what was sent and where it went). `revision` is `<instance>:<counter>`; a client compares counters numerically within one instance, and a new instance starts its own.",
+  "type": "object",
+  "required": ["coda/composer@1", "coda/submission@1"],
+  "additionalProperties": false,
+  "properties": {
+    "coda/composer@1": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "allOf": [{ "$ref": "#/$defs/envelope" }],
+        "properties": {
+          "kind": { "const": "coda/composer@1" },
+          "spec": {
+            "type": "object",
+            "required": ["project", "modes"],
+            "properties": {
+              "project": { "type": "string" },
+              "modes": { "type": "array", "items": { "type": "object", "required": ["mode", "values"], "properties": { "mode": { "type": "string" }, "values": { "type": "object" } } } }
+            }
+          },
+          "status": {
+            "type": "object",
+            "required": ["compactions", "modes"],
+            "properties": {
+              "compactions": { "type": "integer", "minimum": 0 },
+              "modes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["mode", "sent", "changedSinceSent", "presets"],
+                  "properties": { "mode": { "type": "string" }, "sent": { "type": "integer", "minimum": 0 }, "changedSinceSent": { "type": "boolean" }, "presets": { "type": "object" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "coda/submission@1": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "allOf": [{ "$ref": "#/$defs/envelope" }],
+        "properties": {
+          "kind": { "const": "coda/submission@1" },
+          "spec": {
+            "type": "object",
+            "required": ["composer", "thread", "projectId", "text", "attachments", "quotes", "agent", "modes", "defaultTarget", "tell", "targets", "divert"],
+            "properties": {
+              "composer": { "type": "string" },
+              "thread": { "type": ["string", "null"] },
+              "projectId": { "type": "string" },
+              "text": { "type": "string" },
+              "attachments": { "type": "array" },
+              "quotes": { "type": "array" },
+              "agent": { "type": "object", "required": ["agent", "settings"], "properties": { "agent": { "type": "string" }, "settings": { "type": "object" } } },
+              "modes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["mode", "values", "sent", "changedSinceSent"],
+                  "properties": { "mode": { "type": "string" }, "values": { "type": "object" }, "sent": { "type": "integer", "minimum": 0 }, "changedSinceSent": { "type": "boolean" } }
+                }
+              },
+              "defaultTarget": { "$ref": "#/$defs/target" },
+              "tell": { "type": "array" },
+              "targets": { "type": "array", "items": { "$ref": "#/$defs/target" } },
+              "divert": { "type": "boolean" }
+            }
+          },
+          "status": {
+            "type": "object",
+            "required": ["clearedDraftRevision", "results"],
+            "properties": {
+              "clearedDraftRevision": { "type": ["integer", "null"] },
+              "results": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["target", "requestId", "inputId", "state", "thread"],
+                  "properties": {
+                    "target": { "$ref": "#/$defs/target" },
+                    "requestId": { "type": "string" },
+                    "inputId": { "type": "string" },
+                    "state": { "type": "string" },
+                    "thread": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "envelope": {
+      "type": "object",
+      "required": ["kind", "id", "revision", "spec", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string" },
+        "id": { "type": "string", "minLength": 1 },
+        "revision": { "type": "string", "pattern": "^[^:]+:[0-9]+$" },
+        "spec": { "type": "object" },
+        "status": { "type": "object" }
+      }
+    },
+    "target": { "type": "object", "required": ["kind"], "properties": { "kind": { "type": "string" } } }
+  }
+}
