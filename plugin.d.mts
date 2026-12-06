@@ -696,6 +696,8 @@ export interface AgentDeclaration {
   configFiles?: string[];
   /** One line, up to 200 characters. */
   setupHint?: string;
+  /** Core API Level 60. Core hosts this command as the ACP adapter for an isolated borrowed session. */
+  isolated?: { command: string };
   /** Supports a packaged agent (API Level 48): only `true`, a promise its process keeps to `CODA_AGENT_POLICY=packaged`. */
   packaged?: true;
 }

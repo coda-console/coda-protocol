@@ -46,6 +46,17 @@ test('ManifestContributions types agents and packagedAgents, shaped as the schem
   assert.doesNotMatch(declaration, /^  (?:id|displayName|description|agents|grants)\?:/m);
 });
 
+test('isolated adapter declarations match the Core command constraints', () => {
+  const declaration = /export interface AgentDeclaration \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  assert.match(declaration, /^  isolated\?: \{ command: string \};$/m);
+  const agent = { id: 'fixture', displayName: 'Fixture', icon: { light: 'icon.pdf' }, command: 'run' };
+  const problem = fields => contributionProblem(SCHEMAS['agents.json'], { contributes: { agents: [{ ...agent, ...fields }] } }, 'agents');
+  assert.equal(problem({}), null);
+  for (const command of ['x', 'x'.repeat(4096)]) assert.equal(problem({ isolated: { command } }), null);
+  for (const isolated of [null, true, {}, { command: 1 }, { command: '' }, { command: 'x'.repeat(4097) }, { command: 'run', extra: true }])
+    assert.ok(problem({ isolated }), JSON.stringify(isolated));
+});
+
 test('a manifest that uses neither packagedAgents nor packaged still passes, and a packaged one passes too', () => {
   const agent = { id: 'claude', displayName: 'Claude', icon: { light: 'icon.pdf' }, command: 'run' };
   assert.equal(manifestProblem({ name: 'kit', engines: { coda: 12 }, contributes: { agents: [agent] } }), null);

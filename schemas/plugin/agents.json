@@ -38,6 +38,13 @@
       },
       "configFiles": {"description": "Agent 读模型的配置文件，至多 16 个", "type": "array", "maxItems": 16, "items": {"$ref": "common.json#/$defs/line1000"}},
       "setupHint": {"$ref": "common.json#/$defs/line200"},
+      "isolated": {
+        "description": "出借隔离运行时的适配进程（Core API Level 60）：Core 经会话托管以 sh 运行 command，在标准输入输出上说 ACP",
+        "type": "object",
+        "properties": {"command": {"type": "string", "minLength": 1, "maxLength": 4096}},
+        "required": ["command"],
+        "additionalProperties": false
+      },
       "packaged": {"description": "支持封装（API Level 48）：只能写 true，承诺进程启动环境带 CODA_AGENT_POLICY=packaged 时关掉自带的文件、shell、联网、委派与 Skill，不读外部配置，只连 Coda 给的 MCP 服务器。清单只核对这一写法，进程是否真的关掉核验不了；不写就是不支持", "const": true}
     },
     "required": ["id", "displayName", "icon", "command"],
