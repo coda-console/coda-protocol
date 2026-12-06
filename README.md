@@ -145,6 +145,10 @@ export async function handle(ctx) {}
 
 宿主按每台目标后端自己的安装记录判断，不按 Mac / iPhone 客户端版本判断；没有通道记录的后端不满足显式限制。商店和直接从 npm、Git 安装执行同一限制。这是 Coda 的安装约束，不改变 npm 包的公开性，也不能约束不认识该字段的旧宿主。
 
+## 隔离出借运行时
+
+Core API Level 60 起，Agent 插件可在 `contributes.agents[]` 的一项声明 `isolated: { command: "…" }`。对象只接受必填的 `command`，字符串长度为 1–4096。Core 在隔离会话目录中以 `sh` 启动该命令，适配器通过标准输入输出使用 ACP。清单校验只检查写法。依赖此字段的插件应声明 `engines.coda` 至少为 60。
+
 ## 封装 Agent
 
 API Level 48 起，清单 `contributes.packagedAgents`（[packaged-agents.json](schemas/plugin/packaged-agents.json)）声明封装 Agent：把一个 Agent 包成只做一件事的成品，默认什么都不能调，只能调 `grants` 里显式授予的。每项的 `id`、`displayName`、`description`、`agents`、`grants` 必填，`instructions`、`skills` 可省；`grants: []` 就是只能对话。授予写成 `tool:`、`group:`、`operation:`、`capability:`、`control:` 打头的字符串。

@@ -2,6 +2,11 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.46.0 — 2026-12-06
+
+- Agent 清单及 `AgentDeclaration` 支持 Core API Level 60 已有的可选 `isolated.command`。对象只收必填的 `command` 字段，字符串长度为 1–4096。
+- 按清单内部面规则升次版本，稳定面不变。
+
 ## 6.45.0 — 2026-12-06
 
 - 模块类型新增 `coda.isolated.stop({ runtime, scope, participant })`，需要 Core API Level 61。出借插件在核实清理授权后，等待自己托管的隔离进程退出，再清理会话目录。
