@@ -1,0 +1,92 @@
+{
+  "$schema": "./view-bridge.schema.json",
+  "apiLevel": 61,
+  "levels": [
+    {
+      "level": 1,
+      "members": [
+        "window.coda.args",
+        "window.coda.back",
+        "window.coda.call",
+        "window.coda.choose",
+        "window.coda.close",
+        "window.coda.copy",
+        "window.coda.deliver",
+        "window.coda.describe",
+        "window.coda.float",
+        "window.coda.get",
+        "window.coda.getState",
+        "window.coda.header",
+        "window.coda.inline",
+        "window.coda.items",
+        "window.coda.keyboard",
+        "window.coda.layout",
+        "window.coda.lib",
+        "window.coda.list",
+        "window.coda.machine",
+        "window.coda.machines",
+        "window.coda.on",
+        "window.coda.open",
+        "window.coda.place",
+        "window.coda.platform",
+        "window.coda.plugin",
+        "window.coda.postMessage",
+        "window.coda.query",
+        "window.coda.relay",
+        "window.coda.screens",
+        "window.coda.scroll",
+        "window.coda.scrollTo",
+        "window.coda.self",
+        "window.coda.session",
+        "window.coda.setState",
+        "window.coda.toolbar",
+        "window.coda.view",
+        "window.coda.warm",
+        "window.coda.watch"
+      ]
+    },
+    {
+      "level": 2,
+      "members": [
+        "window.coda.refresh"
+      ]
+    },
+    {
+      "level": 10,
+      "members": [
+        "window.coda.paste"
+      ]
+    },
+    {
+      "level": 18,
+      "members": [
+        "window.coda.inviteFriend"
+      ]
+    },
+    {
+      "level": 19,
+      "members": [
+        "window.coda.friendNodes",
+        "window.coda.removeFriendNode"
+      ]
+    },
+    {
+      "level": 27,
+      "members": [
+        "window.coda.scanCode"
+      ]
+    },
+    {
+      "level": 39,
+      "members": [
+        "window.coda.sealFriendInvite"
+      ]
+    },
+    {
+      "level": 46,
+      "members": [
+        "window.coda.share"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,163 @@
+# 共用测试向量
+
+后端和各客户端各自拿同一版本的向量核对自己的实现，不再互相读对方的源码。每个向量是一份 JSON 正本 `<名字>.json`，配一份 JSON Schema `<名字>.schema.json`（draft 2020-12）。schema 写明文件的形状和怎么用，正本必须符合它。`test/vectors.test.mjs` 检查每份 schema 本身合法、正本符合 schema，再按下面各节的规则自检。
+
+用法：
+
+- JS：`import kinds from '@coda-console/protocol/vectors/timeline-kinds.json' with { type: 'json' };`（导出 `./vectors/*`）。
+- Swift：直接读包里 `vectors/` 下的 JSON 文件。不生成代码。
+
+向量是包的一部分，按 README 的「版本」一节升版本：加向量或加样例升次版本。改动已有向量的含义也升次版本，并在 CHANGELOG 里写明。
+
+下面每节分三部分：
+
+- **用途**：这份向量判定什么。
+- **来源**：整理时依据的 Coda 主库（`coda-console/coda`）文件和提交。
+- **接入**：客户端由哪个检查读它、断言什么；后端由哪个测试读它、断言什么。
+
+主库以后改了来源里的约定，先在这里更新向量、发版，两端再升依赖。
+
+`accord.json`（Accord 身份怎样显示）早于这套约定，由 `test/accord.test.mjs` 对照 `accord.mjs` 检查。
+
+## timeline-kinds
+
+**用途**：一个会话的历史里可能出现的所有 `kind`。
+
+- `stored`：后端存储的条目种类，后端只接受这些。
+- `derived`：后端历史分页另外插入的种类，不在存储里：`process_summary` 把一段调用折叠成一条，`place` 标出一条记录的位置。
+
+**来源**：主库提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`，取以下文件：
+
+- `backend/src/storage/schema.sql`
+- `backend/src/components/history/conversation-history.mjs`
+- `Sources/CodaCore/ConversationHistoryProjection.swift`
+- `Tests/CodaCoreTests/TimelineKindsChecks.swift`
+
+**接入**：
+
+- 客户端：`TimelineKindsChecks.swift` 读这份向量，断言 `stored` 与 `derived` 的每个种类都在 `TimelineKinds.written` 里：客户端认得、放得下、显示得出。
+- 后端：存储层的测试读这份向量，断言 `items.kind` 的约束正好是 `stored`，历史分页只插入 `derived` 里的种类。
+
+## jcs
+
+**用途**：RFC 8785（JCS）规范化。`json` 是 JSON 文本，按文本给出，这样键的顺序、转义和数字的写法能原样传到实现。
+
+- `canonicalize`：把 `json` 解析后规范化，结果的 UTF-8 必须正好等于 `jcs`。覆盖：
+  - 键按 UTF-16 码元排序。
+  - 字符串只转义 `"`、`\` 和控制字符（`\b \t \n \f \r`，其余写成小写的 `\u00xx`）；`/`、DEL 和非 ASCII 字符原样写。
+  - 数字按 ECMAScript 的最短往返写法（`-0` 写成 `0`，`1e21` 写成 `1e+21`，`1e-7` 写成 `1e-7`）。
+- `reject`：没有规范形式的值（落单的 UTF-16 代理项），必须拒绝。解析器拒绝或规范化时拒绝都算。
+
+**来源**：主库提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`，取以下文件：
+
+- `backend/src/domain/jcs.mjs`
+- `backend/test/accord-crypto.test.mjs`
+- `Sources/CodaCore/AccordJCS.swift`
+- `Tests/CodaCoreTests/AccordChecks.swift`
+
+**接入**：
+
+- 客户端：`AccordChecks.swift` 的规范化部分读这份向量，断言 `AccordJCS.canonicalize` 对每条 `canonicalize` 都得到 `jcs`，对每条 `reject` 都拒绝。
+- 后端：`backend/test/accord-crypto.test.mjs` 读这份向量，断言 `jcs()` 对每条 `canonicalize` 都得到 `jcs`，对每条 `reject` 都抛错。
+
+## friend-invite-seal
+
+**用途**：好友邀请的封装（EnvelopeV1）：`{ header, ciphertext, tag }`，二进制字段都写成无填充的规范 base64url。
+
+1. 用临时私钥和 `header.recipientPublicKey` 做 X25519，得到 `sharedSecret`，全零时拒绝。
+2. 以 `header.salt` 为盐、`info`（`coda/seal-friend-invite/v1`）为 info，做 HKDF-SHA256，得到 32 字节的 `key`。
+3. 用 AES-256-GCM、`header.nonce`，以 header 的 JCS（`aad`）作附加认证数据，封装邀请对象的 JCS（`plaintextJcs`）。
+
+header 恰好是 11 个字段。
+
+- `seal`：用给定的私钥、盐和 nonce 封装 `plaintext`，结果与 `envelope` 逐字节相同；用 `recipientPrivateKey` 打开 `envelope`，得到 `plaintext`。中间值（`sharedSecret`、`key`、`aad`、`plaintextJcs`）用来定位哪一步不一致。第一例的密钥取自 RFC 7748 §6.1，盐和 nonce 全零。
+- `refuse`：header、密文或 tag 改动过的封装，必须打不开。
+- `weakRecipientKeys`：不足 32 字节，或协商结果全零（小阶点）的收件公钥，不能为它们封装。
+- `base64url`：只接受无填充的规范形式。`reject` 里有带填充的、含其他字符的、最后一个字符有多余位的，以及长度不可能的。
+
+**这里的私钥、盐和 nonce 全部是固定的测试值，只用于测试**，不能用来封装真实的邀请。
+
+**来源**：主库提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`，取以下文件：
+
+- `Sources/CodaCore/FriendInviteSeal.swift`
+- `Tests/CodaCoreTests/FriendInviteSealChecks.swift`
+- `backend/src/domain/jcs.mjs`
+
+**接入**：
+
+- 客户端：`FriendInviteSealChecks.swift` 读这份向量，不再启动 Node 比对，断言：
+  - 用 `seal[]` 给的临时私钥、盐和 nonce，`FriendInviteSeal.seal` 的结果与 `envelope` 逐字节相同。
+  - `refuse[]` 的封装都打不开。
+  - `weakRecipientKeys` 的公钥都不能封装。
+  - `Base64URL.decode` 接受 `base64url.accept`，拒绝 `base64url.reject`。
+- 后端：这份向量的 `aad` 与 `plaintextJcs` 由 `backend/test/accord-crypto.test.mjs` 读，断言 `jcs()` 对 `envelope.header` 和 `plaintext` 分别得到它们。
+
+## composer-protocol
+
+**用途**：协议记录按种类列出的清单样例：后端怎样序列化，两个客户端就怎样解码。
+
+- 包含一条 `coda/composer@1`（输入框里启用的模式及其状态）和一条 `coda/submission@1`（发出了什么、送到了哪里）。
+- `revision` 写成 `<实例>:<计数>`：同一实例内按数值比较计数，新实例从自己的计数重新开始。
+
+这份文件是唯一正本，从主库原样迁来，两端不再各留一份。
+
+**来源**：主库提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`，取以下文件：
+
+- `Tests/Fixtures/composer-protocol.json`
+- `backend/test/composer-modes.test.mjs`
+- `Tests/CodaCoreTests/ComposerModeChecks.swift`
+
+**接入**：
+
+- 客户端：`ComposerModeChecks.swift` 读这份向量，断言：
+  - composer 记录解出启用的模式和 `revision`，计数跨位数按数值比较，新实例从自己的计数开始。
+  - submission 记录判为送达，并打开它创建的会话。
+- 后端：`backend/test/composer-modes.test.mjs` 读这份向量，断言 `coda/composer@1` 与 `coda/submission@1` 写入后再按种类列出，去掉宿主私有字段，与这份文件整份相等。
+
+## telemetry-gap
+
+**用途**：客户端上报的遥测事件 `gap`：会话正文静止时视口里出现的空白。`event` 是这个事件在上报请求 `events[]` 里的样子（已经入队，带 `id`、`at`，构建知道自己的提交时带 `commit`）的 JSON Schema，它的 `properties` 列出客户端发送的每个字段，以及字段的类型和取值：
+
+- `reason`：空白从哪里来。
+- `held`：这一行的最小高度为什么被保留。
+- `trail[]`：此前的步骤，只含固定代码和计数。
+- `commit`：发出它的构建的提交号（`Telemetry` 入队时补上），`[a-f0-9]{1,40}`，可带 `-dirty`。
+
+客户端不发 `event` 里没有的字段。`valid` 的每个样例都符合 `event`，服务端会存下；`invalid` 的样例都不符合，服务端一个也不存。
+
+**接收时刻**：`receivedAt` 是服务端收到每个样例的时刻（毫秒，`2026-10-16T08:00:00Z`）。服务端只信 `at` 在接收时刻之前 7 天到之后 1 天之间的事件，每个样例的 `at` 都在这个范围里（接收时刻前一分钟），所以正例按时间不会被丢、反例只因它说的那个字段被拒。接入时把服务端的时钟固定在 `receivedAt`，不要改样例的 `at`。每个样例的 `id` 各不相同，正反例可以送进同一个库，按 `id` 查存没存。
+
+**来源**：主库提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`，取以下文件：
+
+- `telemetry/server.mjs`
+- `telemetry/test/telemetry.test.mjs`
+- `Sources/CodaCore/BlankTrail.swift`
+- `Sources/CodaCore/RowGaps.swift`
+
+**接入**：
+
+- 客户端：遥测检查读这份向量，断言：
+  - `RowGaps.Kind` 的取值等于 `event.properties.reason.enum`，`RowGaps.Retention` 的取值等于 `event.properties.held.enum`。
+  - `BlankTrail.gap` 的事件经 `Telemetry.summary` 入队后（补上 `id`、`at` 与 `commit`，也就是上报请求 `events[]` 里的那一项）符合 `event`，键都在 `event.properties` 里。`BlankTrail.gap` 自己的输出还没有 `id` 与 `at`，不在那一步断言。
+- 后端：`telemetry/test/telemetry.test.mjs` 读这份向量，不再读客户端源码，服务端的时钟取 `receivedAt`（与那里 `fixture` 的时钟 `Date.parse('2026-10-16T08:00:00Z')` 相同），断言：
+  - `valid` 的样例都存下，`invalid` 的样例都不存。
+  - 服务端接受的 `gap` 取值与 `reason.enum`、`held.enum` 相等。
+
+## view-bridge
+
+**用途**：插件页面里 `window.coda` 的成员，按引入它的 API Level 分组列出。
+
+- Level N 的宿主提供 N 及以下各级的全部成员；`apiLevel` 是这份清单截至的 Level。
+- 这里只列成员名。对第三方承诺了什么（事件、字段、目标）写在 [`stable/view.json`](../stable/view.json)，那里列出的每个 `window.coda.*` 成员都必须在这里出现。
+
+**来源**：主库提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`，取以下文件：
+
+- `scripts/skeleton.mjs`
+- `backend/src/resources/api-surface.txt`
+- `backend/src/components/plugins/plugin-extensions.mjs`
+- `Sources/CodaCore/PluginViewDocument.swift`
+
+**接入**：
+
+- 客户端：页面桥的检查读这份向量，断言 `PluginViewDocument` 里 `window.coda` 的成员集合等于各级 `members` 的并集。
+- 后端：`scripts/skeleton.mjs` 的页面桥与 API Level 检查读这份向量，断言 `api-surface.txt` 的 `bridge` 行（成员与 Level）与这份文件一致，`apiLevel` 等于后端的 API Level。主库加桥成员，要先在这里更新向量。

@@ -1,0 +1,237 @@
+# 客户端与后端的 HTTP 契约
+
+Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端对话，不读后端源码。这里写的是客户端能观察到的行为：请求怎么发、应答长什么样、出错怎么说、什么条件下能用。后端怎样做到这些，不在这里。
+
+| 文件 | 内容 |
+| --- | --- |
+| `README.md` | 正文（本文） |
+| `http.json` | 操作清单：每个操作的方法、路径、认证、请求与响应的 JSON Schema、错误、版本或能力条件、主库里的实现位置，以及请求/响应样例 |
+| `http.schema.json` | `http.json` 本身的形状 |
+| `common.schema.json` | 各操作共用的定义：错误体、`readVersion`、`writeVersion`、`requestId`、附件、草稿、列表行、写入回执 |
+| `push-payload.schema.json` | 推送载荷：通知扩展与推送网关共用的字段 |
+| `push.json`、`push.schema.json` | 推送载荷的正反样例及其形状 |
+
+所有 schema 都是 JSON Schema draft 2020-12，`$id` 为 `https://coda.pub/client/<文件>`，对应包里的 `client/<文件>`；`http.json` 里的 schema 用这个地址 `$ref` `common.schema.json`。
+
+用法：
+
+- JS：`import http from '@coda-console/protocol/client/http.json' with { type: 'json' };`（导出 `./client/*`）。把四份 `*.schema.json` 加进同一个 Ajv 实例，就能编译 `http.json` 里任一操作的 schema。
+- Swift：直接读包里 `client/` 下的 JSON 文件。遇到 `https://coda.pub/client/<文件>#…` 的 `$ref`，读同目录的 `<文件>`。不生成代码。
+
+**来源**：主库 `coda-console/coda` 的提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`（当时 `main` 的最新提交）。`http.json` 每个操作的 `source` 列出它在这个提交里的实现与客户端调用点。主库以后改了这里写的行为，先改这里、发版，两端再升依赖。
+
+**自检**：`test/client.test.mjs` 检查每份 schema 本身合法、`http.json` 与 `push.json` 符合各自的 schema；每个操作的 schema 都能编译，每个样例的方法与路径合乎操作，成功样例的查询参数、请求体与应答体符合操作的 schema，失败样例的应答体是共用错误体、且状态码与 `code` 列在该操作的 `errors` 里（操作声明了 `answered` 时，凭那个响应头而不凭状态码判断样例是操作自己的应答还是入口的拒绝），400 以外的失败样例的查询参数与请求体也符合操作的 schema（只有 400 说请求本身不合）；标了 `replays` 的重放样例与原样例请求相同、`operation` 里第一次写入定下的字段相同、整份应答不同；历史页里执行过程摘要的 `data` 正好构成展开它的请求；推送样例符合载荷 schema、编码后不超过 4096 字节，客户端能否认出目标、能否存成回复预览与样例所标相符，反例都不符合。
+
+## 连接与认证
+
+客户端手里是一个基地址：本机后端是回环端口 `http://127.0.0.1:<端口>`，经空间节点或状态层转发时可以带路径前缀。产品接口都在 `<基地址>/v1/<路径>`，门房在 `<基地址>/porter/v1/<路径>`，同一个前缀。
+
+- **认证**：每个请求带 `Authorization: Bearer <令牌>`。认不出时怎么回按入口分，每个操作的 `auth` 与 `errors` 写明：
+  - `/v1` 的产品接口（`auth: "bearer"`）：缺了或不对回 `401`、`unauthorized`。
+  - 门房的状况（`porter-status`，`bearer-optional`）：不带或认不出也答，只给公开部分，从不回 401。
+  - 门房的重启（`porter-restart`，`porter-caller`）：认不出调用方（没带令牌、令牌不对、带了 `Origin`）与认出了但不让重启一样回 `403`、`forbidden`，从不回 401。
+- **回环入口**：`Host` 必须是 `127.0.0.1:<端口>`，不能带 `Origin`，否则回 `403`、`forbidden`。不启用 CORS。
+- **请求头**：`X-Coda-Client` 说这是哪个客户端（Mac 写 `macos:<UUID>`），后端只用它归类网络采样。写请求带 `X-Coda-Request`，值与请求体里的 `requestId` 相同（没有时客户端另生成一个）。带 `Accept-Encoding: gzip` 时，1024 字节以上的 JSON 应答会压缩（`Content-Encoding: gzip`、`Vary: accept-encoding`）。
+- **应答头**：JSON 应答是 `Content-Type: application/json`、`Cache-Control: no-store`。每个应答带 `Server-Timing: app;dur=<毫秒>`，是后端自己的处理时间，客户端可以用它把后端慢和路上慢分开。
+- **请求体**：JSON 请求体必须是对象，编码后至多 1 MiB，超了或不是合法 JSON 回 `400`、`invalid_input`。请求体在 120 秒内没有新字节就停止接收，回 `409` 并断开连接。不是 JSON 的请求只有上传附件、上传预览图、上传 Blob 内容与记录的流（见下文）。
+- **超时**：客户端对变化轮询用 30 秒（后端 20 秒内必答），对其他请求用 75 秒。门房的状况用 3 秒，请求重启用 10 秒。
+
+## 错误
+
+非 2xx 的应答体都是同一种（`common.schema.json#/$defs/errorBody`）：
+
+```json
+{ "error": { "code": "not_found", "message": "会话不存在" } }
+```
+
+- `code` 是稳定的机器可读代码，客户端按它分支；`message` 给人看，至多 4096 个字符，不要按它分支。
+- `effects`（可选）：要做的事做了多少。`none` 什么也没做，可以放心重发；`some` 做了一部分；`unknown` 不知道。没有这个字段时不作承诺。
+- `retryAfterMs`（可选）：建议至少等多少毫秒再问。
+
+状态码由 `code` 决定：
+
+| 状态码 | 什么时候 |
+| --- | --- |
+| 400 | `code` 以 `invalid` 开头：`invalid_input`、`invalid_state`、`invalid_directory` 等 |
+| 401 | `unauthorized`：`/v1` 的令牌缺了或不对（门房从不回 401） |
+| 403 | `forbidden`：只在入口直接拒绝时（回环入口的 Host 或 Origin 不对、用插件的令牌访问别的插件、门房认不出或不让这个调用方重启） |
+| 404 | `not_found`：路由不存在，或要的对象不存在 |
+| 405 | `method_not_allowed`：带 `Allow` 响应头 |
+| 413 | `payload_too_large` |
+| 429 | `resource_busy`：读文件的并发名额已满（旧的整份读文件接口）；门房的 `rate_limited` |
+| 503 | `service_unavailable`：后端暂时不能答。后端不在时门房代答的 503 带响应头 `X-Coda-Porter` 与 `error.reason` |
+| 409 | 其余所有 `code`：`idempotency_conflict`、`history_changed`、`plan_changed`、`operation_busy`，以及业务里说的 `forbidden` 等 |
+| 500 | `internal_error`：没有预料到的失败 |
+
+注意：业务判断里的「不允许」（如插件按它的 `uses` 不能开某条流）以 `code: "forbidden"` 回，状态码却是 409；只看状态码 403 来判断「凭据被拒」，不要看 `code`。
+
+## 三种版本
+
+| 版本 | 在哪里 | 什么时候变 | 客户端怎么判断 |
+| --- | --- | --- | --- |
+| 插件 API Level | 快照的 `apiLevel`（整数，这个提交里是 61） | 后端给插件、页面或客户端加了按 Level 区分的能力时加一 | 读快照的 `apiLevel`；没有这个字段的后端低于任何有它的后端。例：会话 `file` 流的 `item` 参数要 Level ≥ 45 |
+| HTTP `/v1` | 路径前缀；门房另有 `porter.protocol`（现在是 1） | 不随功能变：`/v1` 之内只加路由、加可选参数和应答字段，不改已有的含义 | 新能力看 `health` 的字段（`immediateChanges`、`listing`）或快照的 `apiLevel`；旧后端没有的路由回 404 `not_found`，客户端把它当作「不支持」，不当作断线 |
+| 列表版本 | `health.listing`；快照与变化应答的 `listing` | 列表的形状改了才加（第 2 版去掉厚字段、只列首屏的行） | `health.listing >= 2` 才请求 `listing=2`；手里列表带 `listing: 2` 时变化轮询也带 `listing=2`；应答的 `listing` 与手里的不同就整份重读 |
+
+三者各自独立：API Level 变了列表版本不一定变，列表版本只在 `/v1` 里协商。
+
+## 列表：epoch、revision、条目游标
+
+- `epoch`：后端这一次运行的标识。后端重启就换一个。只做相等比较。
+- `revision`：列表的版本号，同一 `epoch` 内只增不减；第 1 版和第 2 版用同一个数。
+- `itemCursor`：会话记录写入日志的游标，同一 `epoch` 内只增不减；变化流从它之后补发各会话新写的记录。
+
+**列表版本协商**（`snapshot`）：不带参数是第 1 版，列出所有还在的会话，「列表里没有」就是删了。带 `listing=2` 是第 2 版：行的顺序同第 1 版，但只列首屏要的行（未归档的会话；进行中或待用户处理的流程步骤会话；活动时间在最近 24 小时内的归档组；以及这些行一路向上的上级会话），每行去掉只在打开会话时才用的厚字段，可能多 `childCount`；列表旁的区段去掉声明为不进列表的 kind（如 `coda/composer@1`、`coda/submission@1`）。`listing` 不是 1 或 2 回 400。
+
+第 2 版里「列表里没有」不等于删了。删除只认两种信号：变化应答的 `removedThreads`，或按 ID 读详情（`thread-detail`）得到 404、`not_found`。
+
+**整份重读的条件**：冷启动（手里没有列表）；`epoch` 变了；变化应答带 `reset`；变化应答的 `listing` 与手里列表的不同；增量套不上手里的列表；后端不支持变化流（应答里没有任何增量字段，而 `revision` 变了）。整份重读之后：`epoch` 没变时保留手里的条目游标（同一次运行里，变化流还会补发游标之后的记录）；`epoch` 变了或还没有游标时改用快照的 `itemCursor`。
+
+**归档与子会话**：第 2 版只保留近期的归档。更早的归档按页读 `thread-archives`；一个会话下面收起来的子会话按页读 `thread-children`。两者的 `cursor` 都是后端给的不透明字符串，原样带回；`limit=0` 是计数。
+
+## 变化流（`changes`）
+
+`GET /v1/changes?stream=1&epoch=<epoch>&after=<revision>&items=<itemCursor>[&listing=2][&draftThread=<会话>&draftAfter=<草稿版本>]` 是带增量结果的长轮询。客户端的请求参数跟着手里的列表走：`epoch`、`revision` 取自列表，`items` 是客户端自己持有的条目游标（还没有时写 `-1`），列表带 `listing: 2` 才带 `listing=2`。
+
+**什么时候回答**：
+
+- 立即回答：`wait=0`；`epoch` 与后端当前的不同；带 `stream=1` 时已经有客户端能拿到的变化（不带时 `after` 已不等于当前 `revision`）；草稿版本已经不等于 `draftAfter`。
+- 否则最多等 20 秒，期间有客户端能拿到的变化、或订阅的草稿变了就提前回答。只推进版本、客户端什么也拿不到的变化不叫醒它；等满 20 秒时以当时的版本回答，这时的应答可能只有 `revision` 与 `itemCursor` 前进、各列表都空。
+- 客户端 30 秒拿不到回答就当作连接坏了。
+
+**应答**（`http.json` 里 `changes` 的 schema）：总有 `epoch`、`revision`；第 2 版带 `listing: 2`；订阅草稿时带 `draftRevision`。带 `stream=1` 时：
+
+- `epoch` 不同，或 `after` 不在这次运行的范围里：`reset: true`，整份重读快照。
+- 否则是增量：`threads`（`after` 之后变过的行，整行）、`removedThreads`（已删除）、`unlistedThreads`（只在第 2 版：退出列表、会话还在）、`order`（顺序变了时的完整 ID 顺序）、`sections`（变过的区段，整份）、`sectionEntries`（逐条比较的区段，现在只有 `workflowRuns`：`entries` 是变过的运行，列出哪些或顺序变了时 `order` 给完整的 `runId` 顺序）。第 2 版另有 `records`（不进列表的 kind 里变过的记录 ID）与 `runDetails`（列表条目没变、运行本身变了的运行 ID）。`details` 是详情可能变了、行却没变的会话 ID。
+- 记录：`items`（游标之后各会话写过的对话记录，工具调用只带卡片字段，`detailOmitted: true`，全文用 `thread-item` 读）、`removedItems`、`itemCursor`。一次最多 2000 条写入记录，还有剩余时带 `itemsMore: true`，客户端接着再问。游标早于后端还保留的写入记录时带 `itemsReset: true` 与新的 `itemCursor`：打开着的会话重读历史，游标改用这个值。
+
+没有的列表字段当作空。不带 `stream=1` 的旧用法只回 `epoch` 与 `revision`（及 `listing`、`draftRevision`），客户端自己重读。
+
+**客户端怎么处理一次应答**（Swift 共用实现是 `ChangeStream.poll`）：
+
+1. 应答没有 `epoch`、`epoch` 与手里列表的不同、带 `reset`，或 `listing` 与手里列表的不同：整份重读。
+2. 应答里没有任何增量字段（旧后端只通知）：`revision` 与手里的相同就什么也不做，否则整份重读。
+3. 应答的 `revision` 比手里列表的旧（整份重读已在轮询期间落地）：什么也不做，下一次轮询从新列表接着问。
+4. `revision` 没变、条目游标也没动：什么也不做。
+5. 其余：把增量套到手里的列表上，套不上就整份重读。套上后列表的 `revision`、`itemCursor` 换成应答的；客户端持有的条目游标只在它仍是发出这次轮询时的那个值时才前进。
+
+然后立即发下一次轮询。
+
+**断线重连**：只有变化轮询与连接过程本身的失败才算断线；其他读取、写入失败各自重试，不触发重连。重连时先问 `health`：手里有列表与 `revision`、`health.epoch` 与列表的相同、`health.listing` 与列表的版本相同、`serviceID` 已核对、且 `health.immediateChanges` 为 true 时，只发一次带 `wait=0` 的追赶请求（其余参数同长轮询），结果按上面同样处理：有变化就套上，没有变化列表已是最新，要求整份重读才读快照；随后回到长轮询。否则读整份快照。后端不带 `immediateChanges` 时不要靠超时去猜它是否支持。
+
+**epoch 变了**：后端重启过。手里的 `revision`、条目游标、选项的修订号都作废：整份读快照、改用快照的 `itemCursor`，打开着的会话重读详情与历史，选项按 `GET /v1/options` 不带 `since` 读整份。
+
+**草稿订阅**：带 `draftThread` 与 `draftAfter` 时，这个会话的草稿版本不等于 `draftAfter` 也会叫醒轮询，应答带 `draftRevision`。草稿变化不推进全局 `revision`。
+
+## 会话详情与历史
+
+- **详情**（`thread-detail`）：`GET /v1/threads/<id>`。第 2 版列表不列的会话照样读得到；404 `not_found` 是会话已删除。`thread.settledAt` 是已读回执用的版本，`thread.historyVersion` 是当前的历史版本。
+- **读版本**：详情与历史页（`thread-history`）都带 `readVersion { epoch, revision, itemCursor }`，是读出时列表的位置。`epoch` 与客户端跟随的不同的读取不接纳。
+- **会话视图**：`history?view=conversation`。`before`、`after`、`around` 三选一：`before` 往更早翻，游标是条目的起始 `seq`；`after` 往更新翻，游标是条目覆盖的最后 `seq`（摘要取 `data.lastSeq`）；`around` 读目标 `seq` 所在条目及前后各约半页，同时给 `nextBefore` 与 `nextAfter`。读到最新一条的页没有 `nextAfter`（为 null 或不带）。页边界只落在条目之间，不切开摘要。`limit` 为 1–200，默认 50。
+- **历史版本**：会话视图的应答带 `historyVersion`。续页时带上第一页的 `historyVersion`，历史被改写过就回 409 `history_changed`，从最新页重读。
+- **执行过程摘要**：会话视图里一段连续的工具调用折成一条 `kind: "process_summary"`（`id` 为 `process:<第一条的 ID>`，`data` 里有 `startItemId`、`firstSeq`、`lastSeq`、`itemCount` 等计数、`historyVersion` 与 `revision`；`revision` 是覆盖的记录的 SHA-256，64 位小写十六进制）。点开时读 `thread-history-process`：路径带 `startItemId`，查询带 `historyVersion`、`lastSeq`、`revision`，都原样取自这条摘要；摘要变了回 409 `history_changed`。
+- **原始历史**：不带 `view` 时按 `seq` 只能往更早翻（只收 `before`、`limit`）。带 `task=<任务记录 ID>` 只读这个原生子 Agent 的过程。
+- **一条记录的全文**：`thread-item`。
+
+## 写操作：身份、重放与回执
+
+- **身份**：会产生效果的写入（新建会话、发消息等）带客户端生成的 `requestId`（至多 100 个字符）。同一身份、同一内容再发一次，不再做一遍；同一身份换了内容，回 409 `idempotency_conflict`。所以结果不明（超时、断线）时用原来的身份原样重发。请求先按形状校验、再查身份：形状不合的请求回 400，不论身份用没用过。
+- **回执**：发消息、新建会话、重试准备都回写入回执（`common.schema.json#/$defs/submission`）：`operation`（`requestId`、`threadId`、`inputId`、`stage`、`clearedDraftRevision`）、`thread`、`input`、`checkout`，发消息时另有 `draft`。每次应答（包括重放）都按应答时的状态重新读出：重放回的不是第一次的整份回执，`stage` 可能已推进，`draft` 是此刻的草稿（另一台设备之后存的新草稿也在里面）。第一次写入定下、重放不变的只有 `operation` 的 `requestId`、`threadId`、`inputId` 与 `clearedDraftRevision`。客户端不要缓存回执，也不要断言两次应答整份相等。
+- **发消息清草稿**：带 `draftRevision` 发消息时，以下都满足才在同一事务里清掉草稿：服务端草稿的当前版本正好等于 `draftRevision`；草稿文字与消息文字去掉首尾空白后相同；草稿附件的 ID 与消息的 `attachments` 相同、顺序一致。清掉时 `clearedDraftRevision` 是清除后的版本（`draftRevision + 1`）。不满足时消息照样发送成功，草稿不动，`clearedDraftRevision` 为 null：比如另一台设备把草稿改掉又改回同样的内容，版本已经前进，用旧版本发出的消息不清草稿。
+- **写版本**：路径以 `/v1/threads`、`/v1/projects`、`/v1/plugins`、`/v1/machine` 开头的 POST，只要应答是对象，就带 `writeVersion { epoch, revision }`：本机列表到达这个版本时已含这次写入的效果，客户端的本地预期由列表接替，不必整份重读。没带的（旧后端）由确认之后发出的读取接替。
+- **草稿**（`thread-draft-read`、`thread-draft-save`）：存草稿带基于的 `revision`。内容与服务端相同算成功；版本不对且内容不同时不覆盖，仍回 200，带当前草稿与 `conflict: true`。
+- **重试**：准备失败、确认还没投递给 Agent 的写入，用 `thread-retry` 重试。请求里两个身份各管一件事：`requestId` 选中那次失败的写入（原来的 `requestId`），不是这次重试的身份；`commandId` 是这一次重试的身份，客户端在用户决定重试时生成一次并存下，这次重试的每一次投递都带同一个 `commandId` 原样重发。同一 `commandId` 再到达时不再重试，回此刻的回执；同一 `commandId` 用在别的会话或别的 `requestId` 上回 409 `idempotency_conflict`。用户再决定重试一次时生成新的 `commandId`。不带 `commandId` 时每次到达都是新的重试：第一次已执行而回执丢了，只带 `requestId` 重发可能回 409 `unsafe_retry`，准备又失败了还会再重试一遍，所以客户端总要带它。
+- **取消**：先读 `thread-cancel-preview` 拿到计划与 `fingerprint`，再 `thread-cancel` 带上它；计划变了回 409 `plan_changed`，什么也不做；相同就在后台执行、立即回答。**停止**（`thread-stop`）停整个会话，用户排着、随之取消的消息回到草稿。
+
+## 附件与文件
+
+- **上传**（`upload`）：`POST /v1/uploads?name=<文件名>[&mime=&width=&height=&duration=&thumb=]`，请求体就是文件字节（`application/octet-stream`），上限 100 MB，空文件拒绝。查询值只有字母和数字保持原样，其余都百分号编码（解析器把 `+` 当空格）。回执 `{ id, name, size, … }` 的 `id` 用在草稿、消息与新建会话的 `attachments` 里，一条消息至多 20 个。图片与视频随后可以补一张 JPEG 预览（`upload-preview`）。
+- **读回附件**（`upload-read`、`upload-preview-read`）：`GET /v1/uploads/<id>` 与 `GET /v1/uploads/<id>/preview`，只收 GET，支持单段 `Range`（200、206，超出末尾 416），同一 ID 下不变，可长期缓存。附件的 `Content-Type` 是上传时给的 `mime`（没给为 `application/octet-stream`），预览图是 `image/jpeg`。
+- **记录的流**（`record-stream`）：`/v1/records/<kind…>/<id>/streams/<name>[/<路径>][?<参数>]`，任何方法都进这个入口，一次交换一条流。`kind` 以主版本结尾（如 `coda/thread@1`），其中的 `/` 可以原样写成几段，也可以编码在一段里；`id`、`name` 各一段，按 URL 编码；路径里不能有 `.` 或 `..` 段。请求体只随 POST 送。流名后面可以接 `/<路径>`，原样交给流（如 `friends/session-share@1` 的 `read/status`）。流自己的应答可以是任何状态码，都带 `X-Coda-Stream: answered`，`Content-Type` 是流给的（没给为 `application/octet-stream`）；凭这个头、不凭状态码把流自己回的状态和入口的拒绝分开。入口在开始写字节之前的拒绝不带这个头，应答是普通的 JSON 错误体；开始之后出错，连接断开。
+  - 会话机器上的文件：`/v1/records/coda/thread@1/<会话>/streams/file?path=<路径>[&item=<条目>]`，相对路径按会话工作目录补全；`item` 是提到这个文件的回复、步骤或任务，需要 API Level ≥ 45。
+  - 机器上的文件：`/v1/records/coda/machine@1/<机器 ID>/streams/file?path=<绝对路径>`。
+  - 两种 `file` 流都支持单段 `Range`（200、206，超出末尾 416），不设大小上限；不是普通文件回 400，不存在或读不了回 404。
+- **Blob 指针**（`blob-read`）：`/v1/blobs/<owner>/<path>`，可经空间里任何一台的连接读；`path` 的种类由本包的 `parseBlobPath`（`@coda-console/protocol/blob`）判定。只收 GET 与 HEAD（HEAD 只回头），`Content-Type` 是内容自己的媒体类型；插件服务的那种由服务自己回答。
+- **上传 Blob 内容**（`blob-upload`）：`POST /v1/blobs/content`，请求体就是内容的字节（不是 JSON，可带 `Content-Length` 整份发，也可分块发；客户端整份发），`Content-Type` 是内容的媒体类型，不带查询串。可选的 `X-Coda-Content-SHA256`（64 位小写十六进制）是内容必须有的摘要，不符回 400、不保存。单份至多 5 MiB：声明的长度超了在读请求体之前就回 413，没声明的读到超出时回 413 并断开连接。回 `{ owner, path: "content/<sha256>", size, mime, sha256 }`，即指向这份内容的 Blob 指针，之后经 `blob-read` 读；同一份内容只存一次，再传回第一次存的 `mime`。这台后端不收内容时回 404。
+- **旧的整份读文件**（`thread-file-legacy`，以及同形的 `POST /v1/files`）：base64 整份返回、上限 20 MiB、两个并发名额（满了回 429）。将退役，由上面的 `file` 流取代，新代码不要再用。
+
+## 上报本机协议（`client-protocols`）
+
+客户端在这台设备上提供一组本机协议（如 `coda/view-host@1`、`coda/space-admin@1`），由它们的提供方在设备上执行。每端把自己真正登记了提供方的操作经 `POST /v1/client-protocols` 告诉它连着的每台后端，供控制面列出。
+
+- **身份**：`clientId` 是这个客户端在后端那里的身份，跨启动不变（iPhone 是 `ios:<UUID>`，Mac 是 `macos:<UUID>`）；`platform` 是 `Mac` 或 `iPhone`；`name` 是设备名（可选，按码点至多 128 个字符）。
+- **声明内容**：`protocols` 至多 32 个，每个 `{ kind, title?, description?, operations }`；操作至多 64 个，每个 `{ name, description?, sensitivity, input, result?, platforms? }`。`sensitivity` 为 `presence` 的要本人在场确认。`input` 必须是对象的 JSON Schema，有文字返回值时 `result` 是 `{ type: "object", properties: { output: { type: "string" } }, required: ["output"] }`。后端注册过的协议不能由客户端上报。
+- **更新语义**：一次上报整份替换这个 `clientId` 之前说的；内容没变时后端什么也不改。回 `{ ok: true, protocols: <个数> }`。被拒时 `effects: "none"`，之前说的保留。客户端按后端记下报过的内容，没变的不重报；失败（旧后端回 404、网断了）等下一次提供方变化或重连再报。
+
+## 门房（`porter-status`、`porter-restart`）
+
+门房在后端前面拿着入口，后端重启、没起来或卡住时也答话。它自己回答的只有 `/porter/v1/` 下的两个接口，从不转给后端；它的每个回答都带响应头 `X-Coda-Porter: 1`。
+
+- **有没有门房**凭响应头，不凭状态码：带头就是有。没有门房的旧后端对 `/porter/v1/status` 回 404 且不带头；节点或状态层自己的 404、502、503 也不带头。所以只有连接本身连着、回了不带头的 404，才能记作「没有门房」。超时和断开什么也不说明。
+- **状况**：认出调用方时回 `porter`、`backend`、`machine`、`recent`、`caller`；认不出时只回 `porter` 与 `backend` 的 `state`、`since`。`backend.state` 取 `ready`、`busy`、`starting`、`restarting`、`absent`，不认识的值按正常处理。`waitingMs` 是后端多久没回答了。
+- **后端不在时转发的请求**：门房代答 `503`、`code: "service_unavailable"`，带 `X-Coda-Porter` 与 `error.reason`（`backend_starting`、`backend_restarting`、`backend_unavailable`、`forwards_full`）。客户端按断线重连处理，不当作凭据被拒。
+- **请求重启**：`POST /porter/v1/restart`，只有状况里带 `caller`（`local`、`device`、`space`）的调用方能请求。`202 { accepted: true }` 是接受；`403` 是认不出调用方（没带令牌、令牌不对、带了 `Origin`）或不让它重启，从不回 401，客户端不要当作凭据被拒；`429` 刚请求过；`409` 管理进程拒绝（`code`、`message` 照它说的）；`503` 管理进程没有回答。接受之后读到 `backend.state` 为 `ready` 且 `pid` 变了，才算重启完成。
+
+## 推送载荷
+
+后端直连 APNs 与经推送网关发出的是同一种载荷（`push-payload.schema.json`）。顶层是身份字段，`reply` 是回复或卡片的元数据（不含正文），正文只在 `aps.alert.body` 里。整个载荷编码后至多 4096 字节，放不下时截短正文与卡片内容，并置 `reply.truncated: true`。
+
+| 字段 | 含义 |
+| --- | --- |
+| `serviceID` | 发出这条通知的后端 |
+| `machineID` | 会话（或运行、机器、外部会话）所属的机器，可以与转发它的后端不同。没有它的旧载荷与网关的验证通知不能当作会话打开 |
+| `threadID` | 通知归在哪里：会话通知是根会话 ID（已读回执记在它上面）；运行提醒是 `runId`；机器状况是 `machine-<类型>`；外部会话是 `session-<序号>`（只作分组用，不要解析）。只含字母、数字、`_`、`-`，至多 128 个字符 |
+| `settledAt` | 这条通知对应的落定版本，正整数（毫秒） |
+| `reply` | `null`；一轮结束的最后一条回复（没有 `kind`，`seq` ≥ 1、`turnId` 非空）；等用户处理的卡片（`kind: "request"`，`request.id` 等于 `id`）；运行提醒（`kind: "run"`）；外部会话的新消息（`kind: "session"`，`sessionID`）；机器状况（`kind: "machine"`，`condition`）。回复与卡片另带 `targetThreadID`（消息或卡片实际所在的会话，可能是子会话），没有或为空时就是 `threadID` |
+| `aps.alert.title`、`aps.alert.body` | 通知标题与正文；正文也是回复预览的正文 |
+| `aps["mutable-content"]` | 为 1，通知扩展会被唤起 |
+| `aps["thread-id"]` | 系统通知分组键，`<machineID 或 serviceID>:<threadID>` |
+
+通知扩展不发网络请求：它只在载荷能存成回复预览时（`serviceID` 非空、`settledAt` 为正、`reply` 是回复或卡片、正文非空且 UTF-8 至多 4096 字节）把它存进本机缓存，然后照原样显示通知。预览只补页面历史里还没有的内容，截短的预览不替页面结束那一轮。
+
+## 操作索引
+
+| ID | 方法与路径 | 用途 |
+| --- | --- | --- |
+| `health` | GET `/v1/health` | 健康检查与能力声明 |
+| `snapshot` | GET `/v1/snapshot` | 整份读列表（`listing=2` 第 2 版） |
+| `changes` | GET `/v1/changes` | 变化长轮询（带增量） |
+| `options` | GET `/v1/options` | 选项目录，整份或按修订号增量 |
+| `thread-detail` | GET `/v1/threads/<id>` | 会话详情 |
+| `thread-history` | GET `/v1/threads/<id>/history` | 会话历史分页 |
+| `thread-history-process` | GET `/v1/threads/<id>/history/process/<startItemId>` | 展开执行过程摘要 |
+| `thread-item` | GET `/v1/threads/<id>/items/<itemId>` | 一条记录的全文 |
+| `thread-children` | GET `/v1/threads/<id>/children` | 子会话的「更多」 |
+| `thread-archives` | GET `/v1/threads/archives` | 更早的归档 |
+| `thread-create` | POST `/v1/threads` | 新建会话 |
+| `thread-message` | POST `/v1/threads/<id>/messages` | 发消息 |
+| `thread-draft-read` | GET `/v1/threads/<id>/draft` | 读草稿 |
+| `thread-draft-save` | POST `/v1/threads/<id>/draft` | 存草稿 |
+| `thread-retry` | POST `/v1/threads/<id>/retry` | 重试失败的准备 |
+| `thread-cancel-preview` | GET `/v1/threads/<id>/cancel` | 取消的预览 |
+| `thread-cancel` | POST `/v1/threads/<id>/cancel` | 取消 |
+| `thread-stop` | POST `/v1/threads/<id>/stop` | 停止 |
+| `upload` | POST `/v1/uploads` | 上传附件 |
+| `upload-preview` | POST `/v1/uploads/<id>/preview` | 上传附件的预览图 |
+| `upload-read` | GET `/v1/uploads/<id>` | 读回附件 |
+| `upload-preview-read` | GET `/v1/uploads/<id>/preview` | 读回附件的预览图 |
+| `record-stream` | 任意 `/v1/records/<kind…>/<id>/streams/<name>[/<路径>]` | 记录的流 |
+| `blob-read` | GET、HEAD `/v1/blobs/<owner>/<path>` | Blob 指针的内容 |
+| `blob-upload` | POST `/v1/blobs/content` | 上传内容寻址的 Blob |
+| `thread-file-legacy` | POST `/v1/threads/<id>/file` | 整份读会话文件（将退役） |
+| `client-protocols` | POST `/v1/client-protocols` | 上报本机协议 |
+| `read-marks` | POST `/v1/read-marks` | 已读回执 |
+| `porter-status` | GET `/porter/v1/status` | 门房：状况 |
+| `porter-restart` | POST `/porter/v1/restart` | 门房：请求重启后端 |
+
+## 还没写进来的调用点
+
+客户端还用到下面这些接口，这一版没有逐个写 schema 与样例；它们同样遵守上面的认证、错误、写版本与身份规则：
+
+- 会话的其他读写：卡片的读、答与忽略（`/v1/threads/<id>/requests/<requestId>[/dismiss]`），待发送消息的改写、撤回、立即插话（`/v1/threads/<id>/messages/<itemId>/edit|withdraw|interject`），交互草图（`…/messages/<itemId>/visualization[/state]`），设置、置顶、隐藏、折叠、归档、改名、已打开、转发、唤醒、停止目标（`/v1/threads/<id>/settings|pin|hide|fold|archive|title|opened|forward|wake|stop-target`），等待项与循环（`…/waits/<id>/release`、`…/loops/<id>/stop`），后台任务（`…/tasks/<id>[/output|/stop]`、`…/items/<id>/output`），会话的改动（`…/changes`），流程（`…/workflows…`、`…/workflow-runs`、`/v1/workflow-runs/<id>…`），网页预览（`…/web-preview`），推送回复（`…/push-reply`），会话检索（`/v1/threads/search`）。
+- 外部会话：`/v1/sessions/<id>/messages|read|pin|hide|fold|archive`、`/v1/sessions/<id>/posts/<run>/cancel|dismiss`。
+- 输入框与发送：`/v1/composers/<id>[/enter|exit|values]`、`/v1/submissions[/<id>]`。
+- 目录与插件：`/v1/projects…`、`/v1/plugins…`（含页面实例与插件服务）、`/v1/repositories`、`/v1/catalog`、`/v1/options/refresh`、`/v1/directories`、`/v1/resources…`、`POST /v1/files`。
+- 机器与空间：`/v1/machine/name`、`/v1/desktop-presence`、`/v1/system-dialogs/answer`、`/v1/backend/update`、`/v1/network/peers[/probe]`、`/v1/accord/cert|invites|network-friends|records`、`/v1/mobile-pairing…`、`/v1/devices…`、空间服务的 `/v1/services/space/…`。
+- 诊断：`/v1/network-diagnostics`、`/v1/client-performance`。
+- 手机入口自己回答的 `POST /pair`、`GET /v1/ping`、`GET|POST /v1/push`，以及推送网关的 `/v1/bind`、`/v1/confirm`、`/v1/revoke`。

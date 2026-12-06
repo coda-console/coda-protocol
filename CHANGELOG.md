@@ -2,6 +2,39 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.47.0 — 2026-12-06
+
+- 新增共用测试向量（`vectors/`），后端与各客户端各自对照同一版本核对实现，不再互相读源码。每个向量一份 JSON 正本加一份 JSON Schema（`$id` 为 `https://coda.pub/vectors/<名字>.schema.json`），说明见 `vectors/README.md`：
+  - `timeline-kinds`：会话历史里的 kind，`stored`（存储的条目种类）与 `derived`（历史分页插入的 `process_summary`、`place`）。
+  - `jcs`：RFC 8785 规范化，输入以 JSON 文本给出，含键序、转义、数字写法与必须拒绝的落单代理项。
+  - `friend-invite-seal`：好友邀请封装 EnvelopeV1（X25519、HKDF-SHA256、AES-256-GCM），给出固定测试密钥、盐与 nonce 下的封装结果和中间值、改动后必须打不开的封装、不能封装的弱公钥、严格 base64url 的接受与拒绝。密钥都是仅供测试的固定值。
+  - `composer-protocol`：`coda/composer@1` 与 `coda/submission@1` 的清单样例，作为唯一正本。
+  - `telemetry-gap`：遥测事件 `gap` 在上报请求里的 JSON Schema（字段、类型、取值，含入队时补上的 `id`、`at`、`commit`）和正反样例，以及服务端收到它们的固定时刻 `receivedAt`：每个样例的 `at` 都在服务端信得过的范围里，`id` 各不相同，正反例直接送进主库遥测测试（时钟取 `receivedAt`）时正例都存、反例只因所说的字段被拒。
+  - `view-bridge`：插件页面桥 `window.coda` 的成员，按 API Level 分组列出（截至 Level 61）；只列名字，承诺内容仍在 `stable/view.json`，那里的每个 `window.coda.*` 成员都在其中。
+- 导出新增 `./vectors/*`（`./vectors/accord.json` 照旧）。
+- 新增客户端与后端的 HTTP 契约（`client/`），客户端只靠它与后端对话、不读后端源码，说明见 `client/README.md`：
+  - `http.json`：按客户端实际调用点整理的 30 个操作（健康检查、快照与列表版本协商、带增量的变化长轮询、选项、会话详情与历史分页、执行过程、子会话与归档分页、新建与发消息、草稿、重试、取消与停止、附件上传、附件与预览图的读回、记录的流、Blob 的读取与内容上传、旧的整份读文件、本机协议上报、已读回执、门房的状况与重启），每个写方法、路径、认证、请求与响应的 JSON Schema、错误、版本或能力条件、主库里的实现位置，并带请求/响应样例；形状由 `http.schema.json` 定义：几个方法同一入口时写成数组（如 GET 与 HEAD），路径模板的 `{/名字*}` 是零段或多段；`auth` 按入口分 `bearer`（`/v1`，认不出回 401）、`porter-caller`（门房重启，认不出回 403，从不回 401）、`bearer-optional`（门房状况）；`response.status` 可以是 `any`，这时凭 `answered` 给的响应头分开操作自己的应答与入口的拒绝；`contentType` 为 `*/*` 时由应答自己给出；样例可以用 `replays` 标明是另一个样例的重放。
+  - `common.schema.json`：错误体、`readVersion`、`writeVersion`、`requestId`、附件、草稿、列表行、写入回执。
+  - `push-payload.schema.json`：通知扩展与推送网关共用的推送载荷字段；`push.json` 是正反样例。
+  - 正文分开写插件 API Level、HTTP `/v1` 版本、列表版本三种版本各自什么时候变、客户端怎么判断。
+  - 来源为主库提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`。所有 schema 的 `$id` 为 `https://coda.pub/client/<文件>`。
+- 导出新增 `./client/*`。
+- 测试：`test/vectors.test.mjs` 检查每份 schema 本身合法、正本符合 schema，并用测试内的 JCS 参考实现与 `node:crypto` 重新算出 JCS 输出和封装结果，逐条核对遥测正反样例（`at` 在 `receivedAt` 前 7 天到后 1 天之内、`id` 不重复）、页面桥成员与 `stable/view.json` 对齐。
+- 测试：`test/client.test.mjs` 检查 `client/` 的每份 schema 本身合法、操作清单与推送样例符合各自的 schema，每个操作的 schema 都能编译，成功样例的查询参数、请求体与应答体符合操作的 schema，失败样例是共用错误体且列在该操作的错误里（声明了 `answered` 的操作凭那个响应头判断成败），400 以外的失败样例的请求也符合操作的 schema；重放样例与原样例请求相同、第一次写入定下的字段相同、整份应答不同；历史页的执行过程摘要正好构成展开它的请求；推送样例不超过 4096 字节，客户端能否认出目标、能否存成回复预览与样例所标相符。
+- 整体评审后对照主库 `6db3479bee883dc478fdec9dbe6802fc675981e8`（契约涉及的实现文件与 `e560ffe5` 相同）更正的契约与样例：
+  - 重试分清两个身份：`requestId` 选中失败的写入，`commandId` 是这一次重试的身份、每次投递复用，必填；同一 `commandId` 内容不同回 409 `idempotency_conflict`，此刻不能重试回 409 `unsafe_retry`（原写的 `invalid_state` 不对）。
+  - 写入回执的重放回的是此刻重新读出的状态，不是第一次的整份回执；第一次写入定下、重放不变的只有 `operation` 的 `requestId`、`threadId`、`inputId`、`clearedDraftRevision`，这几项与 `stage` 在 schema 里改为必填。
+  - 发消息清草稿还要求草稿的当前版本正好等于 `draftRevision`（文字去掉首尾空白后相同、附件 ID 与顺序相同），补上发送成功而草稿不清的样例和重放样例。
+  - 新建会话的幂等冲突样例带上合法的 `baseRef`；`checkout` 的 schema 写明 worktree 必须带 `baseRef`、其余不收，并补上先回 400 的样例。
+  - 新建会话的 `checkout.kind` 为 handoff 时 `handoffSource` 必填（至多 100 个字符、不能全是空白），补上成功与缺它回 400 的样例。
+  - 取消预览的 `turn` 是必填的布尔值，`fingerprint` 是 64 位小写十六进制。
+  - 历史页的执行过程摘要样例带全 `data`（含 `historyVersion` 与完整的 SHA-256 `revision`），展开请求从它原样构成。
+  - 选项目录写明只有同一 epoch 内 1 ≤ `since` ≤ 当前修订号才回增量，`since=0` 回整份，补上样例。
+  - 附件读回拆成 `upload-read` 与 `upload-preview-read`；记录的流的路径可接后缀、状态码由流决定（凭 `X-Coda-Stream: answered` 区分）、媒体类型由流给出；Blob 读取收 GET 与 HEAD、媒体类型是内容自己的；各补样例。Blob 读取另列出插件服务开始回答之前可能的失败（404、409 `forbidden` / `timeout` / 激活失败、500、503）与转取好友内容的 409 `peer_error`、413，每条用 `http.schema.json` 新增的 `errors[].schema` 给出应答体。
+  - 门房重启认不出调用方回 403，通用认证不再笼统承诺 401。
+  - `telemetry-gap` 的 `event` 收客户端发送的 `commit`，补正反样例；客户端在 `Telemetry.summary` 入队之后断言。
+- 依据 README「版本」一节：新增内容，升次版本；`stable/` 不动，已有导出不变。共用测试向量与客户端 HTTP 契约合在这一个版本里发。
+
 ## 6.46.0 — 2026-12-06
 
 - Agent 清单及 `AgentDeclaration` 支持 Core API Level 60 已有的可选 `isolated.command`。对象只收必填的 `command` 字段，字符串长度为 1–4096。

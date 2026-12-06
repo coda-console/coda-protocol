@@ -1,0 +1,78 @@
+{
+  "coda/composer@1": [
+    {
+      "kind": "coda/composer@1",
+      "id": "new:p",
+      "revision": "instance:1",
+      "spec": {
+        "project": "p",
+        "modes": [
+          {
+            "mode": "composer/ultra",
+            "values": {}
+          }
+        ]
+      },
+      "status": {
+        "compactions": 0,
+        "modes": [
+          {
+            "mode": "composer/ultra",
+            "sent": 0,
+            "changedSinceSent": true,
+            "presets": {}
+          }
+        ]
+      }
+    }
+  ],
+  "coda/submission@1": [
+    {
+      "kind": "coda/submission@1",
+      "id": "sent",
+      "revision": "instance:1",
+      "spec": {
+        "composer": "new:p",
+        "thread": null,
+        "projectId": "p",
+        "text": "hello",
+        "attachments": [],
+        "quotes": [],
+        "agent": {
+          "agent": "codex",
+          "settings": {}
+        },
+        "modes": [
+          {
+            "mode": "composer/ultra",
+            "values": {},
+            "sent": 0,
+            "changedSinceSent": true
+          }
+        ],
+        "defaultTarget": {
+          "kind": "thread",
+          "open": true
+        },
+        "tell": [],
+        "targets": [],
+        "divert": false
+      },
+      "status": {
+        "clearedDraftRevision": null,
+        "results": [
+          {
+            "target": {
+              "kind": "thread",
+              "open": true
+            },
+            "requestId": "sent",
+            "inputId": "input",
+            "state": "done",
+            "thread": "t"
+          }
+        ]
+      }
+    }
+  ]
+}

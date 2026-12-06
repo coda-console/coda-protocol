@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/client/common.schema.json",
+  "title": "客户端与后端 HTTP 契约的共用定义",
+  "description": "http.json 里各操作的 schema 用 $ref 引用这里的 $defs。地址 https://coda.pub/client/<文件> 对应包里的 client/<文件>。对象默认允许多出的字段：后端在 /v1 内只加字段，客户端忽略不认识的字段。",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "epoch": {
+      "description": "后端这一次运行的标识。后端重启后换一个新值；同一个值之内 revision 与 itemCursor 才可比较。客户端只做相等比较，不解析它。",
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "description": "列表的版本号，同一 epoch 内只增不减。第 1 版与第 2 版列表共用同一个数。",
+      "type": "integer",
+      "minimum": 0
+    },
+    "itemCursor": {
+      "description": "会话记录写入日志的游标，同一 epoch 内只增不减；变化流从它之后补发各会话新写的记录。",
+      "type": "integer",
+      "minimum": 0
+    },
+    "listingVersion": {
+      "description": "列表版本。第 1 版的应答不带这个字段；第 2 版的快照与变化应答带 2。",
+      "type": "integer",
+      "enum": [1, 2]
+    },
+    "error": {
+      "description": "失败的说法。code 是稳定的机器可读代码，message 是给人看的一句话（至多 4096 个字符），不要按 message 分支。",
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "message": { "type": "string" },
+        "effects": {
+          "description": "要做的事做了多少：none 什么也没做，可以放心重发；some 做了一部分；unknown 不知道。没有这个字段时不作承诺。",
+          "type": "string",
+          "enum": ["none", "some", "unknown"]
+        },
+        "retryAfterMs": {
+          "description": "建议至少等多久再问（毫秒）。",
+          "type": "number",
+          "minimum": 0
+        },
+        "reason": {
+          "description": "只出现在门房代答的 503 里：backend_starting、backend_restarting、backend_unavailable、forwards_full。",
+          "type": "string"
+        }
+      }
+    },
+    "errorBody": {
+      "description": "所有非 2xx 的 JSON 应答体（字节流在开始写之前被拒时也是它）。",
+      "type": "object",
+      "required": ["error"],
+      "properties": { "error": { "$ref": "#/$defs/error" } }
+    },
+    "readVersion": {
+      "description": "会话详情与历史页读出时列表所在的位置：GET /v1/threads/<id> 与 GET /v1/threads/<id>/history 的应答都带它。客户端用它判断这份读取比手里的列表新还是旧。",
+      "type": "object",
+      "required": ["epoch", "revision", "itemCursor"],
+      "properties": {
+        "epoch": { "$ref": "#/$defs/epoch" },
+        "revision": { "$ref": "#/$defs/revision" },
+        "itemCursor": { "$ref": "#/$defs/itemCursor" }
+      }
+    },
+    "writeVersion": {
+      "description": "写操作生效时列表的版本：本机列表到达这个 epoch 与 revision 时已经含有这次写入的效果，客户端的本地预期由列表接替。路径以 /v1/threads、/v1/projects、/v1/plugins、/v1/machine 开头的 POST（以及外部会话的已读、置顶、隐藏、折叠、归档、移除帖子），只要应答是对象就带它。",
+      "type": "object",
+      "required": ["epoch", "revision"],
+      "properties": {
+        "epoch": { "$ref": "#/$defs/epoch" },
+        "revision": { "$ref": "#/$defs/revision" }
+      }
+    },
+    "requestId": {
+      "description": "写操作的身份，由客户端生成（通常是 UUID），至多 100 个字符。同一身份、同一内容再发一次，不再做一遍，回的是此刻重新读出的回执（见 submission）；同一身份换了内容，以 409 idempotency_conflict 拒绝。",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "attachment": {
+      "description": "一个上传的文件，POST /v1/uploads 的回执，也是草稿与消息里附件的样子。",
+      "type": "object",
+      "required": ["id", "name", "size"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "name": { "type": "string", "minLength": 1 },
+        "size": { "type": "integer", "minimum": 1 },
+        "mime": { "type": "string" },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "duration": { "type": "number", "minimum": 0 },
+        "thumb": { "type": "string" },
+        "preview": { "description": "已经有预览图（GET /v1/uploads/<id>/preview 读得到）。", "const": true }
+      }
+    },
+    "draft": {
+      "type": "object",
+      "required": ["threadId", "text", "attachments", "revision"],
+      "properties": {
+        "threadId": { "type": "string", "minLength": 1 },
+        "text": { "type": "string" },
+        "attachments": { "type": "array", "items": { "$ref": "#/$defs/attachment" } },
+        "revision": { "description": "空草稿从 0 开始，每次改动加一。", "type": "integer", "minimum": 0 }
+      }
+    },
+    "threadRow": {
+      "description": "列表里的一行会话。这里只列客户端依赖的字段；第 1 版另有只在打开会话时才用的厚字段，第 2 版去掉它们并可能带 childCount、agentTarget。",
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "projectId": { "type": "string" },
+        "parentThreadId": { "type": ["string", "null"] },
+        "archived": { "type": "boolean" },
+        "pinned": { "type": "boolean" },
+        "updatedAt": { "type": "number" },
+        "settledAt": { "type": "number" },
+        "readSettledAt": { "type": "number" },
+        "activity": { "type": "string" },
+        "workflow": {
+          "description": "流程步骤的会话才有；第 2 版只留 runId 与 owner。",
+          "type": ["object", "null"]
+        },
+        "childCount": { "description": "只在第 2 版、且列表在这一行下面直接分进了会话时才有。", "type": "integer", "minimum": 1 }
+      }
+    },
+    "submission": {
+      "description": "一次写入被接收后的回执：发消息、新建会话、重试准备都回这个形状。每次应答（包括同一 requestId 的重放）都按此刻的状态重新读出：operation.stage、thread、input、checkout 是应答时的样子，发消息时的 draft 是应答时的草稿（另一台设备之后存的新草稿也会出现在重放里）。第一次写入定下、重放不变的只有 operation 的 requestId、threadId、inputId 与 clearedDraftRevision。客户端不要缓存回执，也不要断言两次应答整份相等。",
+      "type": "object",
+      "required": ["operation", "thread", "input"],
+      "properties": {
+        "operation": {
+          "type": "object",
+          "required": ["requestId", "threadId", "inputId", "stage", "clearedDraftRevision"],
+          "properties": {
+            "requestId": { "$ref": "#/$defs/requestId" },
+            "threadId": { "description": "第一次写入定下，重放不变。", "type": "string" },
+            "inputId": { "description": "第一次写入定下，重放不变；合并进已排着的消息时是那条消息的输入。", "type": "string" },
+            "stage": { "description": "应答时的阶段（accepted、preparing、dispatching、failed 等），重放时可能已经推进。", "type": "string" },
+            "clearedDraftRevision": {
+              "description": "第一次写入在同一事务里清掉草稿时，是清除后的草稿版本；没清为 null。这是存下的第一次的结果，重放不变，不随此刻的草稿变。",
+              "type": ["integer", "null"]
+            }
+          }
+        },
+        "thread": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } },
+        "input": { "type": "object" },
+        "checkout": { "type": "object" },
+        "draft": { "$ref": "#/$defs/draft" },
+        "writeVersion": { "$ref": "#/$defs/writeVersion" }
+      }
+    }
+  }
+}

@@ -1,0 +1,1468 @@
+{
+  "source": {
+    "repository": "coda-console/coda",
+    "commit": "e560ffe52ce8b156f4bc29df88332ac8a23c5add"
+  },
+  "operations": [
+    {
+      "id": "health",
+      "title": "健康检查与能力声明",
+      "method": "GET",
+      "path": "/v1/health",
+      "auth": "bearer",
+      "description": "连接时先问它：后端这次运行的 epoch、给得出的最高列表版本、是否支持 wait=0 立即追赶，以及这是哪台后端。也用于探测连接是否还活着。",
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["version", "epoch", "sessions"],
+          "properties": {
+            "version": { "type": "string" },
+            "epoch": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/epoch" },
+            "sessions": { "description": "当前接回的会话托管。", "type": "array", "items": { "type": "object" } },
+            "immediateChanges": { "description": "有这个字段（true）才能对 GET /v1/changes 带 wait=0；没有的旧后端不要靠超时去猜。", "const": true },
+            "listing": { "description": "给得出的最高列表版本；没有这个字段只有第 1 版。", "type": "integer", "minimum": 1 },
+            "serviceID": { "description": "这台后端的身份，用来认出几个入口是不是同一台。", "type": "string", "minLength": 1 },
+            "name": { "type": "string" },
+            "platform": { "type": "string" },
+            "arch": { "type": "string" },
+            "release": { "type": ["string", "null"] },
+            "commit": { "type": ["string", "null"] },
+            "schema": { "type": "integer" },
+            "conditions": { "type": "array" },
+            "telemetry": {},
+            "telemetryOff": {}
+          }
+        }
+      },
+      "errors": [
+        { "status": 401, "code": "unauthorized", "when": "令牌不对。" },
+        { "status": 403, "code": "forbidden", "when": "回环入口上 Host 不是 127.0.0.1:<端口>，或带了 Origin。" },
+        { "status": 503, "code": "service_unavailable", "when": "后端不在时由门房代答，带响应头 X-Coda-Porter，error.reason 说明原因；按断线处理，不按凭据被拒。" }
+      ],
+      "source": ["backend/src/transport/http.mjs", "Sources/CodaCore/ChangeStream.swift", "porter/forward.go"],
+      "examples": [
+        {
+          "name": "支持第 2 版列表与立即追赶的后端",
+          "request": { "method": "GET", "path": "/v1/health", "headers": { "Authorization": "Bearer <令牌>", "X-Coda-Client": "macos:00000000-0000-4000-8000-000000000001" } },
+          "response": {
+            "status": 200,
+            "headers": { "Server-Timing": "app;dur=0.4", "Cache-Control": "no-store" },
+            "body": {
+              "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "listing": 2,
+              "serviceID": "11111111-2222-4333-8444-555555555555", "name": "example", "platform": "darwin", "arch": "arm64",
+              "release": "0.0.0", "commit": "0000000000000000000000000000000000000000", "schema": 254, "conditions": []
+            }
+          }
+        },
+        {
+          "name": "后端重启中，门房代答",
+          "request": { "method": "GET", "path": "/v1/health" },
+          "response": {
+            "status": 503,
+            "headers": { "X-Coda-Porter": "1" },
+            "body": { "error": { "code": "service_unavailable", "message": "后端在重启", "reason": "backend_restarting" } }
+          }
+        }
+      ]
+    },
+    {
+      "id": "snapshot",
+      "title": "整份读列表",
+      "method": "GET",
+      "path": "/v1/snapshot",
+      "auth": "bearer",
+      "description": "整份读会话列表与旁边的区段。不带 listing 是第 1 版（列出所有还在的会话）；带 listing=2 是第 2 版（只列首屏要的行，行去掉厚字段，应答带 listing: 2）。两版的 revision、itemCursor 相同。冷启动、epoch 变了、变化应答要求 reread 或 reset 时读它。",
+      "requires": "listing=2 只在 health.listing >= 2 时请求。",
+      "query": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "listing": { "description": "只认 1 或 2，别的值回 400。", "type": "string", "enum": ["1", "2"] }
+        }
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["epoch", "revision", "itemCursor", "threads"],
+          "properties": {
+            "epoch": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/epoch" },
+            "revision": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/revision" },
+            "itemCursor": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/itemCursor" },
+            "listing": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/listingVersion" },
+            "threads": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" } },
+            "projects": { "type": "array", "items": { "type": "object" } },
+            "workflowRuns": { "type": "array", "items": { "type": "object" } },
+            "optionsRevision": { "description": "选项目录的修订号；变了（或 epoch 变了）再读 GET /v1/options。", "type": "integer", "minimum": 0 },
+            "apiLevel": { "description": "这台 Coda 的插件 API Level。没有这个字段的后端低于任何有它的后端。", "type": "integer", "minimum": 1 },
+            "agents": {},
+            "hostName": { "type": "string" }
+          }
+        }
+      },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "listing 不是 1 或 2。" }
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/kernel/listing.mjs", "Sources/CodaCore/ChangeStream.swift"],
+      "examples": [
+        {
+          "name": "第 2 版列表",
+          "request": { "method": "GET", "path": "/v1/snapshot", "query": { "listing": "2" }, "headers": { "Accept-Encoding": "gzip" } },
+          "response": {
+            "status": 200,
+            "body": {
+              "listing": 2, "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 120, "itemCursor": 3400, "optionsRevision": 7, "apiLevel": 61,
+              "projects": [{ "id": "p-1", "name": "example" }],
+              "threads": [
+                { "id": "t-1", "title": "修复登录", "projectId": "p-1", "parentThreadId": null, "archived": false, "pinned": false, "updatedAt": 1765000000000,
+                  "settledAt": 1765000000000, "readSettledAt": 1764999990000, "activity": "idle", "workflow": null, "childCount": 2 }
+              ],
+              "workflowRuns": []
+            }
+          }
+        },
+        {
+          "name": "不认识的列表版本",
+          "request": { "method": "GET", "path": "/v1/snapshot", "query": { "listing": "3" } },
+          "response": { "status": 400, "body": { "error": { "code": "invalid_input", "message": "列表版本只认 1 或 2" } } }
+        }
+      ]
+    },
+    {
+      "id": "changes",
+      "title": "变化长轮询（带增量）",
+      "method": "GET",
+      "path": "/v1/changes",
+      "auth": "bearer",
+      "description": "长轮询：后端最多等 20 秒，有客户端能拿到的变化就提前回答。带 stream=1 时应答直接带上变化（列表行、区段、各会话新写的记录），客户端套到手里的列表上，不必重读。带 wait=0 立即回答（断线回来时的追赶）。客户端应把 30 秒没有回答视为连接坏了。完整的语义见 client/README.md「变化流」。",
+      "requires": "wait=0 只在 health.immediateChanges 为 true 时使用；listing=2 跟着手里列表的版本走（列表带 listing: 2 才带）。",
+      "query": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "stream": { "description": "1：应答带上变化。不带时只告诉 epoch 与 revision，客户端自己重读。", "type": "string", "enum": ["1"] },
+          "epoch": { "description": "手里列表的 epoch。与后端当前的不同：不等待，立即回答；带 stream=1 时回 reset。", "type": "string" },
+          "after": { "description": "手里列表的 revision。", "type": "string", "pattern": "^[0-9]+$" },
+          "items": { "description": "手里的条目游标；还没有时写 -1，后端回答从哪里开始（itemsReset 与 itemCursor）。", "type": "string", "pattern": "^-?[0-9]+$" },
+          "listing": { "type": "string", "enum": ["1", "2"] },
+          "wait": { "description": "0：不论有没有变化都立即回答。", "type": "string", "enum": ["0"] },
+          "draftThread": { "description": "顺带订阅这个会话的草稿：它的草稿版本不等于 draftAfter 时也叫醒，应答带 draftRevision。草稿变化不推进 revision。", "type": "string" },
+          "draftAfter": { "type": "string", "pattern": "^[0-9]+$" }
+        }
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["epoch", "revision"],
+          "properties": {
+            "epoch": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/epoch" },
+            "revision": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/revision" },
+            "listing": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/listingVersion" },
+            "draftRevision": { "type": "integer", "minimum": 0 },
+            "reset": { "description": "列表增量接不上（epoch 不同，或 after 不在这次运行的范围里）：整份重读快照。", "const": true },
+            "threads": { "description": "after 之后变过的列表行，整行。", "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" } },
+            "removedThreads": { "description": "已删除的会话。", "type": "array", "items": { "type": "string" } },
+            "unlistedThreads": { "description": "只在第 2 版：退出了列表、会话还在。", "type": "array", "items": { "type": "string" } },
+            "order": { "description": "顺序变了时，完整的会话 ID 顺序。", "type": "array", "items": { "type": "string" } },
+            "sections": { "description": "变过的其他区段，整份，键同快照。", "type": "object" },
+            "sectionEntries": {
+              "description": "逐条比较的区段（现在只有 workflowRuns，键为 runId）：entries 是变过的条目；列出哪些或顺序变了时 order 给完整的键顺序。",
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "required": ["entries"],
+                "properties": {
+                  "entries": { "type": "array", "items": { "type": "object" } },
+                  "order": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            },
+            "items": { "description": "items 游标之后各会话写过的对话记录；工具调用只带卡片字段（detailOmitted: true），全文经 GET /v1/threads/<id>/items/<itemId> 读。", "type": "array", "items": { "type": "object" } },
+            "removedItems": { "type": "array", "items": { "type": "object", "required": ["id", "threadId"], "properties": { "id": { "type": "string" }, "threadId": { "type": "string" } } } },
+            "itemCursor": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/itemCursor" },
+            "itemsMore": { "description": "一次最多 2000 条写入记录，还有剩余：不等待，接着再问。", "const": true },
+            "itemsReset": { "description": "条目游标早于后端还保留的写入记录：打开着的会话重读历史，游标改用这里的 itemCursor。", "const": true },
+            "records": { "description": "只在第 2 版：不进列表的 kind 里变过的记录 ID，按 kind 分组。", "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
+            "details": { "description": "详情可能变了、行却没变的会话 ID：打开着的重读详情。", "type": "array", "items": { "type": "string" } },
+            "runDetails": { "description": "只在第 2 版：列表条目没变、运行本身变了的运行 ID。没有时当作空。", "type": "array", "items": { "type": "string" } }
+          }
+        }
+      },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "listing 不是 1 或 2。" }
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/kernel/change-feed.mjs", "backend/src/kernel/listing.mjs", "Sources/CodaCore/ChangeStream.swift"],
+      "examples": [
+        {
+          "name": "第 2 版：一行变了，带回两条新记录",
+          "request": { "method": "GET", "path": "/v1/changes", "query": { "stream": "1", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "after": "120", "items": "3400", "listing": "2" } },
+          "response": {
+            "status": 200,
+            "body": {
+              "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 121, "listing": 2,
+              "threads": [{ "id": "t-1", "title": "修复登录", "projectId": "p-1", "updatedAt": 1765000005000, "activity": "busy", "workflow": null }],
+              "removedThreads": [], "unlistedThreads": [], "sections": {}, "sectionEntries": {},
+              "items": [
+                { "id": "i-9", "threadId": "t-1", "turnId": "u-3", "kind": "agent_message", "seq": 41, "text": "正在看。", "createdAt": 1765000004000, "updatedAt": 1765000004000 },
+                { "id": "i-10", "threadId": "t-1", "turnId": "u-3", "kind": "tool", "seq": 42, "text": "Read src/login.ts", "createdAt": 1765000005000, "updatedAt": 1765000005000, "data": { "detailOmitted": true } }
+              ],
+              "removedItems": [], "itemCursor": 3402, "records": {}, "runDetails": [], "details": []
+            }
+          }
+        },
+        {
+          "name": "后端重启过：epoch 不同，立即回 reset",
+          "request": { "method": "GET", "path": "/v1/changes", "query": { "stream": "1", "epoch": "old-epoch", "after": "120", "items": "3400", "listing": "2" } },
+          "response": { "status": 200, "body": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 3, "listing": 2, "reset": true } }
+        },
+        {
+          "name": "wait=0 追赶，没有变化",
+          "request": { "method": "GET", "path": "/v1/changes", "query": { "stream": "1", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "after": "121", "items": "3402", "listing": "2", "wait": "0" } },
+          "response": {
+            "status": 200,
+            "body": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 121, "listing": 2, "threads": [], "removedThreads": [], "unlistedThreads": [], "sections": {}, "sectionEntries": {},
+              "items": [], "removedItems": [], "itemCursor": 3402, "records": {}, "runDetails": [], "details": [] }
+          }
+        }
+      ]
+    },
+    {
+      "id": "options",
+      "title": "选项目录",
+      "method": "GET",
+      "path": "/v1/options",
+      "auth": "bearer",
+      "description": "各目录、各 Agent 的模型与设置目录。不带 since 整份回答，响应头 X-Coda-Options-Revision 是修订号；带 since 时，只有 epoch 是当前的、且 since 是 1 ≤ since ≤ 当前修订号的整数，才回 incremental: true 与 since 之后的 updated、removed；其余情况（since=0、since 不是整数或比当前修订号大、epoch 不同或没带）都回 incremental: false 与整份 snapshot。修订号每次运行从 0 数起：冷启动读到修订号 0 的客户端接着带 since=0 问，得到的是整份 snapshot，不是增量。换了 epoch 就丢掉手里的修订号。",
+      "query": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "since": { "description": "手里的修订号。只有同一 epoch 内 1 ≤ since ≤ 当前修订号才回增量，0 也回整份。", "type": "string" },
+          "epoch": { "type": "string" }
+        }
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "description": "不带 since 时是以缓存键为键的整份目录（对象）；带 since 时是下面的形状。",
+          "type": "object",
+          "properties": {
+            "revision": { "type": "integer", "minimum": 0 },
+            "incremental": { "type": "boolean" },
+            "updated": { "type": "object" },
+            "removed": { "type": "array", "items": { "type": "string" } },
+            "snapshot": { "type": "object" }
+          }
+        }
+      },
+      "errors": [],
+      "source": ["backend/src/transport/http.mjs", "backend/src/components/session-config/option-cache.mjs"],
+      "examples": [
+        {
+          "name": "同一次运行里的增量",
+          "request": { "method": "GET", "path": "/v1/options", "query": { "since": "6", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90" } },
+          "response": { "status": 200, "headers": { "X-Coda-Options-Revision": "7" }, "body": { "revision": 7, "incremental": true, "updated": { "p-1:codex": { "models": [] } }, "removed": [] } }
+        },
+        {
+          "name": "epoch 不对，回整份",
+          "request": { "method": "GET", "path": "/v1/options", "query": { "since": "6", "epoch": "old-epoch" } },
+          "response": { "status": 200, "headers": { "X-Coda-Options-Revision": "2" }, "body": { "revision": 2, "incremental": false, "snapshot": {} } }
+        },
+        {
+          "name": "since=0：修订号 0 也回整份",
+          "request": { "method": "GET", "path": "/v1/options", "query": { "since": "0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90" } },
+          "response": { "status": 200, "headers": { "X-Coda-Options-Revision": "0" }, "body": { "revision": 0, "incremental": false, "snapshot": { "p-1:codex": { "models": [] } } } }
+        }
+      ]
+    },
+    {
+      "id": "thread-detail",
+      "title": "会话详情",
+      "method": "GET",
+      "path": "/v1/threads/{thread}",
+      "auth": "bearer",
+      "description": "打开一个会话时读：thread（含列表行去掉的 settings 等，另带 settledAt）、checkout、待处理的 requests、委派与等待等。第 2 版列表不列的会话照样读得到。回 404 not_found 说明会话已删除。",
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["thread", "readVersion"],
+          "properties": {
+            "thread": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "settledAt": { "type": "number" }, "historyVersion": { "type": "integer" } } },
+            "checkout": { "type": ["object", "null"] },
+            "requests": { "type": "array" },
+            "workflow": { "type": ["object", "null"] },
+            "loops": { "type": "array" },
+            "readVersion": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion" }
+          }
+        }
+      },
+      "errors": [
+        { "status": 404, "code": "not_found", "when": "会话已删除（随目录删掉）或从来没有。" }
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/application/service.mjs", "Sources/CodaCore/ChangeStream.swift"],
+      "examples": [
+        {
+          "name": "读一个会话",
+          "request": { "method": "GET", "path": "/v1/threads/t-1" },
+          "response": {
+            "status": 200,
+            "body": {
+              "thread": { "id": "t-1", "title": "修复登录", "projectId": "p-1", "historyVersion": 3, "settledAt": 1765000000000, "settings": { "model": "example-model" } },
+              "checkout": { "kind": "worktree", "path": "/home/example/work", "baseRef": "main" },
+              "requests": [], "workflow": null, "loops": [],
+              "readVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 121, "itemCursor": 3402 }
+            }
+          }
+        },
+        {
+          "name": "会话已删除",
+          "request": { "method": "GET", "path": "/v1/threads/t-gone" },
+          "response": { "status": 404, "body": { "error": { "code": "not_found", "message": "会话不存在" } } }
+        }
+      ]
+    },
+    {
+      "id": "thread-history",
+      "title": "会话历史分页",
+      "method": "GET",
+      "path": "/v1/threads/{thread}/history",
+      "auth": "bearer",
+      "description": "三种读法：view=conversation（会话视图，按可见条目分页，完整的执行过程折成一条 process_summary，带 historyVersion）；不带 view 的原始历史（按 seq 只能往更早翻）；task=<任务记录 ID> 只读这个原生子 Agent 的过程（原始历史）。会话视图里 before、after、around 三选一：before 往更早翻（游标是条目的起始 seq），after 往更新翻（游标是条目覆盖的最后 seq，摘要取 lastSeq），around 读目标 seq 所在条目及前后各约半页并同时给 nextBefore 与 nextAfter。读到最新一条的页 nextAfter 为 null。续页带上第一页的 historyVersion，历史被改写后回 409 history_changed，应从最新页重读。",
+      "query": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "view": { "type": "string", "enum": ["conversation"] },
+          "before": { "type": "string", "pattern": "^[0-9]+$" },
+          "after": { "type": "string", "pattern": "^[0-9]+$" },
+          "around": { "type": "string", "pattern": "^[0-9]+$" },
+          "limit": { "description": "1–200，默认 50。", "type": "string", "pattern": "^[0-9]+$" },
+          "historyVersion": { "description": "只在会话视图里核对。", "type": "string", "pattern": "^[0-9]+$" },
+          "task": { "type": "string" }
+        }
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["items", "turns", "readVersion"],
+          "properties": {
+            "view": { "const": "conversation" },
+            "historyVersion": { "type": "integer", "minimum": 0 },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "kind", "seq"],
+                "properties": { "id": { "type": "string" }, "kind": { "type": "string" }, "seq": { "type": "integer" } },
+                "if": { "properties": { "kind": { "const": "process_summary" } } },
+                "then": {
+                  "description": "执行过程摘要：展开它（thread-history-process）要的 startItemId、lastSeq、revision、historyVersion 都在 data 里，原样带去。",
+                  "required": ["data"],
+                  "properties": {
+                    "id": { "type": "string", "pattern": "^process:" },
+                    "data": {
+                      "type": "object",
+                      "required": ["startItemId", "firstSeq", "lastSeq", "itemCount", "toolCount", "failedCount", "activeCount", "historyVersion", "revision"],
+                      "properties": {
+                        "startItemId": { "type": "string", "minLength": 1 },
+                        "firstSeq": { "type": "integer" },
+                        "lastSeq": { "type": "integer" },
+                        "itemCount": { "type": "integer", "minimum": 1 },
+                        "toolCount": { "type": "integer", "minimum": 0 },
+                        "failedCount": { "type": "integer", "minimum": 0 },
+                        "activeCount": { "type": "integer", "minimum": 0 },
+                        "historyVersion": { "type": "integer", "minimum": 0 },
+                        "revision": { "description": "摘要覆盖的记录的 SHA-256，64 位小写十六进制。", "type": "string", "pattern": "^[0-9a-f]{64}$" }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "turns": { "type": "array", "items": { "type": "object" } },
+            "nextBefore": { "type": ["integer", "null"] },
+            "nextAfter": { "type": ["integer", "null"] },
+            "readVersion": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion" }
+          }
+        }
+      },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "分页参数不合法：limit 不在 1–200、before/after/around 同时给了两个以上、原始历史带 after 或 around、view 不是 conversation、会话视图带 task。" },
+        { "status": 404, "code": "not_found", "when": "会话不存在；task 指的不是原生子 Agent 的任务记录。" },
+        { "status": 409, "code": "history_changed", "when": "给的 historyVersion 不是当前的：历史已被改写。" }
+      ],
+      "source": ["backend/src/components/history/thread-reads.mjs", "backend/src/components/history/records.mjs", "backend/src/components/history/conversation-history.mjs"],
+      "examples": [
+        {
+          "name": "会话视图的最新一页",
+          "request": { "method": "GET", "path": "/v1/threads/t-1/history", "query": { "view": "conversation", "limit": "50" } },
+          "response": {
+            "status": 200,
+            "body": {
+              "view": "conversation", "historyVersion": 3,
+              "items": [
+                { "id": "i-1", "threadId": "t-1", "turnId": "u-3", "kind": "user_message", "seq": 30, "text": "登录报错", "requestId": "r-1", "createdAt": 1765000000000, "updatedAt": 1765000000000 },
+                { "id": "process:i-2", "threadId": "t-1", "turnId": "u-3", "kind": "process_summary", "seq": 31, "text": "", "createdAt": 1765000001000, "updatedAt": 1765000003000,
+                  "data": { "startItemId": "i-2", "firstSeq": 31, "lastSeq": 40, "itemCount": 10, "toolCount": 10, "failedCount": 0, "activeCount": 0, "historyVersion": 3,
+                    "revision": "7f3a9c1e5b2d4086a1c3e5f7092b4d6f8a0c2e4f6081a3c5e7f9b1d3f5a7c9e1", "kinds": { "read": 6, "edit": 4 }, "files": { "edit": 2, "read": 5 }, "lines": { "added": 12, "removed": 3 } } },
+                { "id": "i-9", "threadId": "t-1", "turnId": "u-3", "kind": "agent_message", "seq": 41, "text": "修好了。", "createdAt": 1765000004000, "updatedAt": 1765000004000 }
+              ],
+              "turns": [{ "id": "u-3", "endedAt": 1765000005000, "stopRequestedAt": null }],
+              "nextBefore": 30,
+              "readVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 121, "itemCursor": 3402 }
+            }
+          }
+        },
+        {
+          "name": "续页时历史已被改写",
+          "request": { "method": "GET", "path": "/v1/threads/t-1/history", "query": { "view": "conversation", "before": "30", "limit": "50", "historyVersion": "2" } },
+          "response": { "status": 409, "body": { "error": { "code": "history_changed", "message": "历史已更新，请重新读取会话" } } }
+        }
+      ]
+    },
+    {
+      "id": "thread-history-process",
+      "title": "展开执行过程摘要",
+      "method": "GET",
+      "path": "/v1/threads/{thread}/history/process/{startItem}",
+      "auth": "bearer",
+      "description": "点开一条 process_summary 才读它覆盖的原始记录。路径里的 startItem 与查询的 historyVersion、lastSeq、revision 都取自这条摘要的 data（startItemId、historyVersion、lastSeq、revision），原样带上；默认 after=0 按 seq 正序往后翻，也可以 before 往前翻（这时 after 须为 0）。摘要或历史已变时回 409 history_changed，重新展开。",
+      "query": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["historyVersion", "lastSeq", "revision"],
+        "properties": {
+          "historyVersion": { "type": "string", "pattern": "^[0-9]+$" },
+          "lastSeq": { "type": "string", "pattern": "^[0-9]+$" },
+          "revision": { "description": "摘要 data.revision，64 位小写十六进制。", "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "after": { "type": "string", "pattern": "^[0-9]+$" },
+          "before": { "type": "string", "pattern": "^[0-9]+$" },
+          "limit": { "type": "string", "pattern": "^[0-9]+$" }
+        }
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["items", "historyVersion", "revision"],
+          "properties": {
+            "items": { "type": "array", "items": { "type": "object" } },
+            "historyVersion": { "type": "integer" },
+            "revision": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "nextAfter": { "type": ["integer", "null"] },
+            "nextBefore": { "type": ["integer", "null"] }
+          }
+        }
+      },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "缺 historyVersion、分页参数不合法。" },
+        { "status": 409, "code": "history_changed", "when": "历史版本不是当前的，或这条摘要的起点、范围、revision 已变。" }
+      ],
+      "source": ["backend/src/components/history/conversation-history.mjs"],
+      "examples": [
+        {
+          "name": "展开一条摘要",
+          "request": { "method": "GET", "path": "/v1/threads/t-1/history/process/i-2", "query": { "historyVersion": "3", "lastSeq": "40", "revision": "7f3a9c1e5b2d4086a1c3e5f7092b4d6f8a0c2e4f6081a3c5e7f9b1d3f5a7c9e1", "after": "0", "limit": "50" } },
+          "response": { "status": 200, "body": { "items": [{ "id": "i-2", "kind": "tool", "seq": 31 }], "historyVersion": 3, "revision": "7f3a9c1e5b2d4086a1c3e5f7092b4d6f8a0c2e4f6081a3c5e7f9b1d3f5a7c9e1", "nextAfter": null } }
+        }
+      ]
+    },
+    {
+      "id": "thread-item",
+      "title": "一条记录的全文",
+      "method": "GET",
+      "path": "/v1/threads/{thread}/items/{item}",
+      "auth": "bearer",
+      "description": "变化流与历史里的工具卡片只带卡片字段，展开时用它读完整的参数、输出与 diff。",
+      "response": { "status": [200], "contentType": "application/json", "schema": { "type": "object", "required": ["id", "kind"], "properties": { "id": { "type": "string" }, "kind": { "type": "string" } } } },
+      "errors": [{ "status": 404, "code": "not_found", "when": "记录不在这个会话里。" }],
+      "source": ["backend/src/components/history/conversation-history.mjs"],
+      "examples": [
+        {
+          "name": "读一条工具调用",
+          "request": { "method": "GET", "path": "/v1/threads/t-1/items/i-10" },
+          "response": { "status": 200, "body": { "id": "i-10", "threadId": "t-1", "kind": "tool", "seq": 42, "data": { "status": "completed", "rawInput": { "path": "src/login.ts" } } } }
+        }
+      ]
+    },
+    {
+      "id": "thread-children",
+      "title": "子会话的「更多」",
+      "method": "GET",
+      "path": "/v1/threads/{thread}/children",
+      "auth": "bearer",
+      "description": "按页读列表分在这个会话下面的直接子项（第 2 版的行），顺序同列表。limit=0 是计数。cursor 只有 {} 与 {pinned, at, id} 两种（base64url 编码的 JSON），由上一页的 next 给出。",
+      "query": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "limit": { "description": "非负整数，默认 50。", "type": "string", "pattern": "^[0-9]+$" },
+          "cursor": { "type": "string" }
+        }
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["threads", "next", "remaining"],
+          "properties": {
+            "threads": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" } },
+            "next": { "type": ["string", "null"] },
+            "remaining": { "type": "integer", "minimum": 0 }
+          }
+        }
+      },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "limit 不是非负整数，或 cursor 解不开、形状不对。" },
+        { "status": 404, "code": "not_found", "when": "会话已删除。" }
+      ],
+      "source": ["backend/src/kernel/listing.mjs", "backend/src/application/service.mjs"],
+      "examples": [
+        {
+          "name": "计数",
+          "request": { "method": "GET", "path": "/v1/threads/t-1/children", "query": { "limit": "0" } },
+          "response": { "status": 200, "body": { "threads": [], "next": "e30", "remaining": 2 } }
+        }
+      ]
+    },
+    {
+      "id": "thread-archives",
+      "title": "更早的归档",
+      "method": "GET",
+      "path": "/v1/threads/archives",
+      "auth": "bearer",
+      "description": "按页读活动时间早于 boundary 的归档组（第 2 版的行投影，组首行在前）。不带 cursor 时 boundary 取服务端当前时间减 24 小时；cursor 记着 boundary 与读到的位置，翻页期间界线不动。limit 按组计数，默认 20；limit=0 是计数。应答带这次用的 boundary，另带 readVersion。",
+      "query": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "limit": { "type": "string", "pattern": "^[0-9]+$" },
+          "project": { "type": "string" },
+          "cursor": { "type": "string" }
+        }
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["threads", "next", "remaining", "boundary"],
+          "properties": {
+            "threads": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" } },
+            "next": { "type": ["string", "null"] },
+            "remaining": { "type": "integer", "minimum": 0 },
+            "boundary": { "type": "number" },
+            "readVersion": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion" }
+          }
+        }
+      },
+      "errors": [{ "status": 400, "code": "invalid_input", "when": "limit 不是非负整数，或 cursor 解不开、形状不对。" }],
+      "source": ["backend/src/kernel/listing.mjs", "backend/src/transport/http.mjs"],
+      "examples": [
+        {
+          "name": "进入归档时先计数",
+          "request": { "method": "GET", "path": "/v1/threads/archives", "query": { "limit": "0" } },
+          "response": { "status": 200, "body": { "threads": [], "next": "eyJib3VuZGFyeSI6MTc2NDkxMzYwMDAwMH0", "remaining": 5, "boundary": 1764913600000, "readVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 121, "itemCursor": 3402 } } }
+        }
+      ]
+    },
+    {
+      "id": "thread-create",
+      "title": "新建会话",
+      "method": "POST",
+      "path": "/v1/threads",
+      "auth": "bearer",
+      "description": "用首条消息新建会话。requestId 是这次新建的身份：同一身份同一内容重发，不再新建，回此刻重新读出的回执（形状与语义见 common.schema.json 的 submission）；换了内容回 409 idempotency_conflict。请求先按形状校验、再查身份：形状不合（如 worktree 没带 baseRef）的请求不论身份用没用过都回 400。checkout.kind 为 worktree 时必须带 baseRef（起点分支），original 与 handoff 不接受 baseRef，handoff 还要带 handoffSource。附件是上传回执里的 id，至多 20 个。不接受 initiatedBy。",
+      "request": {
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["requestId", "projectId", "agent", "checkout", "text"],
+          "properties": {
+            "requestId": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/requestId" },
+            "projectId": { "type": "string" },
+            "agent": { "type": "string" },
+            "checkout": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind"],
+              "properties": {
+                "kind": { "enum": ["original", "worktree", "handoff"] },
+                "baseRef": { "description": "起点分支：只随 worktree，不能以 - 开头、不能含换行，至多 500 个字符。", "type": "string", "minLength": 1, "maxLength": 500, "pattern": "^[^-\\r\\n][^\\r\\n]*$" }
+              },
+              "if": { "properties": { "kind": { "const": "worktree" } } },
+              "then": { "properties": { "baseRef": true }, "required": ["baseRef"] },
+              "else": { "properties": { "baseRef": false } }
+            },
+            "settings": { "type": "object" },
+            "text": { "type": "string" },
+            "title": { "type": "string" },
+            "attachments": { "type": "array", "maxItems": 20, "items": { "type": "string" } },
+            "handoffSource": { "description": "交接来源会话的 ID：checkout.kind 为 handoff 时必填；带 parentThreadId 时必须与它相同。至多 100 个字符，不能全是空白。", "type": "string", "minLength": 1, "maxLength": 100, "pattern": "\\S" },
+            "parentThreadId": { "type": "string" }
+          },
+          "if": { "properties": { "checkout": { "type": "object", "properties": { "kind": { "const": "handoff" } } } }, "required": ["checkout"] },
+          "then": { "properties": { "handoffSource": true }, "required": ["handoffSource"] }
+        }
+      },
+      "response": { "status": [200], "contentType": "application/json", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/submission" } },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "参数不合法，或带了 initiatedBy。" },
+        { "status": 409, "code": "idempotency_conflict", "when": "requestId 已经用于不同的内容。" },
+        { "status": 400, "code": "invalid_state", "when": "当前状态不允许，如交接来源的工作目录还没准备好。" },
+        { "status": 409, "code": "operation_busy", "when": "服务正在退出。" }
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/components/session-config/commands.mjs", "backend/src/storage/product-store.mjs"],
+      "examples": [
+        {
+          "name": "新建",
+          "request": {
+            "method": "POST", "path": "/v1/threads", "headers": { "Content-Type": "application/json", "X-Coda-Request": "r-new-1" },
+            "body": { "requestId": "r-new-1", "projectId": "p-1", "agent": "codex", "checkout": { "kind": "worktree", "baseRef": "main" }, "settings": { "model": "example-model" }, "text": "修复登录" }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "operation": { "requestId": "r-new-1", "threadId": "t-2", "inputId": "in-1", "stage": "accepted", "clearedDraftRevision": null },
+              "thread": { "id": "t-2", "projectId": "p-1" }, "input": { "id": "in-1" }, "checkout": { "kind": "worktree" },
+              "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 122 }
+            }
+          }
+        },
+        {
+          "name": "同一身份换了内容",
+          "request": {
+            "method": "POST", "path": "/v1/threads",
+            "body": { "requestId": "r-new-1", "projectId": "p-1", "agent": "codex", "checkout": { "kind": "worktree", "baseRef": "main" }, "settings": { "model": "example-model" }, "text": "换了一句" }
+          },
+          "response": { "status": 409, "body": { "error": { "code": "idempotency_conflict", "message": "请求标识已经用于不同的内容" } } }
+        },
+        {
+          "name": "沿用来源会话的工作目录",
+          "request": {
+            "method": "POST", "path": "/v1/threads", "headers": { "Content-Type": "application/json", "X-Coda-Request": "r-new-2" },
+            "body": { "requestId": "r-new-2", "projectId": "p-1", "agent": "codex", "checkout": { "kind": "handoff" }, "handoffSource": "t-1", "text": "接着修登录" }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "operation": { "requestId": "r-new-2", "threadId": "t-3", "inputId": "in-4", "stage": "accepted", "clearedDraftRevision": null },
+              "thread": { "id": "t-3", "projectId": "p-1" }, "input": { "id": "in-4" }, "checkout": { "kind": "handoff" },
+              "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 129 }
+            }
+          }
+        },
+        {
+          "name": "handoff 没带交接来源",
+          "request": {
+            "method": "POST", "path": "/v1/threads",
+            "body": { "requestId": "r-new-3", "projectId": "p-1", "agent": "codex", "checkout": { "kind": "handoff" }, "text": "接着修登录" }
+          },
+          "response": { "status": 400, "body": { "error": { "code": "invalid_input", "message": "沿用工作目录需要交接来源" } } }
+        },
+        {
+          "name": "worktree 没带起点分支：先按形状拒绝，不查身份",
+          "request": {
+            "method": "POST", "path": "/v1/threads",
+            "body": { "requestId": "r-new-1", "projectId": "p-1", "agent": "codex", "checkout": { "kind": "worktree" }, "text": "修复登录" }
+          },
+          "response": { "status": 400, "body": { "error": { "code": "invalid_input", "message": "起点分支 为空或格式无效" } } }
+        }
+      ]
+    },
+    {
+      "id": "thread-message",
+      "title": "发消息",
+      "method": "POST",
+      "path": "/v1/threads/{thread}/messages",
+      "auth": "bearer",
+      "description": "会话空闲时立即发送，忙碌时保存为待发送并合并到已排着的消息。带 draftRevision 时，四个条件都满足才在同一事务里清掉草稿：服务端草稿的当前版本正好等于 draftRevision；草稿文字去掉首尾空白后与消息文字去掉首尾空白后相同；草稿附件的 ID 与消息的 attachments 相同且顺序一致；消息照常被接收。清掉时草稿变为空、版本加一，operation.clearedDraftRevision 是清除后的版本（draftRevision + 1）。任一条件不满足时消息照样发送成功，只是草稿不动、clearedDraftRevision 为 null：比如另一台设备把草稿改掉又改回同样的内容，版本已经前进，用旧的 draftRevision 发出的消息不清草稿。回执的 draft 是应答时的草稿。同一 requestId 同一内容重发不再发送，回此刻重新读出的回执：clearedDraftRevision 仍是第一次的结果，stage 与 draft 是此刻的（期间别处存了新草稿就是新草稿），见 common.schema.json 的 submission。",
+      "request": {
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["requestId", "text"],
+          "properties": {
+            "requestId": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/requestId" },
+            "text": { "type": "string" },
+            "attachments": { "type": "array", "maxItems": 20, "items": { "type": "string" } },
+            "quotes": { "type": "array" },
+            "draftRevision": { "type": "integer", "minimum": 0 }
+          }
+        }
+      },
+      "response": { "status": [200], "contentType": "application/json", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/submission" } },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "参数不合法、附件不存在或已过期、合并后附件超过 20 个。" },
+        { "status": 404, "code": "not_found", "when": "会话不存在。" },
+        { "status": 409, "code": "idempotency_conflict", "when": "requestId 已经用于不同的内容。" },
+        { "status": 409, "code": "operation_busy", "when": "服务正在退出，或 Agent 正在自主继续处理。" }
+      ],
+      "source": ["backend/src/application/service.mjs", "backend/src/storage/product-store.mjs", "backend/src/kernel/records/inputs.mjs"],
+      "examples": [
+        {
+          "name": "发送并清掉相同的草稿",
+          "request": { "method": "POST", "path": "/v1/threads/t-1/messages", "headers": { "X-Coda-Request": "r-2" }, "body": { "requestId": "r-2", "text": "再看看注册", "draftRevision": 4 } },
+          "response": {
+            "status": 200,
+            "body": {
+              "operation": { "requestId": "r-2", "threadId": "t-1", "inputId": "in-2", "stage": "accepted", "clearedDraftRevision": 5 },
+              "thread": { "id": "t-1" }, "input": { "id": "in-2" },
+              "draft": { "threadId": "t-1", "text": "", "attachments": [], "revision": 5 },
+              "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 123 }
+            }
+          }
+        },
+        {
+          "name": "回执丢了原样重发：清除结果是第一次的，草稿与阶段是此刻的",
+          "replays": "发送并清掉相同的草稿",
+          "request": { "method": "POST", "path": "/v1/threads/t-1/messages", "headers": { "X-Coda-Request": "r-2" }, "body": { "requestId": "r-2", "text": "再看看注册", "draftRevision": 4 } },
+          "response": {
+            "status": 200,
+            "body": {
+              "operation": { "requestId": "r-2", "threadId": "t-1", "inputId": "in-2", "stage": "dispatching", "clearedDraftRevision": 5 },
+              "thread": { "id": "t-1" }, "input": { "id": "in-2" },
+              "draft": { "threadId": "t-1", "text": "另一台设备写的下一句", "attachments": [], "revision": 6 },
+              "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 127 }
+            }
+          }
+        },
+        {
+          "name": "草稿改掉又改回相同内容，用旧版本发送：发送成功，草稿不清",
+          "request": { "method": "POST", "path": "/v1/threads/t-1/messages", "headers": { "X-Coda-Request": "r-3" }, "body": { "requestId": "r-3", "text": "看看日志", "draftRevision": 6 } },
+          "response": {
+            "status": 200,
+            "body": {
+              "operation": { "requestId": "r-3", "threadId": "t-1", "inputId": "in-3", "stage": "accepted", "clearedDraftRevision": null },
+              "thread": { "id": "t-1" }, "input": { "id": "in-3" },
+              "draft": { "threadId": "t-1", "text": "看看日志", "attachments": [], "revision": 8 },
+              "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 128 }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "thread-draft-read",
+      "title": "读草稿",
+      "method": "GET",
+      "path": "/v1/threads/{thread}/draft",
+      "auth": "bearer",
+      "description": "会话的共享草稿。变化流带 draftThread 时 draftRevision 比手里的新才读。",
+      "response": { "status": [200], "contentType": "application/json", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/draft" } },
+      "errors": [{ "status": 404, "code": "not_found", "when": "会话不存在。" }],
+      "source": ["backend/src/components/session-input/records.mjs"],
+      "examples": [
+        {
+          "name": "空草稿",
+          "request": { "method": "GET", "path": "/v1/threads/t-1/draft" },
+          "response": { "status": 200, "body": { "threadId": "t-1", "text": "", "attachments": [], "revision": 0 } }
+        }
+      ]
+    },
+    {
+      "id": "thread-draft-save",
+      "title": "存草稿",
+      "method": "POST",
+      "path": "/v1/threads/{thread}/draft",
+      "auth": "bearer",
+      "description": "revision 是客户端改动所基于的版本。内容与服务端相同就当作成功（回当前草稿，不加版本）；版本不对且内容不同时不覆盖，回当前草稿与 conflict: true（仍是 200）。",
+      "request": {
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["text", "revision"],
+          "additionalProperties": false,
+          "properties": {
+            "text": { "type": "string", "maxLength": 100000 },
+            "attachments": { "type": "array", "items": { "type": "string" } },
+            "revision": { "type": "integer", "minimum": 0 }
+          }
+        }
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["draft", "writeVersion"],
+          "properties": {
+            "draft": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/draft" },
+            "conflict": { "const": true },
+            "writeVersion": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/writeVersion" }
+          }
+        }
+      },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "带了不支持的字段、文字含 NUL 或过长、版本不是非负整数、附件不存在。" },
+        { "status": 404, "code": "not_found", "when": "会话不存在。" }
+      ],
+      "source": ["backend/src/components/session-input/records.mjs"],
+      "examples": [
+        {
+          "name": "版本冲突，不覆盖",
+          "request": { "method": "POST", "path": "/v1/threads/t-1/draft", "body": { "text": "我写的", "revision": 2 } },
+          "response": {
+            "status": 200,
+            "body": { "draft": { "threadId": "t-1", "text": "别处写的", "attachments": [], "revision": 3 }, "conflict": true, "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 123 } }
+          }
+        }
+      ]
+    },
+    {
+      "id": "thread-retry",
+      "title": "重试失败的准备",
+      "method": "POST",
+      "path": "/v1/threads/{thread}/retry",
+      "auth": "bearer",
+      "description": "只重试确认还没投递给 Agent 的准备失败（操作 stage 为 failed、输入还没投递）。请求里有两个身份，各管一件事：requestId 选中要重试的那次失败的写入（发消息或新建会话时的 requestId），不是这次重试的身份；commandId 是这一次重试的身份，由客户端在用户决定重试时生成一次并存下，这次重试的每一次投递（超时、断线后的重发）都带同一个 commandId 原样重发。同一 commandId、同一会话、同一 requestId 再到达时，不再重试，回此刻重新读出的回执（stage 可能已推进或又失败）；同一 commandId 用在别的会话或别的 requestId 上回 409 idempotency_conflict。用户之后再决定重试一次（比如这次准备又失败了），生成新的 commandId。不带 commandId（旧客户端）时每次到达都当作新的重试：第一次重试已执行、回执丢了再重发，可能回 409 unsafe_retry，若准备又失败了还会再重试一遍，所以客户端总要带 commandId。",
+      "request": {
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["requestId", "commandId"],
+          "properties": {
+            "requestId": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/requestId" },
+            "commandId": { "description": "这一次重试的身份，至多 100 个字符、不能全是空白；同一次重试的所有投递复用它。", "type": "string", "minLength": 1, "maxLength": 100, "pattern": "\\S" }
+          }
+        }
+      },
+      "response": { "status": [200], "contentType": "application/json", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/submission" } },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "commandId 为空、全是空白或超过 100 个字符。" },
+        { "status": 404, "code": "not_found", "when": "没有这个 requestId 的操作，或它不属于这个会话。" },
+        { "status": 409, "code": "unsafe_retry", "when": "这个操作此刻不是可以重试的准备失败（已在准备、已投递，或已经重试过而这次没带同一个 commandId）。" },
+        { "status": 409, "code": "idempotency_conflict", "when": "commandId 已经用于别的会话或别的 requestId。" }
+      ],
+      "source": ["backend/src/application/service.mjs", "backend/src/kernel/records/sessions.mjs", "backend/src/kernel/records/inputs.mjs", "Sources/CodaCore/Outbox.swift"],
+      "examples": [
+        {
+          "name": "重试",
+          "request": { "method": "POST", "path": "/v1/threads/t-1/retry", "body": { "requestId": "r-2", "commandId": "c-1" } },
+          "response": {
+            "status": 200,
+            "body": { "operation": { "requestId": "r-2", "threadId": "t-1", "inputId": "in-2", "stage": "accepted", "clearedDraftRevision": null }, "thread": { "id": "t-1" }, "input": { "id": "in-2" }, "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 124 } }
+          }
+        },
+        {
+          "name": "回执丢了，同一 commandId 原样重发：不再重试，回此刻的回执",
+          "replays": "重试",
+          "request": { "method": "POST", "path": "/v1/threads/t-1/retry", "body": { "requestId": "r-2", "commandId": "c-1" } },
+          "response": {
+            "status": 200,
+            "body": { "operation": { "requestId": "r-2", "threadId": "t-1", "inputId": "in-2", "stage": "preparing", "clearedDraftRevision": null }, "thread": { "id": "t-1" }, "input": { "id": "in-2" }, "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 125 } }
+          }
+        },
+        {
+          "name": "同一 commandId 用在另一次写入上",
+          "request": { "method": "POST", "path": "/v1/threads/t-1/retry", "body": { "requestId": "r-3", "commandId": "c-1" } },
+          "response": { "status": 409, "body": { "error": { "code": "idempotency_conflict", "message": "命令标识已经用于不同的内容" } } }
+        }
+      ]
+    },
+    {
+      "id": "thread-cancel-preview",
+      "title": "取消的预览",
+      "method": "GET",
+      "path": "/v1/threads/{thread}/cancel",
+      "auth": "bearer",
+      "description": "用户「取消…」之前读：会取消什么（target 为 call、session，没有可取消的为 null）、哪些等待项，以及执行时要核对的 fingerprint。只读。",
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["target", "turn", "items", "fingerprint"],
+          "properties": {
+            "target": { "enum": ["call", "session", null] },
+            "turn": { "description": "取消会不会停下正在跑的那一轮：有一轮在跑（且没在停）时 true，否则 false。", "type": "boolean" },
+            "items": { "type": "array", "items": { "type": "object", "required": ["wait", "kind", "title", "action"], "properties": { "wait": { "type": "string" }, "kind": { "type": "string" }, "title": { "type": "string" }, "action": { "type": "string" } } } },
+            "fingerprint": { "description": "执行时带回的计划指纹，SHA-256 的 64 位小写十六进制；没有可取消的也有。", "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          }
+        }
+      },
+      "errors": [{ "status": 404, "code": "not_found", "when": "会话不存在。" }],
+      "source": ["backend/src/application/service.mjs"],
+      "examples": [
+        {
+          "name": "有一轮在跑",
+          "request": { "method": "GET", "path": "/v1/threads/t-1/cancel" },
+          "response": { "status": 200, "body": { "target": "session", "turn": true, "items": [{ "wait": "w-1", "kind": "task", "title": "npm test", "action": "stop" }], "fingerprint": "3b8e6f0a2c4d4e1f9a7b5c3d1e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f" } }
+        },
+        {
+          "name": "没有可取消的",
+          "request": { "method": "GET", "path": "/v1/threads/t-1/cancel" },
+          "response": { "status": 200, "body": { "target": null, "turn": false, "items": [], "fingerprint": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2" } }
+        }
+      ]
+    },
+    {
+      "id": "thread-cancel",
+      "title": "取消",
+      "method": "POST",
+      "path": "/v1/threads/{thread}/cancel",
+      "auth": "bearer",
+      "description": "带预览里的 fingerprint。后端按现在的计划重算，相同就在后台执行并立即回 {}（另带 writeVersion）；没有可取消的也回 {}；计划变了回 409 plan_changed，什么也不做。",
+      "request": { "contentType": "application/json", "schema": { "type": "object", "properties": { "fingerprint": { "type": "string" } } } },
+      "response": { "status": [200], "contentType": "application/json", "schema": { "type": "object", "required": ["writeVersion"], "properties": { "writeVersion": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/writeVersion" } } } },
+      "errors": [
+        { "status": 404, "code": "not_found", "when": "会话不存在。" },
+        { "status": 409, "code": "plan_changed", "when": "预览之后计划变了。" }
+      ],
+      "source": ["backend/src/application/service.mjs"],
+      "examples": [
+        {
+          "name": "计划变了",
+          "request": { "method": "POST", "path": "/v1/threads/t-1/cancel", "body": { "fingerprint": "3b8e6f0a2c4d4e1f9a7b5c3d1e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f" } },
+          "response": { "status": 409, "body": { "error": { "code": "plan_changed", "message": "计划已经变了，请重新确认" } } }
+        },
+        {
+          "name": "已开始取消",
+          "request": { "method": "POST", "path": "/v1/threads/t-1/cancel", "body": { "fingerprint": "3b8e6f0a2c4d4e1f9a7b5c3d1e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f" } },
+          "response": { "status": 200, "body": { "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 125 } } }
+        }
+      ]
+    },
+    {
+      "id": "thread-stop",
+      "title": "停止",
+      "method": "POST",
+      "path": "/v1/threads/{thread}/stop",
+      "auth": "bearer",
+      "description": "用户的停止：停整个会话，等 Agent 确认后回会话详情。用户排着、随这次停止取消的消息回到草稿。",
+      "request": { "contentType": "application/json", "schema": { "type": "object" } },
+      "response": { "status": [200], "contentType": "application/json", "schema": { "type": "object", "required": ["writeVersion"], "properties": { "writeVersion": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/writeVersion" } } } },
+      "errors": [{ "status": 404, "code": "not_found", "when": "会话不存在。" }],
+      "source": ["backend/src/application/service.mjs"],
+      "examples": [
+        {
+          "name": "停止",
+          "request": { "method": "POST", "path": "/v1/threads/t-1/stop", "body": {} },
+          "response": { "status": 200, "body": { "thread": { "id": "t-1" }, "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 126 } } }
+        }
+      ]
+    },
+    {
+      "id": "upload",
+      "title": "上传附件",
+      "method": "POST",
+      "path": "/v1/uploads",
+      "auth": "bearer",
+      "description": "请求体就是文件的字节（不是 JSON），Content-Type 为 application/octet-stream，上限 100 MB。文件名与展示信息放在查询参数里；查询值只有字母和数字保持原样，其余都要百分号编码（解析器把 + 当空格）。回执里的 id 用于草稿、消息与新建会话的 attachments。",
+      "query": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "description": "文件名，不含 / 与控制字符。", "type": "string", "minLength": 1 },
+          "mime": { "type": "string" },
+          "width": { "type": "string", "pattern": "^[0-9]+$" },
+          "height": { "type": "string", "pattern": "^[0-9]+$" },
+          "duration": { "type": "string" },
+          "thumb": { "description": "小 JPEG 的 base64，至多 8192 个字符。", "type": "string", "maxLength": 8192 }
+        }
+      },
+      "request": { "contentType": "application/octet-stream" },
+      "response": { "status": [200], "contentType": "application/json", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/attachment" } },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "文件名无效、文件为空、超过 100 MB（声明的长度超了在传之前就拒绝）、展示信息不合法。" },
+        { "status": 409, "code": "operation_busy", "when": "服务正在退出。" }
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/adapters/uploads.mjs", "Sources/CodaCore/ProductAPI.swift"],
+      "examples": [
+        {
+          "name": "上传一张图",
+          "request": { "method": "POST", "path": "/v1/uploads", "query": { "name": "screen.png", "mime": "image/png", "width": "1170", "height": "2532" }, "headers": { "Content-Type": "application/octet-stream" } },
+          "response": { "status": 200, "body": { "id": "8d6f0c1e-3b2a-4c5d-8e9f-0a1b2c3d4e5f", "name": "screen.png", "size": 204800, "mime": "image/png", "width": 1170, "height": 2532 } }
+        },
+        {
+          "name": "空文件",
+          "request": { "method": "POST", "path": "/v1/uploads", "query": { "name": "empty.txt" } },
+          "response": { "status": 400, "body": { "error": { "code": "invalid_input", "message": "文件为空" } } }
+        }
+      ]
+    },
+    {
+      "id": "upload-preview",
+      "title": "上传附件的预览图",
+      "method": "POST",
+      "path": "/v1/uploads/{upload}/preview",
+      "auth": "bearer",
+      "description": "图片或视频上传后补一张 JPEG 预览（请求体是 JPEG 字节，Content-Type 为 image/jpeg）。一个附件只有一张；回执是带 preview: true 的附件。",
+      "request": { "contentType": "image/jpeg" },
+      "response": { "status": [200], "contentType": "application/json", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/attachment" } },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "预览图为空或超过上限。" },
+        { "status": 404, "code": "not_found", "when": "附件不存在或已清理。" },
+        { "status": 400, "code": "invalid_state", "when": "附件已有预览图。" }
+      ],
+      "source": ["backend/src/adapters/uploads.mjs"],
+      "examples": [
+        {
+          "name": "补预览",
+          "request": { "method": "POST", "path": "/v1/uploads/8d6f0c1e-3b2a-4c5d-8e9f-0a1b2c3d4e5f/preview", "headers": { "Content-Type": "image/jpeg" } },
+          "response": { "status": 200, "body": { "id": "8d6f0c1e-3b2a-4c5d-8e9f-0a1b2c3d4e5f", "name": "screen.png", "size": 204800, "mime": "image/png", "preview": true } }
+        },
+        {
+          "name": "已有预览图",
+          "request": { "method": "POST", "path": "/v1/uploads/8d6f0c1e-3b2a-4c5d-8e9f-0a1b2c3d4e5f/preview", "headers": { "Content-Type": "image/jpeg" } },
+          "response": { "status": 400, "body": { "error": { "code": "invalid_state", "message": "附件已有预览图" } } }
+        }
+      ]
+    },
+    {
+      "id": "upload-read",
+      "title": "读回附件",
+      "method": "GET",
+      "path": "/v1/uploads/{upload}",
+      "auth": "bearer",
+      "description": "字节应答，只收 GET，支持单段 Range：整份 200，范围 206（带 Content-Range），起点超出末尾 416（只带 Accept-Ranges 与 Content-Range: bytes */<大小>，没有正文）。200 与 206 的 Content-Type 是上传时给的 mime，没给时为 application/octet-stream，另带 Accept-Ranges: bytes、Content-Length。附件在同一 ID 下不变：Cache-Control 为 private, max-age=31536000, immutable，ETag 是 \"<id>\"。预览图见 upload-preview-read。",
+      "response": { "status": [200, 206, 416], "contentType": "*/*" },
+      "errors": [{ "status": 404, "code": "not_found", "when": "附件不存在或已清理。" }],
+      "source": ["backend/src/transport/http.mjs", "backend/src/transport/blobs.mjs", "backend/src/adapters/http-stream.mjs"],
+      "examples": [
+        {
+          "name": "读前 1 KiB",
+          "request": { "method": "GET", "path": "/v1/uploads/8d6f0c1e-3b2a-4c5d-8e9f-0a1b2c3d4e5f", "headers": { "Range": "bytes=0-1023" } },
+          "response": { "status": 206, "headers": { "Content-Type": "image/png", "Content-Range": "bytes 0-1023/204800", "Accept-Ranges": "bytes", "Content-Length": "1024", "ETag": "\"8d6f0c1e-3b2a-4c5d-8e9f-0a1b2c3d4e5f\"" } }
+        },
+        {
+          "name": "起点超出末尾",
+          "request": { "method": "GET", "path": "/v1/uploads/8d6f0c1e-3b2a-4c5d-8e9f-0a1b2c3d4e5f", "headers": { "Range": "bytes=204800-" } },
+          "response": { "status": 416, "headers": { "Accept-Ranges": "bytes", "Content-Range": "bytes */204800" } }
+        }
+      ]
+    },
+    {
+      "id": "upload-preview-read",
+      "title": "读回附件的预览图",
+      "method": "GET",
+      "path": "/v1/uploads/{upload}/preview",
+      "auth": "bearer",
+      "description": "upload-preview 补上的 JPEG 预览图。只收 GET，Range 与状态码同 upload-read；200 与 206 的 Content-Type 为 image/jpeg，ETag 是 \"<id>.preview\"，Cache-Control 同样是 private, max-age=31536000, immutable。",
+      "response": { "status": [200, 206, 416], "contentType": "image/jpeg" },
+      "errors": [{ "status": 404, "code": "not_found", "when": "附件不存在或已清理，或附件没有预览图。" }],
+      "source": ["backend/src/transport/http.mjs", "backend/src/transport/blobs.mjs", "backend/src/adapters/http-stream.mjs"],
+      "examples": [
+        {
+          "name": "读预览图",
+          "request": { "method": "GET", "path": "/v1/uploads/8d6f0c1e-3b2a-4c5d-8e9f-0a1b2c3d4e5f/preview" },
+          "response": { "status": 200, "headers": { "Content-Type": "image/jpeg", "Accept-Ranges": "bytes", "Content-Length": "18000", "ETag": "\"8d6f0c1e-3b2a-4c5d-8e9f-0a1b2c3d4e5f.preview\"", "Cache-Control": "private, max-age=31536000, immutable" } }
+        },
+        {
+          "name": "没有预览图",
+          "request": { "method": "GET", "path": "/v1/uploads/8d6f0c1e-3b2a-4c5d-8e9f-0a1b2c3d4e5f/preview" },
+          "response": { "status": 404, "body": { "error": { "code": "not_found", "message": "附件没有预览图" } } }
+        }
+      ]
+    },
+    {
+      "id": "record-stream",
+      "title": "记录的流（动态路径）",
+      "method": "ANY",
+      "path": "/v1/records/{kind*}/{id}/streams/{name}{/suffix*}",
+      "auth": "bearer",
+      "description": "一条协议记录的一条流，一次 HTTP 交换。kind 以主版本结尾（如 coda/thread@1），其中的 / 可以原样写成几段，也可以编码在一段里；id、name 各一段，按 URL 编码；name 后面还可以接 /<路径>（suffix，原样交给流），查询串是这条流的参数。路径里不能有 . 或 .. 段。请求体只随 POST 送。流自己的应答可以是任何状态码，都带响应头 X-Coda-Stream: answered；Content-Type 是流给的，流没给时为 application/octet-stream（204、304 不带）；Cache-Control 是流给的，没给时为 no-store；其余响应头只转流给的 Content-Length、Content-Encoding、Content-Disposition、Content-Range、Accept-Ranges、ETag、Last-Modified、Expires、Vary。没有这个头的应答是入口在开始写字节之前的拒绝，应答体是普通的 JSON 错误体（errors 里列的）；开始之后出错，连接断开。客户端凭这个头、不凭状态码分开二者：比如带头的 404 是流自己说没有，不带头的 404 是记录或流不存在。客户端现在用到的流：coda/thread@1 的 file（会话机器上的文件，path 必填，相对路径按会话工作目录补全；item 可选）、coda/machine@1 的 file（机器上的文件，path 必须是绝对路径）、外部会话记录的 draft（帧流写草稿）、friends/session-share@1 的 read（local 记录，流名后接 /status、/history 等，查询串带 author、share 与分页参数）。file 流支持单段 Range（200、206、416），不设大小上限。",
+      "requires": "coda/thread@1 的 file 流带 item 需要插件 API Level >= 45（快照的 apiLevel），更低的后端以 400 invalid_input 拒绝这个参数。",
+      "query": {
+        "type": "object",
+        "description": "按流各自的输入；下面是 file 流的。不认识的参数以 400 invalid_input 拒绝。",
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "item": { "type": "string", "minLength": 1 }
+        }
+      },
+      "response": { "status": "any", "contentType": "*/*", "answered": { "header": "X-Coda-Stream", "value": "answered" } },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "流的路径编码无效、参数不合这条流的输入（如 file 流缺 path、机器的 file 流给了相对路径）、读的不是普通文件。" },
+        { "status": 404, "code": "not_found", "when": "记录或流不存在；路径里有 . 或 .. 段；文件不存在或读不了。" },
+        { "status": 409, "code": "forbidden", "when": "调用方无权打开这条流（以插件令牌访问时按它的 uses 判断）。" }
+      ],
+      "source": ["backend/src/transport/record-streams.mjs", "backend/src/adapters/http-stream.mjs", "backend/src/kernel/thread-protocol.mjs", "backend/src/kernel/machine-protocol.mjs", "backend/src/adapters/session-files.mjs", "Sources/CodaCore/SessionFile.swift", "Sources/CodaCore/ExternalSessions.swift", "Sources/CodaCore/FriendSessionShare.swift"],
+      "examples": [
+        {
+          "name": "读会话里的一个文件",
+          "request": { "method": "GET", "path": "/v1/records/coda/thread@1/t-1/streams/file", "query": { "path": "docs/readme.md", "item": "i-9" } },
+          "response": { "status": 200, "headers": { "X-Coda-Stream": "answered", "Accept-Ranges": "bytes", "Content-Length": "1200", "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } }
+        },
+        {
+          "name": "file 流：范围起点超出末尾，流自己回 416",
+          "request": { "method": "GET", "path": "/v1/records/coda/thread@1/t-1/streams/file", "query": { "path": "docs/readme.md" }, "headers": { "Range": "bytes=5000-" } },
+          "response": { "status": 416, "headers": { "X-Coda-Stream": "answered", "Accept-Ranges": "bytes", "Content-Range": "bytes */1200", "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } }
+        },
+        {
+          "name": "流名后接路径，流自己给的媒体类型",
+          "request": { "method": "GET", "path": "/v1/records/friends/session-share@1/local/streams/read/status", "query": { "author": "ed25519:AAAA", "share": "11111111-2222-4333-8444-555555555555" } },
+          "response": { "status": 200, "headers": { "X-Coda-Stream": "answered", "Content-Type": "application/json", "Cache-Control": "no-store" } }
+        },
+        {
+          "name": "文件不存在",
+          "request": { "method": "GET", "path": "/v1/records/coda/machine@1/11111111-2222-4333-8444-555555555555/streams/file", "query": { "path": "/tmp/none.txt" } },
+          "response": { "status": 404, "body": { "error": { "code": "not_found", "message": "文件不存在或无法读取；可能已被移动、删除或没有读取权限" } } }
+        }
+      ]
+    },
+    {
+      "id": "blob-read",
+      "title": "读 Blob 指针的内容",
+      "method": ["GET", "HEAD"],
+      "path": "/v1/blobs/{owner}/{path*}",
+      "auth": "bearer",
+      "description": "owner 是持有内容的后端 serviceID（UUID），path 的种类由 @coda-console/protocol/blob 的 parseBlobPath 判定（uploads/<id>[/preview]、content/<sha256>、plugins/<插件>/services/<服务>/<路径>）。可经空间里任何一台的连接读，不在这台的由后端转去持有者。只收 GET 与 HEAD：HEAD 的状态与响应头同 GET，没有正文。uploads 与 content 两种支持单段 Range（200、206、416，416 只带 Accept-Ranges 与 Content-Range），Content-Type 是内容自己的媒体类型（附件没有 mime 时为 application/octet-stream，预览为 image/jpeg），带 ETag、Accept-Ranges、Content-Length，Cache-Control 为 private, max-age=31536000, immutable（同一地址下不变，可长期缓存），content 另带 X-Content-Type-Options: nosniff。plugins/… 那种：插件的服务开始回答后，状态码、媒体类型与响应头（只转 Content-Type、Content-Length、Content-Encoding、Content-Disposition、Content-Range、Accept-Ranges、ETag、Last-Modified、Cache-Control、Expires、Vary）都是它给的，与入口的拒绝没有响应头可分；服务开始回答之前的失败是 errors 里列的 JSON 错误体；开始回答之后出错，连接断开。指针不在这台时，持有者的应答（包括它的拒绝）原样转回。不能带查询串。",
+      "response": { "status": [200, 206, 416], "contentType": "*/*" },
+      "errors": [
+        { "status": 404, "code": "not_found", "when": "不是指针的地址；哪里都没有这份内容（这台没有，也转不到持有者）；插件服务：这台没有插件宿主、插件没装或没有服务模块、插件没有登记这个服务。", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/errorBody" } },
+        { "status": 405, "code": "method_not_allowed", "when": "不是 GET 或 HEAD；响应头 Allow: GET, HEAD。", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/errorBody" } },
+        { "status": 409, "code": "forbidden", "when": "以插件的令牌读别的插件的服务，或读不在这台的内容。", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/errorBody" } },
+        { "status": 409, "code": "timeout", "when": "插件服务（或转去的持有者）连续 120 秒没有字节、还没开始回答：带 Connection: close，连接随之断开。", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/errorBody" } },
+        { "status": 409, "code": "*", "when": "插件模块没有激活起来，code 与 message 照失败说的（如插件宿主进程换了时 interrupted）。", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/errorBody" } },
+        { "status": 409, "code": "peer_error", "when": "好友记录指向的内容从好友那里取来，与地址里的 SHA-256 不符，没有保存。", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/errorBody" } },
+        { "status": 413, "code": "payload_too_large", "when": "从好友那里取的内容超过 5 MiB（5242880 字节）上限。", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/errorBody" } },
+        { "status": 500, "code": "internal_error", "when": "插件模块激活时没有预料到的失败（失败本身带 code 时照它说）。", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/errorBody" } },
+        { "status": 503, "code": "service_unavailable", "when": "插件宿主还没就绪或正在退出；插件服务（或转去持有者的连接）还没回答就断了。", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/errorBody" } }
+      ],
+      "source": ["backend/src/transport/blobs.mjs", "backend/src/components/plugins/plugin-host.mjs", "backend/src/adapters/http-stream.mjs", "backend/src/components/network/content-blobs.mjs", "backend/src/crossing/index.mjs", "Sources/CodaCore/BlobPointer.swift"],
+      "examples": [
+        {
+          "name": "读内容寻址的一份",
+          "request": { "method": "GET", "path": "/v1/blobs/11111111-2222-4333-8444-555555555555/content/50d858e0985ecc7f60418aaf0cc5ab587f42c2570a884095a9e8ccacd0f6545c" },
+          "response": { "status": 200, "headers": { "Content-Type": "image/png", "Content-Length": "2048", "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=31536000, immutable", "ETag": "\"50d858e0985ecc7f60418aaf0cc5ab587f42c2570a884095a9e8ccacd0f6545c\"", "X-Content-Type-Options": "nosniff" } }
+        },
+        {
+          "name": "只读头",
+          "request": { "method": "HEAD", "path": "/v1/blobs/11111111-2222-4333-8444-555555555555/uploads/8d6f0c1e-3b2a-4c5d-8e9f-0a1b2c3d4e5f" },
+          "response": { "status": 200, "headers": { "Content-Type": "image/png", "Content-Length": "204800", "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=31536000, immutable", "ETag": "\"8d6f0c1e-3b2a-4c5d-8e9f-0a1b2c3d4e5f\"" } }
+        },
+        {
+          "name": "插件没有登记这个服务",
+          "request": { "method": "GET", "path": "/v1/blobs/11111111-2222-4333-8444-555555555555/plugins/example/services/media/a.png" },
+          "response": { "status": 404, "body": { "error": { "code": "not_found", "message": "插件没有登记这个流式服务" } } }
+        },
+        {
+          "name": "插件服务还没回答就断了",
+          "request": { "method": "GET", "path": "/v1/blobs/11111111-2222-4333-8444-555555555555/plugins/example/services/media/a.png" },
+          "response": { "status": 503, "headers": { "Content-Type": "application/json" }, "body": { "error": { "code": "service_unavailable", "message": "流式服务暂时不可用" } } }
+        },
+        {
+          "name": "插件服务 120 秒没有字节",
+          "request": { "method": "GET", "path": "/v1/blobs/11111111-2222-4333-8444-555555555555/plugins/example/services/media/a.png" },
+          "response": { "status": 409, "headers": { "Content-Type": "application/json", "Connection": "close" }, "body": { "error": { "code": "timeout", "message": "流连续 120 秒没有字节，已中止" } } }
+        }
+      ]
+    },
+    {
+      "id": "blob-upload",
+      "title": "上传内容寻址的 Blob",
+      "method": "POST",
+      "path": "/v1/blobs/content",
+      "auth": "bearer",
+      "description": "把一份内容按它的 SHA-256 存在这台后端，回指向它的 Blob 指针（owner 为这台后端的 serviceID，path 为 content/<sha256>），之后经 blob-read 读。请求体就是内容的字节（不是 JSON），可以带 Content-Length 整份发，也可以分块发；客户端（插件页面的 coda-view://blob/content）整份发送。Content-Type 是内容的媒体类型，后端只取分号前的部分并转小写，不是媒体类型的存成 application/octet-stream。可选的请求头 X-Coda-Content-SHA256（64 位小写十六进制）是内容必须有的摘要，不符就不保存。单份至多 5 MiB（5242880 字节）：声明的 Content-Length 超了在读请求体之前就拒绝，没声明的读到超出时拒绝；请求体没读完就被拒时，连接随拒绝一起断开。同一份内容已经存过时，不再写，回的 mime 是第一次存的。路径后面不能带查询串。",
+      "request": { "contentType": "*/*" },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["owner", "path", "size", "mime", "sha256"],
+          "properties": {
+            "owner": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/uuid" },
+            "path": { "type": "string", "pattern": "^content/[0-9a-f]{64}$" },
+            "size": { "type": "integer", "minimum": 0, "maximum": 5242880 },
+            "mime": { "type": "string", "minLength": 1 },
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          }
+        }
+      },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "X-Coda-Content-SHA256 不是 64 位小写十六进制，或内容的摘要与它不符；都不保存。" },
+        { "status": 404, "code": "not_found", "when": "这台后端不收内容；或路径带了查询串。" },
+        { "status": 413, "code": "payload_too_large", "when": "内容超过 5 MiB。" }
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/transport/blobs.mjs", "backend/src/components/network/content-blobs.mjs", "Sources/CodaCore/PluginViewDocument.swift", "Sources/CodaUI/PluginView.swift"],
+      "examples": [
+        {
+          "name": "上传一张图并核对摘要",
+          "request": { "method": "POST", "path": "/v1/blobs/content", "headers": { "Content-Type": "image/png", "Content-Length": "2048", "X-Coda-Content-SHA256": "50d858e0985ecc7f60418aaf0cc5ab587f42c2570a884095a9e8ccacd0f6545c" } },
+          "response": { "status": 200, "body": { "owner": "11111111-2222-4333-8444-555555555555", "path": "content/50d858e0985ecc7f60418aaf0cc5ab587f42c2570a884095a9e8ccacd0f6545c", "size": 2048, "mime": "image/png", "sha256": "50d858e0985ecc7f60418aaf0cc5ab587f42c2570a884095a9e8ccacd0f6545c" } }
+        },
+        {
+          "name": "摘要不符",
+          "request": { "method": "POST", "path": "/v1/blobs/content", "headers": { "Content-Type": "image/png", "X-Coda-Content-SHA256": "50d858e0985ecc7f60418aaf0cc5ab587f42c2570a884095a9e8ccacd0f6545c" } },
+          "response": { "status": 400, "body": { "error": { "code": "invalid_input", "message": "内容的 SHA-256 是 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb，与给出的 50d858e0985ecc7f60418aaf0cc5ab587f42c2570a884095a9e8ccacd0f6545c 不符" } } }
+        },
+        {
+          "name": "超过 5 MiB",
+          "request": { "method": "POST", "path": "/v1/blobs/content", "headers": { "Content-Type": "video/mp4", "Content-Length": "6000000" } },
+          "response": { "status": 413, "body": { "error": { "code": "payload_too_large", "message": "内容超过 5242880 字节上限" } } }
+        }
+      ]
+    },
+    {
+      "id": "thread-file-legacy",
+      "title": "读会话文件（将退役）",
+      "method": "POST",
+      "path": "/v1/threads/{thread}/file",
+      "auth": "bearer",
+      "description": "旧格式：整份读、base64 返回，上限 20 MiB，与 POST /v1/files 共用最多两个并发读取（超出回 429）。由 record-stream 的 coda/thread@1 file 流取代，新客户端不要再用。",
+      "request": { "contentType": "application/json", "schema": { "type": "object", "required": ["path"], "properties": { "path": { "type": "string", "minLength": 1 }, "item": { "type": "string" } } } },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": { "type": "object", "required": ["path", "name", "size", "base64"], "properties": { "path": { "type": "string" }, "name": { "type": "string" }, "size": { "type": "integer" }, "base64": { "type": "string" } } }
+      },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "路径无效、不是普通文件、超过 20 MiB。" },
+        { "status": 404, "code": "not_found", "when": "文件不存在或读不了。" },
+        { "status": 429, "code": "resource_busy", "when": "已有两个文件读取没结束。" }
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/adapters/session-files.mjs"],
+      "examples": [
+        {
+          "name": "读一个小文件",
+          "request": { "method": "POST", "path": "/v1/threads/t-1/file", "body": { "path": "notes.txt" } },
+          "response": { "status": 200, "body": { "path": "/home/example/work/notes.txt", "name": "notes.txt", "size": 5, "base64": "aGVsbG8=", "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 121 } } }
+        },
+        {
+          "name": "读取名额已满",
+          "request": { "method": "POST", "path": "/v1/threads/t-1/file", "body": { "path": "big.log" } },
+          "response": { "status": 429, "body": { "error": { "code": "resource_busy", "message": "正在读取其他文件，请稍后重新加载" } } }
+        }
+      ]
+    },
+    {
+      "id": "client-protocols",
+      "title": "上报本机协议",
+      "method": "POST",
+      "path": "/v1/client-protocols",
+      "auth": "bearer",
+      "description": "客户端把自己真正登记了提供方的本机协议操作告诉它连着的每台后端，供控制面列出。clientId 是这个客户端在后端那里的身份（Mac 为 macos:<UUID>，iPhone 为 ios:<UUID>，跨启动不变）；一次上报整份替换这个 clientId 之前说的，内容没变时后端什么也不改。客户端只在内容变了或重连后再报，失败（旧后端没有这个路由、网断了）等下一次变化或重连再报。后端注册过的协议不能由客户端上报。",
+      "request": {
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["clientId", "platform", "protocols"],
+          "properties": {
+            "clientId": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "platform": { "enum": ["Mac", "iPhone"] },
+            "name": { "description": "设备名，按码点至多 128 个字符；空时不带。", "type": "string", "minLength": 1, "maxLength": 128 },
+            "protocols": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "operations"],
+                "properties": {
+                  "kind": { "description": "协议名 <命名空间>/<名字>@<主版本>，同一次上报里不重复。", "type": "string" },
+                  "title": { "type": "string" },
+                  "description": { "type": "string" },
+                  "operations": {
+                    "type": "array",
+                    "maxItems": 64,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["name", "sensitivity", "input"],
+                      "properties": {
+                        "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+                        "description": { "type": "string" },
+                        "sensitivity": { "enum": ["ordinary", "presence"] },
+                        "input": { "description": "对象的 JSON Schema（type 须为 object）。", "type": "object" },
+                        "result": { "description": "有文字返回值时为 {type: object, properties: {output: {type: string}}, required: [output]}。", "type": ["object", "boolean"] },
+                        "platforms": { "type": "array", "uniqueItems": true, "items": { "enum": ["Mac", "iPhone"] } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": { "type": "object", "required": ["ok", "protocols"], "properties": { "ok": { "const": true }, "protocols": { "description": "这次上报的协议个数。", "type": "integer", "minimum": 0 } } }
+      },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "形状不合、编码后超过 256 KiB、协议名无效或重复、协议是后端注册的、操作名重复、input 不是对象的 JSON Schema、result 不是有效的 JSON Schema、加上这次后各客户端合起来超过 512 KiB。都带 effects: none，之前说的保留。" },
+        { "status": 404, "code": "not_found", "when": "旧后端没有这个路由。" }
+      ],
+      "source": ["backend/src/components/control/client-protocols.mjs", "Sources/CodaCore/LocalProtocols.swift", "Sources/CodaCore/ClientProtocolReporter.swift", "Sources/CodaMobileState/MobileHub.swift", "Sources/Coda/AppModel.swift"],
+      "examples": [
+        {
+          "name": "iPhone 上报 view-host",
+          "request": {
+            "method": "POST", "path": "/v1/client-protocols",
+            "body": {
+              "clientId": "ios:00000000-0000-4000-8000-000000000002", "platform": "iPhone", "name": "测试手机",
+              "protocols": [
+                { "kind": "coda/view-host@1", "title": "App 窗口", "operations": [
+                  { "name": "open-thread", "sensitivity": "ordinary", "platforms": ["iPhone"],
+                    "input": { "type": "object", "additionalProperties": false, "properties": { "id": { "type": "string" } }, "required": ["id"] } }
+                ] }
+              ]
+            }
+          },
+          "response": { "status": 200, "body": { "ok": true, "protocols": 1 } }
+        },
+        {
+          "name": "上报后端注册的协议",
+          "request": {
+            "method": "POST", "path": "/v1/client-protocols",
+            "body": { "clientId": "ios:00000000-0000-4000-8000-000000000002", "platform": "iPhone", "protocols": [{ "kind": "coda/run@1", "operations": [] }] }
+          },
+          "response": { "status": 400, "body": { "error": { "code": "invalid_input", "message": "coda/run@1 是这台后端注册的协议，客户端不能上报", "effects": "none" } } }
+        }
+      ]
+    },
+    {
+      "id": "read-marks",
+      "title": "已读回执",
+      "method": "POST",
+      "path": "/v1/read-marks",
+      "auth": "bearer",
+      "description": "把读到的落定版本（行或详情里的 settledAt）告诉后端。只推进不后退，并被限制在服务端已有的落定范围内；真正推进时叫醒变化流。所有设备共用同一份已读进度。",
+      "request": {
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["marks"],
+          "properties": {
+            "marks": { "type": "array", "maxItems": 500, "items": { "type": "object", "required": ["threadId", "settledAt"], "properties": { "threadId": { "type": "string", "minLength": 1, "maxLength": 200 }, "settledAt": { "type": "integer", "minimum": 0 } } } }
+          }
+        }
+      },
+      "response": { "status": [200], "contentType": "application/json", "schema": { "type": "object", "required": ["updated"], "properties": { "updated": { "type": "integer", "minimum": 0 } } } },
+      "errors": [{ "status": 400, "code": "invalid_input", "when": "超过 500 项，或某项不合法。" }],
+      "source": ["backend/src/components/display/records.mjs"],
+      "examples": [
+        {
+          "name": "回执一个会话",
+          "request": { "method": "POST", "path": "/v1/read-marks", "body": { "marks": [{ "threadId": "t-1", "settledAt": 1765000000000 }] } },
+          "response": { "status": 200, "body": { "updated": 1 } }
+        }
+      ]
+    },
+    {
+      "id": "porter-status",
+      "title": "门房：后端与机器的状况",
+      "method": "GET",
+      "path": "/porter/v1/status",
+      "auth": "bearer-optional",
+      "description": "门房自己回答，不转给后端，后端卡住时也答。与 /v1/ 同一个基地址（经节点或状态层转发时的路径前缀照样成立）。门房的回答都带响应头 X-Coda-Porter: 1：没有这个头的 404 是没有门房的旧后端（或别处的 404），超时与断开什么也不说明。认不出调用方时只回公开部分（porter 与 backend 的 state、since），从不回 401。backend.state 取 ready、busy、starting、restarting、absent，客户端不认识的值按正常处理。",
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["porter", "backend"],
+          "properties": {
+            "porter": {
+              "type": "object",
+              "required": ["protocol", "version", "since"],
+              "properties": {
+                "protocol": { "description": "门房自己回答的版本，只加不改；现在是 1。", "type": "integer", "minimum": 1 },
+                "version": { "type": "string" },
+                "since": { "type": "integer" }
+              }
+            },
+            "backend": {
+              "type": "object",
+              "required": ["state", "since"],
+              "properties": {
+                "state": { "type": "string" },
+                "since": { "type": "integer" },
+                "pid": { "type": "integer" },
+                "version": { "type": "string" },
+                "epoch": { "type": "string" },
+                "lastAnswerAt": { "type": "integer" },
+                "lastAnswerMs": { "type": "integer" },
+                "waitingMs": { "description": "后端多久没回答了；只在认出调用方的回答里有。", "type": "integer", "minimum": 0 },
+                "supervisor": { "type": "object", "properties": { "state": { "type": "string" }, "since": { "type": "integer" } } }
+              }
+            },
+            "machine": { "type": "object" },
+            "recent": { "type": "array", "items": { "type": "object", "required": ["at", "ms"], "properties": { "at": { "type": "integer" }, "ms": { "type": "integer" } } } },
+            "caller": { "description": "认出的调用方：local、device、space、backend。有它才可能请求重启。", "type": "string" }
+          }
+        }
+      },
+      "errors": [
+        { "status": 404, "code": "not_found", "when": "门房不认识的 /porter/ 路径（带 X-Coda-Porter）；不带这个头的 404 说明没有门房。" }
+      ],
+      "source": ["porter/answer.go", "porter/watch.go", "porter/callers.go", "Sources/CodaCore/ProductAPI.swift"],
+      "examples": [
+        {
+          "name": "认出调用方，后端忙",
+          "request": { "method": "GET", "path": "/porter/v1/status", "headers": { "Authorization": "Bearer <令牌>" } },
+          "response": {
+            "status": 200,
+            "headers": { "X-Coda-Porter": "1" },
+            "body": {
+              "porter": { "protocol": 1, "version": "0.0.0", "since": 1765000000000 },
+              "backend": { "state": "busy", "since": 1765000100000, "pid": 4242, "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "lastAnswerAt": 1765000100000, "lastAnswerMs": 12, "waitingMs": 4200 },
+              "machine": { "at": 1765000104000, "cpus": 8 },
+              "recent": [{ "at": 1765000100000, "ms": 12 }],
+              "caller": "device"
+            }
+          }
+        },
+        {
+          "name": "认不出调用方，只回公开部分",
+          "request": { "method": "GET", "path": "/porter/v1/status" },
+          "response": { "status": 200, "headers": { "X-Coda-Porter": "1" }, "body": { "porter": { "protocol": 1, "version": "0.0.0", "since": 1765000000000 }, "backend": { "state": "ready", "since": 1765000000500 } } }
+        }
+      ]
+    },
+    {
+      "id": "porter-restart",
+      "title": "门房：请求重启后端",
+      "method": "POST",
+      "path": "/porter/v1/restart",
+      "auth": "porter-caller",
+      "description": "只有门房认出的调用方能请求：本机回环入口带本机令牌（local）、手机入口带设备令牌（device）或空间节点签名的空间客户端（space），也就是状况里 caller 为这三者之一。认不出（没带令牌、令牌不对、带了 Origin）与认出了但不让重启（如 backend）一样回 403 forbidden，从不回 401：客户端不要把它当作凭据被拒、重新配对。被接受回 202；之后读到 backend.state 为 ready 且 pid 变了才算重启完成。",
+      "response": {
+        "status": [202],
+        "contentType": "application/json",
+        "schema": { "type": "object", "required": ["accepted"], "properties": { "accepted": { "const": true } } }
+      },
+      "errors": [
+        { "status": 403, "code": "forbidden", "when": "门房认不出调用方（没带令牌、令牌不对、带了 Origin），或认出的调用方不能重启这台的后端。" },
+        { "status": 429, "code": "rate_limited", "when": "刚请求过重启。" },
+        { "status": 409, "code": "*", "when": "管理进程拒绝了，code 与 message 照它说的。" },
+        { "status": 503, "code": "service_unavailable", "when": "管理进程没有回答。" }
+      ],
+      "source": ["porter/answer.go", "porter/callers.go", "Sources/CodaCore/ProductAPI.swift"],
+      "examples": [
+        {
+          "name": "接受",
+          "request": { "method": "POST", "path": "/porter/v1/restart", "headers": { "Authorization": "Bearer <令牌>" } },
+          "response": { "status": 202, "headers": { "X-Coda-Porter": "1" }, "body": { "accepted": true } }
+        },
+        {
+          "name": "没带令牌：403，不是 401",
+          "request": { "method": "POST", "path": "/porter/v1/restart" },
+          "response": { "status": 403, "headers": { "X-Coda-Porter": "1" }, "body": { "error": { "code": "forbidden", "message": "不能重启这台的后端" } } }
+        },
+        {
+          "name": "刚请求过",
+          "request": { "method": "POST", "path": "/porter/v1/restart", "headers": { "Authorization": "Bearer <令牌>" } },
+          "response": { "status": 429, "headers": { "X-Coda-Porter": "1" }, "body": { "error": { "code": "rate_limited", "message": "刚请求过重启，请稍后再试" } } }
+        }
+      ]
+    }
+  ]
+}

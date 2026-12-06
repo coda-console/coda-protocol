@@ -1,0 +1,172 @@
+{
+  "$schema": "./friend-invite-seal.schema.json",
+  "testOnly": "Every private key, salt and nonce here is fixed for testing only; never seal a real invitation with them.",
+  "info": "coda/seal-friend-invite/v1",
+  "seal": [
+    {
+      "name": "an empty invitation, RFC 7748 keys, zero salt and nonce",
+      "recipientPrivateKey": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+      "ephemeralPrivateKey": "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
+      "plaintext": {},
+      "sharedSecret": "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742",
+      "key": "2ce6c3a614ebf562cc94bd41a4eec55e85f7a8fe153b979cf2bb7a204af4900b",
+      "aad": "{\"epk\":\"hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo\",\"expectedAuthor\":\"ed25519:1111111111111111111111111111111111111111111111111111111111111111\",\"expires\":1700000000000,\"issuerAuthor\":\"ed25519:2222222222222222222222222222222222222222222222222222222222222222\",\"issuerMachine\":\"00000000-0000-4000-8000-000000000002\",\"nonce\":\"AAAAAAAAAAAAAAAA\",\"recipientPublicKey\":\"3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08\",\"requestId\":\"00000000-0000-4000-8000-000000000001\",\"salt\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"scope\":\"coda-tailnet/https://test.invalid\",\"v\":1}",
+      "plaintextJcs": "{}",
+      "envelope": {
+        "header": {
+          "v": 1,
+          "requestId": "00000000-0000-4000-8000-000000000001",
+          "expectedAuthor": "ed25519:1111111111111111111111111111111111111111111111111111111111111111",
+          "issuerAuthor": "ed25519:2222222222222222222222222222222222222222222222222222222222222222",
+          "issuerMachine": "00000000-0000-4000-8000-000000000002",
+          "scope": "coda-tailnet/https://test.invalid",
+          "expires": 1700000000000,
+          "recipientPublicKey": "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08",
+          "epk": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo",
+          "salt": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          "nonce": "AAAAAAAAAAAAAAAA"
+        },
+        "ciphertext": "t1M",
+        "tag": "yhoFZn3rojp0RXirKddi0Q"
+      }
+    },
+    {
+      "name": "a whole invitation",
+      "recipientPrivateKey": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+      "ephemeralPrivateKey": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+      "plaintext": {
+        "control": "https://control.test.invalid",
+        "authKey": "test-auth-key-é/+=",
+        "scope": "coda-tailnet/https://control.test.invalid",
+        "peerNode": "nodekey:test",
+        "bindingToken": "test-binding-token"
+      },
+      "sharedSecret": "d2e887e75fbf32ea8c1fe9f0f88d63ffdd5bbf2c58e77a07fea094a3dae76204",
+      "key": "2ae1d94008d98a44aa021ececb708786463556cb1a468c1dc6ee917337dc4313",
+      "aad": "{\"epk\":\"eaYx7t4b-cmPEgMs3q3Q56B5OY_HhriMyEbsia-FpRo\",\"expectedAuthor\":\"ed25519:1111111111111111111111111111111111111111111111111111111111111111\",\"expires\":1800000000123,\"issuerAuthor\":\"ed25519:2222222222222222222222222222222222222222222222222222222222222222\",\"issuerMachine\":\"00000000-0000-4000-8000-000000000004\",\"nonce\":\"oKGio6Slpqeoqaqr\",\"recipientPublicKey\":\"3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08\",\"requestId\":\"00000000-0000-4000-8000-000000000003\",\"salt\":\"AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA\",\"scope\":\"coda-tailnet/https://control.test.invalid\",\"v\":1}",
+      "plaintextJcs": "{\"authKey\":\"test-auth-key-é/+=\",\"bindingToken\":\"test-binding-token\",\"control\":\"https://control.test.invalid\",\"peerNode\":\"nodekey:test\",\"scope\":\"coda-tailnet/https://control.test.invalid\"}",
+      "envelope": {
+        "header": {
+          "v": 1,
+          "requestId": "00000000-0000-4000-8000-000000000003",
+          "expectedAuthor": "ed25519:1111111111111111111111111111111111111111111111111111111111111111",
+          "issuerAuthor": "ed25519:2222222222222222222222222222222222222222222222222222222222222222",
+          "issuerMachine": "00000000-0000-4000-8000-000000000004",
+          "scope": "coda-tailnet/https://control.test.invalid",
+          "expires": 1800000000123,
+          "recipientPublicKey": "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08",
+          "epk": "eaYx7t4b-cmPEgMs3q3Q56B5OY_HhriMyEbsia-FpRo",
+          "salt": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+          "nonce": "oKGio6Slpqeoqaqr"
+        },
+        "ciphertext": "1UU3lPzaxbIJWgRFTgLSZu00O-2p3BBd7_xO3dI9lgsyQGNMq0B4nMR4wlpkJNTc09PjRvgoFA-NiFQnRkpwbax4aoBZIN9NEpPWrTC4P8foXaeuwq95CPDW8xkMSbqSrZLa-zxsxT6wrvAabky9DKk0EPzj9KKNkLqkX9H6GFfsNpjwLWQfeNp--OrpX_uJXKtxsaQGi5rD3ygBH_EobzKnNVnDUpR-Ade_OstuA9Ti6vI7UEbxYSLaiRE",
+        "tag": "MzcmzyagSKB1kwryNR5QtA"
+      }
+    }
+  ],
+  "refuse": [
+    {
+      "name": "the header changed (expires + 1)",
+      "recipientPrivateKey": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+      "envelope": {
+        "header": {
+          "v": 1,
+          "requestId": "00000000-0000-4000-8000-000000000003",
+          "expectedAuthor": "ed25519:1111111111111111111111111111111111111111111111111111111111111111",
+          "issuerAuthor": "ed25519:2222222222222222222222222222222222222222222222222222222222222222",
+          "issuerMachine": "00000000-0000-4000-8000-000000000004",
+          "scope": "coda-tailnet/https://control.test.invalid",
+          "expires": 1800000000124,
+          "recipientPublicKey": "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08",
+          "epk": "eaYx7t4b-cmPEgMs3q3Q56B5OY_HhriMyEbsia-FpRo",
+          "salt": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+          "nonce": "oKGio6Slpqeoqaqr"
+        },
+        "ciphertext": "1UU3lPzaxbIJWgRFTgLSZu00O-2p3BBd7_xO3dI9lgsyQGNMq0B4nMR4wlpkJNTc09PjRvgoFA-NiFQnRkpwbax4aoBZIN9NEpPWrTC4P8foXaeuwq95CPDW8xkMSbqSrZLa-zxsxT6wrvAabky9DKk0EPzj9KKNkLqkX9H6GFfsNpjwLWQfeNp--OrpX_uJXKtxsaQGi5rD3ygBH_EobzKnNVnDUpR-Ade_OstuA9Ti6vI7UEbxYSLaiRE",
+        "tag": "MzcmzyagSKB1kwryNR5QtA"
+      }
+    },
+    {
+      "name": "the first byte of the ciphertext flipped",
+      "recipientPrivateKey": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+      "envelope": {
+        "header": {
+          "v": 1,
+          "requestId": "00000000-0000-4000-8000-000000000003",
+          "expectedAuthor": "ed25519:1111111111111111111111111111111111111111111111111111111111111111",
+          "issuerAuthor": "ed25519:2222222222222222222222222222222222222222222222222222222222222222",
+          "issuerMachine": "00000000-0000-4000-8000-000000000004",
+          "scope": "coda-tailnet/https://control.test.invalid",
+          "expires": 1800000000123,
+          "recipientPublicKey": "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08",
+          "epk": "eaYx7t4b-cmPEgMs3q3Q56B5OY_HhriMyEbsia-FpRo",
+          "salt": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+          "nonce": "oKGio6Slpqeoqaqr"
+        },
+        "ciphertext": "1EU3lPzaxbIJWgRFTgLSZu00O-2p3BBd7_xO3dI9lgsyQGNMq0B4nMR4wlpkJNTc09PjRvgoFA-NiFQnRkpwbax4aoBZIN9NEpPWrTC4P8foXaeuwq95CPDW8xkMSbqSrZLa-zxsxT6wrvAabky9DKk0EPzj9KKNkLqkX9H6GFfsNpjwLWQfeNp--OrpX_uJXKtxsaQGi5rD3ygBH_EobzKnNVnDUpR-Ade_OstuA9Ti6vI7UEbxYSLaiRE",
+        "tag": "MzcmzyagSKB1kwryNR5QtA"
+      }
+    },
+    {
+      "name": "the first byte of the tag flipped",
+      "recipientPrivateKey": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+      "envelope": {
+        "header": {
+          "v": 1,
+          "requestId": "00000000-0000-4000-8000-000000000003",
+          "expectedAuthor": "ed25519:1111111111111111111111111111111111111111111111111111111111111111",
+          "issuerAuthor": "ed25519:2222222222222222222222222222222222222222222222222222222222222222",
+          "issuerMachine": "00000000-0000-4000-8000-000000000004",
+          "scope": "coda-tailnet/https://control.test.invalid",
+          "expires": 1800000000123,
+          "recipientPublicKey": "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08",
+          "epk": "eaYx7t4b-cmPEgMs3q3Q56B5OY_HhriMyEbsia-FpRo",
+          "salt": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+          "nonce": "oKGio6Slpqeoqaqr"
+        },
+        "ciphertext": "1UU3lPzaxbIJWgRFTgLSZu00O-2p3BBd7_xO3dI9lgsyQGNMq0B4nMR4wlpkJNTc09PjRvgoFA-NiFQnRkpwbax4aoBZIN9NEpPWrTC4P8foXaeuwq95CPDW8xkMSbqSrZLa-zxsxT6wrvAabky9DKk0EPzj9KKNkLqkX9H6GFfsNpjwLWQfeNp--OrpX_uJXKtxsaQGi5rD3ygBH_EobzKnNVnDUpR-Ade_OstuA9Ti6vI7UEbxYSLaiRE",
+        "tag": "MjcmzyagSKB1kwryNR5QtA"
+      }
+    }
+  ],
+  "weakRecipientKeys": [
+    {
+      "name": "all zeros",
+      "recipientPublicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "a point of small order",
+      "recipientPublicKey": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "31 bytes",
+      "recipientPublicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  ],
+  "base64url": {
+    "accept": [
+      {
+        "text": "",
+        "hex": ""
+      },
+      {
+        "text": "AA",
+        "hex": "00"
+      },
+      {
+        "text": "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08",
+        "hex": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"
+      }
+    ],
+    "reject": [
+      "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08=",
+      "AA==",
+      "AB",
+      "A",
+      "A+B/",
+      "A A",
+      "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK09",
+      "3p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08\n"
+    ]
+  }
+}

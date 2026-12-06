@@ -1,0 +1,1728 @@
+{
+  "$schema": "./telemetry-gap.schema.json",
+  "receivedAt": 1792137600000,
+  "event": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "gap",
+    "type": "object",
+    "required": [
+      "id",
+      "kind",
+      "at",
+      "outcome",
+      "reason",
+      "points",
+      "viewport",
+      "rowKind",
+      "widthChanged",
+      "touched",
+      "trail"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "kind": {
+        "const": "gap"
+      },
+      "at": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "outcome": {
+        "const": "ok"
+      },
+      "commit": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{1,40}(-dirty)?$"
+      },
+      "reason": {
+        "enum": [
+          "retainedShrink",
+          "width",
+          "estimate",
+          "released",
+          "between",
+          "other"
+        ]
+      },
+      "device": {
+        "type": "string",
+        "maxLength": 32,
+        "pattern": "^[A-Za-z0-9,]+$"
+      },
+      "points": {
+        "$ref": "#/$defs/count"
+      },
+      "viewport": {
+        "$ref": "#/$defs/count"
+      },
+      "rowKind": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]{1,16}$"
+      },
+      "belowKind": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]{1,16}$"
+      },
+      "held": {
+        "enum": [
+          "turn",
+          "anchor"
+        ]
+      },
+      "widthChanged": {
+        "type": "boolean"
+      },
+      "touched": {
+        "type": "boolean"
+      },
+      "trail": {
+        "type": "array",
+        "maxItems": 40,
+        "items": {
+          "$ref": "#/$defs/step"
+        }
+      }
+    },
+    "$defs": {
+      "count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "signed": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "step": {
+        "type": "object",
+        "required": [
+          "step",
+          "ms"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "step": {
+            "enum": [
+              "layout",
+              "skip",
+              "window",
+              "reveal",
+              "page"
+            ]
+          },
+          "page": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{4}$"
+          },
+          "hand": {
+            "enum": [
+              "resting",
+              "dragging",
+              "decelerating"
+            ]
+          },
+          "hold": {
+            "enum": [
+              "start",
+              "hand",
+              "gesture",
+              "bookmark",
+              "neighbour",
+              "kept"
+            ]
+          },
+          "by": {
+            "enum": [
+              "restore",
+              "navigate",
+              "follow"
+            ]
+          },
+          "via": {
+            "enum": [
+              "pass",
+              "row",
+              "document"
+            ]
+          },
+          "path": {
+            "enum": [
+              "row",
+              "neighbour"
+            ]
+          },
+          "op": {
+            "enum": [
+              "reopen",
+              "receive",
+              "all",
+              "earlier",
+              "later",
+              "latest"
+            ]
+          },
+          "ms": {
+            "$ref": "#/$defs/count"
+          },
+          "offset": {
+            "$ref": "#/$defs/count"
+          },
+          "out": {
+            "$ref": "#/$defs/count"
+          },
+          "content": {
+            "$ref": "#/$defs/count"
+          },
+          "blank": {
+            "$ref": "#/$defs/count"
+          },
+          "rows": {
+            "$ref": "#/$defs/count"
+          },
+          "declared": {
+            "$ref": "#/$defs/count"
+          },
+          "gone": {
+            "$ref": "#/$defs/count"
+          },
+          "added": {
+            "$ref": "#/$defs/count"
+          },
+          "items": {
+            "$ref": "#/$defs/count"
+          },
+          "start": {
+            "$ref": "#/$defs/count"
+          },
+          "end": {
+            "$ref": "#/$defs/count"
+          },
+          "kept": {
+            "$ref": "#/$defs/count"
+          },
+          "shown": {
+            "$ref": "#/$defs/count"
+          },
+          "rowNow": {
+            "$ref": "#/$defs/count"
+          },
+          "rowWas": {
+            "$ref": "#/$defs/count"
+          },
+          "shift": {
+            "$ref": "#/$defs/signed"
+          },
+          "delta": {
+            "$ref": "#/$defs/signed"
+          }
+        }
+      }
+    }
+  },
+  "valid": [
+    {
+      "name": "the floor the invariant allows, held by an unended turn",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "between two rows: the row below named, nothing held, no device, no steps",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "between",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [],
+        "belowKind": "user"
+      }
+    },
+    {
+      "name": "as queued by a build that knows its commit",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "estimate",
+        "commit": "0123456789abcdef0123456789abcdef01234567-dirty",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "widthChanged": false,
+        "touched": false,
+        "trail": []
+      }
+    },
+    {
+      "name": "the width just changed under the reader's hand",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "width",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "anchor",
+        "widthChanged": true,
+        "touched": true,
+        "trail": [
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "a commit not a hexadecimal object name",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001001",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "estimate",
+        "commit": "v1.2.3",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "widthChanged": false,
+        "touched": false,
+        "trail": []
+      }
+    },
+    {
+      "name": "a reason not named",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001002",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "guess",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "no reason",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001003",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "another outcome",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001004",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ended",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "negative points",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001005",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": -1,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "points not whole",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001006",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 1.5,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "no points",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001007",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "no viewport",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001008",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "a row kind that is text",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001009",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "Reply text",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "a row kind of 17 characters",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001010",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "aaaaaaaaaaaaaaaaa",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "no row kind",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001011",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "a row identity as the kind below",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001012",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ],
+        "belowKind": "row:1"
+      }
+    },
+    {
+      "name": "held for no known reason",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001013",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "always",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "widthChanged as text",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001014",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": "no",
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "no touched",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001015",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "no trail",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001016",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false
+      }
+    },
+    {
+      "name": "a step naming a row",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001017",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0,
+            "row": "a1b2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a step of an unknown code",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001018",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "jump",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    },
+    {
+      "name": "41 steps",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001019",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "iPhone18,2",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a device named by its owner",
+      "event": {
+        "id": "00000000-0000-4000-8000-000000001020",
+        "kind": "gap",
+        "at": 1792137540000,
+        "outcome": "ok",
+        "reason": "retainedShrink",
+        "device": "Test’s iPhone",
+        "points": 255,
+        "viewport": 700,
+        "rowKind": "reply",
+        "held": "turn",
+        "widthChanged": false,
+        "touched": false,
+        "trail": [
+          {
+            "step": "layout",
+            "ms": 800,
+            "page": "a1b2",
+            "hand": "resting",
+            "hold": "bookmark",
+            "via": "pass",
+            "offset": 2400,
+            "out": 2400,
+            "content": 6000,
+            "rows": 12,
+            "declared": 12,
+            "gone": 0,
+            "added": 0
+          },
+          {
+            "step": "window",
+            "ms": 120,
+            "op": "receive",
+            "items": 40,
+            "start": 38,
+            "end": 40,
+            "kept": 40,
+            "shift": -32
+          }
+        ]
+      }
+    }
+  ]
+}

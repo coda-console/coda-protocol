@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/telemetry-gap.schema.json",
+  "title": "Telemetry `gap` event vectors",
+  "description": "`event` is the JSON Schema of one `gap` event as a client sends it in a report (queued, with its `id`, `at` and, when the build knows it, `commit`): blank space in a shown transcript at rest. Its `properties` name every field a client sends, with type and allowed values: `reason` is where the space came from, `held` why the row's floor held, `trail[]` the steps before it as fixed codes and counts, `commit` the build's commit. Every sample in `valid` conforms to `event` and is one the service stores; no sample in `invalid` conforms, and the service stores none of them. `event` takes no field it does not name: a client sends no other. `receivedAt` is the moment the service receives every sample at (milliseconds): each sample's `at` is within what the service believes then, so that a valid one is stored and an invalid one is refused only for what it names.",
+  "type": "object",
+  "required": ["receivedAt", "event", "valid", "invalid"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "receivedAt": { "type": "integer", "minimum": 0 },
+    "event": {
+      "type": "object",
+      "required": ["$schema", "type", "required", "properties", "$defs"],
+      "properties": {
+        "$schema": { "const": "https://json-schema.org/draft/2020-12/schema" },
+        "type": { "const": "object" },
+        "required": { "type": "array", "items": { "type": "string" } },
+        "$defs": { "type": "object" },
+        "properties": {
+          "type": "object",
+          "required": ["kind", "reason", "held", "commit"],
+          "properties": {
+            "kind": { "const": { "const": "gap" } },
+            "commit": { "const": { "type": "string", "pattern": "^[a-f0-9]{1,40}(-dirty)?$" } },
+            "reason": { "$ref": "#/$defs/enumerated" },
+            "held": { "$ref": "#/$defs/enumerated" }
+          }
+        }
+      }
+    },
+    "valid": { "$ref": "#/$defs/samples" },
+    "invalid": { "$ref": "#/$defs/samples" }
+  },
+  "$defs": {
+    "enumerated": {
+      "type": "object",
+      "required": ["enum"],
+      "properties": { "enum": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } } }
+    },
+    "samples": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "event"],
+        "additionalProperties": false,
+        "properties": { "name": { "type": "string", "minLength": 1 }, "event": { "type": "object" } }
+      }
+    }
+  }
+}

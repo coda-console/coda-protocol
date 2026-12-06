@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/timeline-kinds.schema.json",
+  "title": "Timeline kinds",
+  "description": "Every `kind` a session's history may hold. `stored`: the kinds of the items the backend stores, the whole set it admits. `derived`: the kinds its history pages add that are not stored items (`process_summary` condenses a stretch of calls, `place` marks where a record is placed). A client places and shows every kind of both lists.",
+  "type": "object",
+  "required": ["stored", "derived"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "stored": { "$ref": "#/$defs/kinds" },
+    "derived": { "$ref": "#/$defs/kinds" }
+  },
+  "$defs": {
+    "kinds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z_]*$" } }
+  }
+}

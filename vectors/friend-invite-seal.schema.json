@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/friend-invite-seal.schema.json",
+  "title": "Friend invitation envelope (EnvelopeV1) vectors",
+  "description": "An invitation sealed to the X25519 key of the one who asked for it. X25519 of the ephemeral private key and `header.recipientPublicKey` (refused when all zeros) is `sharedSecret`; HKDF-SHA256 of it with `header.salt` and `info` gives the 32-byte AES-256-GCM `key`; the JCS of the plaintext object (`plaintextJcs`) is sealed under `header.nonce`, authenticating the JCS of the header (`aad`). Binary fields of the envelope are unpadded canonical base64url; keys and intermediates here are lowercase hex. Every private key, salt and nonce is fixed for testing only.",
+  "type": "object",
+  "required": ["testOnly", "info", "seal", "refuse", "weakRecipientKeys", "base64url"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "testOnly": { "type": "string", "minLength": 1 },
+    "info": { "const": "coda/seal-friend-invite/v1" },
+    "seal": {
+      "description": "Sealing `plaintext` for `recipientPrivateKey`'s public key with `ephemeralPrivateKey`, `header.salt` and `header.nonce` gives `envelope` byte for byte; opening `envelope` with `recipientPrivateKey` gives `plaintext`.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "recipientPrivateKey", "ephemeralPrivateKey", "plaintext", "sharedSecret", "key", "aad", "plaintextJcs", "envelope"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "recipientPrivateKey": { "$ref": "#/$defs/hex32" },
+          "ephemeralPrivateKey": { "$ref": "#/$defs/hex32" },
+          "plaintext": { "type": "object", "additionalProperties": { "type": "string" } },
+          "sharedSecret": { "$ref": "#/$defs/hex32" },
+          "key": { "$ref": "#/$defs/hex32" },
+          "aad": { "type": "string" },
+          "plaintextJcs": { "type": "string" },
+          "envelope": { "$ref": "#/$defs/envelope" }
+        }
+      }
+    },
+    "refuse": {
+      "description": "Each envelope does not open with `recipientPrivateKey`: authentication fails.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "recipientPrivateKey", "envelope"],
+        "additionalProperties": false,
+        "properties": { "name": { "type": "string", "minLength": 1 }, "recipientPrivateKey": { "$ref": "#/$defs/hex32" }, "envelope": { "$ref": "#/$defs/envelope" } }
+      }
+    },
+    "weakRecipientKeys": {
+      "description": "Nothing is sealed to these: not 32 bytes, or a key agreement with them comes to all zeros.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "recipientPublicKey"],
+        "additionalProperties": false,
+        "properties": { "name": { "type": "string", "minLength": 1 }, "recipientPublicKey": { "type": "string" } }
+      }
+    },
+    "base64url": {
+      "description": "RFC 4648 §5 without padding, read strictly: `accept` decodes to `hex`; `reject` is not the canonical unpadded form of any bytes (padding, other characters, stray bits in the last character, an impossible length).",
+      "type": "object",
+      "required": ["accept", "reject"],
+      "additionalProperties": false,
+      "properties": {
+        "accept": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["text", "hex"],
+            "additionalProperties": false,
+            "properties": { "text": { "type": "string" }, "hex": { "type": "string", "pattern": "^([0-9a-f]{2})*$" } }
+          }
+        },
+        "reject": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "$defs": {
+    "hex32": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "b64u": { "type": "string", "pattern": "^[A-Za-z0-9_-]*$" },
+    "author": { "type": "string", "pattern": "^ed25519:[0-9a-f]{64}$" },
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
+    "envelope": {
+      "type": "object",
+      "required": ["header", "ciphertext", "tag"],
+      "additionalProperties": false,
+      "properties": {
+        "header": {
+          "description": "Exactly these eleven fields. `expires` is Unix milliseconds.",
+          "type": "object",
+          "required": ["v", "requestId", "expectedAuthor", "issuerAuthor", "issuerMachine", "scope", "expires", "recipientPublicKey", "epk", "salt", "nonce"],
+          "additionalProperties": false,
+          "properties": {
+            "v": { "const": 1 },
+            "requestId": { "$ref": "#/$defs/uuid" },
+            "expectedAuthor": { "$ref": "#/$defs/author" },
+            "issuerAuthor": { "$ref": "#/$defs/author" },
+            "issuerMachine": { "$ref": "#/$defs/uuid" },
+            "scope": { "type": "string", "minLength": 1 },
+            "expires": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+            "recipientPublicKey": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+            "epk": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+            "salt": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+            "nonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{16}$" }
+          }
+        },
+        "ciphertext": { "$ref": "#/$defs/b64u" },
+        "tag": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" }
+      }
+    }
+  }
+}
