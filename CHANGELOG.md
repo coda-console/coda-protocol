@@ -12,8 +12,16 @@
   - `telemetry-gap`：遥测事件 `gap` 的 JSON Schema（字段、类型、取值）和正反样例。
   - `view-bridge`：插件页面桥 `window.coda` 的成员，按 API Level 分组列出（截至 Level 61）；只列名字，承诺内容仍在 `stable/view.json`，那里的每个 `window.coda.*` 成员都在其中。
 - 导出新增 `./vectors/*`（`./vectors/accord.json` 照旧）。
+- 新增客户端与后端的 HTTP 契约（`client/`），客户端只靠它与后端对话、不读后端源码，说明见 `client/README.md`：
+  - `http.json`：按客户端实际调用点整理的 29 个操作（健康检查、快照与列表版本协商、带增量的变化长轮询、选项、会话详情与历史分页、执行过程、子会话与归档分页、新建与发消息、草稿、重试、取消与停止、附件上传与读回、记录的流、Blob 的读取与内容上传、旧的整份读文件、本机协议上报、已读回执、门房的状况与重启），每个写方法、路径、认证、请求与响应的 JSON Schema、错误、版本或能力条件、主库里的实现位置，并带请求/响应样例；形状由 `http.schema.json` 定义。
+  - `common.schema.json`：错误体、`readVersion`、`writeVersion`、`requestId`、附件、草稿、列表行、写入回执。
+  - `push-payload.schema.json`：通知扩展与推送网关共用的推送载荷字段；`push.json` 是正反样例。
+  - 正文分开写插件 API Level、HTTP `/v1` 版本、列表版本三种版本各自什么时候变、客户端怎么判断。
+  - 来源为主库提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`。所有 schema 的 `$id` 为 `https://coda.pub/client/<文件>`。
+- 导出新增 `./client/*`。
 - 测试：`test/vectors.test.mjs` 检查每份 schema 本身合法、正本符合 schema，并用测试内的 JCS 参考实现与 `node:crypto` 重新算出 JCS 输出和封装结果，逐条核对遥测正反样例、页面桥成员与 `stable/view.json` 对齐。
-- 依据 README「版本」一节：新增内容，升次版本；`stable/` 不动，已有导出不变。
+- 测试：`test/client.test.mjs` 检查 `client/` 的每份 schema 本身合法、操作清单与推送样例符合各自的 schema，每个操作的 schema 都能编译，成功样例的查询参数、请求体与应答体符合操作的 schema，失败样例是共用错误体且列在该操作的错误里；推送样例不超过 4096 字节，客户端能否认出目标、能否存成回复预览与样例所标相符。
+- 依据 README「版本」一节：新增内容，升次版本；`stable/` 不动，已有导出不变。共用测试向量与客户端 HTTP 契约合在这一个版本里发。
 
 ## 6.46.0 — 2026-12-06
 

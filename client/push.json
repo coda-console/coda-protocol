@@ -1,0 +1,140 @@
+{
+  "source": {
+    "repository": "coda-console/coda",
+    "commit": "e560ffe52ce8b156f4bc29df88332ac8a23c5add",
+    "files": [
+      "backend/src/adapters/apns.mjs",
+      "backend/src/components/notifications/push.mjs",
+      "backend/src/components/notifications/push-preview.mjs",
+      "backend/src/components/notifications/records.mjs",
+      "push-gateway/server.mjs",
+      "Sources/CodaCore/MobilePushReply.swift",
+      "iOS/CodaNotificationService/NotificationService.swift"
+    ]
+  },
+  "valid": [
+    {
+      "name": "一轮结束的回复",
+      "target": true,
+      "preview": true,
+      "payload": {
+        "serviceID": "11111111-2222-4333-8444-555555555555",
+        "machineID": "11111111-2222-4333-8444-555555555555",
+        "threadID": "t-1",
+        "settledAt": 1765000005000,
+        "reply": { "id": "i-9", "seq": 41, "turnId": "u-3", "truncated": false, "state": "completed", "stopReason": "end_turn", "historyVersion": 3, "projectId": "p-1", "agent": "codex", "createdAt": 1765000004000 },
+        "aps": { "alert": { "title": "修复登录", "body": "修好了。" }, "sound": "default", "mutable-content": 1, "thread-id": "11111111-2222-4333-8444-555555555555:t-1" }
+      }
+    },
+    {
+      "name": "子会话里等用户的卡片",
+      "target": true,
+      "preview": true,
+      "payload": {
+        "serviceID": "11111111-2222-4333-8444-555555555555",
+        "machineID": "11111111-2222-4333-8444-555555555555",
+        "threadID": "t-1",
+        "settledAt": 1765000006000,
+        "reply": {
+          "id": "q-1", "kind": "request", "targetThreadID": "t-child", "seq": 0, "turnId": "u-7", "historyVersion": 1, "projectId": "p-1", "agent": "codex", "createdAt": 1765000006000, "truncated": false,
+          "request": { "id": "q-1", "threadId": "t-child", "turnId": "u-7", "kind": "permission", "state": "pending", "createdAt": 1765000006000, "updatedAt": 1765000006000, "payload": { "toolCall": { "title": "npm test" } }, "holdsTurn": true }
+        },
+        "aps": { "alert": { "title": "修复登录", "body": "npm test" }, "sound": "default", "mutable-content": 1, "thread-id": "11111111-2222-4333-8444-555555555555:t-1" }
+      }
+    },
+    {
+      "name": "没有回复可预览（会话需要处理）",
+      "target": true,
+      "preview": false,
+      "payload": {
+        "serviceID": "11111111-2222-4333-8444-555555555555",
+        "machineID": "11111111-2222-4333-8444-555555555555",
+        "threadID": "t-1",
+        "settledAt": 1765000007000,
+        "reply": null,
+        "aps": { "alert": { "title": "修复登录", "body": "会话需要你处理，打开查看。" }, "sound": "default", "mutable-content": 1, "thread-id": "11111111-2222-4333-8444-555555555555:t-1" }
+      }
+    },
+    {
+      "name": "流程运行的提醒",
+      "target": true,
+      "preview": false,
+      "payload": {
+        "serviceID": "11111111-2222-4333-8444-555555555555",
+        "machineID": "11111111-2222-4333-8444-555555555555",
+        "threadID": "run-1",
+        "settledAt": 1765000008000,
+        "reply": { "kind": "run" },
+        "aps": { "alert": { "title": "部署", "body": "步骤失败" }, "sound": "default", "mutable-content": 1, "thread-id": "11111111-2222-4333-8444-555555555555:run-1" }
+      }
+    },
+    {
+      "name": "外部会话的新消息",
+      "target": true,
+      "preview": false,
+      "payload": {
+        "serviceID": "11111111-2222-4333-8444-555555555555",
+        "machineID": "11111111-2222-4333-8444-555555555555",
+        "threadID": "session-12",
+        "settledAt": 1765000009000,
+        "reply": { "kind": "session", "sessionID": "chat-7" },
+        "aps": { "alert": { "title": "群聊", "body": "有新消息" }, "sound": "default", "mutable-content": 1, "thread-id": "11111111-2222-4333-8444-555555555555:session-12" }
+      }
+    },
+    {
+      "name": "机器状况",
+      "target": true,
+      "preview": false,
+      "payload": {
+        "serviceID": "11111111-2222-4333-8444-555555555555",
+        "machineID": "11111111-2222-4333-8444-555555555555",
+        "threadID": "machine-disk",
+        "settledAt": 1765000010000,
+        "reply": { "kind": "machine", "condition": "disk" },
+        "aps": { "alert": { "title": "example", "body": "磁盘快满了" }, "sound": "default", "mutable-content": 1, "thread-id": "11111111-2222-4333-8444-555555555555:machine-disk" }
+      }
+    },
+    {
+      "name": "旧载荷：没有 machineID，不能当会话打开",
+      "target": false,
+      "preview": false,
+      "payload": {
+        "serviceID": "11111111-2222-4333-8444-555555555555",
+        "threadID": "t-1",
+        "settledAt": 1765000011000,
+        "reply": null,
+        "aps": { "alert": { "title": "修复登录", "body": "会话已结束，打开查看结果。" }, "sound": "default", "mutable-content": 1, "thread-id": "11111111-2222-4333-8444-555555555555:t-1" }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "没有 threadID",
+      "payload": { "serviceID": "s", "settledAt": 1, "aps": { "alert": { "title": "t", "body": "b" } } }
+    },
+    {
+      "name": "settledAt 为 0",
+      "payload": { "serviceID": "s", "threadID": "t-1", "settledAt": 0, "aps": { "alert": { "title": "t", "body": "b" } } }
+    },
+    {
+      "name": "threadID 含网关不收的字符",
+      "payload": { "serviceID": "s", "threadID": "t/1", "settledAt": 1, "aps": { "alert": { "title": "t", "body": "b" } } }
+    },
+    {
+      "name": "回复的 seq 为 0 又没有 kind",
+      "payload": {
+        "serviceID": "s", "machineID": "m", "threadID": "t-1", "settledAt": 1,
+        "reply": { "id": "i", "seq": 0, "turnId": "u", "historyVersion": 0, "projectId": "p", "agent": "a", "createdAt": 1, "truncated": false },
+        "aps": { "alert": { "title": "t", "body": "b" } }
+      }
+    },
+    {
+      "name": "不认识的 reply.kind",
+      "payload": { "serviceID": "s", "threadID": "t-1", "settledAt": 1, "reply": { "kind": "other" }, "aps": { "alert": { "title": "t", "body": "b" } } }
+    },
+    {
+      "name": "正文不在 aps.alert 里",
+      "payload": { "serviceID": "s", "threadID": "t-1", "settledAt": 1, "aps": { "alert": { "title": "t" } } }
+    }
+  ]
+}

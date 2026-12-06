@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/client/push.schema.json",
+  "title": "推送载荷样例",
+  "description": "client/push.json 的形状。valid 的每个 payload 都符合 push-payload.schema.json，编码后至多 4096 字节；target 是客户端能否认出它归哪台机器的哪个对象（有非空的 machineID 与 threadID），preview 是通知扩展能否把它存成回复预览（serviceID 非空、settledAt 为正、reply 是有 turnId 与正 seq 的回复或 request.id 等于 id 的卡片、aps.alert.body 非空且 UTF-8 至多 4096 字节，且有 target）。invalid 的每个 payload 都不符合载荷 schema。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source", "valid", "invalid"],
+  "properties": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "commit", "files"],
+      "properties": {
+        "repository": { "type": "string" },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "files": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+      }
+    },
+    "valid": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "target", "preview", "payload"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "target": { "type": "boolean" },
+          "preview": { "type": "boolean" },
+          "payload": { "type": "object" }
+        }
+      }
+    },
+    "invalid": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "payload"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "payload": { "type": "object" }
+        }
+      }
+    }
+  }
+}

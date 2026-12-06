@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/client/push-payload.schema.json",
+  "title": "推送载荷",
+  "description": "手机收到的 APNs 载荷（userInfo）。后端直连 APNs 与经推送网关发出的是同一种载荷：顶层的身份字段、reply（回复或卡片的元数据，不含正文）与 aps。正文只在 aps.alert.body 里，同一份字节既显示通知，也是通知扩展存进回复缓存的内容。整个载荷编码后至多 4096 字节，放不下时截短正文与卡片内容并置 reply.truncated 为 true。通知扩展只读不发请求。",
+  "type": "object",
+  "required": ["serviceID", "threadID", "settledAt", "aps"],
+  "properties": {
+    "serviceID": { "description": "发出这条通知的后端身份。", "type": "string", "minLength": 1 },
+    "machineID": {
+      "description": "会话（或运行、机器、外部会话）所属的机器，与转发通知的后端可以不同。没有它的旧载荷与网关验证通知不能当作会话来打开。",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "threadID": {
+      "description": "通知归在哪里：会话通知是根会话的 ID（已读回执记在它上面）；运行提醒是 runId；机器状况是 machine-<类型>；外部会话是 session-<序号>（只作分组用的键，不要解析）。",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "settledAt": { "description": "这条通知对应的落定版本（毫秒）：会话的已读回执按它发。", "type": "integer", "minimum": 1 },
+    "pushVerification": {
+      "description": "只在推送网关的验证通知里：手机据此确认绑定，不是会话通知。",
+      "type": "object",
+      "required": ["owner", "nonce"],
+      "properties": { "owner": { "type": "string" }, "nonce": { "type": "string" } }
+    },
+    "reply": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/message" },
+        { "$ref": "#/$defs/request" },
+        { "$ref": "#/$defs/run" },
+        { "$ref": "#/$defs/session" },
+        { "$ref": "#/$defs/machine" }
+      ]
+    },
+    "aps": {
+      "type": "object",
+      "required": ["alert"],
+      "properties": {
+        "alert": {
+          "type": "object",
+          "required": ["title", "body"],
+          "properties": {
+            "title": { "type": "string" },
+            "body": { "description": "通知正文，也是回复预览的正文；预览要求非空且 UTF-8 至多 4096 字节。", "type": "string" }
+          }
+        },
+        "sound": { "const": "default" },
+        "mutable-content": { "description": "为 1：通知扩展会被唤起。", "const": 1 },
+        "thread-id": { "description": "系统通知分组键：<machineID 或 serviceID>:<threadID>。", "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "common": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "targetThreadID": { "description": "消息或卡片实际所在的会话（可能是子会话或流程步骤的会话）；没有或为空时就是 threadID。", "type": "string" },
+        "truncated": { "type": "boolean" }
+      }
+    },
+    "message": {
+      "description": "一轮结束时的最后一条回复。",
+      "allOf": [{ "$ref": "#/$defs/common" }],
+      "type": "object",
+      "required": ["id", "seq", "turnId", "historyVersion", "projectId", "agent", "createdAt", "truncated"],
+      "properties": {
+        "kind": false,
+        "seq": { "type": "integer", "minimum": 1 },
+        "turnId": { "type": "string", "minLength": 1 },
+        "historyVersion": { "type": "integer", "minimum": 0 },
+        "projectId": { "type": "string" },
+        "agent": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "state": { "type": ["string", "null"] },
+        "stopReason": { "type": ["string", "null"] }
+      }
+    },
+    "request": {
+      "description": "等用户处理的一张卡片：request 是卡片的显示字段（截短时可能缺项，只读，等详情到了再替换），request.id 等于 id。",
+      "allOf": [{ "$ref": "#/$defs/common" }],
+      "type": "object",
+      "required": ["id", "kind", "seq", "turnId", "historyVersion", "projectId", "agent", "createdAt", "truncated", "request"],
+      "properties": {
+        "kind": { "const": "request" },
+        "seq": { "const": 0 },
+        "turnId": { "type": "string" },
+        "historyVersion": { "type": "integer", "minimum": 0 },
+        "projectId": { "type": "string" },
+        "agent": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "request": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }
+      }
+    },
+    "run": {
+      "description": "不归任何会话的流程运行的提醒：threadID 是 runId，打开运行页。",
+      "type": "object",
+      "required": ["kind"],
+      "properties": { "kind": { "const": "run" } }
+    },
+    "session": {
+      "description": "外部会话有新消息：只说有，不带内容；按 sessionID（记录的 ID）打开记录的页面。",
+      "type": "object",
+      "required": ["kind", "sessionID"],
+      "properties": { "kind": { "const": "session" }, "sessionID": { "type": "string", "minLength": 1 } }
+    },
+    "machine": {
+      "description": "机器有需要人处理的状况：condition 是状况的类型，打开机器页。",
+      "type": "object",
+      "required": ["kind", "condition"],
+      "properties": { "kind": { "const": "machine" }, "condition": { "type": "string" } }
+    }
+  }
+}

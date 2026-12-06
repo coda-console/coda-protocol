@@ -25,6 +25,7 @@
     "accord.mjs",
     "accord.d.mts",
     "vectors",
+    "client",
     "plugin.d.mts",
     "CHANGELOG.md",
     "stable"
@@ -46,6 +47,7 @@
     },
     "./vectors/accord.json": "./vectors/accord.json",
     "./vectors/*": "./vectors/*",
+    "./client/*": "./client/*",
     "./types": "./plugin.d.mts",
     "./stable/*": "./stable/*"
   },

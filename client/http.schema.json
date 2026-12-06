@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/client/http.schema.json",
+  "title": "客户端与后端的 HTTP 操作清单",
+  "description": "client/http.json 的形状。每个操作写方法、路径模板、认证、请求与响应的 JSON Schema、错误、版本或能力条件、主库里的实现位置，以及至少一对请求/响应样例。路径模板里 {名字} 是一段，{名字*} 是一段或多段（如 kind 里的 /）。查询参数在样例里都是字符串，按 query 的 schema 核对。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source", "operations"],
+  "properties": {
+    "source": {
+      "description": "整理时依据的主库提交；operations[].source 里的路径都在这个提交里。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "commit"],
+      "properties": {
+        "repository": { "type": "string" },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+      }
+    },
+    "operations": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/operation" } }
+  },
+  "$defs": {
+    "schema": {
+      "description": "一份 JSON Schema（draft 2020-12），可以 $ref https://coda.pub/client/common.schema.json。",
+      "type": ["object", "boolean"]
+    },
+    "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "method", "path", "auth", "description", "response", "errors", "source", "examples"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "title": { "type": "string", "minLength": 1 },
+        "method": { "description": "ANY：任何方法都进同一个入口（记录的流）。", "enum": ["GET", "POST", "PUT", "DELETE", "ANY"] },
+        "path": { "type": "string", "pattern": "^/(v1|porter/v1)/" },
+        "auth": {
+          "description": "bearer：Authorization: Bearer <令牌>，缺了或不对回 401 unauthorized。bearer-optional：门房的状况，带不带都答，认出时多回内容。",
+          "enum": ["bearer", "bearer-optional"]
+        },
+        "description": { "type": "string", "minLength": 1 },
+        "requires": { "description": "版本或能力条件：客户端凭什么判断可以用它。", "type": "string" },
+        "query": { "$ref": "#/$defs/schema" },
+        "request": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contentType"],
+          "properties": {
+            "contentType": { "type": "string" },
+            "schema": { "$ref": "#/$defs/schema" }
+          }
+        },
+        "response": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "contentType"],
+          "properties": {
+            "status": { "description": "成功时可能的状态码。", "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 200, "maximum": 499 } },
+            "contentType": { "type": "string" },
+            "schema": { "description": "JSON 应答体的 schema；字节应答没有。", "$ref": "#/$defs/schema" }
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status", "code", "when"],
+            "properties": {
+              "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+              "code": { "description": "error.code；* 表示照转来的说法。", "type": "string", "minLength": 1 },
+              "when": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "source": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[A-Za-z][^\\s]*$" } },
+        "examples": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "request", "response"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "request": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["method", "path"],
+                "properties": {
+                  "method": { "enum": ["GET", "POST", "PUT", "DELETE", "HEAD"] },
+                  "path": { "type": "string", "pattern": "^/" },
+                  "query": { "type": "object", "additionalProperties": { "type": "string" } },
+                  "headers": { "$ref": "#/$defs/headers" },
+                  "body": {}
+                }
+              },
+              "response": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["status"],
+                "properties": {
+                  "status": { "type": "integer", "minimum": 200, "maximum": 599 },
+                  "headers": { "$ref": "#/$defs/headers" },
+                  "body": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
