@@ -2,6 +2,16 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.49.0 — 2026-12-08
+
+- 流程动作（`workflow/actions.json`）为跨项目环境运行新增与扩展，向后兼容：不写新参数的流程读法与以前完全相同，已有流程不受影响。
+  - 新增动作 `session-environment-changes`：无参数；读取发起会话冻结环境的入口与全部成员工作树的改动清单、本机注册的项目映射以及阻塞原因，只基于运行所属的会话与入口项目，不接收外部路径或仓库参数；输出 `snapshot`（JSON 文本），不回显宿主的绝对路径或凭据。
+  - `hook-joiners` 新增可选参数 `project`（精确的本机注册项目 ID），`requires` 为 `commit` 与 `hook`：显式指定时须同时给两者，由宿主限定为发起项目与冻结环境成员；省略时保持原同仓语义。显式项目模式除 `list`、`count` 外另返回 `optionsDigest`（`sha256:<64 位小写十六进制>`，不含查询的 commit）。
+  - `run-workflows` 新增可选参数 `project`（`requires` `commit`，显式模式采用独立的插件副本根）与 `expectedOptions`（`requires` `project` 与 `only`，校验 `hook-joiners` 的 `optionsDigest`，失配报 `binding_conflict` 且不启动子运行）；省略 `project` 时保持原同仓语义。
+  - 没有给旧动作加无条件的 `pattern.commit`，已有同仓流程的写法不受影响。静态检查沿用既有的 `params`、`required`、`requires` 规则（写成文字或表达式都按参数名检查），`workflow.mjs` 无需改动。
+- 测试：`test/workflow.test.mjs` 覆盖 `session-environment-changes` 无参通过与多余参数被拒；`hook-joiners`、`run-workflows` 的旧用法、带 `project` 的合法写法（文字与表达式）、`project` 缺 `commit` 或 `hook`、`expectedOptions` 缺 `project` 或 `only`；`test/joins.test.mjs` 更新两个动作的参数列表。
+- 依据 README「版本」一节：新增可选内容，升次版本；`stable/` 不动，已有导出不变。宿主须已实现这些语义才能运行写了新参数的流程。
+
 ## 6.48.0 — 2026-12-08
 
 - 流程方言为 `bpmn:CallActivity` 新增两个可选属性（`moddle.json` 的 `CallActivityProperties`，`values.json` 同名定义），向后兼容：不写的流程读法与以前完全相同，已有流程不受影响。
