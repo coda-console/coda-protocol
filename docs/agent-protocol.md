@@ -469,7 +469,7 @@ Agent 发给 Coda 的通知（没有 `id`，不回复），和 `session/update` 
 请求参数和答复见 [wait-stop.json](../schemas/agent/wait-stop.json)。
 
 Coda 发给 Agent 的请求，参数 `{ "sessionId": …, "waitId": … }`，Agent 回 `{}`。只对声明了 `stoppable` 的活动发：
-用户点了任务或子 Agent 的停止、父会话取消这次调用时它树下的项。
+用户点了任务或子 Agent 的停止、父会话取消这次调用时它树下的项。已释放（`awaited: false`）的普通后台任务退出父会话取消的停止范围，用户仍可在任务卡上单独停它；定时仍按[规则](#规则)第 4 条处理。
 回复只表示收到；Coda 不当它已经停了，直到 Agent 随后用 `_coda/wait` 报它结束（通常是 `cancelled`）。
 
 ### 会话状态对账（`_coda/session/state`）
@@ -530,7 +530,7 @@ Coda 发给 Agent 的请求，参数 `{ "sessionId": …, "waitId": … }`，Age
    它归起因沿链走得到的那次调用：父会话派来的那一轮里登记的，归那次调用；用户直接发的消息那一轮里登记的，不归父会话的调用；
    起因未知的属于所在的会话，不算任何一次调用。
 2. **在等**：活动在进行时会话不算静止，所属调用也不结清（会话静止（Coda 的 docs/session-contracts.md「会话静止」））：
-   调用要等这些活动结束、并且它们叫醒的那一轮收尾之后才完成，结果只交回一次。报 `awaited: false` 的不等：不参与调用完成与会话静止。
+   调用要等这些活动结束、并且它们叫醒的那一轮收尾之后才完成，结果只交回一次。报 `awaited: false` 的不等：不参与调用完成与会话静止，父会话取消这次调用时也不再停它（定时见第 4 条）。
    活动在进行时进程不被空闲回收，`!` 命令不执行，会话照实显示。
 3. **处理（`handling`）**：Agent 在一轮之外处理活动时，Coda 为它开一轮自主轮次。这一轮的起因是最先进入 `handling` 的那一项，
    所以这一轮属于那一项的调用，它说的话算进这次调用的结果，调用结清时只交回一次。这一轮进行中别的项进入 `handling`，并入这一轮，起因不变。所有项都离开 `handling`
@@ -711,7 +711,7 @@ coda-console/coda-plugins 的 `plugins/<插件>/`、`test/plugins/<插件>/`，�
 
 | Agent | 入口 | 它在协议之外替 Agent 做的 |
 | --- | --- | --- |
-| Codex（插件 `codex`） | `agent/entry.mjs`：在同一进程里运行锁定版本的 codex-acp，加载 Coda 的源码补丁（适配器一变就启动失败） | 向 codex-acp 声明 JetBrains AIR 的 `nativeSubagentSessions` 与 `asyncTasks`，把 AIR 报的子 Agent 与转入后台的命令翻成 `_coda/wait`：命令带 `toolCallId`，codex-acp 说能停的经 AIR 的停止（发给根会话）停；子 Agent 在 codex-acp 说能取消时经取消它的会话停。codex-acp 把继续的子 Agent 叫 `X:generation:N`，对 Coda 一律是 `X`，每次运行一个新的 `waitId`。会话默认以只读模式开始（`INITIAL_AGENT_MODE`，运行机设了就用它的）；Coda 选的账号经账号桥接上。原生 `clock.sleep` 通过同一会话的 `_coda/wait` 报为 `task`（标题带等待时长），开始报 `waiting`，结束报 `done`；它仍在当前轮内，取消或失败的轮次及子 Agent 会了结尚未结束的 sleep。等待项不能单独停止，立即插话或停止会话沿用原生行为。Codex 没有自主轮次，不报 `handling`。会话指令经 codex-acp 的 `thread/start`、`thread/resume` 作为 `developerInstructions` 交给 Codex，接在运行机配置自己的 `developer_instructions` 后面；声明插话，一轮已经结束时收到的插话回 `promptRequired`（Coda 的补丁，codex-acp 原本会自己另开一轮）。`delivery: "async"` 的消息照常显示；异步提问（`request_user_input_async`）转成这一轮里的表单卡片，字段写法同下面 Claude 的提问，这一轮挂着等答复，答复作为新的用户消息交给 Codex（Codex 那一轮还在就插话，已结束就由入口接着开一轮，都算同一轮）。入口登记上游的每种输出，没登记的、没送到的经 [`_coda/unrecognized`](#没适配的东西) 报；会话开始时把实际给模型的原生工具清单对照已知清单，新工具报 `kind: tool` |
+| Codex（插件 `codex`） | `agent/entry.mjs`：在同一进程里运行锁定版本的 codex-acp，加载 Coda 的源码补丁（适配器一变就启动失败） | 向 codex-acp 声明 JetBrains AIR 的 `nativeSubagentSessions` 与 `asyncTasks`，把 AIR 报的子 Agent 与转入后台的命令翻成 `_coda/wait`：命令带 `toolCallId`，codex-acp 说能停的经 AIR 的停止（发给根会话）停。AIR 报出的后台命令（shell 终端）在 Coda 可见的轮次内保持可等待，父调用取消时仍能停；正常轮末发回复之前，对仍开放的后台命令单向补发 `awaited: false`（异步提问挂起期间的内部轮不算轮末），轮外首次上报的后台命令直接带 `awaited: false`，不再在轮次结束后继续阻塞委派交付；取消或失败的回复不提前释放。会话关闭（`session/close`）成功回复之前对残留的后台命令补 `cancelled`，进程异常退出时在保留上游真实终态的前提下，对残留项幂等补终态。子 Agent 在 codex-acp 说能取消时经取消它的会话停。codex-acp 把继续的子 Agent 叫 `X:generation:N`，对 Coda 一律是 `X`，每次运行一个新的 `waitId`。会话默认以只读模式开始（`INITIAL_AGENT_MODE`，运行机设了就用它的）；Coda 选的账号经账号桥接上。原生 `clock.sleep` 与子 Agent 维持原有生命周期。原生 `clock.sleep` 通过同一会话的 `_coda/wait` 报为 `task`（标题带等待时长），开始报 `waiting`，结束报 `done`；它仍在当前轮内，取消或失败的轮次及子 Agent 会了结尚未结束的 sleep。等待项不能单独停止，立即插话或停止会话沿用原生行为。Codex 没有自主轮次，不报 `handling`。会话指令经 codex-acp 的 `thread/start`、`thread/resume` 作为 `developerInstructions` 交给 Codex，接在运行机配置自己的 `developer_instructions` 后面；声明插话，一轮已经结束时收到的插话回 `promptRequired`（Coda 的补丁，codex-acp 原本会自己另开一轮）。`delivery: "async"` 的消息照常显示；异步提问（`request_user_input_async`）转成这一轮里的表单卡片，字段写法同下面 Claude 的提问，这一轮挂着等答复，答复作为新的用户消息交给 Codex（Codex 那一轮还在就插话，已结束就由入口接着开一轮，都算同一轮）。入口登记上游的每种输出，没登记的、没送到的经 [`_coda/unrecognized`](#没适配的东西) 报；会话开始时把实际给模型的原生工具清单对照已知清单，新工具报 `kind: tool` |
 | Claude（插件 `claude`，Agent `claude-sdk`） | `agent/entry.mjs`：Coda 基于 Claude Agent SDK 写的 ACP Agent，一个进程一个 SDK 会话；SDK 是插件依赖的 `@anthropic-ai/claude-agent-sdk` | 会话 ID 由入口生成；模型一律是具体 ID（SDK 列出的 `resolvedModel` 加上下文变体，不接受别名）。后台任务、子 Agent 与 Stop hook 列出的定时唤醒报成 `_coda/wait`（定时的计划不是五段 cron、算不出下次时间时不带 `at`）：子 Agent 的会话是启动它的工具调用 ID，SendMessage 续聊是同一会话的新一次运行；子 Agent 起的后台任务与子 Agent 在它自己的会话里报；没有轮次时结束的任务，等一轮接手或会话空闲才了结。Claude 自己开始的一轮，先看开场消息指名的：到点的定时、结束通知所属的任务、交回报告的子 Agent（它已结束时才算；还在跑的子 Agent 发来进展不算）。指名的已处理过（Claude Code 为子 Agent 的结束通知另开的、不调模型的一轮）或还在跑，这一轮不处理任何一项；开场什么都没指名，才依次找已结束的任务、唯一到点的定时。认定的项在任何输出与请求之前报 `handling`；什么都没认定的，等这一轮第一次说话、调用工具、审批或提问时才报自造的「Claude 自主继续」，什么都不说的一轮不报。审批的选项是仅允许本次、每条建议规则一个 `allow_always`、拒绝；SDK 不再等回答时发 `$/cancel_request`。MCP 服务器的表单原样转来，链接用 `mode: url`。额度写进插件状态目录的 `limits.json`（内置插件：Claude（Coda 的 docs/plugins.md「内置插件claude」）），标题经 `session_info_update` 报。会话指令追加在 `claude_code` 预设的系统提示词后面。入口登记上游的每种输出，没登记的、没送到的经 [`_coda/unrecognized`](#没适配的东西) 报；会话开始时把实际给模型的原生工具清单对照已知清单，新工具报 `kind: tool` |
 | Kimi（插件 `kimi`） | `agent/entry.mjs`：把 `kimi acp` 作为子进程，在两者之间逐条转发 | 读 Kimi 的会话文件，把入口启动之后开始的后台命令与子 Agent 报成 `_coda/wait`（子 Agent 的会话是它的 agentId，过程报成那个会话的 `session/update`；按运行先后交付登记、过程与了结，同一子 Agent 的下一次运行等上一次了结才报，从而接着用同一张卡片）；在 Coda 发起的一轮里结束的任务直接了结，因为主 Agent 已在该轮处理结果；轮外结束且结果要交给主 Agent 的才从结束起报 `handling`，主 Agent 在那之后结束一轮时了结。不能停，不带 `toolCallId`。只认 Kimi CLI 2.1.1 的文件布局，见会话行为契约（Coda 的 docs/session-contracts.md「停止恢复与进程回收」）。会话指令放在原生会话第一轮的输入前面 |
 | Grok、OpenCode（插件 `grok`、`opencode`） | `agent/entry.mjs`：把运行机上的 `grok agent --no-leader stdio`（先找 `~/.grok/bin/grok`）、`opencode acp` 作为子进程逐条转发 | 只做会话指令：声明它，并放在原生会话第一轮的输入前面；不报告活动 |
