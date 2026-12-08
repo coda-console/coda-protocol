@@ -7,7 +7,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | `README.md` | 正文（本文） |
 | `http.json` | 操作清单：每个操作的方法、路径、认证、请求与响应的 JSON Schema、错误、版本或能力条件、主库里的实现位置，以及请求/响应样例 |
 | `http.schema.json` | `http.json` 本身的形状 |
-| `common.schema.json` | 各操作共用的定义：错误体、`readVersion`、`writeVersion`、`requestId`、附件、草稿、列表行、写入回执 |
+| `common.schema.json` | 各操作共用的定义：错误体、`readVersion`、`writeVersion`、`requestId`、附件、草稿、列表行、项目条目、写入回执 |
 | `push-payload.schema.json` | 推送载荷：通知扩展与推送网关共用的字段 |
 | `push.json`、`push.schema.json` | 推送载荷的正反样例及其形状 |
 
@@ -70,7 +70,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | 版本 | 在哪里 | 什么时候变 | 客户端怎么判断 |
 | --- | --- | --- | --- |
 | 插件 API Level | 快照的 `apiLevel`（整数，这个提交里是 61） | 后端给插件、页面或客户端加了按 Level 区分的能力时加一 | 读快照的 `apiLevel`；没有这个字段的后端低于任何有它的后端。例：会话 `file` 流的 `item` 参数要 Level ≥ 45 |
-| HTTP `/v1` | 路径前缀；门房另有 `porter.protocol`（现在是 1） | 不随功能变：`/v1` 之内只加路由、加可选参数和应答字段，不改已有的含义 | 新能力看 `health` 的字段（`immediateChanges`、`listing`）或快照的 `apiLevel`；旧后端没有的路由回 404 `not_found`，客户端把它当作「不支持」，不当作断线 |
+| HTTP `/v1` | 路径前缀；门房另有 `porter.protocol`（现在是 1） | 不随功能变：`/v1` 之内只加路由、加可选参数和应答字段，不改已有的含义 | 新能力看 `health` 的字段（`immediateChanges`、`listing`、`ephemeralCompositions`）或快照的 `apiLevel`；旧后端没有的路由回 404 `not_found`，客户端把它当作「不支持」，不当作断线 |
 | 列表版本 | `health.listing`；快照与变化应答的 `listing` | 列表的形状改了才加（第 2 版去掉厚字段、只列首屏的行） | `health.listing >= 2` 才请求 `listing=2`；手里列表带 `listing: 2` 时变化轮询也带 `listing=2`；应答的 `listing` 与手里的不同就整份重读 |
 
 三者各自独立：API Level 变了列表版本不一定变，列表版本只在 `/v1` 里协商。
@@ -137,6 +137,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 - **身份**：会产生效果的写入（新建会话、发消息等）带客户端生成的 `requestId`（至多 100 个字符）。同一身份、同一内容再发一次，不再做一遍；同一身份换了内容，回 409 `idempotency_conflict`。所以结果不明（超时、断线）时用原来的身份原样重发。请求先按形状校验、再查身份：形状不合的请求回 400，不论身份用没用过。
 - **回执**：发消息、新建会话、重试准备都回写入回执（`common.schema.json#/$defs/submission`）：`operation`（`requestId`、`threadId`、`inputId`、`stage`、`clearedDraftRevision`）、`thread`、`input`、`checkout`，发消息时另有 `draft`。每次应答（包括重放）都按应答时的状态重新读出：重放回的不是第一次的整份回执，`stage` 可能已推进，`draft` 是此刻的草稿（另一台设备之后存的新草稿也在里面）。第一次写入定下、重放不变的只有 `operation` 的 `requestId`、`threadId`、`inputId` 与 `clearedDraftRevision`。客户端不要缓存回执，也不要断言两次应答整份相等。
+- **输入框提交与匿名临时组合**（`submissions`）：`POST /v1/submissions` 的请求体与 `POST /v1/threads` 不同（身份是 `requestId`，输入框是 `composer`：`new:<projectId>` 或会话 ID，Agent 在 `agent`，发往哪里在 `defaultTarget`），应答是 `coda/submission@1` 记录，不是上面的写入回执：受理后每个目标的成败在 `status.results` 里，某个目标被拒时整份仍是 200、那一条 `state` 为 `refused`。新建会话的默认目标（`kind` 为 `thread`）可以带 `members`：至少 2 个互异的、本机已登记的项目 ID，后端现场合成一个匿名临时组合，新会话落在其中；成员没有主次，顺序不影响语义，同一 `requestId` 下成员集合相同、顺序不同视为同一内容，集合不同回 409 `idempotency_conflict`；`checkout` 与 `handoffSource` 在带 `members` 时不接受（后端固定以受管本地入口走新工作副本），受限访客不能带。只有 `health.ephemeralCompositions` 为 `true` 的后端才认 `members`，旧后端没有它：客户端不展示多选组合入口。合成出的项目在快照与变化的 `projects` 条目里带 `ephemeral: true`（普通项目省略或为 `false`，旧数据缺省按 `false`），条目的其余字段与普通项目一样。
 - **发消息清草稿**：带 `draftRevision` 发消息时，以下都满足才在同一事务里清掉草稿：服务端草稿的当前版本正好等于 `draftRevision`；草稿文字与消息文字去掉首尾空白后相同；草稿附件的 ID 与消息的 `attachments` 相同、顺序一致。清掉时 `clearedDraftRevision` 是清除后的版本（`draftRevision + 1`）。不满足时消息照样发送成功，草稿不动，`clearedDraftRevision` 为 null：比如另一台设备把草稿改掉又改回同样的内容，版本已经前进，用旧版本发出的消息不清草稿。
 - **写版本**：路径以 `/v1/threads`、`/v1/projects`、`/v1/plugins`、`/v1/machine` 开头的 POST，只要应答是对象，就带 `writeVersion { epoch, revision }`：本机列表到达这个版本时已含这次写入的效果，客户端的本地预期由列表接替，不必整份重读。没带的（旧后端）由确认之后发出的读取接替。
 - **草稿**（`thread-draft-read`、`thread-draft-save`）：存草稿带基于的 `revision`。内容与服务端相同算成功；版本不对且内容不同时不覆盖，仍回 200，带当前草稿与 `conflict: true`。
@@ -204,6 +205,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | `thread-children` | GET `/v1/threads/<id>/children` | 子会话的「更多」 |
 | `thread-archives` | GET `/v1/threads/archives` | 更早的归档 |
 | `thread-create` | POST `/v1/threads` | 新建会话 |
+| `submissions` | POST `/v1/submissions` | 输入框提交：新建会话、发消息；新建时可带 `members` 现场合成匿名临时组合 |
 | `thread-message` | POST `/v1/threads/<id>/messages` | 发消息 |
 | `thread-draft-read` | GET `/v1/threads/<id>/draft` | 读草稿 |
 | `thread-draft-save` | POST `/v1/threads/<id>/draft` | 存草稿 |
@@ -230,7 +232,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 - 会话的其他读写：卡片的读、答与忽略（`/v1/threads/<id>/requests/<requestId>[/dismiss]`），待发送消息的改写、撤回、立即插话（`/v1/threads/<id>/messages/<itemId>/edit|withdraw|interject`），交互草图（`…/messages/<itemId>/visualization[/state]`），设置、置顶、隐藏、折叠、归档、改名、已打开、转发、唤醒、停止目标（`/v1/threads/<id>/settings|pin|hide|fold|archive|title|opened|forward|wake|stop-target`），等待项与循环（`…/waits/<id>/release`、`…/loops/<id>/stop`），后台任务（`…/tasks/<id>[/output|/stop]`、`…/items/<id>/output`），会话的改动（`…/changes`），流程（`…/workflows…`、`…/workflow-runs`、`/v1/workflow-runs/<id>…`），网页预览（`…/web-preview`），推送回复（`…/push-reply`），会话检索（`/v1/threads/search`）。
 - 外部会话：`/v1/sessions/<id>/messages|read|pin|hide|fold|archive`、`/v1/sessions/<id>/posts/<run>/cancel|dismiss`。
-- 输入框与发送：`/v1/composers/<id>[/enter|exit|values]`、`/v1/submissions[/<id>]`。
+- 输入框与发送：`/v1/composers/<id>[/enter|exit|values]`、`GET /v1/submissions/<id>`（`POST /v1/submissions` 见 `submissions`）。
 - 目录与插件：`/v1/projects…`、`/v1/plugins…`（含页面实例与插件服务）、`/v1/repositories`、`/v1/catalog`、`/v1/options/refresh`、`/v1/directories`、`/v1/resources…`、`POST /v1/files`。
 - 机器与空间：`/v1/machine/name`、`/v1/desktop-presence`、`/v1/system-dialogs/answer`、`/v1/backend/update`、`/v1/network/peers[/probe]`、`/v1/accord/cert|invites|network-friends|records`、`/v1/mobile-pairing…`、`/v1/devices…`、空间服务的 `/v1/services/space/…`。
 - 诊断：`/v1/network-diagnostics`、`/v1/client-performance`。

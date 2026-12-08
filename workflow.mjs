@@ -278,10 +278,19 @@ export function environmentChangesProblem(snapshot, where = '环境改动清单'
   if (entries.length !== 1 || snapshot.members[0].mapping !== 'entry') return `${where}：members 须恰有一个 mapping 为 entry 的成员，且在最前`;
   if (snapshot.members[0].projectId !== snapshot.entryProjectId) return `${where}：入口成员的 projectId 须等于 entryProjectId`;
   for (const member of snapshot.members) {
-    const problem = memberProblem(member, `${where} 的成员 ${member.mount}`);
+    const problem = localRepoProblem(member, snapshot.entryProjectId, `${where} 的成员 ${member.mount}`) ?? memberProblem(member, `${where} 的成员 ${member.mount}`);
     if (problem) return problem;
   }
   return null;
+}
+// The managed anonymous local entry has no remote `origin`: its `repo` is `local-project:<projectId>` (a lowercase UUID), and only the
+// entry `self` may be it, and only of the entry project itself; a member's `repo` is always a canonical remote identity.
+const LOCAL_PROJECT = /^local-project:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function localRepoProblem(member, entryProjectId, at) {
+  if (!member.repo.startsWith('local-project:')) return null;
+  if (member.mount !== 'self' || member.mapping !== 'entry') return `${at}：repo 以 local-project: 开头只能是入口 self（mapping 为 entry）；成员须用规范的远端仓库身份`;
+  if (member.repo !== `local-project:${entryProjectId}`) return `${at}：repo 须为 local-project: 加 entryProjectId`;
+  return LOCAL_PROJECT.test(member.repo) ? null : `${at}：repo 的 local-project: 后须是小写 UUID`;
 }
 // What of the coda: values in the definition its schemas do not take, or null: each element in order, its coda:
 // attributes by each type of Coda's extending what it is, the coda: elements it holds by kind, and each coda: element.

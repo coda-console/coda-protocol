@@ -161,6 +161,32 @@ test('the entry is the first member, once, and is the entry project', () => {
   assert.match(environmentChangesProblem(snapshot(entry(), entry({ mount: 'a' }))), /恰有一个/);
 });
 
+// The managed anonymous local entry has no remote origin: `local-project:<entryProjectId>`, on the entry `self` alone.
+test('the managed local entry is local-project:<entryProjectId> on self, and nowhere else', () => {
+  const ID = '123e4567-e89b-42d3-a456-426614174000', OTHER_ID = '123e4567-e89b-42d3-a456-426614174001';
+  const local = (extra = {}) => ({ ...snapshot(entry({ projectId: ID, candidates: [project(ID)], repo: `local-project:${ID}`, ...extra })), entryProjectId: ID });
+  assert.equal(environmentChangesProblem(local()), null);
+  // With remote member repositories beside it, one changed and ready.
+  const withMembers = { ...local(), members: [...local().members, ready('a'), base('b', noProject)] };
+  assert.equal(environmentChangesProblem(withMembers), null);
+  // An entry whose repo is a remote identity stays legitimate.
+  assert.equal(environmentChangesProblem({ ...snapshot(), entryProjectId: 'self' }), null);
+  // Another project's UUID, or one that is not a lowercase UUID.
+  assert.match(environmentChangesProblem(local({ repo: `local-project:${OTHER_ID}` })), /repo 须为 local-project: 加 entryProjectId/);
+  assert.match(environmentChangesProblem(local({ repo: 'local-project:self' })), /repo 须为 local-project: 加 entryProjectId/);
+  const upper = ID.toUpperCase();
+  assert.match(environmentChangesProblem({ ...local({ repo: `local-project:${upper}`, projectId: upper, candidates: [project(upper)] }), entryProjectId: upper }), /小写 UUID/);
+  assert.match(environmentChangesProblem({ ...local({ repo: 'local-project:self' }), entryProjectId: 'self', members: [entry({ repo: 'local-project:self' })] }), /小写 UUID/);
+  // Never on a member, neither of the entry project nor of another, nor on a member mounted elsewhere than self.
+  for (const repo of [`local-project:${ID}`, `local-project:${OTHER_ID}`])
+    for (const member of [base('a', { repo }), ready('a', { repo }), base('a', { ...noProject, repo }), base('self2', { repo })])
+      assert.match(environmentChangesProblem({ ...local(), members: [...local().members, member] }), /只能是入口 self/, `${repo} ${member.mount}`);
+  // The entry mounted elsewhere than self.
+  assert.match(environmentChangesProblem({ ...local(), members: [{ ...local().members[0], mount: 'entry' }] }), /只能是入口 self/);
+  // A member that is not the entry cannot take it even when the entry is the managed local one.
+  assert.match(environmentChangesProblem({ ...local(), members: [entry({ projectId: ID, candidates: [project(ID)] }), base('self2', { repo: `local-project:${ID}` })] }), /只能是入口 self/);
+});
+
 test('the shape: required, no extras, unique mounts, SHAs and the words', () => {
   const problem = value => environmentChangesProblem(value);
   assert.match(problem(null), /^环境改动清单：/);

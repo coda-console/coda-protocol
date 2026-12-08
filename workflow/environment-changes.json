@@ -28,7 +28,7 @@
       "type": "object",
       "properties": {
         "mount": {"type": "string", "pattern": "\\S", "description": "mount 须为非空文字：成员在环境里的挂载目录"},
-        "repo": {"type": "string", "pattern": "\\S", "description": "repo 须为非空文字：规范的仓库身份（如 github.com/owner/repo），不含带凭据的地址或宿主的绝对路径"},
+        "repo": {"type": "string", "pattern": "\\S", "description": "repo 须为非空文字：规范的仓库身份（如 github.com/owner/repo），不含带凭据的地址或宿主的绝对路径；托管的匿名本地入口 self 没有远端 origin，用 local-project:<projectId>（projectId 为小写 UUID，须等于 entryProjectId）标识，local-project: 只能用在 mount 为 self、mapping 为 entry 的入口上，成员仓仍是规范的远端仓库身份"},
         "baseRef": {"type": "string", "pattern": "\\S", "description": "baseRef 须为非空文字"},
         "frozenCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$", "description": "frozenCommit 须为 40 位小写十六进制"},
         "expectedBranch": {"type": "string", "pattern": "\\S", "description": "expectedBranch 须为非空文字"},

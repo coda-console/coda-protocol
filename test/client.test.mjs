@@ -108,8 +108,86 @@ test('a replayed write: same request, the first write\'s fields kept, the receip
   }
 });
 
+const operation = id => http.operations.find(op => op.id === id);
+
+test('health: ephemeralCompositions is optional, only true, and a sample shows it', () => {
+  const health = validator(operation('health').response.schema);
+  const body = { version: '0.0.0', epoch: 'e', sessions: [] };
+  assert.equal(health(body), true, 'an older backend without it');
+  assert.equal(health({ ...body, ephemeralCompositions: true }), true);
+  for (const value of [false, 'true', 1, null]) assert.equal(health({ ...body, ephemeralCompositions: value }), false, JSON.stringify(value));
+  assert.ok(operation('health').examples.some(({ response }) => response.body?.ephemeralCompositions === true));
+  assert.ok(operation('health').examples.some(({ response }) => response.status === 200 && response.body.ephemeralCompositions === undefined));
+});
+
+test('submissions: the request is the real one, and members is two or more distinct projects of a new session only', () => {
+  const op = operation('submissions');
+  assert.deepEqual([op.method, op.path, op.auth], ['POST', '/v1/submissions', 'bearer']);
+  assert.match(op.requires, /ephemeralCompositions/);
+  const request = validator(op.request.schema);
+  const agent = { agent: 'codex', settings: {} };
+  const body = (defaultTarget, extra = {}) => ({ requestId: 'r', composer: 'new:p-1', text: 'hi', agent, defaultTarget, ...extra });
+  const thread = extra => body({ kind: 'thread', ...extra });
+  // What a client sends today stays valid, with or without members.
+  assert.equal(request(thread({})), true);
+  assert.equal(request(thread({ open: true, checkout: { kind: 'worktree', baseRef: 'main' }, settings: { model: 'm' } })), true, errors(request));
+  assert.equal(request(body({ kind: 'message', thread: 't-1' }, { composer: 't-1', draftRevision: 3 })), true, errors(request));
+  assert.equal(request(body({ kind: 'loop', thread: 't-1', every: 'PT1H' })), true);
+  assert.equal(request(thread({ members: ['p-1', 'p-2'] })), true, errors(request));
+  assert.equal(request(thread({ members: ['p-2', 'p-1', 'p-3'] })), true, 'no main member: any order, any number from two');
+  // members: at least two, no repeats, strings, a new session's target alone, and not with a checkout the backend fixes.
+  for (const members of [[], ['p-1'], ['p-1', 'p-1'], ['p-1', ''], ['p-1', 2], 'p-1', null, { 0: 'p-1', 1: 'p-2' }])
+    assert.equal(request(thread({ members })), false, JSON.stringify(members));
+  assert.equal(request(thread({ members: ['p-1', 'p-2'], checkout: { kind: 'original' } })), false);
+  assert.equal(request(thread({ members: ['p-1', 'p-2'], handoffSource: 't-1' })), false);
+  assert.equal(request(body({ kind: 'message', thread: 't-1', members: ['p-1', 'p-2'] })), false);
+  assert.equal(request(body({ kind: 'loop', thread: 't-1', every: 'PT1H', members: ['p-1', 'p-2'] })), false);
+  // The body is what Composers.submit takes alone: no invented fields (modes are the server's), the required ones.
+  assert.equal(request({ ...thread({}), modes: [] }), false);
+  for (const key of ['requestId', 'composer', 'text', 'agent', 'defaultTarget']) assert.equal(request(Object.fromEntries(Object.entries(thread({})).filter(([name]) => name !== key))), false, key);
+  assert.equal(request(thread({ checkout: { kind: 'worktree' } })), false, 'a worktree without baseRef');
+});
+
+test('submissions: the answer is the coda/submission@1 record, not the write receipt', () => {
+  const op = operation('submissions'), answer = validator(op.response.schema);
+  assert.notDeepEqual(op.response.schema, { $ref: 'https://coda.pub/client/common.schema.json#/$defs/submission' });
+  for (const { response } of op.examples.filter(({ response }) => response.status === 200)) {
+    assert.equal(response.body.kind, 'coda/submission@1');
+    assert.equal(response.body.operation, undefined, 'no write receipt');
+  }
+  const { body } = op.examples.find(({ name }) => name.startsWith('带 members')).response;
+  assert.equal(answer(body), true);
+  assert.equal(answer({ ...body, status: { ...body.status, results: [{ ...body.status.results[0], thread: undefined }] } }), false, 'done has a thread');
+  assert.equal(answer({ ...body, status: { ...body.status, results: [{ ...body.status.results[0], state: 'refused', inputId: null }] } }), false, 'refused has a code and a message');
+  // The samples cover an ordinary new session, the composition, its replay in another order, and each way to be refused.
+  const names = op.examples.map(({ name }) => name);
+  for (const part of ['普通单项目', '带 members', '顺序不同', '换了成员集合', '只有一项', '重复项', '受限访客', '被拒'])
+    assert.ok(names.some(name => name.includes(part)), part);
+  const first = op.examples.find(({ name }) => name.startsWith('带 members')), again = op.examples.find(({ name }) => name.includes('顺序不同'));
+  assert.equal(first.request.body.requestId, again.request.body.requestId);
+  assert.notDeepEqual(first.request.body.defaultTarget.members, again.request.body.defaultTarget.members);
+  assert.deepEqual(first.request.body.defaultTarget.members.toSorted(), again.request.body.defaultTarget.members.toSorted());
+  for (const [status, code] of [[400, 'invalid_input'], [400, 'invalid_environment'], [401, 'unauthorized'], [403, 'forbidden'], [404, 'not_found'],
+    [409, 'idempotency_conflict'], [409, 'environment_cycle'], [409, 'checkout_conflict']])
+    assert.ok(op.errors.some(each => each.status === status && each.code === code), `${status} ${code}`);
+});
+
+test('projects: ephemeral is an optional boolean, and the project rows of the snapshot and the changes take it', () => {
+  const row = validator({ $ref: 'https://coda.pub/client/common.schema.json#/$defs/projectRow' });
+  assert.equal(row({ id: 'p-1', name: 'example', path: '/x' }), true, 'an older row stays valid, with fields it did not know');
+  assert.equal(row({ id: 'p-1', ephemeral: false }), true);
+  assert.equal(row({ id: 'p-eph', ephemeral: true }), true);
+  for (const value of ['true', 1, null]) assert.equal(row({ id: 'p-eph', ephemeral: value }), false, JSON.stringify(value));
+  const snapshot = validator(operation('snapshot').response.schema), changes = validator(operation('changes').response.schema);
+  const projects = [{ id: 'p-1' }, { id: 'p-eph', ephemeral: true }];
+  assert.equal(snapshot({ epoch: 'e', revision: 1, itemCursor: 0, threads: [], projects }), true);
+  assert.equal(snapshot({ epoch: 'e', revision: 1, itemCursor: 0, threads: [], projects: [{ id: 'p', ephemeral: 'yes' }] }), false);
+  assert.equal(changes({ epoch: 'e', revision: 2, sections: { projects } }), true);
+  assert.equal(changes({ epoch: 'e', revision: 2, sections: { projects: [{ id: 'p', ephemeral: 1 }] } }), false);
+  assert.ok(operation('snapshot').examples.some(({ response }) => response.body?.projects?.some(project => project.ephemeral === true)));
+});
+
 test('a process summary\'s expansion is asked with what the history page gave', () => {
-  const operation = id => http.operations.find(op => op.id === id);
   const page = operation('thread-history').examples.find(({ response }) => response.body?.items?.some(item => item.kind === 'process_summary'));
   const [, thread] = page.request.path.match(/^\/v1\/threads\/([^/]+)\/history$/);
   const { data } = page.response.body.items.find(item => item.kind === 'process_summary');

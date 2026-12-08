@@ -130,6 +130,16 @@
         "childCount": { "description": "只在第 2 版、且列表在这一行下面直接分进了会话时才有。", "type": "integer", "minimum": 1 }
       }
     },
+    "projectRow": {
+      "description": "快照与变化里 projects 的一个项目条目。这里只列客户端依赖的字段，其余字段照旧、可以多出。ephemeral 为 true 是现场合成的匿名临时组合（POST /v1/submissions 带 defaultTarget.members 建出来的），普通项目省略或为 false；旧后端与旧数据没有这个字段，按 false 处理。",
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "ephemeral": { "type": "boolean" }
+      }
+    },
     "submission": {
       "description": "一次写入被接收后的回执：发消息、新建会话、重试准备都回这个形状。每次应答（包括同一 requestId 的重放）都按此刻的状态重新读出：operation.stage、thread、input、checkout 是应答时的样子，发消息时的 draft 是应答时的草稿（另一台设备之后存的新草稿也会出现在重放里）。第一次写入定下、重放不变的只有 operation 的 requestId、threadId、inputId 与 clearedDraftRevision。客户端不要缓存回执，也不要断言两次应答整份相等。",
       "type": "object",
