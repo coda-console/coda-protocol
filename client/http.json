@@ -10,7 +10,7 @@
       "method": "GET",
       "path": "/v1/health",
       "auth": "bearer",
-      "description": "连接时先问它：后端这次运行的 epoch、给得出的最高列表版本、是否支持 wait=0 立即追赶，以及这是哪台后端。也用于探测连接是否还活着。",
+      "description": "连接时先问它：后端这次运行的 epoch、给得出的最高列表版本、是否支持 wait=0 立即追赶、是否支持现场合成匿名临时组合（ephemeralCompositions），以及这是哪台后端。也用于探测连接是否还活着。",
       "response": {
         "status": [200],
         "contentType": "application/json",
@@ -22,6 +22,7 @@
             "epoch": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/epoch" },
             "sessions": { "description": "当前接回的会话托管。", "type": "array", "items": { "type": "object" } },
             "immediateChanges": { "description": "有这个字段（true）才能对 GET /v1/changes 带 wait=0；没有的旧后端不要靠超时去猜。", "const": true },
+            "ephemeralCompositions": { "description": "有这个字段（true）才允许在 POST /v1/submissions 的新建会话默认目标里带 members 现场合成匿名临时组合；没有的旧后端不展示多选组合入口。", "const": true },
             "listing": { "description": "给得出的最高列表版本；没有这个字段只有第 1 版。", "type": "integer", "minimum": 1 },
             "serviceID": { "description": "这台后端的身份，用来认出几个入口是不是同一台。", "type": "string", "minLength": 1 },
             "name": { "type": "string" },
@@ -51,6 +52,18 @@
             "headers": { "Server-Timing": "app;dur=0.4", "Cache-Control": "no-store" },
             "body": {
               "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "listing": 2,
+              "serviceID": "11111111-2222-4333-8444-555555555555", "name": "example", "platform": "darwin", "arch": "arm64",
+              "release": "0.0.0", "commit": "0000000000000000000000000000000000000000", "schema": 254, "conditions": []
+            }
+          }
+        },
+        {
+          "name": "还支持现场合成匿名临时组合的后端",
+          "request": { "method": "GET", "path": "/v1/health", "headers": { "Authorization": "Bearer <令牌>" } },
+          "response": {
+            "status": 200,
+            "body": {
+              "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "ephemeralCompositions": true, "listing": 2,
               "serviceID": "11111111-2222-4333-8444-555555555555", "name": "example", "platform": "darwin", "arch": "arm64",
               "release": "0.0.0", "commit": "0000000000000000000000000000000000000000", "schema": 254, "conditions": []
             }
@@ -94,7 +107,7 @@
             "itemCursor": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/itemCursor" },
             "listing": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/listingVersion" },
             "threads": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" } },
-            "projects": { "type": "array", "items": { "type": "object" } },
+            "projects": { "description": "项目条目；这里只列客户端依赖的字段，其余字段照旧、可以多出。", "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/projectRow" } },
             "workflowRuns": { "type": "array", "items": { "type": "object" } },
             "optionsRevision": { "description": "选项目录的修订号；变了（或 epoch 变了）再读 GET /v1/options。", "type": "integer", "minimum": 0 },
             "apiLevel": { "description": "这台 Coda 的插件 API Level。没有这个字段的后端低于任何有它的后端。", "type": "integer", "minimum": 1 },
@@ -115,7 +128,7 @@
             "status": 200,
             "body": {
               "listing": 2, "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 120, "itemCursor": 3400, "optionsRevision": 7, "apiLevel": 61,
-              "projects": [{ "id": "p-1", "name": "example" }],
+              "projects": [{ "id": "p-1", "name": "example" }, { "id": "p-eph-1", "name": "example + other", "ephemeral": true }],
               "threads": [
                 { "id": "t-1", "title": "修复登录", "projectId": "p-1", "parentThreadId": null, "archived": false, "pinned": false, "updatedAt": 1765000000000,
                   "settledAt": 1765000000000, "readSettledAt": 1764999990000, "activity": "idle", "workflow": null, "childCount": 2 }
@@ -169,7 +182,11 @@
             "removedThreads": { "description": "已删除的会话。", "type": "array", "items": { "type": "string" } },
             "unlistedThreads": { "description": "只在第 2 版：退出了列表、会话还在。", "type": "array", "items": { "type": "string" } },
             "order": { "description": "顺序变了时，完整的会话 ID 顺序。", "type": "array", "items": { "type": "string" } },
-            "sections": { "description": "变过的其他区段，整份，键同快照。", "type": "object" },
+            "sections": {
+              "description": "变过的其他区段，整份，键同快照。其中 projects 的条目与快照的 projects 相同（可选的 ephemeral 标明匿名临时组合）。",
+              "type": "object",
+              "properties": { "projects": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/projectRow" } } }
+            },
             "sectionEntries": {
               "description": "逐条比较的区段（现在只有 workflowRuns，键为 runId）：entries 是变过的条目；列出哪些或顺序变了时 order 给完整的键顺序。",
               "type": "object",
@@ -679,6 +696,1389 @@
             "body": { "requestId": "r-new-1", "projectId": "p-1", "agent": "codex", "checkout": { "kind": "worktree" }, "text": "修复登录" }
           },
           "response": { "status": 400, "body": { "error": { "code": "invalid_input", "message": "起点分支 为空或格式无效" } } }
+        }
+      ]
+    },
+    {
+      "id": "submissions",
+      "title": "输入框提交（新建会话或发消息）",
+      "method": "POST",
+      "path": "/v1/submissions",
+      "auth": "bearer",
+      "description": "输入框的提交：一次提交里的消息发往一个或几个目标，默认目标 kind 为 thread 的就是新建会话。请求体不是 POST /v1/threads 的：身份是 requestId，输入框是 composer，Agent 与新会话的设置在 agent 与 defaultTarget 里。模式的快照、改道与追加的目标由服务端按输入框里的模式决定，客户端不写。检查的顺序（与 POST /v1/threads 的「先形状、再身份」不同）：1) 顶层先看：多出不认识的字段（如 modes）、requestId 不是至多 100 个字符的非空文字，回 400 invalid_input；2) 再按 requestId 查身份：已经用于不同的内容（或别的操作）回 409 idempotency_conflict，此时 defaultTarget 里的东西一概不看，kind 改成不认识的值也先回 409；同一身份同一内容重发，不再做一遍，回此刻读出的记录；3) 身份没用过才往下：agent 的组合、composer 对应的项目或会话（404 not_found）、draftRevision、trigger、整份提交的形状（含 defaultTarget，不合回 400 invalid_input）、消息是否为空，都在受理前，任何一条不合都不受理、不记下身份；4) 受理（记下身份）之后逐个目标投递，每个目标各自的成败写在 status.results 里：某个目标被拒时整个应答仍是 200，那一条 state 为 refused，带 code 与 message，其余目标照做。因为受理已经记下身份，被拒的目标原样重发还是同一条记录，改了内容再发要换新的 requestId。新建会话的结果 target.kind 为 thread，thread 是新会话的 ID；target.open 是客户端是否打开它的依据。受限访客（有项目授权的访客）也可以提交，但在检查之前先受 403 forbidden 的限制（所以访客的请求先是 403、后才是 409）：composer 须是被授权项目的 new:<projectId> 或自己的会话；不能带 trigger 与非空的 attachments（不能用插件的模式或附带文件）；defaultTarget.run 不能写，连 false 也不行（访客的发送不能作为命令执行）；会话的输入框只能发到这个会话；agent 须是对该项目授权的（目标自己写了 agent 也一样），封装 Agent 须与授权一致；目标只能是新会话（thread）或发给自己会话的消息（message），不能是 loop 或别人的会话。访客的提交不动输入框里的模式。应答是 coda/submission@1 记录，没有 writeVersion，也不是 common.schema.json 的 submission；也可用 GET /v1/submissions/<requestId> 再读一次它（受限访客只能读自己发出的）。defaultTarget.members：新建会话时现场合成匿名临时组合，见该字段的说明与 health.ephemeralCompositions；没有这个字段的旧后端不会认它，回 400 invalid_input，客户端不要展示多选组合入口；声明 ephemeralCompositions: true 的后端不接受访客带 members（403 forbidden）。",
+      "requires": "defaultTarget.members 只在 health.ephemeralCompositions 为 true 时使用。",
+      "request": {
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "requestId",
+            "composer",
+            "text",
+            "agent",
+            "defaultTarget"
+          ],
+          "properties": {
+            "requestId": {
+              "$ref": "https://coda.pub/client/common.schema.json#/$defs/requestId"
+            },
+            "composer": {
+              "description": "输入框的身份：new:<projectId> 是项目里的新会话输入框，会话 ID 是这个会话的输入框。",
+              "type": "string",
+              "minLength": 1
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 100000
+            },
+            "attachments": {
+              "description": "上传回执里的 id，至多 20 个，不重复。",
+              "type": "array",
+              "maxItems": 20,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "quotes": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "maxLength": 20000
+              }
+            },
+            "agent": {
+              "description": "这次提交的 Agent：实例的引用与它选的设置；目标自己没写 agent 时用它。",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "agent",
+                "settings"
+              ],
+              "properties": {
+                "agent": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "settings": {
+                  "type": "object"
+                }
+              }
+            },
+            "defaultTarget": {
+              "description": "这次提交默认发往的地方；kind 为 thread 的是新建会话，为 message 的是发给已有会话，为 loop 的是循环发。输入框里的模式可以再追加目标，或改道。",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "thread"
+                    },
+                    "agent": {
+                      "description": "这个目标自己的 Agent；不写时用请求的 agent。",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "agent"
+                      ],
+                      "properties": {
+                        "agent": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "model": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "effort": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "mode": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "options": {
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "settings": {
+                      "type": "object"
+                    },
+                    "checkout": {
+                      "description": "不写时：有 handoffSource 为 handoff，否则为 original。带 members 时不接受。受理只按形状收：kind 是 original、worktree、handoff 之一，baseRef 是非空文字，没有别的字段。各个 kind 要什么在投递这个目标时才查，不合的这一条以 200 应答里 state 为 refused、code 为 invalid_input 的结果回（不是 400）：worktree 必须带 baseRef（起点分支，不能以 - 开头、不能含换行，至多 500 个字符），original 与 handoff 不收 baseRef，handoff 还要有 handoffSource。",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "original",
+                            "worktree",
+                            "handoff"
+                          ]
+                        },
+                        "baseRef": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    },
+                    "handoffSource": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "交接来源会话的 ID。带 members 时不接受。"
+                    },
+                    "parentThreadId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "packaged": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "新会话绑定的封装 Agent 的引用。"
+                    },
+                    "replyTo": {
+                      "enum": [
+                        "parent",
+                        "sender"
+                      ]
+                    },
+                    "run": {
+                      "type": "boolean"
+                    },
+                    "open": {
+                      "description": "默认 true：应答里该结果的会话在客户端打开。",
+                      "type": "boolean"
+                    },
+                    "members": {
+                      "description": "现场合成匿名临时组合的成员：至少 2 个互异的、本机已登记的项目 ID。成员没有主次，顺序不影响成员集合的语义：同一请求标识下，成员集合相同、顺序不同的请求视为同一内容（后端按集合规范化），成员集合不同才是 409 idempotency_conflict。带它时新会话落在这个现场合成的匿名临时组合里（它在快照与变化的 projects 里带 ephemeral: true），后端固定以受管本地入口、走 M1 新工作副本创建，所以不接受 checkout 与 handoffSource；不接受受限访客（403 forbidden）。只在 health.ephemeralCompositions 为 true 时使用；只能放在 kind 为 thread 的目标里，message 与 loop 的目标不收。",
+                      "type": "array",
+                      "minItems": 2,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "if": {
+                    "properties": {
+                      "members": true
+                    },
+                    "required": [
+                      "members"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "checkout": false,
+                      "handoffSource": false
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "thread"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "message"
+                    },
+                    "thread": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "run": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "thread",
+                    "every"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "loop"
+                    },
+                    "thread": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "every": {
+                      "description": "ISO 8601 时长，只收 P、可选的 0D 或 1D、T 后的小时与分钟。",
+                      "type": "string",
+                      "pattern": "^P(?:(?:0|1)D)?(?:T(?:[0-9]+H)?(?:[0-9]+M)?)?$"
+                    }
+                  }
+                }
+              ]
+            },
+            "trigger": {
+              "description": "触发模式的名字（插件 ID/模式 ID）；随草稿发送，不进入输入框对象。",
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z][a-z0-9-]{0,39}$"
+            },
+            "draftRevision": {
+              "description": "只在会话的输入框里用：与这条消息一起清掉的草稿版本。",
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "response": {
+        "status": [
+          200
+        ],
+        "contentType": "application/json",
+        "schema": {
+          "description": "coda/submission@1 记录：一次提交的内容与每个目标的结果。注意它不是 common.schema.json 的 submission（写入回执）：没有 operation、thread、input、writeVersion。",
+          "type": "object",
+          "required": [
+            "kind",
+            "id",
+            "revision",
+            "spec",
+            "status"
+          ],
+          "properties": {
+            "kind": {
+              "const": "coda/submission@1"
+            },
+            "id": {
+              "description": "就是请求的 requestId。",
+              "type": "string",
+              "minLength": 1
+            },
+            "revision": {
+              "description": "<instance>:<counter>",
+              "type": "string",
+              "pattern": "^[^:]+:[0-9]+$"
+            },
+            "labels": {
+              "description": "受限访客提交的带 person。",
+              "type": "object"
+            },
+            "spec": {
+              "type": "object",
+              "required": [
+                "composer",
+                "thread",
+                "projectId",
+                "text",
+                "attachments",
+                "quotes",
+                "agent",
+                "modes",
+                "defaultTarget"
+              ],
+              "properties": {
+                "composer": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "thread": {
+                  "description": "会话的输入框是那个会话，项目里新建会话的输入框是 null。",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "projectId": {
+                  "description": "输入框所在的项目。",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "text": {
+                  "type": "string"
+                },
+                "attachments": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "quotes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "agent": {
+                  "type": "object",
+                  "required": [
+                    "agent",
+                    "settings"
+                  ],
+                  "properties": {
+                    "agent": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "settings": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "modes": {
+                  "description": "提交时输入框里的模式与参数值（服务端冻结）。",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "mode",
+                      "values",
+                      "sent",
+                      "changedSinceSent"
+                    ],
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "values": {
+                        "type": "object"
+                      },
+                      "sent": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "changedSinceSent": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "defaultTarget": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/target"
+                    }
+                  ],
+                  "properties": {
+                    "members": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
+                "tell": {
+                  "description": "模式给这次提交追加的对 Agent 的话。",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "targets": {
+                  "description": "模式追加的目标。",
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/target"
+                  }
+                },
+                "divert": {
+                  "description": "true：默认目标被改道，不再发往 defaultTarget。",
+                  "type": "boolean"
+                }
+              }
+            },
+            "status": {
+              "type": "object",
+              "required": [
+                "clearedDraftRevision",
+                "results"
+              ],
+              "properties": {
+                "clearedDraftRevision": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "results": {
+                  "description": "每个目标一条，按目标的顺序（没改道时 defaultTarget 在最前）；处理完才有，未处理完的重放会接着做。",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "target",
+                      "requestId",
+                      "inputId",
+                      "state"
+                    ],
+                    "properties": {
+                      "target": {
+                        "$ref": "#/$defs/target"
+                      },
+                      "requestId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "inputId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1
+                      },
+                      "state": {
+                        "enum": [
+                          "done",
+                          "refused"
+                        ]
+                      },
+                      "thread": {
+                        "description": "done 时是收到它的会话；新建会话的是新会话的 ID。",
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "code": {
+                        "description": "refused 时这一个目标被拒的错误码，如 invalid_input、forbidden、checkout_conflict、environment_cycle、invalid_environment。",
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "state": {
+                              "const": "done"
+                            }
+                          }
+                        },
+                        "then": {
+                          "required": [
+                            "thread"
+                          ],
+                          "properties": {
+                            "thread": true,
+                            "inputId": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "state": {
+                              "const": "refused"
+                            }
+                          }
+                        },
+                        "then": {
+                          "required": [
+                            "code",
+                            "message"
+                          ],
+                          "properties": {
+                            "code": true,
+                            "message": true,
+                            "inputId": {
+                              "type": "null"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "$defs": {
+            "target": {
+              "description": "记录里的一个目标：defaultTarget、targets 的每一项与 results 的 target 都是这个形状，各自还带请求里写的其余字段。新会话的目标（kind 为 thread）没写 open 时记录里是 true；客户端读 status.results[].target.open 决定是否打开新会话。",
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "message",
+                    "thread",
+                    "loop"
+                  ]
+                },
+                "open": {
+                  "description": "只有 kind 为 thread 的目标有：true 打开它建出的会话。",
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_input",
+          "when": "请求没有被受理：顶层多出不认识的字段、requestId 不对（这两类先于身份检查，不论身份用没用过）；身份没用过时，agent 的组合不对、defaultTarget 或整份提交的形状不合（kind 不认识、members 少于 2 项、有重复、不是项目 ID 的字符串数组，或与 checkout、handoffSource 同时出现，或放在 message、loop 的目标里）、draftRevision 用在新会话的输入框里、trigger 的模式没有声明 trigger、消息为空、附件超过 20 个。checkout 里 worktree 缺 baseRef 一类各 kind 的要求不在这里，是 200 应答里那一条 refused 结果。"
+        },
+        {
+          "status": 400,
+          "code": "invalid_environment",
+          "when": "带 members 合成时，某个成员项目的环境清单不能用来合成。"
+        },
+        {
+          "status": 401,
+          "code": "unauthorized",
+          "when": "令牌不对。"
+        },
+        {
+          "status": 403,
+          "code": "forbidden",
+          "when": "受限访客的提交被现行限制拒绝，在检查身份与形状之前：带了 trigger 或非空的 attachments，写了 defaultTarget.run（true 或 false 都拒），composer 不是被授权项目的 new:<projectId> 或自己的会话，会话的输入框发到别的会话，没有这个项目与 Agent 的授权或封装 Agent 对不上，目标是 loop 或别人的会话；以及声明 ephemeralCompositions: true 的后端上访客带了 members。读别人的提交（GET /v1/submissions/<requestId>）也是它。"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "when": "composer 对应的项目或会话不存在，触发模式不存在，或 members 里有项目不是本机已登记的项目。"
+        },
+        {
+          "status": 409,
+          "code": "idempotency_conflict",
+          "when": "requestId 已经用于不同的内容（成员集合不同；成员集合相同、顺序不同不算），或用于别的操作。先于 defaultTarget 的检查：内容里哪怕 defaultTarget.kind 是不认识的值，也回它而不是 400。"
+        },
+        {
+          "status": 409,
+          "code": "environment_cycle",
+          "when": "带 members 合成时，成员项目的环境清单互相引用成环。"
+        },
+        {
+          "status": 409,
+          "code": "checkout_conflict",
+          "when": "带 members 合成时，受管本地入口或成员的新工作副本在受理前就与现有的目录、分支或远端对不上。受理之后某个目标才发现的同类问题不在这里，是 200 应答里那一条 refused 结果的 code。"
+        }
+      ],
+      "source": [
+        "backend/src/components/composers/composers.mjs",
+        "backend/src/components/composers/schemas.mjs",
+        "backend/src/transport/http.mjs",
+        "Sources/CodaCore/ComposerSubmission.swift"
+      ],
+      "examples": [
+        {
+          "name": "普通单项目新建会话",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json",
+              "X-Coda-Request": "r-sub-1"
+            },
+            "body": {
+              "requestId": "r-sub-1",
+              "composer": "new:p-1",
+              "text": "修复登录",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true,
+                "checkout": {
+                  "kind": "worktree",
+                  "baseRef": "main"
+                }
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-sub-1",
+              "revision": "4d2f1c6a-8b7e-4f0a-9d33-6a1e2b5c7f90:2",
+              "spec": {
+                "composer": "new:p-1",
+                "thread": null,
+                "projectId": "p-1",
+                "text": "修复登录",
+                "attachments": [],
+                "quotes": [],
+                "agent": {
+                  "agent": "codex",
+                  "settings": {
+                    "model": "example-model"
+                  }
+                },
+                "modes": [],
+                "defaultTarget": {
+                  "kind": "thread",
+                  "open": true,
+                  "checkout": {
+                    "kind": "worktree",
+                    "baseRef": "main"
+                  }
+                },
+                "tell": [],
+                "targets": [],
+                "divert": false
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "thread",
+                      "open": true,
+                      "checkout": {
+                        "kind": "worktree",
+                        "baseRef": "main"
+                      }
+                    },
+                    "requestId": "r-sub-1",
+                    "inputId": "in-r-sub-1",
+                    "state": "done",
+                    "thread": "t-10"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "带 members 现场合成匿名临时组合",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json",
+              "X-Coda-Request": "r-sub-2"
+            },
+            "body": {
+              "requestId": "r-sub-2",
+              "composer": "new:p-1",
+              "text": "对齐两个仓的接口",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true,
+                "members": [
+                  "p-1",
+                  "p-2"
+                ]
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-sub-2",
+              "revision": "4d2f1c6a-8b7e-4f0a-9d33-6a1e2b5c7f90:2",
+              "spec": {
+                "composer": "new:p-1",
+                "thread": null,
+                "projectId": "p-1",
+                "text": "对齐两个仓的接口",
+                "attachments": [],
+                "quotes": [],
+                "agent": {
+                  "agent": "codex",
+                  "settings": {
+                    "model": "example-model"
+                  }
+                },
+                "modes": [],
+                "defaultTarget": {
+                  "kind": "thread",
+                  "open": true,
+                  "members": [
+                    "p-1",
+                    "p-2"
+                  ]
+                },
+                "tell": [],
+                "targets": [],
+                "divert": false
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "thread",
+                      "open": true,
+                      "members": [
+                        "p-1",
+                        "p-2"
+                      ]
+                    },
+                    "requestId": "r-sub-2",
+                    "inputId": "in-r-sub-2",
+                    "state": "done",
+                    "thread": "t-11"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "成员集合相同、顺序不同：同一内容，回此刻读出的记录",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json",
+              "X-Coda-Request": "r-sub-2"
+            },
+            "body": {
+              "requestId": "r-sub-2",
+              "composer": "new:p-1",
+              "text": "对齐两个仓的接口",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true,
+                "members": [
+                  "p-2",
+                  "p-1"
+                ]
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-sub-2",
+              "revision": "4d2f1c6a-8b7e-4f0a-9d33-6a1e2b5c7f90:3",
+              "spec": {
+                "composer": "new:p-1",
+                "thread": null,
+                "projectId": "p-1",
+                "text": "对齐两个仓的接口",
+                "attachments": [],
+                "quotes": [],
+                "agent": {
+                  "agent": "codex",
+                  "settings": {
+                    "model": "example-model"
+                  }
+                },
+                "modes": [],
+                "defaultTarget": {
+                  "kind": "thread",
+                  "open": true,
+                  "members": [
+                    "p-1",
+                    "p-2"
+                  ]
+                },
+                "tell": [],
+                "targets": [],
+                "divert": false
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "thread",
+                      "open": true,
+                      "members": [
+                        "p-1",
+                        "p-2"
+                      ]
+                    },
+                    "requestId": "r-sub-2",
+                    "inputId": "in-r-sub-2",
+                    "state": "done",
+                    "thread": "t-11"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "同一身份换了成员集合",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "requestId": "r-sub-2",
+              "composer": "new:p-1",
+              "text": "对齐两个仓的接口",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true,
+                "members": [
+                  "p-1",
+                  "p-3"
+                ]
+              }
+            }
+          },
+          "response": {
+            "status": 409,
+            "body": {
+              "error": {
+                "code": "idempotency_conflict",
+                "message": "请求标识已经用于不同的内容",
+                "effects": "none"
+              }
+            }
+          }
+        },
+        {
+          "name": "同一身份换了内容，defaultTarget.kind 还是不认识的值：先回 409，不是 400",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "requestId": "r-sub-2",
+              "composer": "new:p-1",
+              "text": "对齐两个仓的接口",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "unknown-kind"
+              }
+            }
+          },
+          "response": {
+            "status": 409,
+            "body": {
+              "error": {
+                "code": "idempotency_conflict",
+                "message": "请求标识已经用于不同的内容",
+                "effects": "none"
+              }
+            }
+          }
+        },
+        {
+          "name": "members 只有一项",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "requestId": "r-sub-3",
+              "composer": "new:p-1",
+              "text": "对齐",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true,
+                "members": [
+                  "p-1"
+                ]
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_input",
+                "message": "members 至少 2 个项目",
+                "effects": "none"
+              }
+            }
+          }
+        },
+        {
+          "name": "members 有重复项",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "requestId": "r-sub-4",
+              "composer": "new:p-1",
+              "text": "对齐",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true,
+                "members": [
+                  "p-1",
+                  "p-1"
+                ]
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_input",
+                "message": "members 不能有重复的项目",
+                "effects": "none"
+              }
+            }
+          }
+        },
+        {
+          "name": "members 与 checkout 同时出现",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "requestId": "r-sub-5",
+              "composer": "new:p-1",
+              "text": "对齐",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true,
+                "checkout": {
+                  "kind": "original"
+                },
+                "members": [
+                  "p-1",
+                  "p-2"
+                ]
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_input",
+                "message": "合成组合的工作副本由后端决定，不接受 checkout",
+                "effects": "none"
+              }
+            }
+          }
+        },
+        {
+          "name": "members 里有不是本机已登记的项目",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "requestId": "r-sub-6",
+              "composer": "new:p-1",
+              "text": "对齐",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true,
+                "members": [
+                  "p-1",
+                  "p-404"
+                ]
+              }
+            }
+          },
+          "response": {
+            "status": 404,
+            "body": {
+              "error": {
+                "code": "not_found",
+                "message": "项目 p-404 不存在",
+                "effects": "none"
+              }
+            }
+          }
+        },
+        {
+          "name": "受限访客不能带 members（声明 ephemeralCompositions: true 的后端）",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "requestId": "r-sub-7",
+              "composer": "new:p-1",
+              "text": "对齐",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true,
+                "members": [
+                  "p-1",
+                  "p-2"
+                ]
+              }
+            }
+          },
+          "response": {
+            "status": 403,
+            "body": {
+              "error": {
+                "code": "forbidden",
+                "message": "受限访客不能合成临时组合",
+                "effects": "none"
+              }
+            }
+          }
+        },
+        {
+          "name": "受限访客写了 run: false 也被拒",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "requestId": "r-sub-10",
+              "composer": "new:p-1",
+              "text": "修复登录",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "run": false
+              }
+            }
+          },
+          "response": {
+            "status": 403,
+            "body": {
+              "error": {
+                "code": "forbidden",
+                "message": "访客的发送不能作为命令执行",
+                "effects": "none"
+              }
+            }
+          }
+        },
+        {
+          "name": "受限访客带 trigger",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "requestId": "r-sub-11",
+              "composer": "new:p-1",
+              "text": "修复登录",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true
+              },
+              "trigger": "example/trigger"
+            }
+          },
+          "response": {
+            "status": 403,
+            "body": {
+              "error": {
+                "code": "forbidden",
+                "message": "访客不能用插件的模式或附带文件",
+                "effects": "none"
+              }
+            }
+          }
+        },
+        {
+          "name": "受限访客带附件",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "requestId": "r-sub-12",
+              "composer": "new:p-1",
+              "text": "修复登录",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true
+              },
+              "attachments": [
+                "0b9f1c6e-2d3a-4e5f-8a7b-9c0d1e2f3a4b"
+              ]
+            }
+          },
+          "response": {
+            "status": 403,
+            "body": {
+              "error": {
+                "code": "forbidden",
+                "message": "访客不能用插件的模式或附带文件",
+                "effects": "none"
+              }
+            }
+          }
+        },
+        {
+          "name": "受理后一个目标被拒：整份仍是 200，那一条是 refused",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "requestId": "r-sub-8",
+              "composer": "new:p-1",
+              "text": "修复登录",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true,
+                "checkout": {
+                  "kind": "worktree",
+                  "baseRef": "gone"
+                }
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-sub-8",
+              "revision": "4d2f1c6a-8b7e-4f0a-9d33-6a1e2b5c7f90:4",
+              "spec": {
+                "composer": "new:p-1",
+                "thread": null,
+                "projectId": "p-1",
+                "text": "修复登录",
+                "attachments": [],
+                "quotes": [],
+                "agent": {
+                  "agent": "codex",
+                  "settings": {
+                    "model": "example-model"
+                  }
+                },
+                "modes": [],
+                "defaultTarget": {
+                  "kind": "thread",
+                  "open": true,
+                  "checkout": {
+                    "kind": "worktree",
+                    "baseRef": "gone"
+                  }
+                },
+                "tell": [],
+                "targets": [],
+                "divert": false
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "thread",
+                      "open": true,
+                      "checkout": {
+                        "kind": "worktree",
+                        "baseRef": "gone"
+                      }
+                    },
+                    "requestId": "r-sub-8",
+                    "inputId": null,
+                    "state": "refused",
+                    "code": "checkout_conflict",
+                    "message": "找不到 gone 对应的远端"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "worktree 没带起点分支：受理，到投递才被拒，仍是 200",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json",
+              "X-Coda-Request": "r-sub-9"
+            },
+            "body": {
+              "requestId": "r-sub-9",
+              "composer": "new:p-1",
+              "text": "修复登录",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "checkout": {
+                  "kind": "worktree"
+                }
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-sub-9",
+              "revision": "4d2f1c6a-8b7e-4f0a-9d33-6a1e2b5c7f90:5",
+              "spec": {
+                "composer": "new:p-1",
+                "thread": null,
+                "projectId": "p-1",
+                "text": "修复登录",
+                "attachments": [],
+                "quotes": [],
+                "agent": {
+                  "agent": "codex",
+                  "settings": {
+                    "model": "example-model"
+                  }
+                },
+                "modes": [],
+                "defaultTarget": {
+                  "kind": "thread",
+                  "open": true,
+                  "checkout": {
+                    "kind": "worktree"
+                  }
+                },
+                "tell": [],
+                "targets": [],
+                "divert": false
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "thread",
+                      "open": true,
+                      "checkout": {
+                        "kind": "worktree"
+                      }
+                    },
+                    "requestId": "r-sub-9",
+                    "inputId": null,
+                    "state": "refused",
+                    "code": "invalid_input",
+                    "message": "起点分支 为空或格式无效"
+                  }
+                ]
+              }
+            }
+          }
         }
       ]
     },

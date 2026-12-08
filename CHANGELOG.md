@@ -2,6 +2,18 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.51.0 — 2026-12-08
+
+- 为匿名临时组合（在新建会话时现场合成、没有远端 `origin` 的本地项目组合）的主链路扩展协议，全部为可选内容、零破坏性变更：旧后端、旧客户端与旧流程的读法与以前完全相同。
+  - `client/http.json` 的 `health` 新增可选能力声明 `ephemeralCompositions`（只能是 `true`，与 `immediateChanges` 同风格）：有它才允许在 `POST /v1/submissions` 的新建会话默认目标里带 `members`；没有的旧后端不展示多选组合入口。样例保留旧的，另补带它的一份。
+  - `client/http.json` 补录现行 `POST /v1/submissions`（操作 `submissions`，依据主库 `Composers.submit`、`coda/submission@1` 的 schema 与客户端 `ComposerSubmission.swift` 的真实请求）：请求体是 `requestId`、`composer`（`new:<projectId>` 或会话 ID）、`text`、`agent`、`defaultTarget`，可选的 `attachments`、`quotes`、`trigger`、`draftRevision`，不带模式的快照（那是服务端的）；应答是 `coda/submission@1` 记录（`spec`、`status.results`，受理后某个目标被拒时整份仍是 200、那一条 `state` 为 `refused`），不再混用 `common.schema.json` 的写入回执 `submission`（旧定义不动，`thread-create`、`thread-message`、`thread-retry` 照旧）。补齐 `errors`（400 `invalid_input`、`invalid_environment`，401，403 `forbidden`，404 `not_found`，409 `idempotency_conflict`、`environment_cycle`、`checkout_conflict`）与样例：普通单项目新建、带 `members` 合成、成员集合相同顺序不同、同键异体、少于 2 项、重复项、与 `checkout` 并用、未登记的项目、受限访客、受理后目标被拒。
+  - `defaultTarget`（`kind` 为 `thread`）新增可选 `members`：至少 2 个互异的、本机已登记的项目 ID（`minItems: 2`、`uniqueItems: true`）。成员没有主次，顺序不影响成员集合的语义与幂等规范化（同一 `requestId` 下集合相同顺序不同视为同一内容）；后端固定以受管本地入口走新工作副本，所以带 `members` 时不接受 `checkout` 与 `handoffSource`，也不接受受限访客。`members` 不进 `message`、`loop` 目标。
+  - `client/common.schema.json` 新增 `projectRow`（快照与变化的 `projects` 条目，字段照旧、可以多出）并声明可选布尔 `ephemeral`：匿名临时组合为 `true`，普通项目省略或为 `false`，旧数据缺省按 `false`；`snapshot` 的 `projects` 与 `changes` 的 `sections.projects` 引用它。`client/README.md` 同步（操作索引、`common.schema.json` 的内容、能力判断、新增「输入框提交与匿名临时组合」）。
+  - `workflow/environment-changes.json` 的 `repo` 说明明确：托管的匿名本地入口 `self` 没有远端 `origin`，用 `local-project:<projectId>`（小写 UUID）标识；成员仓仍是规范的远端仓库身份。`environmentChangesProblem` 补上这条不变量：`repo` 以 `local-project:` 开头只允许用在 `mount` 为 `self`、`mapping` 为 `entry` 且 `repo` 等于 `local-project:` 加 `entryProjectId` 的成员上（并要求是小写 UUID），本地根不会泄露到普通成员，也不能指向别的项目；`repo` 是远端身份的既有清单读法与以前完全相同。
+  - `submissions` 的检查顺序、投递阶段与访客限制按主库现行行为写明（评审更正）：顶层不合先回 400，然后先按 `requestId` 查身份（换了内容回 409，`defaultTarget.kind` 是不认识的值也先回 409，不看目标），身份没用过才查整份提交的形状；`checkout` 受理只按形状收（`kind` 与可选 `baseRef`），`worktree` 缺 `baseRef` 等到投递才被拒，是 200 应答里 `refused`、`invalid_input` 的结果，不是 400，请求 schema 不再硬性要求 `baseRef`；受限访客（有项目授权）在受理前受 403 限制：不能带 `trigger`、非空 `attachments`，不能写 `defaultTarget.run`（含 `false`），目标只能是被授权项目的新会话或自己会话的消息，带 `members` 的 403 只适用于声明 `ephemeralCompositions: true` 的后端；记录里的目标（`spec.defaultTarget`、`spec.targets[]`、`status.results[].target`）共用一个定义，带可选布尔 `open`（客户端读它决定是否打开新会话）。`client/README.md` 的「身份」条同步写明 `POST /v1/submissions` 与 `POST /v1/threads` 的顺序不同。
+- 测试：`test/client.test.mjs` 覆盖 `health.ephemeralCompositions`（可选、只能是 `true`、样例）、`submissions` 的请求（`members` 合法、少于 2 项、重复项、非字符串项、与 `checkout`、`handoffSource` 并用、放在 `message`、`loop` 目标里、多余的字段、缺必填字段）与应答（`coda/submission@1`、不是写入回执）、样例与错误清单，`projectRow` 的 `ephemeral` 与 `snapshot`、`changes` 的引用，既有的 `replays` 用例不变；`test/environment-changes.test.mjs` 覆盖合法的受管本地入口（单独或带远端成员）通过，别的项目的 UUID、非小写 UUID、非 `self` 成员、非入口的 `self` 被拒。
+- 依据 README「版本」一节：新增可选内容，升次版本；`stable/` 不动，已有导出不变。`members`、`ephemeralCompositions`、`ephemeral` 与 `local-project:` 是约定在先：主库实现它们之前，这些字段不会出现在应答里，`http.json` 的 `source.commit` 仍是原提交。
+
 ## 6.50.0 — 2026-12-08
 
 - 插件类型（`plugin.d.mts`，内部面）新增验签后的只读调用人身份与项目上下文，全部为可选内容，向后兼容：不用它们的插件读法与以前完全相同。
