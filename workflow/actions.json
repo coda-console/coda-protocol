@@ -57,6 +57,6 @@
     "session-state": {"params": ["session"],
       "description": "一个会话（不写就是运行所属的）现在的样子：它或它的根会话是否已归档"},
     "session-environment-changes": {"params": [],
-      "description": "读取发起会话冻结环境的入口与全部成员工作树的改动清单、本机注册的项目映射以及阻塞原因；只基于运行所属的会话与入口项目，不接收任何外部路径或仓库参数；输出 snapshot（JSON 文本），不回显宿主的绝对路径或凭据"}
+      "description": "读取发起会话冻结环境的入口与全部成员工作树的改动清单、本机注册的项目映射以及阻塞原因；只基于运行所属的会话与入口项目，不接收任何外部路径或仓库参数；输出 snapshot（JSON 文本），不回显宿主的绝对路径或凭据。snapshot 的结构由 workflow/environment-changes.json 定义（导出 CODA_ENVIRONMENT_CHANGES），读到后用 environmentChangesProblem 检查：入口成员在最前，每个成员的 disposition 为 unchanged（工作树在期望分支上、head 为冻结提交、无改动）、no-net-change（head 变了但树没有净改动）、ready（有净改动且干净、在期望分支上、项目已对上，可以交付）或 blocked（reasons 至少一项：DIRTY、WRONG_BRANCH、DETACHED、DIVERGED、NO_PROJECT、AMBIGUOUS_PROJECT、TREE_ABSENT、FOREIGN_TREE、READ_FAILED）；工作树不存在、不是这个环境的或读不到（worktree 为 absent、foreign、unreadable）时必须是 blocked，branch、head、dirty、descendsFromFrozen、treeChanged 都为 null，不得当作没有改动而跳过；没有改动的成员保留 NO_PROJECT、AMBIGUOUS_PROJECT 的映射诊断但不阻断，有改动而项目没对上的才阻断"}
   }
 }

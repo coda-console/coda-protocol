@@ -6,10 +6,12 @@
 
 - 流程动作（`workflow/actions.json`）为跨项目环境运行新增与扩展，向后兼容：不写新参数的流程读法与以前完全相同，已有流程不受影响。
   - 新增动作 `session-environment-changes`：无参数；读取发起会话冻结环境的入口与全部成员工作树的改动清单、本机注册的项目映射以及阻塞原因，只基于运行所属的会话与入口项目，不接收外部路径或仓库参数；输出 `snapshot`（JSON 文本），不回显宿主的绝对路径或凭据。
+  - `snapshot` 的共享结构新增 `workflow/environment-changes.json`（JSON Schema 2020-12，`$id` 为 `https://coda.pub/schema/bpmn/1.0/environment-changes.json`，包内导出 `./workflow/*` 已覆盖）：`version`（1）、`checkoutId`、`entryProjectId`、`members`（至少一项，`mount` 不重复），每个成员有 `mount`、`repo`、`baseRef`、`frozenCommit`、`expectedBranch`、项目映射（`mapping`：entry、unique、missing、ambiguous，`projectId`、`candidates`）、工作树状态（`worktree`：present、absent、foreign、unreadable，及 `branch`、`head`、`dirty`、`descendsFromFrozen`、`treeChanged`）、`disposition`（unchanged、no-net-change、ready、blocked）与 `reasons`（DIRTY、WRONG_BRANCH、DETACHED、DIVERGED、NO_PROJECT、AMBIGUOUS_PROJECT、TREE_ABSENT、FOREIGN_TREE、READ_FAILED）。
+  - 新增导出 `CODA_ENVIRONMENT_CHANGES`（该 schema）与 `environmentChangesProblem(snapshot, where = '环境改动清单')`（收已解析的对象，合法返回 `null`，否则返回「位置：说明」）：在 schema 之上检查跨字段的不变量：入口恰一个且在最前、其 `projectId` 等于 `entryProjectId`；映射与 `NO_PROJECT`、`AMBIGUOUS_PROJECT` 相互对应；工作树不是 present 时必须是 blocked、带对应的树状态原因、Git 字段全为 null（读不到、不存在、不是这个环境的树不会被当作没有改动）；present 时 `DETACHED`、`WRONG_BRANCH`、`DIRTY`、`DIVERGED` 与分支、`dirty`、`descendsFromFrozen` 互为充要；四种 `disposition` 各有唯一的含义（没改动的成员保留映射诊断但不阻断，有改动而项目没对上才阻断）。
   - `hook-joiners` 新增可选参数 `project`（精确的本机注册项目 ID），`requires` 为 `commit` 与 `hook`：显式指定时须同时给两者，由宿主限定为发起项目与冻结环境成员；省略时保持原同仓语义。显式项目模式除 `list`、`count` 外另返回 `optionsDigest`（`sha256:<64 位小写十六进制>`，不含查询的 commit）。
   - `run-workflows` 新增可选参数 `project`（`requires` `commit`，显式模式采用独立的插件副本根）与 `expectedOptions`（`requires` `project` 与 `only`，校验 `hook-joiners` 的 `optionsDigest`，失配报 `binding_conflict` 且不启动子运行）；省略 `project` 时保持原同仓语义。
   - 没有给旧动作加无条件的 `pattern.commit`，已有同仓流程的写法不受影响。静态检查沿用既有的 `params`、`required`、`requires` 规则（写成文字或表达式都按参数名检查），`workflow.mjs` 无需改动。
-- 测试：`test/workflow.test.mjs` 覆盖 `session-environment-changes` 无参通过与多余参数被拒；`hook-joiners`、`run-workflows` 的旧用法、带 `project` 的合法写法（文字与表达式）、`project` 缺 `commit` 或 `hook`、`expectedOptions` 缺 `project` 或 `only`；`test/joins.test.mjs` 更新两个动作的参数列表。
+- 测试：`test/environment-changes.test.mjs` 覆盖各种合法成员状态与各类反例（不可读、缺失、异树伪装成无改动，映射与原因不符，四种 disposition 与事实不符，入口缺失、不在最前或重复，`mount` 重复，多余字段，非法 SHA）；`test/workflow.test.mjs` 覆盖 `session-environment-changes` 无参通过与多余参数被拒；`hook-joiners`、`run-workflows` 的旧用法、带 `project` 的合法写法（文字与表达式）、`project` 缺 `commit` 或 `hook`、`expectedOptions` 缺 `project` 或 `only`；`test/joins.test.mjs` 更新两个动作的参数列表。
 - 依据 README「版本」一节：新增可选内容，升次版本；`stable/` 不动，已有导出不变。宿主须已实现这些语义才能运行写了新参数的流程。
 
 ## 6.48.0 — 2026-12-08

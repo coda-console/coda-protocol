@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schema/bpmn/1.0/environment-changes.json",
+  "title": "会话冻结环境的改动清单",
+  "description": "环境改动清单须为对象，有 version、checkoutId、entryProjectId 与 members",
+  "type": "object",
+  "properties": {
+    "version": {"const": 1, "description": "version 须为 1"},
+    "checkoutId": {"type": "string", "pattern": "\\S", "description": "checkoutId 须为非空文字"},
+    "entryProjectId": {"type": "string", "pattern": "\\S", "description": "entryProjectId 须为非空文字：入口项目的 ID"},
+    "members": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/member"}, "x-unique-by": ["mount"],
+      "description": "members 须为成员的数组，至少一项（入口在最前），mount 不能重复"}
+  },
+  "required": ["version", "checkoutId", "entryProjectId", "members"],
+  "additionalProperties": false,
+  "$defs": {
+    "candidate": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "pattern": "\\S", "description": "候选项目的 id 须为非空文字"},
+        "name": {"type": "string", "pattern": "\\S", "description": "候选项目的 name 须为非空文字"}
+      },
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "description": "候选项目须为对象，有 id 与 name"
+    },
+    "member": {
+      "type": "object",
+      "properties": {
+        "mount": {"type": "string", "pattern": "\\S", "description": "mount 须为非空文字：成员在环境里的挂载目录"},
+        "repo": {"type": "string", "pattern": "\\S", "description": "repo 须为非空文字：规范的仓库身份（如 github.com/owner/repo），不含带凭据的地址或宿主的绝对路径"},
+        "baseRef": {"type": "string", "pattern": "\\S", "description": "baseRef 须为非空文字"},
+        "frozenCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$", "description": "frozenCommit 须为 40 位小写十六进制"},
+        "expectedBranch": {"type": "string", "pattern": "\\S", "description": "expectedBranch 须为非空文字"},
+        "mapping": {"enum": ["entry", "unique", "missing", "ambiguous"], "description": "mapping 只能是 entry、unique、missing、ambiguous"},
+        "projectId": {"type": ["string", "null"], "pattern": "\\S", "description": "projectId 须为非空文字或 null"},
+        "candidates": {"type": "array", "items": {"$ref": "#/$defs/candidate"}, "x-unique-by": ["id"], "description": "candidates 须为候选项目的数组，id 不能重复"},
+        "worktree": {"enum": ["present", "absent", "foreign", "unreadable"], "description": "worktree 只能是 present、absent、foreign、unreadable"},
+        "branch": {"type": ["string", "null"], "pattern": "\\S", "description": "branch 须为非空文字或 null"},
+        "head": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}$", "description": "head 须为 40 位小写十六进制或 null"},
+        "dirty": {"type": ["boolean", "null"], "description": "dirty 须为 true、false 或 null"},
+        "descendsFromFrozen": {"type": ["boolean", "null"], "description": "descendsFromFrozen 须为 true、false 或 null"},
+        "treeChanged": {"type": ["boolean", "null"], "description": "treeChanged 须为 true、false 或 null"},
+        "disposition": {"enum": ["unchanged", "no-net-change", "ready", "blocked"], "description": "disposition 只能是 unchanged、no-net-change、ready、blocked"},
+        "reasons": {"type": "array", "uniqueItems": true,
+          "items": {"enum": ["DIRTY", "WRONG_BRANCH", "DETACHED", "DIVERGED", "NO_PROJECT", "AMBIGUOUS_PROJECT", "TREE_ABSENT", "FOREIGN_TREE", "READ_FAILED"]},
+          "description": "reasons 须为不重复的原因数组，原因只能是 DIRTY、WRONG_BRANCH、DETACHED、DIVERGED、NO_PROJECT、AMBIGUOUS_PROJECT、TREE_ABSENT、FOREIGN_TREE、READ_FAILED"}
+      },
+      "required": ["mount", "repo", "baseRef", "frozenCommit", "expectedBranch", "mapping", "projectId", "candidates", "worktree", "branch", "head", "dirty", "descendsFromFrozen", "treeChanged", "disposition", "reasons"],
+      "additionalProperties": false,
+      "allOf": [
+        {"if": {"properties": {"worktree": {"const": "present"}}, "required": ["worktree"]},
+          "then": {"properties": {"head": {"type": "string"}, "dirty": {"type": "boolean"}, "descendsFromFrozen": {"type": "boolean"}, "treeChanged": {"type": "boolean"}},
+            "description": "worktree 为 present 时 head 须是提交，dirty、descendsFromFrozen、treeChanged 须是 true 或 false"}},
+        {"if": {"properties": {"worktree": {"enum": ["absent", "foreign", "unreadable"]}}, "required": ["worktree"]},
+          "then": {"properties": {"branch": {"const": null}, "head": {"const": null}, "dirty": {"const": null}, "descendsFromFrozen": {"const": null}, "treeChanged": {"const": null}, "disposition": {"const": "blocked"}},
+            "description": "worktree 不是 present（没有、不是这个环境的或读不到的工作树）时，branch、head、dirty、descendsFromFrozen、treeChanged 都须为 null，disposition 须为 blocked：不能当作没有改动"}},
+        {"if": {"properties": {"mapping": {"const": "missing"}}, "required": ["mapping"]},
+          "then": {"properties": {"projectId": {"const": null}, "candidates": {"maxItems": 0}},
+            "description": "mapping 为 missing 时 projectId 须为 null，candidates 须为空"}},
+        {"if": {"properties": {"mapping": {"const": "ambiguous"}}, "required": ["mapping"]},
+          "then": {"properties": {"projectId": {"const": null}, "candidates": {"minItems": 2}},
+            "description": "mapping 为 ambiguous 时 projectId 须为 null，candidates 至少 2 项"}},
+        {"if": {"properties": {"mapping": {"enum": ["entry", "unique"]}}, "required": ["mapping"]},
+          "then": {"properties": {"projectId": {"type": "string"}, "candidates": {"minItems": 1, "maxItems": 1}},
+            "description": "mapping 为 entry 或 unique 时 projectId 须为非空文字，candidates 恰一项"}},
+        {"if": {"properties": {"disposition": {"const": "ready"}}, "required": ["disposition"]},
+          "then": {"properties": {"reasons": {"maxItems": 0}, "worktree": {"const": "present"}, "dirty": {"const": false}, "descendsFromFrozen": {"const": true},
+            "treeChanged": {"const": true}, "mapping": {"enum": ["entry", "unique"]}},
+            "description": "disposition 为 ready 时 reasons 须为空，worktree 须为 present，dirty 须为 false，descendsFromFrozen、treeChanged 须为 true，mapping 须为 entry 或 unique"}},
+        {"if": {"properties": {"disposition": {"const": "blocked"}}, "required": ["disposition"]},
+          "then": {"properties": {"reasons": {"minItems": 1}}, "description": "disposition 为 blocked 时 reasons 至少一项"}}
+      ],
+      "description": "成员须为对象，有 mount、repo、baseRef、frozenCommit、expectedBranch、mapping、projectId、candidates、worktree、branch、head、dirty、descendsFromFrozen、treeChanged、disposition、reasons"
+    }
+  }
+}

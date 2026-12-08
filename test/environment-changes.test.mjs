@@ -1,0 +1,198 @@
+// The snapshot session-environment-changes gives: workflow/environment-changes.json, and what environmentChangesProblem
+// holds it to beyond the schema.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CODA_ACTIONS, CODA_ENVIRONMENT_CHANGES, environmentChangesProblem } from '../workflow.mjs';
+import { readFileSync } from 'node:fs';
+
+const FROZEN = 'a'.repeat(40), NEW = 'b'.repeat(40), OTHER = 'c'.repeat(40);
+const project = id => ({ id, name: `项目 ${id}` });
+const base = (mount, extra = {}) => ({
+  mount, repo: `github.com/acme/${mount}`, baseRef: 'main', frozenCommit: FROZEN, expectedBranch: 'agent/x',
+  mapping: 'unique', projectId: mount, candidates: [project(mount)],
+  worktree: 'present', branch: 'agent/x', head: FROZEN, dirty: false, descendsFromFrozen: true, treeChanged: false,
+  disposition: 'unchanged', reasons: [], ...extra,
+});
+const entry = (extra = {}) => base('self', { mapping: 'entry', ...extra });
+const ready = (mount, extra = {}) => base(mount, { head: NEW, treeChanged: true, disposition: 'ready', ...extra });
+const snapshot = (...members) => ({ version: 1, checkoutId: 'checkout-1', entryProjectId: 'self', members: members.length ? members : [entry()] });
+const noProject = { mapping: 'missing', projectId: null, candidates: [], reasons: ['NO_PROJECT'] };
+const ambiguous = { mapping: 'ambiguous', projectId: null, candidates: [project('p1'), project('p2')], reasons: ['AMBIGUOUS_PROJECT'] };
+const gone = { branch: null, head: null, dirty: null, descendsFromFrozen: null, treeChanged: null, disposition: 'blocked' };
+const blocked = (extra, reasons) => base('m', { disposition: 'blocked', ...extra, reasons });
+
+test('the schema is registered, and the action names it', () => {
+  assert.equal(CODA_ENVIRONMENT_CHANGES.$id, 'https://coda.pub/schema/bpmn/1.0/environment-changes.json');
+  assert.deepEqual(CODA_ENVIRONMENT_CHANGES, JSON.parse(readFileSync(new URL('../workflow/environment-changes.json', import.meta.url), 'utf8')));
+  assert.deepEqual(CODA_ACTIONS['session-environment-changes'], []);
+});
+
+test('every legitimate member state is taken', () => {
+  const valid = [
+    snapshot(),
+    snapshot(entry(), ready('a'), base('b')),
+    // The entry itself can have changed.
+    snapshot(entry({ head: NEW, treeChanged: true, disposition: 'ready' })),
+    // A member not changed keeps its mapping diagnostic, and is not blocked by it.
+    snapshot(entry(), base('a', noProject), base('b', ambiguous)),
+    snapshot(entry(), base('a', { ...noProject, head: NEW, disposition: 'no-net-change' }), base('b', { ...ambiguous, head: NEW, disposition: 'no-net-change' })),
+    snapshot(entry(), base('a', { head: NEW, disposition: 'no-net-change' })),
+    // Changes that cannot go on: a dirty tree, another branch, a detached head, a diverged one.
+    snapshot(entry(), blocked({ dirty: true }, ['DIRTY'])),
+    snapshot(entry(), blocked({ branch: 'other', head: NEW, treeChanged: true }, ['WRONG_BRANCH'])),
+    snapshot(entry(), blocked({ branch: null, head: NEW, treeChanged: true }, ['DETACHED'])),
+    snapshot(entry(), blocked({ head: OTHER, descendsFromFrozen: false, treeChanged: true }, ['DIVERGED'])),
+    snapshot(entry(), blocked({ dirty: true, branch: 'other', head: OTHER, descendsFromFrozen: false, treeChanged: true }, ['DIRTY', 'WRONG_BRANCH', 'DIVERGED'])),
+    // Changed, and no project to land it in.
+    snapshot(entry(), blocked({ ...noProject, head: NEW, treeChanged: true }, ['NO_PROJECT'])),
+    snapshot(entry(), blocked({ ...ambiguous, head: NEW, treeChanged: true }, ['AMBIGUOUS_PROJECT'])),
+    // A tree that is not there, is another's or cannot be read is blocked, with nothing known of Git.
+    snapshot(entry(), blocked({ ...gone, worktree: 'absent' }, ['TREE_ABSENT'])),
+    snapshot(entry(), blocked({ ...gone, worktree: 'foreign' }, ['FOREIGN_TREE'])),
+    snapshot(entry(), blocked({ ...gone, worktree: 'unreadable' }, ['READ_FAILED'])),
+    snapshot(entry(), blocked({ ...gone, ...noProject, worktree: 'unreadable' }, ['READ_FAILED', 'NO_PROJECT'])),
+    snapshot(entry({ ...gone, worktree: 'unreadable', disposition: 'blocked', reasons: ['READ_FAILED'] })),
+  ];
+  for (const [index, value] of valid.entries()) assert.equal(environmentChangesProblem(value), null, `${index}`);
+});
+
+test('a tree not seen is never "no change"', () => {
+  for (const [worktree, reason] of [['unreadable', 'READ_FAILED'], ['absent', 'TREE_ABSENT'], ['foreign', 'FOREIGN_TREE']]) {
+    // As unchanged, with what Git would say, or with the clean values.
+    assert.match(environmentChangesProblem(snapshot(entry(), base('m', { worktree }))), /^环境改动清单 的成员 m：/, worktree);
+    assert.match(environmentChangesProblem(snapshot(entry(), base('m', { ...gone, worktree, dirty: false }))), /^环境改动清单 的成员 m：/, worktree);
+    assert.match(environmentChangesProblem(snapshot(entry(), base('m', { ...gone, worktree, disposition: 'unchanged', reasons: [reason] }))), /disposition 须为 blocked/, worktree);
+    assert.match(environmentChangesProblem(snapshot(entry(), blocked({ ...gone, worktree }, []))), /至少一项/, worktree);
+    // Without its own reason, or with those of another state or of Git.
+    assert.match(environmentChangesProblem(snapshot(entry(), blocked({ ...gone, worktree }, ['NO_PROJECT']))), /至少|reasons 须含|不含 NO_PROJECT/, worktree);
+    const other = ['TREE_ABSENT', 'FOREIGN_TREE', 'READ_FAILED'].find(r => r !== reason);
+    for (const extra of [other, 'DIRTY', 'WRONG_BRANCH', 'DETACHED', 'DIVERGED'])
+      assert.match(environmentChangesProblem(snapshot(entry(), blocked({ ...gone, worktree }, [reason, extra]))), /reasons 须含/, `${worktree} ${extra}`);
+    // The unreadable and the like have no Git facts.
+    assert.match(environmentChangesProblem(snapshot(entry(), blocked({ ...gone, worktree, head: NEW }, [reason]))), /null/, worktree);
+    assert.match(environmentChangesProblem(snapshot(entry(), blocked({ ...gone, worktree, treeChanged: true }, [reason]))), /null/, worktree);
+  }
+  // A present tree has what Git said.
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { head: null }))), /^环境改动清单 的成员 m：/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { dirty: null }))), /^环境改动清单 的成员 m：/);
+  for (const reason of ['TREE_ABSENT', 'FOREIGN_TREE', 'READ_FAILED'])
+    assert.match(environmentChangesProblem(snapshot(entry(), blocked({}, [reason]))), /worktree 为 present 时 reasons 不含/, reason);
+});
+
+test('the mapping says what the project is, and the reasons say the mapping', () => {
+  assert.match(environmentChangesProblem(snapshot(entry(), ready('m', { ...noProject, reasons: [] }))), /ready/);
+  assert.match(environmentChangesProblem(snapshot(entry(), ready('m', { mapping: 'missing', projectId: 'x', candidates: [] }))), /projectId 须为 null/);
+  assert.match(environmentChangesProblem(snapshot(entry(), ready('m', { ...noProject, projectId: 'x' }))), /projectId 须为 null/);
+  assert.match(environmentChangesProblem(snapshot(entry(), ready('m', { ...ambiguous, projectId: 'p1' }))), /projectId 须为 null/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { ...ambiguous, candidates: [project('p1')] }))), /至少 2 项/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { ...noProject, candidates: [project('p1')] }))), /candidates 须为空/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { projectId: null }))), /projectId 须为非空文字/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { candidates: [] }))), /candidates 恰一项/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { candidates: [project('m'), project('n')] }))), /candidates 恰一项/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { candidates: [project('n')] }))), /candidates 须恰为 projectId/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { candidates: [project('p1'), project('p1')], mapping: 'ambiguous', projectId: null }))), /id 不能重复/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { reasons: ['NO_PROJECT'] }))), /不含 NO_PROJECT/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { reasons: ['AMBIGUOUS_PROJECT'] }))), /不含 NO_PROJECT、AMBIGUOUS_PROJECT/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { ...noProject, reasons: [] }))), /须含 NO_PROJECT/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { ...noProject, reasons: ['AMBIGUOUS_PROJECT'] }))), /须含 NO_PROJECT/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { ...noProject, reasons: ['NO_PROJECT', 'AMBIGUOUS_PROJECT'] }))), /须含 NO_PROJECT 且不含/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { ...ambiguous, reasons: [] }))), /须含 AMBIGUOUS_PROJECT/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('m', { ...ambiguous, reasons: ['NO_PROJECT'] }))), /须含 AMBIGUOUS_PROJECT/);
+});
+
+test('each disposition means one thing', () => {
+  const problem = member => environmentChangesProblem(snapshot(entry(), member));
+  // unchanged: the tree is where it was, with nothing in it.
+  assert.match(problem(base('m', { head: NEW })), /unchanged 须是/);
+  assert.match(problem(base('m', { head: NEW, treeChanged: true })), /unchanged 须是/);
+  assert.match(problem(base('m', { dirty: true, reasons: ['DIRTY'] })), /unchanged 须是/);
+  assert.match(problem(base('m', { branch: 'other', reasons: ['WRONG_BRANCH'] })), /unchanged 须是/);
+  assert.match(problem(base('m', { treeChanged: true })), /head 等于 frozenCommit 时 treeChanged 须为 false|unchanged 须是/);
+  // no-net-change: the head moved and the tree did not.
+  assert.match(problem(base('m', { disposition: 'no-net-change' })), /no-net-change 须是/);
+  assert.match(problem(base('m', { head: NEW, treeChanged: true, disposition: 'no-net-change' })), /no-net-change 须是/);
+  assert.match(problem(base('m', { head: NEW, dirty: true, reasons: ['DIRTY'], disposition: 'no-net-change' })), /no-net-change 须是/);
+  assert.match(problem(base('m', { head: NEW, descendsFromFrozen: false, reasons: ['DIVERGED'], disposition: 'no-net-change' })), /no-net-change 须是/);
+  // ready: a tree that changed, clean, on its branch, with a project.
+  assert.match(problem(ready('m', { treeChanged: false })), /ready/);
+  assert.match(problem(ready('m', { head: FROZEN })), /head 等于 frozenCommit 时 treeChanged|ready 须是/);
+  assert.match(problem(ready('m', { reasons: ['DIRTY'] })), /dirty 为 true 当且仅当|ready/);
+  assert.match(problem(ready('m', { dirty: true, reasons: ['DIRTY'] })), /ready/);
+  assert.match(problem(ready('m', { branch: 'other', reasons: ['WRONG_BRANCH'] })), /ready/);
+  assert.match(problem(ready('m', { descendsFromFrozen: false, reasons: ['DIVERGED'] })), /ready/);
+  assert.match(problem(ready('m', { ...noProject })), /ready/);
+  assert.match(problem(ready('m', { ...ambiguous })), /ready/);
+  assert.match(problem(ready('m', { worktree: 'absent', ...gone })), /ready|blocked/);
+  // blocked: something stops it, and nothing else is said as blocked.
+  assert.match(problem(blocked({}, [])), /至少一项/);
+  assert.match(problem(base('m', { disposition: 'blocked', ...noProject })), /blocked 须有阻断的原因/);
+  assert.match(problem(base('m', { disposition: 'blocked', ...ambiguous })), /blocked 须有阻断的原因/);
+  assert.match(problem(base('m', { disposition: 'blocked', head: NEW, ...noProject })), /blocked 须有阻断的原因/);
+  assert.match(problem(blocked({ head: NEW, treeChanged: true }, [])), /至少一项/);
+  // A changed clean tree whose project is unknown is blocked, not ready.
+  assert.match(problem(base('m', { ...noProject, head: NEW, treeChanged: true, disposition: 'ready' })), /ready/);
+  assert.match(problem(blocked({ head: NEW, treeChanged: true }, ['NO_PROJECT'])), /不含 NO_PROJECT/);
+});
+
+test('the Git facts and the reasons say each other', () => {
+  const problem = member => environmentChangesProblem(snapshot(entry(), member));
+  assert.match(problem(blocked({ branch: null, head: NEW, treeChanged: true }, ['WRONG_BRANCH'])), /DETACHED/);
+  assert.match(problem(blocked({ branch: null, head: NEW, treeChanged: true }, ['DETACHED', 'WRONG_BRANCH'])), /DETACHED/);
+  assert.match(problem(blocked({ head: NEW, treeChanged: true }, ['DETACHED'])), /DETACHED/);
+  assert.match(problem(blocked({ branch: 'other', head: NEW, treeChanged: true }, ['DETACHED'])), /DETACHED/);
+  assert.match(problem(blocked({ branch: 'other', head: NEW, treeChanged: true }, ['DIRTY'])), /WRONG_BRANCH|DIRTY/);
+  assert.match(problem(blocked({ head: NEW, treeChanged: true }, ['WRONG_BRANCH'])), /WRONG_BRANCH/);
+  assert.match(problem(blocked({ dirty: true }, ['WRONG_BRANCH'])), /WRONG_BRANCH/);
+  assert.match(problem(blocked({ dirty: true }, [])), /至少一项/);
+  assert.match(problem(blocked({}, ['DIRTY'])), /DIRTY/);
+  assert.match(problem(blocked({ head: OTHER, descendsFromFrozen: false, treeChanged: true }, [])), /至少一项/);
+  assert.match(problem(blocked({ head: OTHER, descendsFromFrozen: false, treeChanged: true }, ['DIRTY'])), /DIRTY|DIVERGED/);
+  assert.match(problem(blocked({ head: NEW, treeChanged: true }, ['DIVERGED'])), /DIVERGED/);
+  assert.match(problem(blocked({ head: FROZEN, treeChanged: true, dirty: true }, ['DIRTY'])), /treeChanged 须为 false/);
+});
+
+test('the entry is the first member, once, and is the entry project', () => {
+  assert.match(environmentChangesProblem(snapshot(base('a'))), /恰有一个 mapping 为 entry/);
+  assert.match(environmentChangesProblem(snapshot(base('a'), entry())), /恰有一个 mapping 为 entry/);
+  assert.match(environmentChangesProblem(snapshot(entry(), base('a', { mapping: 'entry' }))), /恰有一个 mapping 为 entry/);
+  assert.match(environmentChangesProblem(snapshot(entry({ ...noProject }))), /恰有一个 mapping 为 entry/);
+  assert.match(environmentChangesProblem({ ...snapshot(), entryProjectId: 'other' }), /entryProjectId/);
+  assert.match(environmentChangesProblem(snapshot(entry({ projectId: 'other', candidates: [project('other')] }))), /entryProjectId/);
+  assert.match(environmentChangesProblem(snapshot(entry(), entry({ mount: 'a' }))), /恰有一个/);
+});
+
+test('the shape: required, no extras, unique mounts, SHAs and the words', () => {
+  const problem = value => environmentChangesProblem(value);
+  assert.match(problem(null), /^环境改动清单：/);
+  assert.match(problem([]), /^环境改动清单：/);
+  assert.match(problem({ ...snapshot(), extra: 1 }), /没有 extra/);
+  for (const key of ['version', 'checkoutId', 'entryProjectId', 'members']) {
+    const { [key]: _, ...rest } = snapshot();
+    assert.equal(problem(rest), `环境改动清单 需要 ${key}`);
+  }
+  assert.match(problem({ ...snapshot(), version: 2 }), /version 须为 1/);
+  assert.match(problem({ ...snapshot(), checkoutId: ' ' }), /checkoutId/);
+  assert.match(problem({ ...snapshot(), entryProjectId: '' }), /entryProjectId/);
+  assert.match(problem({ ...snapshot(), members: [] }), /members/);
+  assert.match(problem(snapshot(entry(), base('self'))), /mount 不能重复：self/);
+  assert.match(problem(snapshot(entry(), { ...base('a'), extra: 1 })), /的成员 a：没有 extra/);
+  for (const key of Object.keys(base('a'))) {
+    const { [key]: _, ...rest } = base('a');
+    assert.equal(problem(snapshot(entry(), rest)), `环境改动清单 的成员 ${key === 'mount' ? 2 : 'a'} 需要 ${key}`, key);
+  }
+  for (const bad of ['', 'ABC', 'a'.repeat(39), 'a'.repeat(41), 'g'.repeat(40), 'A'.repeat(40)]) {
+    assert.match(problem(snapshot(entry(), base('a', { frozenCommit: bad }))), /frozenCommit/, bad);
+    assert.match(problem(snapshot(entry(), base('a', { head: bad }))), /head/, bad);
+  }
+  assert.match(problem(snapshot(entry(), base('a', { mapping: 'both' }))), /mapping 只能是/);
+  assert.match(problem(snapshot(entry(), base('a', { worktree: 'missing' }))), /worktree 只能是/);
+  assert.match(problem(snapshot(entry(), base('a', { disposition: 'skipped' }))), /disposition 只能是/);
+  assert.match(problem(snapshot(entry(), base('a', { reasons: ['DIRTY', 'DIRTY'] }))), /reasons/);
+  assert.match(problem(snapshot(entry(), base('a', { reasons: ['OTHER'] }))), /reasons/);
+  for (const key of ['mount', 'repo', 'baseRef', 'expectedBranch']) assert.match(problem(snapshot(entry(), base('a', { [key]: ' ' }))), new RegExp(key), key);
+  assert.match(problem(snapshot(entry(), base('a', { candidates: [{ id: 'a' }] }))), /的成员 a 需要 name/);
+  assert.match(problem(snapshot(entry(), base('a', { candidates: [{ id: 'a', name: 'a', path: '/x' }] }))), /没有 path/);
+  assert.match(problem(snapshot(entry(), base('a', { dirty: 'no' }))), /dirty/);
+  assert.match(problem(snapshot(entry(), base('a', { branch: '' }))), /branch/);
+  assert.match(problem(snapshot(entry(), base('a', { projectId: '' }))), /projectId/);
+});
