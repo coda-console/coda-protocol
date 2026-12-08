@@ -24,6 +24,7 @@ import actions from './workflow/actions.json' with { type: 'json' };
 import dialect from './workflow/dialect.json' with { type: 'json' };
 import fields from './workflow/fields.json' with { type: 'json' };
 import options from './workflow/options.json' with { type: 'json' };
+import environmentChanges from './workflow/environment-changes.json' with { type: 'json' };
 import { valueKeywords } from './workflow/keywords.mjs';
 import { structureChecker } from './workflow/structure.mjs';
 export { CODA_STRUCTURE } from './workflow/structure.mjs';
@@ -33,6 +34,7 @@ export const CODA_NAMESPACE = moddle.uri;
 export const CODA_VALUES = values;
 export const CODA_FIELDS = fields;
 export const CODA_OPTIONS = options;
+export const CODA_ENVIRONMENT_CHANGES = environmentChanges;
 // Each action by name, with the parameters it takes (`coda:param`).
 export const CODA_ACTIONS = Object.fromEntries(Object.entries(actions.actions).map(([name, action]) => [name, action.params]));
 // The parameters an action must be given, by its name; an action with none is not listed.
@@ -102,6 +104,7 @@ ajv.addKeyword({ keyword: 'x-duration', type: 'string', schemaType: 'boolean', c
 ajv.addKeyword({ keyword: 'x-number', type: 'string', schemaType: 'boolean', compile: spec => value => !spec || Number.isFinite(Number(value)) });
 ajv.addSchema(fields);
 ajv.addSchema(options);
+ajv.addSchema(environmentChanges);
 ajv.addSchema(values);
 const structureProblem = structureChecker(ajv, { feelProblem, isExpression });
 const checks = new Map();
@@ -158,7 +161,7 @@ function said(error, at, attribute) {
   if (error.keyword === 'x-unique-by') return `${at}：${error.message}`;
   return `${at}：${description(error)}`;
 }
-const description = (error, object = {}) => (described(error, { schemas: [values, fields, options] }) ?? error.message)
+const description = (error, object = {}) => (described(error, { schemas: [values, fields, options, environmentChanges] }) ?? error.message)
   .replace(/\{(\w+)\}/g, (whole, key) => Object.hasOwn(error.params, key) ? String(error.params[key])
     : object && Object.hasOwn(object, key) ? String(object[key]) : whole);
 // Required values and allowed attributes come from the same schema as validation; none of the field types is named here.
@@ -218,6 +221,67 @@ export function optionsProblem(list, where = '答复') {
   }
   const all = ajv.getSchema(options.$id);
   return all(list) ? null : `${where}：勾选项的 ${all.errors[0].message}`;
+}
+// The snapshot session-environment-changes gives (workflow/environment-changes.json), as the schema takes it and then as
+// the schema cannot say it: who the entry is, what each mapping, tree state and Git fact implies of the reasons, and what
+// each disposition means. A tree that cannot be read, is absent or is another's is blocked, never "no change".
+const MAPPING_REASONS = ['NO_PROJECT', 'AMBIGUOUS_PROJECT'];
+const TREE_REASONS = { absent: 'TREE_ABSENT', foreign: 'FOREIGN_TREE', unreadable: 'READ_FAILED' };
+const GIT_REASONS = ['DIRTY', 'WRONG_BRANCH', 'DETACHED', 'DIVERGED'];
+function environmentSaid(error, where, snapshot) {
+  const [, section, index] = error.instancePath.split('/');
+  const member = section === 'members' && index !== undefined ? snapshot.members?.[index] : undefined;
+  const at = member === undefined ? where : `${where} 的成员 ${typeof member?.mount === 'string' && member.mount ? member.mount : Number(index) + 1}`;
+  if (error.keyword === 'x-unique-by') return `${at}：${error.message}`;
+  if (error.keyword === 'required') return `${at} 需要 ${error.params.missingProperty}`;
+  if (error.keyword === 'additionalProperties') return `${at}：没有 ${error.params.additionalProperty}`;
+  return `${at}：${description(error, member)}`;
+}
+function memberProblem(member, at) {
+  const { mapping, worktree, reasons, disposition } = member, has = reason => reasons.includes(reason);
+  const expect = (ok, said) => ok ? null : `${at}：${said}`;
+  const unique = mapping === 'entry' || mapping === 'unique';
+  const present = worktree === 'present';
+  const mappingProblem = unique ? expect(member.candidates.length === 1 && member.candidates[0].id === member.projectId, 'candidates 须恰为 projectId 那一个项目')
+      ?? expect(!MAPPING_REASONS.some(has), 'mapping 为 entry 或 unique 时 reasons 不含 NO_PROJECT、AMBIGUOUS_PROJECT')
+    : mapping === 'missing' ? expect(has('NO_PROJECT') && !has('AMBIGUOUS_PROJECT'), 'mapping 为 missing 时 reasons 须含 NO_PROJECT 且不含 AMBIGUOUS_PROJECT')
+    : expect(has('AMBIGUOUS_PROJECT') && !has('NO_PROJECT'), 'mapping 为 ambiguous 时 reasons 须含 AMBIGUOUS_PROJECT 且不含 NO_PROJECT');
+  if (mappingProblem) return mappingProblem;
+  let treeProblem;
+  if (!present) {
+    treeProblem = expect(has(TREE_REASONS[worktree]) && !GIT_REASONS.some(has) && Object.values(TREE_REASONS).filter(reason => reason !== TREE_REASONS[worktree]).every(reason => !has(reason)),
+      `worktree 为 ${worktree} 时 reasons 须含 ${TREE_REASONS[worktree]}，不含其他树状态与 ${GIT_REASONS.join('、')}`);
+  } else {
+    const wrong = member.branch !== null && member.branch !== member.expectedBranch;
+    treeProblem = expect(!Object.values(TREE_REASONS).some(has), 'worktree 为 present 时 reasons 不含 TREE_ABSENT、FOREIGN_TREE、READ_FAILED')
+      ?? expect(has('DETACHED') === (member.branch === null) && !(member.branch === null && has('WRONG_BRANCH')), 'branch 为 null 当且仅当 reasons 含 DETACHED（且不含 WRONG_BRANCH）')
+      ?? expect(has('WRONG_BRANCH') === wrong, 'branch 不是 expectedBranch 当且仅当 reasons 含 WRONG_BRANCH')
+      ?? expect(has('DIRTY') === member.dirty, 'dirty 为 true 当且仅当 reasons 含 DIRTY')
+      ?? expect(has('DIVERGED') === (member.descendsFromFrozen === false), 'descendsFromFrozen 为 false 当且仅当 reasons 含 DIVERGED')
+      ?? expect(member.head !== member.frozenCommit || member.treeChanged === false, 'head 等于 frozenCommit 时 treeChanged 须为 false');
+  }
+  if (treeProblem) return treeProblem;
+  const same = present && member.branch === member.expectedBranch && member.dirty === false && member.descendsFromFrozen === true && member.treeChanged === false;
+  if (disposition === 'unchanged') return expect(same && member.head === member.frozenCommit, 'unchanged 须是工作树在 expectedBranch 上、head 等于 frozenCommit、dirty 为 false、treeChanged 为 false');
+  if (disposition === 'no-net-change') return expect(same && member.head !== member.frozenCommit, 'no-net-change 须是工作树在 expectedBranch 上、head 不等于 frozenCommit、dirty 为 false、descendsFromFrozen 为 true、treeChanged 为 false');
+  if (disposition === 'ready') {
+    return expect(unique && present && member.branch === member.expectedBranch && member.head !== member.frozenCommit && member.dirty === false && member.descendsFromFrozen === true
+      && member.treeChanged === true && reasons.length === 0, 'ready 须是 mapping 为 entry 或 unique、工作树在 expectedBranch 上、head 不等于 frozenCommit、dirty 为 false、descendsFromFrozen 与 treeChanged 为 true、reasons 为空');
+  }
+  const blocking = reasons.some(reason => !MAPPING_REASONS.includes(reason)) || (member.treeChanged === true && !unique);
+  return expect(reasons.length >= 1 && blocking, 'blocked 须有阻断的原因：DIRTY、WRONG_BRANCH、DETACHED、DIVERGED、TREE_ABSENT、FOREIGN_TREE、READ_FAILED，或是有改动而项目没有对上（missing、ambiguous）；没改动的成员只有映射诊断时不阻断');
+}
+export function environmentChangesProblem(snapshot, where = '环境改动清单') {
+  const validate = ajv.getSchema(environmentChanges.$id);
+  if (!validate(snapshot)) return environmentSaid(validate.errors[0], where, snapshot);
+  const entries = snapshot.members.filter(member => member.mapping === 'entry');
+  if (entries.length !== 1 || snapshot.members[0].mapping !== 'entry') return `${where}：members 须恰有一个 mapping 为 entry 的成员，且在最前`;
+  if (snapshot.members[0].projectId !== snapshot.entryProjectId) return `${where}：入口成员的 projectId 须等于 entryProjectId`;
+  for (const member of snapshot.members) {
+    const problem = memberProblem(member, `${where} 的成员 ${member.mount}`);
+    if (problem) return problem;
+  }
+  return null;
 }
 // What of the coda: values in the definition its schemas do not take, or null: each element in order, its coda:
 // attributes by each type of Coda's extending what it is, the coda: elements it holds by kind, and each coda: element.

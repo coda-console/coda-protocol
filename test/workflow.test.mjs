@@ -58,10 +58,10 @@ test('what the dialect does not have is said: not BPMN, an attribute or element 
   assert.match(await workflowProblem(workflow(`${'<task/>'.repeat(140_000)}<serviceTask id="wide" coda:action="nope" />`), 'w'), /^wide：coda:action 只能是 /);
   const run = params => workflow(`<serviceTask id="go" coda:action="run-workflows"><extensionElements>${params}</extensionElements></serviceTask>`);
   assert.equal(await workflowProblem(run('<coda:param name="hook" value="check" /><coda:param name="branch" value="main" />'), 'w'),
-    'go：coda:action run-workflows 只接受参数 hook、only、commit、inputs');
+    'go：coda:action run-workflows 只接受参数 hook、only、commit、inputs、project、expectedOptions');
   // Workflows are found by the hooks they join: there are no kinds to run, list or declare, and no coda:deploy.
   assert.equal(await workflowProblem(run('<coda:param name="hook" value="deploy" /><coda:param name="kind" value="deploy" />'), 'w'),
-    'go：coda:action run-workflows 只接受参数 hook、only、commit、inputs');
+    'go：coda:action run-workflows 只接受参数 hook、only、commit、inputs、project、expectedOptions');
   assert.equal(await workflowProblem(run('<coda:param name="only" value="a" /><coda:param name="commit" value="=inputs.head" />'), 'w'),
     'go：coda:action run-workflows 须写参数 hook');
   assert.equal(await workflowProblem(workflow('<serviceTask id="go" coda:action="run-workflows" />'), 'w'), 'go：coda:action run-workflows 须写参数 hook');
@@ -290,4 +290,50 @@ test('FEEL and durations are read as Coda reads them, and the schemas say the na
   assert.deepEqual(defs.Input.properties.name.not.enum, Object.getOwnPropertyNames(Object.prototype).filter(name => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)).sort());
   for (const name of Object.keys(defs).filter(name => !name.endsWith('.children') && name !== 'NestedChoice'))
     assert.ok(CODA_MODDLE.types.some(type => type.name === name), `values.json 的 ${name} 是 moddle.json 的一个类型`);
+});
+
+test('session-environment-changes takes no parameter', async () => {
+  const task = params => workflow(`<startEvent id="start" />
+    <sequenceFlow id="f" sourceRef="start" targetRef="env" />
+    <serviceTask id="env" coda:action="session-environment-changes">${params}</serviceTask>`);
+  assert.deepEqual(CODA_ACTIONS['session-environment-changes'], []);
+  assert.equal(await workflowProblem(task(''), 'w'), null);
+  assert.equal(await workflowProblem(task('<extensionElements><coda:param name="path" value="/tmp/x" /></extensionElements>'), 'w'),
+    'env：coda:action session-environment-changes 只接受参数 ');
+  assert.equal(await workflowProblem(task('<extensionElements><coda:param name="project" value="p1" /></extensionElements>'), 'w'),
+    'env：coda:action session-environment-changes 只接受参数 ');
+});
+
+test('hook-joiners and run-workflows take an optional project, which needs the commit (and hook, expectedOptions the project and only)', async () => {
+  const task = (action, params) => workflow(`<startEvent id="start" />
+    <sequenceFlow id="f" sourceRef="start" targetRef="go" />
+    <serviceTask id="go" coda:action="${action}"><extensionElements>${params}</extensionElements></serviceTask>`);
+  const param = (name, value) => `<coda:param name="${name}" value="${value}" />`;
+  assert.deepEqual(CODA_ACTIONS['hook-joiners'], ['hook', 'commit', 'project']);
+  assert.deepEqual(CODA_ACTIONS['run-workflows'], ['hook', 'only', 'commit', 'inputs', 'project', 'expectedOptions']);
+  // hook-joiners: the old use stays, project needs commit and hook, as a value or an expression.
+  const joiners = params => workflowProblem(task('hook-joiners', params), 'w');
+  assert.equal(await joiners(param('hook', 'after-merge')), null);
+  assert.equal(await joiners(param('hook', 'after-merge') + param('commit', 'abcdef1')), null);
+  assert.equal(await joiners(param('hook', 'after-merge') + param('commit', 'abcdef1') + param('project', 'p1')), null);
+  assert.equal(await joiners(param('hook', '=inputs.hook') + param('commit', '=inputs.head') + param('project', '=inputs.project')), null);
+  assert.equal(await joiners(param('hook', 'after-merge') + param('project', 'p1')), 'go：coda:action hook-joiners 写了参数 project 就须写参数 commit、hook');
+  assert.equal(await joiners(param('commit', 'abcdef1') + param('project', 'p1')), 'go：coda:action hook-joiners 写了参数 project 就须写参数 commit、hook');
+  assert.equal(await joiners(param('project', '=inputs.project')), 'go：coda:action hook-joiners 写了参数 project 就须写参数 commit、hook');
+  // run-workflows: the old use stays, project needs commit, expectedOptions needs project and only.
+  const run = params => workflowProblem(task('run-workflows', params), 'w');
+  assert.equal(await run(param('hook', 'after-merge')), null);
+  assert.equal(await run(param('hook', 'after-merge') + param('only', 'a') + param('commit', 'abcdef1') + param('inputs', '{}')), null);
+  assert.equal(await run(param('hook', 'after-merge') + param('commit', 'abcdef1') + param('project', 'p1')), null);
+  assert.equal(await run(param('hook', 'after-merge') + param('commit', '=inputs.head') + param('project', '=inputs.project')), null);
+  assert.equal(await run(param('hook', 'after-merge') + param('project', 'p1')), 'go：coda:action run-workflows 写了参数 project 就须写参数 commit');
+  assert.equal(await run(param('hook', 'after-merge') + param('project', '=inputs.project')), 'go：coda:action run-workflows 写了参数 project 就须写参数 commit');
+  const options = param('hook', 'after-merge') + param('project', 'p1') + param('commit', 'abcdef1') + param('only', 'a') + param('expectedOptions', 'sha256:' + 'a'.repeat(64));
+  assert.equal(await run(options), null);
+  assert.equal(await run(options.replace(param('only', 'a'), param('only', '=inputs.only'))), null);
+  assert.equal(await run(param('hook', 'after-merge') + param('project', 'p1') + param('commit', 'abcdef1') + param('expectedOptions', '=joiners.optionsDigest')),
+    'go：coda:action run-workflows 写了参数 expectedOptions 就须写参数 project、only');
+  assert.equal(await run(param('hook', 'after-merge') + param('only', 'a') + param('expectedOptions', '=joiners.optionsDigest')),
+    'go：coda:action run-workflows 写了参数 expectedOptions 就须写参数 project、only');
+  assert.equal(await run(param('hook', 'after-merge') + param('expectedOptions', 'x')), 'go：coda:action run-workflows 写了参数 expectedOptions 就须写参数 project、only');
 });
