@@ -11,7 +11,7 @@ const source = read('../plugin.d.mts'), manifest = JSON.parse(read('../package.j
 const declared = [...source.matchAll(/^export (?:type|interface|declare \w+|const|function|class) (\w+)/gm)].map(([, name]) => name);
 
 test('the public types of a plugin are all declared', () => {
-  for (const name of ['Json', 'Ref', 'KeyRef', 'HandledRef', 'Effects', 'BlobPointer', 'CallError', 'QueryOptions', 'CallOptions', 'Caller', 'Context',
+  for (const name of ['Json', 'Ref', 'KeyRef', 'HandledRef', 'Effects', 'BlobPointer', 'CallError', 'QueryOptions', 'CallOptions', 'Caller', 'CallerOrigin', 'CallerPrincipal', 'Context',
     'Handler', 'StreamCaller', 'ServeContext', 'StreamContext', 'ServeHandler', 'StreamHandler', 'Interrupted', 'Resume', 'Disposable',
     'SpawnOptions', 'Process', 'Settings', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'Coda', 'ProtocolObject',
     'Contribution', 'ViewInstance', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller', 'ModelServiceApi', 'PhysicalModelService', 'LocalModelServiceHandle',
@@ -89,7 +89,30 @@ test('Coda declares openStream, a friend is a caller of a stream only', () => {
   assert.match(source, /export interface StreamContext extends Omit<ServeContext, 'caller'> \{\s+caller: StreamCaller;/);
   const friend = /export interface FriendCaller \{([\s\S]*?)\n\}/.exec(source)?.[1];
   for (const member of ['author', 'channel', 'scope']) assert.match(friend, new RegExp(`^    ${member}: string;$`, 'm'));
-  for (const origin of ['machine', 'plugin', 'parent']) assert.match(friend, new RegExp(`\\b${origin}\\?: never;`));
+  for (const origin of ['machine', 'plugin', 'parent', 'principal']) assert.match(friend, new RegExp(`\\b${origin}\\?: never;`));
+});
+
+test('CallerPrincipal is a read-only verified identity, hung on CallerOrigin and the view instance, with its safety boundary written', () => {
+  const principal = /export interface CallerPrincipal \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  assert.match(principal, /^  readonly subject: string;$/m);
+  assert.match(principal, /^  readonly owner: boolean;$/m);
+  assert.match(principal, /^  readonly grant\?: string;$/m);
+  assert.match(principal, /^  readonly project\?: string;$/m);
+  assert.match(principal, /^  readonly scopes\?: readonly string\[\];$/m);
+  assert.match(principal, /ed25519:/);
+  assert.doesNotMatch(principal, /^  (?!readonly)\w+\??:/m);
+  assert.doesNotMatch(source.slice(source.indexOf('export interface CallerOrigin'), source.indexOf('export type Caller =')), /feishu|space-butler|testbed|remote-desktop|host-slots/i);
+  const comment = /\/\*(?:(?!\*\/)[^])*\*\/\s*\nexport interface CallerPrincipal/.exec(source)?.[0] ?? '';
+  for (const word of [/set by the host alone/, /never taken from what a page, a request body or its parameters/, /cannot verify/, /must never be read as a guest holding write permission/])
+    assert.match(comment, word, `CallerPrincipal: ${word}`);
+  assert.match(/export interface CallerOrigin \{([\s\S]*?)\n\}/.exec(source)?.[1], /^  principal\?: CallerPrincipal;$/m);
+  assert.match(source, /export type ServiceCaller = .*& CallerOrigin;/);
+  assert.match(source, /export type Caller = .*& CallerOrigin;/);
+  const view = /export interface ViewInstance \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  assert.match(view, /^  caller: \{ local\?: boolean; device\?: string; name\?: string; principal\?: CallerPrincipal \};$/m);
+  assert.match(view, /^  context: \{ session: string \| null; project\?: string \| null; args: Json \| null \};$/m);
+  assert.match(view, /never from what the page says of itself/);
+  assert.doesNotMatch(read('../stable/view.json'), /window\.coda\.project/);
 });
 
 test('Coda declares openTunnel and serveTunnel, with the permission and manifest rules in their comments, and no business word', () => {
