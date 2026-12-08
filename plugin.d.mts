@@ -67,6 +67,10 @@ export interface CallOptions {
  * - `plugin`: the plugin the call is made as. Relayed by the originating backend: the receiver cannot check it on its own.
  * - `parent`: whoever made the call directly, e.g. the session that did, an opaque reference. Relayed too, not checkable.
  * The page's opener (`device`, `name`, `local`) is relayed by the originating backend as well.
+ * - `principal`: the verified personal identity behind the call (`CallerPrincipal`), filled only by this machine's host from a
+ *   checked human proof, never from anything a page, a request body or its parameters, or another caller says of itself, and never
+ *   relayed on trust: a call forwarded from another backend, which this machine cannot verify, carries none. Absent also on an
+ *   older channel or host. Its absence never grants a guest any write permission.
  *
  * Read where a call came from by value, not by whether a property exists. Since 6.25.0 `machine` and `plugin` may be on any
  * branch of `Caller` and `StreamCaller` but a friend's (`FriendCaller`, which has neither), so `'machine' in caller` and `'plugin' in caller` no longer tell the branches apart,
@@ -83,6 +87,26 @@ export interface CallerOrigin {
   machine?: string;
   plugin?: string;
   parent?: { kind: string; id: string };
+  principal?: CallerPrincipal;
+}
+
+/**
+ * Who is behind a call or a page, as this machine's host verified from a human proof. Read-only, and set by the host alone: it
+ * is never taken from what a page, a request body or its parameters, or any other caller says of itself. It is absent when
+ * nothing was verified (an older channel or host, or a call forwarded across machines that this machine cannot verify), and a
+ * missing `principal` must never be read as a guest holding write permission.
+ */
+export interface CallerPrincipal {
+  /** The personal public key the proof verified, `ed25519:` and 64 lowercase hexadecimal digits. */
+  readonly subject: string;
+  /** `true` for this machine's administrator (its owner), `false` for a restricted guest. */
+  readonly owner: boolean;
+  /** The ID of the access grant a restricted guest matched. */
+  readonly grant?: string;
+  /** The ID of the project the matched grant is for. */
+  readonly project?: string;
+  /** The scopes the matched grant allows. */
+  readonly scopes?: readonly string[];
 }
 
 /**
@@ -158,6 +182,7 @@ export interface FriendCaller {
   machine?: never;
   plugin?: never;
   parent?: never;
+  principal?: never;
 }
 /**
  * Who asks a stream: any of those who ask a service, or a friend (`friend`), which only a stream the plugin has opened to
@@ -631,10 +656,16 @@ export interface ViewInstance {
   id: string;
   /** The view's ID. */
   view: string;
-  /** What the page was opened beside: the session's ID, and the `args` of the button or card that opened it; `null` for none. */
-  context: { session: string | null; args: Json | null };
-  /** Who opened it: this machine's client (`{ local: true }`) or a device. */
-  caller: { local?: boolean; device?: string; name?: string };
+  /**
+   * What the page was opened beside: the session's ID, the project's ID (`project`, optional, `null` or absent for none), and the
+   * `args` of the button or card that opened it; `null` for none.
+   */
+  context: { session: string | null; project?: string | null; args: Json | null };
+  /**
+   * Who opened it: this machine's client (`{ local: true }`) or a device. `principal` is the verified identity (`CallerPrincipal`),
+   * filled by the host from a checked human proof, never from what the page says of itself; absent when nothing was verified.
+   */
+  caller: { local?: boolean; device?: string; name?: string; principal?: CallerPrincipal };
   /** Sends the page a message; `false` once the page is gone. */
   postMessage(message: Json): boolean;
   /** A collection handed to the page: `set` and `delete` give whether the page was told anything. */

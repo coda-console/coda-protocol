@@ -2,6 +2,16 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.50.0 — 2026-12-08
+
+- 插件类型（`plugin.d.mts`，内部面）新增验签后的只读调用人身份与项目上下文，全部为可选内容，向后兼容：不用它们的插件读法与以前完全相同。
+  - 新增并导出 `CallerPrincipal`：`subject`（宿主从人证验签得到的个人公钥，`ed25519:` 加 64 位小写十六进制）、`owner`（`true` 为本机管理员，`false` 为受限访客）、可选的 `grant`、`project`、`scopes`（受限访客命中访问授权时的授权 ID、项目 ID 与允许的 scope），字段均为只读。
+  - `CallerOrigin` 新增可选 `principal`，由此 `Caller`（`Context.caller`）与 `ServiceCaller`（`ServeContext.caller`）一并带上；`FriendCaller` 同步声明 `principal?: never`，`StreamCaller` 的判别不变。`ViewInstance.caller` 新增可选 `principal`；`ViewInstance.context` 新增可选 `project`（`string | null`），为空白草稿态打开侧栏预留，`session`、`args` 与 `onContext` 不变。
+  - 安全语义：`principal` 只由本机宿主从已验签的人证结果注入，绝不采信页面、请求体与参数或其他调用方的自报，也不凭信任转发；旧通道、旧宿主或无法由本机验签的跨机转发场景下缺省；缺少 `principal` 绝不得视为获得访客写权限。
+  - 不改 `stable/`（`manifest.json`、`view.json`）与 `vectors/view-bridge.json`，不新增 `window.coda.project`。
+- 测试：`test/types.test.mjs` 导出清单加入 `CallerOrigin`、`CallerPrincipal`；`FriendCaller` 的 `never` 断言覆盖 `principal`；新增用例覆盖 `CallerPrincipal` 的只读字段与安全边界注释、`CallerOrigin.principal`、`ViewInstance.caller.principal`、`ViewInstance.context.project`，不含具体业务插件名，且 `stable/view.json` 没有 `window.coda.project`。README「插件的类型」同步列出。
+- 依据 README「版本」一节：新增可选内容，升次版本；`stable/` 不动，已有导出不变。
+
 ## 6.49.0 — 2026-12-08
 
 - 流程动作（`workflow/actions.json`）为跨项目环境运行新增与扩展，向后兼容：不写新参数的流程读法与以前完全相同，已有流程不受影响。
