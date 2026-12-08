@@ -80,7 +80,9 @@ test('every operation: its schemas compile, and each sample conforms to them', (
         // Only a 400 says the request itself is refused; any other failure is one a well-formed request meets.
         if (response.status !== 400) {
           if (query) assert.equal(query(request.query ?? {}), true, `${where}: query: ${errors(query)}`);
-          if (body) assert.equal(body(request.body), true, `${where}: request: ${errors(body)}`);
+          // A submission's identity is checked before its target is read: what a conflict carries of the target is not held to the schema.
+          const conflict = op.id === 'submissions' && response.body?.error?.code === 'idempotency_conflict';
+          if (body && !conflict) assert.equal(body(request.body), true, `${where}: request: ${errors(body)}`);
         }
         const code = response.body?.error?.code;
         const listed = op.errors.find(each => each.status === response.status && (each.code === code || each.code === '*'));
@@ -145,7 +147,15 @@ test('submissions: the request is the real one, and members is two or more disti
   // The body is what Composers.submit takes alone: no invented fields (modes are the server's), the required ones.
   assert.equal(request({ ...thread({}), modes: [] }), false);
   for (const key of ['requestId', 'composer', 'text', 'agent', 'defaultTarget']) assert.equal(request(Object.fromEntries(Object.entries(thread({})).filter(([name]) => name !== key))), false, key);
-  assert.equal(request(thread({ checkout: { kind: 'worktree' } })), false, 'a worktree without baseRef');
+  // What a checkout kind needs is the delivery's to check (a refused result, not a 400): the acceptance takes the shape alone.
+  assert.equal(request(thread({ checkout: { kind: 'worktree' } })), true, 'a worktree without baseRef is accepted, then refused at delivery');
+  assert.equal(request(thread({ checkout: { kind: 'original', baseRef: 'main' } })), true);
+  assert.equal(request(thread({ checkout: { kind: 'handoff' } })), true);
+  for (const checkout of [{ kind: 'shared' }, { baseRef: 'main' }, { kind: 'worktree', baseRef: '' }, { kind: 'worktree', baseRef: 'main', extra: 1 }])
+    assert.equal(request(thread({ checkout })), false, JSON.stringify(checkout));
+  // The guest's limits are not the shape's: a run, a trigger and attachments are well-formed requests.
+  assert.equal(request(thread({ run: false })), true);
+  assert.equal(request(body({ kind: 'thread' }, { trigger: 'example/trigger', attachments: ['u-1'] })), true);
 });
 
 test('submissions: the answer is the coda/submission@1 record, not the write receipt', () => {
@@ -161,12 +171,40 @@ test('submissions: the answer is the coda/submission@1 record, not the write rec
   assert.equal(answer({ ...body, status: { ...body.status, results: [{ ...body.status.results[0], state: 'refused', inputId: null }] } }), false, 'refused has a code and a message');
   // The samples cover an ordinary new session, the composition, its replay in another order, and each way to be refused.
   const names = op.examples.map(({ name }) => name);
-  for (const part of ['普通单项目', '带 members', '顺序不同', '换了成员集合', '只有一项', '重复项', '受限访客', '被拒'])
+  for (const part of ['普通单项目', '带 members', '顺序不同', '换了成员集合', '只有一项', '重复项', '受限访客', '被拒', '不认识的值', '没带起点分支'])
     assert.ok(names.some(name => name.includes(part)), part);
   const first = op.examples.find(({ name }) => name.startsWith('带 members')), again = op.examples.find(({ name }) => name.includes('顺序不同'));
   assert.equal(first.request.body.requestId, again.request.body.requestId);
   assert.notDeepEqual(first.request.body.defaultTarget.members, again.request.body.defaultTarget.members);
   assert.deepEqual(first.request.body.defaultTarget.members.toSorted(), again.request.body.defaultTarget.members.toSorted());
+  // The record's target, whatever holds it, is one shape, with open for the client to read.
+  const holders = [['spec.defaultTarget', record => record.spec.defaultTarget], ['spec.targets[]', record => record.spec.targets[0]], ['status.results[].target', record => record.status.results[0].target]];
+  const withTargets = { ...body, spec: { ...body.spec, targets: [{ kind: 'message', thread: 't-1' }] } };
+  for (const [where, pick] of holders) {
+    assert.equal(answer(withTargets), true, where);
+    const opened = (value) => where === 'spec.defaultTarget' ? { ...withTargets, spec: { ...withTargets.spec, defaultTarget: value } }
+      : where === 'spec.targets[]' ? { ...withTargets, spec: { ...withTargets.spec, targets: [value] } }
+        : { ...withTargets, status: { ...withTargets.status, results: [{ ...withTargets.status.results[0], target: value }] } };
+    assert.equal(answer(opened({ ...pick(withTargets), open: false })), true, `${where}: open false`);
+    assert.equal(answer(opened({ ...pick(withTargets), open: 'yes' })), false, `${where}: open is a boolean`);
+    assert.equal(answer(opened({ ...pick(withTargets), kind: 'other' })), false, `${where}: a kind`);
+  }
+  for (const { response } of op.examples.filter(({ response }) => response.status === 200))
+    for (const result of response.body.status.results.filter(({ target }) => target.kind === 'thread'))
+      assert.equal(result.target.open, true, 'a new session\'s target is recorded with open, which the client reads');
+  // The identity is checked before the target: a conflict for a kind nothing knows, and a worktree without baseRef is refused at delivery.
+  const unknown = op.examples.find(({ name }) => name.includes('不认识的值'));
+  assert.equal(unknown.response.status, 409);
+  assert.equal(validator(op.request.schema)(unknown.request.body), false);
+  assert.deepEqual({ ...unknown.request.body, defaultTarget: null }, { ...first.request.body, defaultTarget: null }, 'the same request, but for the target');
+  const late = op.examples.find(({ name }) => name.includes('没带起点分支'));
+  assert.equal(late.response.status, 200);
+  assert.equal(validator(op.request.schema)(late.request.body), true);
+  assert.deepEqual(late.response.body.status.results.map(({ state, code }) => [state, code]), [['refused', 'invalid_input']]);
+  // A guest is refused 403 for what a guest may not send, whatever the shape.
+  const guests = op.examples.filter(({ name }) => name.startsWith('受限访客'));
+  assert.deepEqual(guests.map(({ request }) => Object.keys(request.body).filter(key => key === 'trigger' || key === 'attachments').concat(request.body.defaultTarget.run === false ? ['run'] : [], request.body.defaultTarget.members ? ['members'] : [])).toSorted(),
+    [['attachments'], ['members'], ['run'], ['trigger']]);
   for (const [status, code] of [[400, 'invalid_input'], [400, 'invalid_environment'], [401, 'unauthorized'], [403, 'forbidden'], [404, 'not_found'],
     [409, 'idempotency_conflict'], [409, 'environment_cycle'], [409, 'checkout_conflict']])
     assert.ok(op.errors.some(each => each.status === status && each.code === code), `${status} ${code}`);
