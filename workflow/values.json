@@ -31,6 +31,15 @@
         "retry": {"type": "string", "pattern": "^[1-5]$", "description": "coda:retry 是失败后最多再试几次，须为 1 到 5 的整数"}
       }
     },
+    "CallActivityProperties": {
+      "type": "object",
+      "properties": {
+        "project": {"type": "string", "maxLength": 4000, "anyOf": [{"pattern": "^\\s*="}, {"pattern": "^(?!\\s*=)(?![\\s\\S]*\\{\\{)[\\s\\S]*\\S"}], "x-feel": true,
+          "description": "coda:project 须为非空的项目名或项目 ID，或「=」开头的 FEEL 表达式"},
+        "commit": {"type": "string", "maxLength": 4000, "anyOf": [{"pattern": "^\\s*="}, {"pattern": "^[0-9a-f]{7,40}$"}], "x-feel": true,
+          "description": "coda:commit 须为 7–40 位小写十六进制提交 SHA，或「=」开头的 FEEL 表达式"}
+      }
+    },
     "RunsOnProperties": {
       "type": "object",
       "properties": {

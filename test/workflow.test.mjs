@@ -247,6 +247,33 @@ test('coda:source names the working copy directory a script step runs in, on scr
     /^w\.bpmn 有无法识别的内容：unknown attribute <coda:source>/);
 });
 
+test('coda:project and coda:commit are optional on callActivity: static or FEEL, kept as written, each alone or together', async () => {
+  const call = attrs => workflow(`<startEvent id="start" /><sequenceFlow id="f" sourceRef="start" targetRef="call" />
+    <callActivity id="call" calledElement="deploy"${attrs} />`);
+  const node = async attrs => (await readWorkflow(call(attrs), 'w')).root?.rootElements[0].flowElements.find(e => e.id === 'call');
+  const sha40 = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
+  for (const [project, commit] of [['demo', 'abcdef1'], ['demo', sha40], ['Coda Console/项目 1', '0123456'], ['=inputs.project', '=prepare.client_sha'],
+    [' =inputs.project', ' = prepare.client_sha'], ['demo', undefined], [undefined, 'abcdef1'], [undefined, '=prepare.client_sha'], [undefined, undefined]]) {
+    const attrs = `${project === undefined ? '' : ` coda:project="${project}"`}${commit === undefined ? '' : ` coda:commit="${commit}"`}`;
+    assert.equal(await workflowProblem(call(attrs), 'w'), null, attrs);
+    const read = await node(attrs);
+    assert.equal(read.project, project, attrs);
+    assert.equal(read.commit, commit, attrs);
+  }
+  assert.equal((await node('')).project, undefined);
+  assert.equal((await node('')).commit, undefined);
+  const project = 'n：coda:project 须为非空的项目名或项目 ID，或「=」开头的 FEEL 表达式', commit = 'n：coda:commit 须为 7–40 位小写十六进制提交 SHA，或「=」开头的 FEEL 表达式';
+  const problem = async attrs => (await workflowProblem(call(attrs).replace('id="call"', 'id="n"').replace('targetRef="call"', 'targetRef="n"'), 'w'));
+  for (const bad of ['', '   ', 'repo-{{ inputs.name }}', '{{ inputs.project }}'])
+    assert.equal(await problem(` coda:project="${bad}"`), project, JSON.stringify(bad));
+  for (const bad of ['', 'abcdef', 'a'.repeat(41), 'ABCDEF1', 'abcdefg', 'abcdef1 ', ' abcdef1', '{{ inputs.sha }}', 'main'])
+    assert.equal(await problem(` coda:commit="${bad}"`), commit, JSON.stringify(bad));
+  for (const [name, bad] of [['project', '='], ['project', ' = '], ['commit', '='], ['commit', ' = ']])
+    assert.equal(await problem(` coda:${name}="${bad}"`), `n 的 coda:${name}：表达式是空的`);
+  for (const name of ['project', 'commit'])
+    assert.match(await problem(` coda:${name}="=("`), new RegExp(`^n 的 coda:${name}：「\\(」不是有效的 FEEL 表达式`));
+});
+
 test('FEEL and durations are read as Coda reads them, and the schemas say the names the dialect has', () => {
   assert.equal(feelProblem('=review.verdict = "APPROVE"'), null);
   assert.equal(feelProblem('还在验证：{{verifying.what}}'), null);
