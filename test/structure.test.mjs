@@ -31,6 +31,16 @@ const wrong = [
   [one(job('n','','coda:source="=inputs.worktree"')), 'n：写了 coda:source 的步骤在它给的工作副本目录里就地跑，不检出提交，须同时写 coda:checkout="false"'],
   [one(job('n','','coda:source="=inputs.worktree" coda:checkout="true"')), 'n：写了 coda:source 的步骤在它给的工作副本目录里就地跑，不检出提交，须同时写 coda:checkout="false"'],
   [one('<callActivity id="n" calledElement="UPPER"/>'), 'n：callActivity 的 calledElement 写要调用的能力或流程名（小写字母、数字和「-」，以字母开头）'],
+  [one('<callActivity id="n"/>', '', '', ''), 'n：callActivity 的 calledElement 写要调用的能力或流程名（小写字母、数字和「-」，以字母开头）'],
+  [one('<callActivity id="n" coda:project="demo"/>'), 'n：callActivity 的 calledElement 写要调用的能力或流程名（小写字母、数字和「-」，以字母开头）'],
+  [one('<callActivity id="n" calledElement="work">' + ext('<coda:output name="x"/>') + '</callActivity>'), 'n：coda:output 只写在自动步骤与结束事件上'],
+  [one('<callActivity id="n" calledElement="work" coda:project="demo">' + ext('<coda:output name="x"/>') + '</callActivity>'), 'n：coda:output 只写在自动步骤与结束事件上'],
+  [one('<userTask id="n" coda:project="demo"/>'), 'workflow.bpmn 有无法识别的内容：unknown attribute <coda:project>'],
+  [one('<userTask id="n" coda:commit="abcdef1"/>'), 'workflow.bpmn 有无法识别的内容：unknown attribute <coda:commit>'],
+  [one(job('n', '', 'coda:project="demo"')), 'workflow.bpmn 有无法识别的内容：unknown attribute <coda:project>'],
+  [one(job('n', '', 'coda:commit="abcdef1"')), 'workflow.bpmn 有无法识别的内容：unknown attribute <coda:commit>'],
+  [one('<userTask id="n"/>', '', '', 'coda:project="demo"'), 'workflow.bpmn 有无法识别的内容：unknown attribute <coda:project>'],
+  [one('<userTask id="n"/>', '', '', 'coda:commit="abcdef1"'), 'workflow.bpmn 有无法识别的内容：unknown attribute <coda:commit>'],
   [one('<scriptTask id="n" scriptFormat="js"><script>echo</script></scriptTask>'), 'n：scriptTask 写 scriptFormat="bash"（脚本由 bash -e 执行）'],
   [one(job('n', ext('<coda:script>echo</coda:script>'))), 'n：脚本放在 scriptTask 的 <script> 里，不写 coda:script'],
   [one('<scriptTask id="n" scriptFormat="bash"><script> </script></scriptTask>'), 'n：scriptTask 需要 <script>'],
@@ -210,4 +220,13 @@ test('lifecycle waits hear facts directly, on outer boundaries, or in an event s
   const timedAction = '<serviceTask id="n" coda:action="hook-joiners"/><boundaryEvent id="bt" attachedToRef="n">'+timer+'</boundaryEvent>';
   assert.equal(await workflowProblem(build(timedAction)),deaf);
   assert.equal(await workflowProblem(build(timedAction+listener)),null);
+});
+
+test('coda:project and coda:commit on a callActivity sit with calledElement, coda:param and loops', async () => {
+  const call = (attrs, inner = '') => one(`<callActivity id="n" calledElement="work"${attrs}>${inner}</callActivity>`);
+  const param = ext('<coda:param name="branch" value="=inputs.branch"/><coda:param name="mode" value="fast"/>');
+  for (const attrs of [' coda:project="demo"', ' coda:commit="abcdef1"', ' coda:project="demo" coda:commit="abcdef1"',
+    ' coda:project="=inputs.project" coda:commit="=inputs.sha"'])
+    for (const inner of ['', param, loop('<loopCardinality>2</loopCardinality>'), param + loop('<loopCardinality>2</loopCardinality>')])
+      assert.equal(await workflowProblem(call(attrs, inner)), null, `${attrs} ${inner}`);
 });

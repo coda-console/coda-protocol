@@ -2,6 +2,16 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.48.0 — 2026-12-08
+
+- 流程方言为 `bpmn:CallActivity` 新增两个可选属性（`moddle.json` 的 `CallActivityProperties`，`values.json` 同名定义），向后兼容：不写的流程读法与以前完全相同，已有流程不受影响。
+  - `coda:project`：目标项目名或项目 ID，非空，可写静态值或「=」开头的 FEEL 表达式（不收 `{{ … }}`，至多 4000 个字符）；不写则沿用父运行所在的项目。
+  - `coda:commit`：目标提交，7–40 位小写十六进制 SHA，或「=」开头的 FEEL 表达式（至多 4000 个字符）；不写则同项目沿用既有的查找规则，跨项目取目标仓远端默认分支。可以只写 `coda:commit` 而不写 `coda:project`。
+  - 两者只能写在 `callActivity` 上，写在 process、scriptTask、userTask 等其他节点上仍报「无法识别」；与 `calledElement`、`coda:param` 可并用，`callActivity` 仍须有合法的 `calledElement`、仍不能写 `coda:output`。
+  - 方言只检查写法与 FEEL 语法；项目与提交能否解析、`coda:mergedOnly` 的核对等由宿主在调用时检查。旧宿主读到这两个属性会按无法识别的内容拒绝，要运行写了它们的流程，宿主须已实现这一语义。
+- 测试：`test/workflow.test.mjs` 覆盖静态与 FEEL 值、短与完整 SHA、单写与都省略、空串与纯空白、非法 SHA、空与非法 FEEL、`{{ … }}` 模板；`test/structure.test.mjs` 覆盖误放到其他节点、与 `calledElement`、`coda:param`、多实例并用、仍拒绝 `coda:output`。
+- 依据 README「版本」一节：新增可选内容，升次版本；`stable/` 不动，已有导出不变。
+
 ## 6.47.0 — 2026-12-06
 
 - 新增共用测试向量（`vectors/`），后端与各客户端各自对照同一版本核对实现，不再互相读源码。每个向量一份 JSON 正本加一份 JSON Schema（`$id` 为 `https://coda.pub/vectors/<名字>.schema.json`），说明见 `vectors/README.md`：

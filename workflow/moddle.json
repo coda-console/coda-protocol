@@ -49,6 +49,16 @@
       ]
     },
     {
+      "name": "CallActivityProperties",
+      "isAbstract": true,
+      "extends": ["bpmn:CallActivity"],
+      "description": "callActivity 调用的流程所在的位置（都可省略）：project 是目标项目名或项目 ID，支持静态值与「=」开头的 FEEL 表达式，省略时沿用父运行所在项目；commit 是目标提交（7–40 位小写十六进制 SHA），支持静态值与「=」开头的 FEEL 表达式，省略时同项目沿用既有查找规则，跨项目取目标仓远端默认分支",
+      "properties": [
+        {"name": "project", "isAttr": true, "type": "String"},
+        {"name": "commit", "isAttr": true, "type": "String"}
+      ]
+    },
+    {
       "name": "RunsOnProperties",
       "isAbstract": true,
       "extends": ["bpmn:ScriptTask", "bpmn:SubProcess"],
