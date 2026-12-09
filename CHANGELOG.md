@@ -2,6 +2,14 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.53.0 — 2026-12-09
+
+- 流程动作（`workflow/actions.json`）新增后端受控的 `fast-forward-repo`，向后兼容：不写该动作的既有流程读法与以前完全相同，稳定面与客户端协议不变。
+  - 参数为 `branch`、`commit`（均必填，分别表示远端已确认合并的目标分支名与合并提交 SHA），以及可选的 `project`（精确本机注册项目 ID，供跨仓交付指定目标成员，由宿主限定为发起项目与冻结环境成员；省略时为运行所属项目）与 `repo`（期望仓库标识，供宿主二次核验托管克隆的 `origin`）。
+  - 写入边界与输出契约：宿主只对位于 `<dataDir>/repos/` 下且规范化真实路径、主工作树与仓库身份核验通过的 Coda 托管克隆默认分支执行 `fetch + merge --ff-only`，且须满足远端分支包含已确认合并的 `commit`、主工作树当前正检出该分支、工作区与暂存区干净、无进行中 Git 操作并可快进，同时复用后端按仓库串行刷新队列；输出 `result`（`fast-forwarded`、`up-to-date`、`skipped` 或 `failed`）、可选 `reason`、`before`、`after`，本机同步跳过或失败绝不使已确认的合并失败。
+- 测试：`test/workflow.test.mjs` 新增用例覆盖 `CODA_ACTIONS['fast-forward-repo']`、必填与可选参数（文字与表达式）合法通过、缺 `branch` / `commit` 被拒，以及未知参数被拒。
+- 依据 README「版本」一节：新增流程动作，升次版本；`stable/` 与 `vectors/` 不动，已有导出不变。`fast-forward-repo` 是约定在先：主库实现它之前，旧宿主不识别该动作。
+
 ## 6.52.0 — 2026-12-09
 
 - 插件类型（`plugin.d.mts`，内部面）为按项目作用域读取设置与启动子进程补上可选参数，全部为可选内容，向后兼容：不传它们的写法（无参的 `coda.settings.get()`，没有 `project` 的 `coda.spawn`、`ctx.spawn`）读法与以前完全相同。
