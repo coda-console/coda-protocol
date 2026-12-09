@@ -337,3 +337,21 @@ test('hook-joiners and run-workflows take an optional project, which needs the c
     'go：coda:action run-workflows 写了参数 expectedOptions 就须写参数 project、only');
   assert.equal(await run(param('hook', 'after-merge') + param('expectedOptions', 'x')), 'go：coda:action run-workflows 写了参数 expectedOptions 就须写参数 project、only');
 });
+
+test('fast-forward-repo requires branch and commit, with optional project and repo', async () => {
+  const task = params => workflow(`<startEvent id="start" />
+    <sequenceFlow id="f" sourceRef="start" targetRef="sync" />
+    <serviceTask id="sync" coda:action="fast-forward-repo">${params ? `<extensionElements>${params}</extensionElements>` : ''}</serviceTask>`);
+  const param = (name, value) => `<coda:param name="${name}" value="${value}" />`;
+  assert.deepEqual(CODA_ACTIONS['fast-forward-repo'], ['branch', 'commit', 'project', 'repo']);
+  const check = params => workflowProblem(task(params), 'w');
+  assert.equal(await check(param('branch', 'main') + param('commit', 'abcdef1234567890abcdef1234567890abcdef12')), null);
+  assert.equal(await check(param('branch', 'main') + param('commit', 'abcdef1') + param('project', 'p1')), null);
+  assert.equal(await check(param('branch', 'main') + param('commit', 'abcdef1') + param('repo', 'coda-console/coda')), null);
+  assert.equal(await check(param('branch', '=inputs.branch') + param('commit', '=inputs.commit') + param('project', '=inputs.project') + param('repo', '=inputs.repo')), null);
+  assert.equal(await check(''), 'sync：coda:action fast-forward-repo 须写参数 branch、commit');
+  assert.equal(await check(param('branch', 'main')), 'sync：coda:action fast-forward-repo 须写参数 commit');
+  assert.equal(await check(param('commit', 'abcdef1')), 'sync：coda:action fast-forward-repo 须写参数 branch');
+  assert.equal(await check(param('branch', 'main') + param('commit', 'abcdef1') + param('path', '/tmp/x')),
+    'sync：coda:action fast-forward-repo 只接受参数 branch、commit、project、repo');
+});
