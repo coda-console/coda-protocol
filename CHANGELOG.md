@@ -2,6 +2,15 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.52.0 — 2026-12-09
+
+- 插件类型（`plugin.d.mts`，内部面）为按项目作用域读取设置与启动子进程补上可选参数，全部为可选内容，向后兼容：不传它们的写法（无参的 `coda.settings.get()`，没有 `project` 的 `coda.spawn`、`ctx.spawn`）读法与以前完全相同。
+  - `SpawnOptions` 新增可选 `project?: string`：按该本机活项目解析子进程的 `CODA_PLUGIN_SETTINGS` 与 `CODA_PLUGIN_SECRETS`（机器级 → Tag → 目录）；省略时保持机器级。该项目须是本机存在的活项目且本插件在该项目生效，否则拒绝；与 `name` 具名常驻进程互斥；经 `ctx.spawn` 在受限访客的调用下使用时，还须匹配访客授权的项目。
+  - 新增并导出 `SettingsGetOptions`（可选 `project?: string`），`Settings.get()` 改为 `get(options?: SettingsGetOptions): Promise<Json>`：省略时返回机器级普通设置；传 `project` 时按该本机活项目且本插件生效解析普通设置，不含密文，不满足时拒绝。
+  - `Coda` 与 `Context` 没有新增顶层成员：`Context['spawn']` 本就是 `Coda['spawn']`，自动带上 `SpawnOptions.project`。
+- 测试：`test/types.test.mjs` 导出清单加入 `SettingsGetOptions`；新增用例覆盖 `SettingsGetOptions` 只有可选的字符串 `project`、`Settings.get` 的签名（不再有无参的旧写法声明，旧的无参调用仍可通过可选参数）、`SpawnOptions` 原有的 `cwd`、`env`、`name` 不变、两处 `project` 的注释写明语义与边界、`Context['spawn']` 仍是 `Coda['spawn']`、`Coda` 与 `Context` 无新增顶层成员，以及 `project` 不是字符串的类型声明不存在。这个仓库没有 TypeScript 编译器，测试对声明源码做断言；发版前另用 `tsc` 对 `coda.settings.get()`、`get({})`、`get({ project })`、`coda.spawn`、`ctx.spawn`（含与不含 `project`）与 `SettingsGetOptions` 的写法做了正例，对 `project` 为数字或布尔与多余字段做了负例，均符合预期（不入库）。README「插件的类型」同步列出 `SettingsGetOptions`。
+- 依据 README「版本」一节：新增可选内容，升次版本；`stable/` 不动（只守清单键与页面接口，这里改的是模块的 `coda` 对象，属内部面），已有导出不变。`project` 是约定在先：主库实现它之前，宿主不一定识别这些参数。
+
 ## 6.51.0 — 2026-12-08
 
 - 为匿名临时组合（在新建会话时现场合成、没有远端 `origin` 的本地项目组合）的主链路扩展协议，全部为可选内容、零破坏性变更：旧后端、旧客户端与旧流程的读法与以前完全相同。

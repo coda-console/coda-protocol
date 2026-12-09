@@ -13,7 +13,7 @@ const declared = [...source.matchAll(/^export (?:type|interface|declare \w+|cons
 test('the public types of a plugin are all declared', () => {
   for (const name of ['Json', 'Ref', 'KeyRef', 'HandledRef', 'Effects', 'BlobPointer', 'CallError', 'QueryOptions', 'CallOptions', 'Caller', 'CallerOrigin', 'CallerPrincipal', 'Context',
     'Handler', 'StreamCaller', 'ServeContext', 'StreamContext', 'ServeHandler', 'StreamHandler', 'Interrupted', 'Resume', 'Disposable',
-    'SpawnOptions', 'Process', 'Settings', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'Coda', 'ProtocolObject',
+    'SpawnOptions', 'Process', 'Settings', 'SettingsGetOptions', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'Coda', 'ProtocolObject',
     'Contribution', 'ViewInstance', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller', 'ModelServiceApi', 'PhysicalModelService', 'LocalModelServiceHandle',
     'TunnelNode', 'TunnelEndpoint', 'TunnelError', 'OpenTunnelOptions', 'TunnelRelayOpening', 'TunnelRelayDecision', 'TunnelPeer', 'TunnelEndpointHandler', 'ServeTunnelHandlers',
     'ManifestContributions', 'AgentDeclaration', 'PackagedAgentDeclaration']) assert.ok(declared.includes(name), `${name} 没有导出`);
@@ -70,6 +70,32 @@ test('Coda types stopping an owned isolated runtime by runtime, scope and partic
   const coda = /export interface Coda \{([\s\S]*?)\n\}\n/.exec(source)?.[1];
   assert.match(coda, /Core API Level 61\. Stops the Core-hosted isolated session owned by this plugin/);
   assert.match(coda, /^  isolated: Readonly<\{ stop\(input: \{ runtime: string; scope: string; participant: string \}\): Promise<void> \}>;$/m);
+});
+
+test('settings.get and spawn take an optional project, the old forms staying valid', () => {
+  const options = /export interface SettingsGetOptions \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  assert.match(options, /^  project\?: string;$/m);
+  assert.doesNotMatch(options, /^  (?!project)\w+\??:/m);
+  const settings = /export interface Settings \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  assert.match(settings, /^  get\(options\?: SettingsGetOptions\): Promise<Json>;$/m);
+  assert.doesNotMatch(settings, /^  get\(\): Promise<Json>;$/m);
+  const spawn = /export interface SpawnOptions \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  assert.match(spawn, /^  project\?: string;$/m);
+  for (const old of ['cwd?: string;', 'env?: Record<string, string>;', 'name?: string;']) assert.ok(spawn.includes(`  ${old}`), `SpawnOptions 原有的 ${old}`);
+  const comment = /\/\*(?:(?!\*\/)[^])*\*\/\s*\n  project\?: string;/.exec(spawn)?.[0] ?? '';
+  for (const word of [/CODA_PLUGIN_SETTINGS/, /CODA_PLUGIN_SECRETS/, /machine level, then tag, then directory/, /stay the machine-level ones/, /live one that exists on this machine/, /in effect/, /cannot be used together with `name`/, /restricted\s+\*\s+guest's call/])
+    assert.match(comment, word, `SpawnOptions.project: ${word}`);
+  const get = /\/\*(?:(?!\*\/)[^])*\*\/\s*\n  project\?: string;/.exec(options)?.[0] ?? '';
+  for (const word of [/live one that exists on this machine/, /in effect/, /refused/, /machine-level settings/]) assert.match(get, word, `SettingsGetOptions.project: ${word}`);
+  assert.match(/\/\*(?:(?!\*\/)[^])*\*\/\s*\n  get\(options\?/.exec(settings)?.[0] ?? '', /Secrets are never among them/);
+  // Context['spawn'] is Coda['spawn'], so it has `project` of SpawnOptions; neither Coda nor Context has a new top-level member of it.
+  assert.match(source, /^  spawn: Coda\['spawn'\];$/m);
+  assert.match(source, /^  spawn\(command: string, args\?: string\[\], options\?: SpawnOptions\): Promise<Process>;$/m);
+  assert.doesNotMatch(/export interface Coda \{([\s\S]*?)\n\}\n/.exec(source)?.[1], /^  (?:project|getSettings|settingsFor)\b/m);
+  assert.doesNotMatch(/export interface Context \{([\s\S]*?)\n\}\n/.exec(source)?.[1], /^  (?:project|settings)\b/m);
+  // The negative cases of the type: a `project` that is no string is not accepted by either form.
+  assert.doesNotMatch(source, /project\?: (?!string;)(?!string \| null;)/);
+  assert.doesNotMatch(source, /\bproject\?: (?:string \| undefined|number|boolean|Json|unknown|any)\b/);
 });
 
 test('Coda declares openStream, a friend is a caller of a stream only', () => {

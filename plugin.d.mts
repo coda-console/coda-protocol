@@ -250,6 +250,14 @@ export interface SpawnOptions {
    * each time it starts and never rotated: its handle's streams are `null`.
    */
   name?: string;
+  /**
+   * An ID of a live project on this machine: the process's `CODA_PLUGIN_SETTINGS` and `CODA_PLUGIN_SECRETS` are then
+   * resolved for that project (machine level, then tag, then directory). Left out, they stay the machine-level ones. The
+   * project must be a live one that exists on this machine and in which this plugin is in effect, else the call is refused.
+   * It cannot be used together with `name`: a `name`d process is one for the machine. Through `ctx.spawn` under a restricted
+   * guest's call it must also be the project the guest is granted.
+   */
+  project?: string;
 }
 
 /** A process the host started for the module, as Node's ChildProcess has the most of it. */
@@ -385,9 +393,23 @@ export interface ServeTunnelHandlers {
   endpoints?: Record<string, TunnelEndpointHandler>;
 }
 
+/** How `Settings.get` asks for the settings. */
+export interface SettingsGetOptions {
+  /**
+   * An ID of a live project on this machine: the plugin's plain settings are then resolved for that project. The project
+   * must be a live one that exists on this machine and in which this plugin is in effect, else the call is refused. Left
+   * out, the machine-level settings.
+   */
+  project?: string;
+}
+
 export interface Settings {
-  /** This plugin's own settings as they are now (secrets are not among them); asked each time. */
-  get(): Promise<Json>;
+  /**
+   * This plugin's own settings as they are now (secrets are not among them); asked each time. With no `options`, or no
+   * `project` in them, the machine-level plain settings; with `project`, those resolved for that project, which must be a live
+   * one on this machine in which this plugin is in effect, else the call is refused. Secrets are never among them.
+   */
+  get(options?: SettingsGetOptions): Promise<Json>;
   /** Told the new settings after they are written; `dispose()` stops it, as does the module stopping. */
   onChange(fn: (settings: Json) => void): Disposable;
 }
