@@ -6,7 +6,7 @@
 
 - 协议定义文档的 JSON Schema 与校验：`schemas/protocol/v1/definition.json`、`@coda-console/protocol/protocol`；
 - 统一调用信封：`schemas/protocol/v1/request.json`、`response.json`；
-- 七个核心协议：`coda/run@1`、`coda/agent@1`、`coda/agent-gateway@1`、`coda/session@1`、`coda/environment@1`、`coda/card@1`、`coda/resource@1`；
+- 六个现行核心协议：`coda/run@1`、`coda/agent@1`、`coda/session@1`、`coda/environment@1`、`coda/card@1`、`coda/resource@1`；`CORE_PROTOCOLS` 里另有已退役的 `coda/agent-gateway@1`（见下文同名一节），schema 暂留待清理；
 - 插件清单里的 `contributes.protocols`、`contributes.protocolImplementations` 与 `contributes.records`。
 
 `executor` 与 `execution` 两个旧对象协议和 `@coda-console/protocol/executor` 在 3.0.0 删除。
@@ -548,6 +548,8 @@ status：
 操作 `forget`：输入 `{ grant }`（UUID，必填），清掉这份授权在本机的全部借出状态（活连接、项目副本、原生会话）。幂等，没有状态也成功；寻址这份授权指向的那条 Agent 记录。不要求这条 Agent 此刻可借，记录在就能调；清不干净时调用以错误失败，可以重试；这条 Agent 记录已不在（Agent 已卸载）时调不到，本机留下的状态没有定时清理：持有方在启动时清掉所有好友的项目副本，并在启动时、之后每次收到带 `grant` 的 `project-in` 或 `acp-out` 时，回收闲置超过 7 天的好友原生状态。
 
 ## coda/agent-gateway@1
+
+> **已退役**：Coda 自插件 API Level 58（coda#3265）起不再承认这个协议（宿主把它从核心协议里剔除），替代者是 Coda 宿主自己登记的 `coda/agent-runtime-gateway@1`，不在本包里。本包仍带它的 schema（`schemas/protocol/v1/agent-gateway.json`）、`AGENT_GATEWAY_PROTOCOL` 与 `CORE_PROTOCOLS` 条目，暂留待清理；下面是它原来的契约，不要照它新写插件。
 
 本机一个「可借 Agent 的来源」，复数名是 `agent-gateways`。每个提供方在本机写一条，由提供方插件实现；Coda 的会话配置组件只在本机调用它。不在任何权限组里：除 Coda 自己的组件外，只有网关的提供方（定义或实现这个种类的插件）自己能调，别的插件不能。
 
