@@ -343,10 +343,23 @@
         "type": "object",
         "additionalProperties": false
       }
+    },
+    "friend-read": {
+      "description": "好友只读共享：会话、历史、消息与附件的白名单 GET 读取，由持有这条记录的机器的宿主统一接管，按单跳委托的好友身份与持有机上的资源授权正本放行；外部会话 provider 无须实现这条流，宿主也不把它交给 provider。只经好友共享能力 session-read 开放，不在任何权限组里。",
+      "shape": "http",
+      "subprotocol": "friend-session-read/1",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": false
+      }
     }
   },
   "permissions": {
     "read": {"title": "读取外部会话的标题、参与者与消息", "trial": true, "read": true, "operations": ["read"]},
     "post": {"title": "以你的身份往外部会话里发消息", "trial": true, "operations": ["post"]}
+  },
+  "friendCapabilities": {
+    "session-read": {"title": "查看会话（只读）", "streams": ["friend-read"]}
   }
 }

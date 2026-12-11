@@ -1,0 +1,524 @@
+{
+  "name": "coda/resource-grant@1",
+  "title": "资源授权",
+  "description": "资源授权（Resource Grant）：持有机把一份资源的一项好友共享能力授给一个经个人证书认证的根身份（rootAuthor）。正本只在持有机（resource.holder），准入时由持有机按正本实时核验；调用都发给持有机上的这条记录。写操作（issue、update-scope、revoke）不进任何权限组，只由机主入口或本人批准后执行；只读操作（get、list、lookup-request）归 inspect 组。",
+  "spec": {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "description": "持有机的授权簿：空对象，不收别的键", "additionalProperties": false},
+  "status": {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "description": "空对象，不收别的键", "additionalProperties": false},
+  "operations": {
+    "issue": {
+      "description": "授出：把 resource 的 capability 授给 subject，可附 conditions 与 expiresAt；结果是新的 Grant，其中有持有机新生成的 grantId。写操作，不标 safe、idempotent：信封的 requestId 由调用方为每一次写各自生成，持有机在幂等保留窗口内按它去重、返回该次写的结果；自动重发只限窗口内、原路径、原 requestId，超窗一律禁止。回包丢失或结果待确认时，凭原 requestId 用 lookup-request 只读查回，不受窗口限制。",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
+          "resource": {
+            "type": "object",
+            "description": "被授出的资源与它的持有机",
+            "properties": {
+              "kind": {"$ref": "#/$defs/kind"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
+            },
+            "required": ["kind", "id", "holder"],
+            "additionalProperties": false
+          },
+          "subject": {
+            "type": "object",
+            "description": "被授权的人：只认经个人证书认证的根身份",
+            "properties": {"kind": {"const": "rootAuthor"}, "key": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$", "description": "个人根身份的公钥：ed25519: 加 64 位小写十六进制"}},
+            "required": ["kind", "key"],
+            "additionalProperties": false
+          }
+        },
+        "type": "object",
+        "properties": {
+          "resource": {"$ref": "#/$defs/resource"},
+          "subject": {"$ref": "#/$defs/subject"},
+          "capability": {"$ref": "#/$defs/capability"},
+          "conditions": {"$ref": "#/$defs/conditions"},
+          "expiresAt": {"$ref": "#/$defs/time", "description": "到期时刻；不写就是不到期"}
+        },
+        "required": ["resource", "subject", "capability"],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+          "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
+          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
+          "resource": {
+            "type": "object",
+            "description": "被授出的资源与它的持有机",
+            "properties": {
+              "kind": {"$ref": "#/$defs/kind"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
+            },
+            "required": ["kind", "id", "holder"],
+            "additionalProperties": false
+          },
+          "subject": {
+            "type": "object",
+            "description": "被授权的人：只认经个人证书认证的根身份",
+            "properties": {"kind": {"const": "rootAuthor"}, "key": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$", "description": "个人根身份的公钥：ed25519: 加 64 位小写十六进制"}},
+            "required": ["kind", "key"],
+            "additionalProperties": false
+          },
+          "display": {
+            "type": "object",
+            "description": "按受众裁剪的展示投影，只供显示，不作授权判断；不写就是没有",
+            "properties": {
+              "resourceTitle": {"type": "string", "maxLength": 200, "description": "资源的名字"},
+              "resourceKindTitle": {"type": "string", "maxLength": 200, "description": "资源种类的名字"},
+              "capabilityTitle": {"type": "string", "maxLength": 200, "description": "能力的名字"},
+              "scopeSummary": {"type": "string", "maxLength": 1000, "description": "范围摘要，一句话"}
+            },
+            "additionalProperties": false
+          },
+          "grant": {
+            "type": "object",
+            "description": "一份资源授权：正本在持有机，这是它此刻的样子",
+            "properties": {
+              "grantId": {"$ref": "#/$defs/grantId"},
+              "resource": {"$ref": "#/$defs/resource"},
+              "subject": {"$ref": "#/$defs/subject"},
+              "capability": {"$ref": "#/$defs/capability"},
+              "conditions": {"$ref": "#/$defs/conditions"},
+              "expiresAt": {"$ref": "#/$defs/time", "description": "到期时刻；不写就是不到期"},
+              "state": {"enum": ["active", "revoked", "expired"], "description": "active 生效中，revoked 已撤销，expired 已过期"},
+              "createdAt": {"$ref": "#/$defs/time"},
+              "updatedAt": {"$ref": "#/$defs/time"},
+              "revokedAt": {"$ref": "#/$defs/time", "description": "撤销时刻"},
+              "display": {"$ref": "#/$defs/display"}
+            },
+            "required": ["grantId", "resource", "subject", "capability", "state", "createdAt", "updatedAt"],
+            "additionalProperties": false
+          }
+        },
+        "$ref": "#/$defs/grant"
+      }
+    },
+    "update-scope": {
+      "description": "改范围：改一份授权的 conditions 或 expiresAt，给了的换成新值，没给的不变；结果是改后的 Grant。写操作，不标 safe、idempotent：信封的 requestId 由调用方为每一次写各自生成，持有机在幂等保留窗口内按它去重、返回该次写的结果；自动重发只限窗口内、原路径、原 requestId，超窗一律禁止。回包丢失或结果待确认时，凭原 requestId 用 lookup-request 只读查回，不受窗口限制。",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+          "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
+          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"}
+        },
+        "type": "object",
+        "properties": {"grantId": {"$ref": "#/$defs/grantId"}, "conditions": {"$ref": "#/$defs/conditions"}, "expiresAt": {"$ref": "#/$defs/time"}},
+        "required": ["grantId"],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+          "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
+          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
+          "resource": {
+            "type": "object",
+            "description": "被授出的资源与它的持有机",
+            "properties": {
+              "kind": {"$ref": "#/$defs/kind"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
+            },
+            "required": ["kind", "id", "holder"],
+            "additionalProperties": false
+          },
+          "subject": {
+            "type": "object",
+            "description": "被授权的人：只认经个人证书认证的根身份",
+            "properties": {"kind": {"const": "rootAuthor"}, "key": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$", "description": "个人根身份的公钥：ed25519: 加 64 位小写十六进制"}},
+            "required": ["kind", "key"],
+            "additionalProperties": false
+          },
+          "display": {
+            "type": "object",
+            "description": "按受众裁剪的展示投影，只供显示，不作授权判断；不写就是没有",
+            "properties": {
+              "resourceTitle": {"type": "string", "maxLength": 200, "description": "资源的名字"},
+              "resourceKindTitle": {"type": "string", "maxLength": 200, "description": "资源种类的名字"},
+              "capabilityTitle": {"type": "string", "maxLength": 200, "description": "能力的名字"},
+              "scopeSummary": {"type": "string", "maxLength": 1000, "description": "范围摘要，一句话"}
+            },
+            "additionalProperties": false
+          },
+          "grant": {
+            "type": "object",
+            "description": "一份资源授权：正本在持有机，这是它此刻的样子",
+            "properties": {
+              "grantId": {"$ref": "#/$defs/grantId"},
+              "resource": {"$ref": "#/$defs/resource"},
+              "subject": {"$ref": "#/$defs/subject"},
+              "capability": {"$ref": "#/$defs/capability"},
+              "conditions": {"$ref": "#/$defs/conditions"},
+              "expiresAt": {"$ref": "#/$defs/time", "description": "到期时刻；不写就是不到期"},
+              "state": {"enum": ["active", "revoked", "expired"], "description": "active 生效中，revoked 已撤销，expired 已过期"},
+              "createdAt": {"$ref": "#/$defs/time"},
+              "updatedAt": {"$ref": "#/$defs/time"},
+              "revokedAt": {"$ref": "#/$defs/time", "description": "撤销时刻"},
+              "display": {"$ref": "#/$defs/display"}
+            },
+            "required": ["grantId", "resource", "subject", "capability", "state", "createdAt", "updatedAt"],
+            "additionalProperties": false
+          }
+        },
+        "$ref": "#/$defs/grant"
+      }
+    },
+    "revoke": {
+      "description": "撤销：撤销一份授权；结果是撤销后的 Grant。写操作，不标 safe、idempotent：信封的 requestId 由调用方为每一次写各自生成，持有机在幂等保留窗口内按它去重、返回该次写的结果；自动重发只限窗口内、原路径、原 requestId，超窗一律禁止。回包丢失或结果待确认时，凭原 requestId 用 lookup-request 只读查回，不受窗口限制。",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+          "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"}
+        },
+        "type": "object",
+        "properties": {"grantId": {"$ref": "#/$defs/grantId"}},
+        "required": ["grantId"],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+          "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
+          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
+          "resource": {
+            "type": "object",
+            "description": "被授出的资源与它的持有机",
+            "properties": {
+              "kind": {"$ref": "#/$defs/kind"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
+            },
+            "required": ["kind", "id", "holder"],
+            "additionalProperties": false
+          },
+          "subject": {
+            "type": "object",
+            "description": "被授权的人：只认经个人证书认证的根身份",
+            "properties": {"kind": {"const": "rootAuthor"}, "key": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$", "description": "个人根身份的公钥：ed25519: 加 64 位小写十六进制"}},
+            "required": ["kind", "key"],
+            "additionalProperties": false
+          },
+          "display": {
+            "type": "object",
+            "description": "按受众裁剪的展示投影，只供显示，不作授权判断；不写就是没有",
+            "properties": {
+              "resourceTitle": {"type": "string", "maxLength": 200, "description": "资源的名字"},
+              "resourceKindTitle": {"type": "string", "maxLength": 200, "description": "资源种类的名字"},
+              "capabilityTitle": {"type": "string", "maxLength": 200, "description": "能力的名字"},
+              "scopeSummary": {"type": "string", "maxLength": 1000, "description": "范围摘要，一句话"}
+            },
+            "additionalProperties": false
+          },
+          "grant": {
+            "type": "object",
+            "description": "一份资源授权：正本在持有机，这是它此刻的样子",
+            "properties": {
+              "grantId": {"$ref": "#/$defs/grantId"},
+              "resource": {"$ref": "#/$defs/resource"},
+              "subject": {"$ref": "#/$defs/subject"},
+              "capability": {"$ref": "#/$defs/capability"},
+              "conditions": {"$ref": "#/$defs/conditions"},
+              "expiresAt": {"$ref": "#/$defs/time", "description": "到期时刻；不写就是不到期"},
+              "state": {"enum": ["active", "revoked", "expired"], "description": "active 生效中，revoked 已撤销，expired 已过期"},
+              "createdAt": {"$ref": "#/$defs/time"},
+              "updatedAt": {"$ref": "#/$defs/time"},
+              "revokedAt": {"$ref": "#/$defs/time", "description": "撤销时刻"},
+              "display": {"$ref": "#/$defs/display"}
+            },
+            "required": ["grantId", "resource", "subject", "capability", "state", "createdAt", "updatedAt"],
+            "additionalProperties": false
+          }
+        },
+        "$ref": "#/$defs/grant"
+      }
+    },
+    "get": {
+      "description": "读一份授权，按 grantId。",
+      "safe": true,
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+          "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"}
+        },
+        "type": "object",
+        "properties": {"grantId": {"$ref": "#/$defs/grantId"}},
+        "required": ["grantId"],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+          "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
+          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
+          "resource": {
+            "type": "object",
+            "description": "被授出的资源与它的持有机",
+            "properties": {
+              "kind": {"$ref": "#/$defs/kind"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
+            },
+            "required": ["kind", "id", "holder"],
+            "additionalProperties": false
+          },
+          "subject": {
+            "type": "object",
+            "description": "被授权的人：只认经个人证书认证的根身份",
+            "properties": {"kind": {"const": "rootAuthor"}, "key": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$", "description": "个人根身份的公钥：ed25519: 加 64 位小写十六进制"}},
+            "required": ["kind", "key"],
+            "additionalProperties": false
+          },
+          "display": {
+            "type": "object",
+            "description": "按受众裁剪的展示投影，只供显示，不作授权判断；不写就是没有",
+            "properties": {
+              "resourceTitle": {"type": "string", "maxLength": 200, "description": "资源的名字"},
+              "resourceKindTitle": {"type": "string", "maxLength": 200, "description": "资源种类的名字"},
+              "capabilityTitle": {"type": "string", "maxLength": 200, "description": "能力的名字"},
+              "scopeSummary": {"type": "string", "maxLength": 1000, "description": "范围摘要，一句话"}
+            },
+            "additionalProperties": false
+          },
+          "grant": {
+            "type": "object",
+            "description": "一份资源授权：正本在持有机，这是它此刻的样子",
+            "properties": {
+              "grantId": {"$ref": "#/$defs/grantId"},
+              "resource": {"$ref": "#/$defs/resource"},
+              "subject": {"$ref": "#/$defs/subject"},
+              "capability": {"$ref": "#/$defs/capability"},
+              "conditions": {"$ref": "#/$defs/conditions"},
+              "expiresAt": {"$ref": "#/$defs/time", "description": "到期时刻；不写就是不到期"},
+              "state": {"enum": ["active", "revoked", "expired"], "description": "active 生效中，revoked 已撤销，expired 已过期"},
+              "createdAt": {"$ref": "#/$defs/time"},
+              "updatedAt": {"$ref": "#/$defs/time"},
+              "revokedAt": {"$ref": "#/$defs/time", "description": "撤销时刻"},
+              "display": {"$ref": "#/$defs/display"}
+            },
+            "required": ["grantId", "resource", "subject", "capability", "state", "createdAt", "updatedAt"],
+            "additionalProperties": false
+          }
+        },
+        "$ref": "#/$defs/grant"
+      }
+    },
+    "list": {
+      "description": "列持有机上的授权，可按资源、被授权的人与状态筛选；limit 为 1 到 100，结果还有下一页时给 nextCursor，下一次原样带在 cursor 里接着列。",
+      "safe": true,
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
+          "subject": {
+            "type": "object",
+            "description": "被授权的人：只认经个人证书认证的根身份",
+            "properties": {"kind": {"const": "rootAuthor"}, "key": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$", "description": "个人根身份的公钥：ed25519: 加 64 位小写十六进制"}},
+            "required": ["kind", "key"],
+            "additionalProperties": false
+          }
+        },
+        "type": "object",
+        "properties": {
+          "resource": {
+            "type": "object",
+            "description": "按资源筛选：给了的字段须相等",
+            "properties": {"kind": {"$ref": "#/$defs/kind"}, "id": {"type": "string", "minLength": 1, "maxLength": 2048}},
+            "additionalProperties": false
+          },
+          "subject": {"$ref": "#/$defs/subject"},
+          "state": {"enum": ["active", "revoked", "expired"]},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+          "cursor": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "上一页的 nextCursor，不透明"}
+        },
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+          "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
+          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
+          "resource": {
+            "type": "object",
+            "description": "被授出的资源与它的持有机",
+            "properties": {
+              "kind": {"$ref": "#/$defs/kind"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
+            },
+            "required": ["kind", "id", "holder"],
+            "additionalProperties": false
+          },
+          "subject": {
+            "type": "object",
+            "description": "被授权的人：只认经个人证书认证的根身份",
+            "properties": {"kind": {"const": "rootAuthor"}, "key": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$", "description": "个人根身份的公钥：ed25519: 加 64 位小写十六进制"}},
+            "required": ["kind", "key"],
+            "additionalProperties": false
+          },
+          "display": {
+            "type": "object",
+            "description": "按受众裁剪的展示投影，只供显示，不作授权判断；不写就是没有",
+            "properties": {
+              "resourceTitle": {"type": "string", "maxLength": 200, "description": "资源的名字"},
+              "resourceKindTitle": {"type": "string", "maxLength": 200, "description": "资源种类的名字"},
+              "capabilityTitle": {"type": "string", "maxLength": 200, "description": "能力的名字"},
+              "scopeSummary": {"type": "string", "maxLength": 1000, "description": "范围摘要，一句话"}
+            },
+            "additionalProperties": false
+          },
+          "grant": {
+            "type": "object",
+            "description": "一份资源授权：正本在持有机，这是它此刻的样子",
+            "properties": {
+              "grantId": {"$ref": "#/$defs/grantId"},
+              "resource": {"$ref": "#/$defs/resource"},
+              "subject": {"$ref": "#/$defs/subject"},
+              "capability": {"$ref": "#/$defs/capability"},
+              "conditions": {"$ref": "#/$defs/conditions"},
+              "expiresAt": {"$ref": "#/$defs/time", "description": "到期时刻；不写就是不到期"},
+              "state": {"enum": ["active", "revoked", "expired"], "description": "active 生效中，revoked 已撤销，expired 已过期"},
+              "createdAt": {"$ref": "#/$defs/time"},
+              "updatedAt": {"$ref": "#/$defs/time"},
+              "revokedAt": {"$ref": "#/$defs/time", "description": "撤销时刻"},
+              "display": {"$ref": "#/$defs/display"}
+            },
+            "required": ["grantId", "resource", "subject", "capability", "state", "createdAt", "updatedAt"],
+            "additionalProperties": false
+          }
+        },
+        "type": "object",
+        "properties": {
+          "grants": {"type": "array", "items": {"$ref": "#/$defs/grant"}},
+          "nextCursor": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "还有下一页时给，不透明"}
+        },
+        "required": ["grants"],
+        "additionalProperties": false
+      }
+    },
+    "lookup-request": {
+      "description": "按原写请求的 requestId 只读查回该次写操作的结局，不受幂等保留窗口限制：found 是持有机命中的记录，operation 是那次写的操作，outcome 是它的结果（result）或失败（error）；not-found 是持有机明确查无（已过保留窗口被清除，或从未落账），调用方停止自动重发、进入「结果无法确认」。持有机不可达时调用失败，不是 not-found。",
+      "safe": true,
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {"requestId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "原写请求信封里的 requestId：调用方为每一次写操作各自生成的幂等键，约束同信封的 requestId"}},
+        "type": "object",
+        "properties": {"requestId": {"$ref": "#/$defs/requestId"}},
+        "required": ["requestId"],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+          "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
+          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
+          "resource": {
+            "type": "object",
+            "description": "被授出的资源与它的持有机",
+            "properties": {
+              "kind": {"$ref": "#/$defs/kind"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
+            },
+            "required": ["kind", "id", "holder"],
+            "additionalProperties": false
+          },
+          "subject": {
+            "type": "object",
+            "description": "被授权的人：只认经个人证书认证的根身份",
+            "properties": {"kind": {"const": "rootAuthor"}, "key": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$", "description": "个人根身份的公钥：ed25519: 加 64 位小写十六进制"}},
+            "required": ["kind", "key"],
+            "additionalProperties": false
+          },
+          "display": {
+            "type": "object",
+            "description": "按受众裁剪的展示投影，只供显示，不作授权判断；不写就是没有",
+            "properties": {
+              "resourceTitle": {"type": "string", "maxLength": 200, "description": "资源的名字"},
+              "resourceKindTitle": {"type": "string", "maxLength": 200, "description": "资源种类的名字"},
+              "capabilityTitle": {"type": "string", "maxLength": 200, "description": "能力的名字"},
+              "scopeSummary": {"type": "string", "maxLength": 1000, "description": "范围摘要，一句话"}
+            },
+            "additionalProperties": false
+          },
+          "grant": {
+            "type": "object",
+            "description": "一份资源授权：正本在持有机，这是它此刻的样子",
+            "properties": {
+              "grantId": {"$ref": "#/$defs/grantId"},
+              "resource": {"$ref": "#/$defs/resource"},
+              "subject": {"$ref": "#/$defs/subject"},
+              "capability": {"$ref": "#/$defs/capability"},
+              "conditions": {"$ref": "#/$defs/conditions"},
+              "expiresAt": {"$ref": "#/$defs/time", "description": "到期时刻；不写就是不到期"},
+              "state": {"enum": ["active", "revoked", "expired"], "description": "active 生效中，revoked 已撤销，expired 已过期"},
+              "createdAt": {"$ref": "#/$defs/time"},
+              "updatedAt": {"$ref": "#/$defs/time"},
+              "revokedAt": {"$ref": "#/$defs/time", "description": "撤销时刻"},
+              "display": {"$ref": "#/$defs/display"}
+            },
+            "required": ["grantId", "resource", "subject", "capability", "state", "createdAt", "updatedAt"],
+            "additionalProperties": false
+          },
+          "error": {
+            "type": "object",
+            "description": "该次写操作的失败：code 是稳定的机器可读代码，message 是给人看的一句话",
+            "properties": {
+              "code": {"type": "string", "minLength": 1, "maxLength": 200},
+              "message": {"type": "string", "maxLength": 4096},
+              "retryable": {"type": "boolean", "description": "作为新的写操作重新发起是否可能成功"},
+              "effects": {"enum": ["none", "some", "unknown"], "description": "做了多少：none 什么也没做，some 做了一部分，unknown 不知道"}
+            },
+            "required": ["code", "message"],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {"const": "found"},
+              "operation": {"enum": ["issue", "update-scope", "revoke"]},
+              "outcome": {
+                "oneOf": [
+                  {"type": "object", "properties": {"result": {"$ref": "#/$defs/grant"}}, "required": ["result"], "additionalProperties": false},
+                  {"type": "object", "properties": {"error": {"$ref": "#/$defs/error"}}, "required": ["error"], "additionalProperties": false}
+                ]
+              }
+            },
+            "required": ["status", "operation", "outcome"],
+            "additionalProperties": false
+          },
+          {"type": "object", "properties": {"status": {"const": "not-found"}}, "required": ["status"], "additionalProperties": false}
+        ]
+      }
+    }
+  },
+  "permissions": {"inspect": {"title": "查看资源授权与写请求的结局", "trial": true, "operations": ["get", "list", "lookup-request"]}}
+}

@@ -7,6 +7,7 @@
 - 协议定义文档的 JSON Schema 与校验：`schemas/protocol/v1/definition.json`、`@coda-console/protocol/protocol`；
 - 统一调用信封：`schemas/protocol/v1/request.json`、`response.json`；
 - 六个现行核心协议：`coda/run@1`、`coda/agent@1`、`coda/session@1`、`coda/environment@1`、`coda/card@1`、`coda/resource@1`；`CORE_PROTOCOLS` 里另有已退役的 `coda/agent-gateway@1`（见下文同名一节），schema 暂留待清理；
+- 资源授权 `coda/resource-grant@1`（`schemas/protocol/v1/resource-grant.json`、`RESOURCE_GRANT_PROTOCOL`）：随包提供定义，但不在 `CORE_PROTOCOLS` 里，由宿主实现后自己登记（见下文同名一节）；
 - 插件清单里的 `contributes.protocols`、`contributes.protocolImplementations` 与 `contributes.records`。
 
 `executor` 与 `execution` 两个旧对象协议和 `@coda-console/protocol/executor` 在 3.0.0 删除。
@@ -78,6 +79,7 @@ protocolShortName('coda/run@1'); // 'coda-1run-21'
 | `events` | 事件名 → `{ description?, payload, starts?, ends? }`，可选（见「事件」） |
 | `resource` | 展示声明 `{ columns, symbol? }`，可选（见「资源展示」） |
 | `permissions` | 权限组名 → `{ title, trial?, operations?, streams?, events?, read?, sessions? }`，可选（见「权限组」） |
+| `friendCapabilities` | 能力名 → `{ title, operations?, streams?, conditions? }`，可选（见「好友共享能力」） |
 
 `spec`、`status`、`input`、`result` 都是 JSON Schema draft 2020-12，只引用自己文档里的 `#/$defs/...`，不引用别的文件。`input` 必有。操作的输出二选一：
 
@@ -316,7 +318,7 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 }
 ```
 
-`coda/run@1`、`coda/agent@1`、`coda/session@1`、`coda/environment@1`、`coda/resource@1` 的分组如下，都标 `trial`（还不在稳定面里）。`coda/session@1` 的流 `draft`（外部会话输入框的击键流）和将退役的 `draft` 操作都不分组，不对插件开放：
+`coda/run@1`、`coda/agent@1`、`coda/session@1`、`coda/environment@1`、`coda/resource@1` 的分组如下，都标 `trial`（还不在稳定面里）。`coda/session@1` 的流 `draft`（外部会话输入框的击键流）、流 `friend-read`（好友只读共享，只经好友共享能力 `session-read` 开放）和将退役的 `draft` 操作都不分组，不对插件开放：
 
 | 协议 | 组 | 说明 | 管什么 |
 | --- | --- | --- | --- |
@@ -332,6 +334,31 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 | | `act` | 做资源上的动作、登录和安装 | `act`、`sign-in`、`install` |
 
 插件申请权限写在清单根的 `uses`（必需）或 `optionalUses`（可选）里（见「插件清单」）。可选权限缺席时不阻止插件运行，可用性判定与鉴权由 Coda 宿主负责。
+
+### 好友共享能力
+
+定义可以写 `friendCapabilities`，**显式**声明这个种类的哪些操作与流可以经资源授权（`coda/resource-grant@1`）共享给好友。不写就是没有任何共享能力：好友经委托到不了这个种类的任何操作与流。它和 `permissions` 互不相干：权限组不会因此整组对好友开放，能力也不是插件可以申请的东西；一项能力只放行它自己列出的操作与流。键是能力名（写法同操作名，至多 50 项），值是：
+
+| 字段 | 含义 |
+| --- | --- |
+| `title` | 必填，给人看的一句话，说这项让好友能做什么，如「查看会话（只读）」 |
+| `operations` | 不重复、至少一项的操作名数组，这项放行的操作 |
+| `streams` | 不重复、至少一项的流名数组，这项放行的流 |
+| `conditions` | 可选，授出这项能力时可附的条件的 JSON Schema（如目录限制、额度），按资源种类定义 |
+
+`operations`、`streams` 至少写一个；不许有别的键。`definitionProblem` 还查：
+
+- 列的每个操作都在本定义的 `operations` 里，每条流都在本定义的 `streams` 里，报错写到能力名与数组项，如 `<位置>.friendCapabilities.<能力>.streams[1]：没有流「x」`；
+- `conditions` 是能编译的 JSON Schema（draft 2020-12），不能是异步的（写 `$async: true` 的不收）；它是自包含的一份 schema：根以下的子 schema 不能写 `$id`；每个子 schema 的 `$ref`、`$dynamicRef`，连同没被引用到的 `$defs`、`definitions` 里的，都只能指向它自己的子 schema：`#`、指向其中某个子 schema 的 JSON Pointer `#/…`（可以自引用、递归引用；指向 `#/type` 这样的关键字取值或数据的不收），或其中声明的锚点 `#<名>`；别的文件一概不收，Ajv 预先认得的元 schema（如 `https://json-schema.org/draft/2020-12/schema`）也不收。子 schema 只按 2020-12 的位置找：`not`、`if`、`then`、`else`、`items`、`additionalProperties`、`contains`、`propertyNames`、`unevaluatedItems`、`unevaluatedProperties`、`contentSchema`，`allOf`、`anyOf`、`oneOf`、`prefixItems` 的各项，`properties`、`patternProperties`、`dependentSchemas`、`$defs`、`definitions` 的各值，以及 Ajv 也会应用的 `dependencies` 的各值；`const`、`enum`、`default`、`examples` 里的数据与 `x-…` 这类扩展注解不是 schema，里面的 `$ref` 不算引用；但 Coda 内部清单专用的关键字 `x-max-contains`、`x-ref`、`x-placeholders`、`x-unique-by`、`x-file` 会另外编译自己的 schema，任何子 schema 都不能写，写了就拒绝。报错写到所在的位置，如 `<位置>.friendCapabilities.<能力>.conditions.$defs.x.$ref`；
+- 没写 `spec`、`status` 的定义（只有 `events` 的协议）不能写 `friendCapabilities`，写成 `{}` 也不行。
+
+插件在 `contributes.protocols` 里给出的定义照样查（`ownedProtocolsProblem`、`manifestProblem`）。准入时谁能用哪项能力，由持有记录的机器的宿主按资源授权的正本和单跳委托的好友身份实时判定，本包只管声明的形状。
+
+```json
+"friendCapabilities": {
+  "session-read": {"title": "查看会话（只读）", "streams": ["friend-read"]}
+}
+```
 
 ## 插件清单
 
@@ -647,6 +674,14 @@ status：
 - 客户端打开外部会话的页面时开流，页面离开就结束请求体，Provider 给一个短应答；
 - 没有新帧时按空行心跳：15 秒没写过东西就写一个空行，从开流算起，每写一行重新计。空行不更新草稿，也不算版本。
 
+流 `friend-read`（`shape: "http"`、`subprotocol: "friend-session-read/1"`，没有查询参数）是好友只读共享：会话、历史、消息与附件的白名单 `GET` 读取，由持有这条记录的机器的宿主统一接管，按单跳委托的好友身份与持有机上的资源授权正本放行。外部会话的 provider 不用实现它，宿主也不把它交给 provider。它不在任何权限组里，不对插件开放，只经好友共享能力开放：
+
+```json
+"friendCapabilities": {
+  "session-read": {"title": "查看会话（只读）", "streams": ["friend-read"]}
+}
+```
+
 消息是 `{ id, cursor, sender, senderName?, text, parts?, replyTo?, mentions?, about?, createdAt? }`：
 
 - `sender` 与 `mentions` 写参与者 ID，`replyTo` 写消息 ID；
@@ -887,6 +922,42 @@ status：
   "status": {"state": "pending", "holder": "t1", "reason": "assigned", "toldAlong": true}
 }
 ```
+
+## coda/resource-grant@1
+
+资源授权（Resource Grant）：持有机把一份资源的一项好友共享能力（见「好友共享能力」）授给一个经个人证书认证的根身份 `rootAuthor`。**授权正本只在持有机**（`resource.holder`），准入时由持有机按正本实时核验；调用都发给持有机上的这条记录。本包提供定义 `RESOURCE_GRANT_PROTOCOL`，它通过 `definitionProblem` 的全部检查，但**不在 `CORE_PROTOCOLS` 里**：由宿主实现之后自己登记，免得宿主还没装配就已经露出这个协议。
+
+记录是持有机的授权簿：spec、status 都是空对象，不收别的键。
+
+| 对象 | 含义 |
+| --- | --- |
+| `grantId` | 授权号：持有机首次授出时生成的不透明字符串（1–2048 个字符），之后查询、改范围、撤销都凭它定位。它不是幂等键：同一份授权多次改范围共用同一个 `grantId` |
+| `requestId` | 调用方为每一次写操作各自生成的幂等键，就是调用信封的 `requestId`（1–2048 个字符），不写在写操作的输入里 |
+| `resource` | `{ kind, id, holder }`：`kind` 是协议名（写法同定义的 `name`），`id` 是资源记录的 ID，`holder` 是持有它、保存正本的机器（后端 ID）；都必填，不收别的键 |
+| `subject` | `{ kind: "rootAuthor", key }`：`key` 是 `ed25519:` 加 64 位小写十六进制；不收别的键 |
+| Grant | `{ grantId, resource, subject, capability, conditions?, expiresAt?, state, createdAt, updatedAt, revokedAt?, display? }`，不收别的键 |
+
+Grant 里：`capability` 是资源种类声明的一项能力名（写法同操作名）；`conditions` 须合那项能力的 `conditions` schema，由持有机核对；`expiresAt`、`createdAt`、`updatedAt`、`revokedAt` 是 Unix 毫秒时间戳，非负安全整数；`state` 是 `active`、`revoked`、`expired` 之一；`display` 是按受众裁剪的展示投影 `{ resourceTitle?, resourceKindTitle?, capabilityTitle?, scopeSummary? }`，只供显示，不作授权判断。
+
+| 操作 | 输入 | 结果 | 标记 |
+| --- | --- | --- | --- |
+| `issue` | `{ resource, subject, capability, conditions?, expiresAt? }` | Grant（含新生成的 `grantId`） | 写 |
+| `update-scope` | `{ grantId, conditions?, expiresAt? }`：给了的换成新值，没给的不变 | 改后的 Grant | 写 |
+| `revoke` | `{ grantId }` | 撤销后的 Grant | 写 |
+| `get` | `{ grantId }` | Grant | `safe` |
+| `list` | `{ resource?: { kind?, id? }, subject?, state?, limit?, cursor? }`，`limit` 为 1–100 | `{ grants, nextCursor? }` | `safe` |
+| `lookup-request` | `{ requestId }`：原写请求的 `requestId` | 见下 | `safe` |
+
+**写操作**（`issue`、`update-scope`、`revoke`）不标 `safe`、`idempotent`：持有机在**幂等保留窗口**内按信封的 `requestId` 去重，返回该次写的结果。保留窗口只约束写重试与写去重：自动重发写请求只限窗口内、原路径、原 `requestId`，超窗一律禁止。
+
+**只读查回不受窗口限制**：回包丢失或结果待确认时，不论是否还在窗口内，都可以凭原 `requestId` 调 `lookup-request`。结果二选一：
+
+- `{ status: "found", operation, outcome }`：持有机命中该次写，`operation` 是 `issue`、`update-scope`、`revoke` 之一，`outcome` 是 `{ result: Grant }` 或 `{ error: { code, message, retryable?, effects? } }`，直接展示；
+- `{ status: "not-found" }`：持有机明确查无（已过窗口被清除，或从未落账）。调用方停止自动重发，进入「结果无法确认」，请用户先核对目标的实际状态，再决定是否作为新的写操作重新发起。
+
+持有机不可达时调用本身失败，不是 `not-found`：调用方保持「结果待确认」，保留原 `requestId`，恢复可达后再查，不借机重发写请求。
+
+权限组只有只读的 `inspect`（`get`、`list`、`lookup-request`，标 `trial`）。写操作不进任何权限组，不对插件开放，只由机主入口或本人批准后执行。
 
 ## Accord 身份的显示
 

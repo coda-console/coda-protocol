@@ -17,6 +17,8 @@ export const AGENT_GATEWAY_PROTOCOL = read('agent-gateway.json');
 export const SESSION_PROTOCOL = read('session.json');
 export const ENVIRONMENT_PROTOCOL = read('environment.json');
 export const CARD_PROTOCOL = read('card.json');
+// Not a core protocol: the host lists it among its own once it implements it.
+export const RESOURCE_GRANT_PROTOCOL = read('resource-grant.json');
 export { RESOURCE_PROTOCOL };
 export const CORE_PROTOCOLS = Object.freeze(Object.fromEntries(
   [RUN_PROTOCOL, AGENT_PROTOCOL, AGENT_GATEWAY_PROTOCOL, SESSION_PROTOCOL, ENVIRONMENT_PROTOCOL, CARD_PROTOCOL, RESOURCE_PROTOCOL].map(protocol => [protocol.name, protocol])));
@@ -68,9 +70,10 @@ export function protocolShortName(value) {
   return parsed ? shortName(parsed) : null;
 }
 
-function schemaProblem(schema, where) {
+// `now`: the schema must answer now, not later with a promise (`$async`).
+function schemaProblem(schema, where, now = false) {
   try {
-    ajv.compile(schema);
+    if (ajv.compile(schema).$async && now) return `${where}：不是可用的 JSON Schema：不能是异步的（$async）`;
     return null;
   } catch (error) {
     return `${where}：不是可用的 JSON Schema：${error.message}`;
@@ -103,6 +106,74 @@ function permissionsProblem({ operations = {}, streams = {}, events = {}, permis
   return null;
 }
 
+// Where JSON Schema 2020-12 has subschemas: one, a list or a map of them; and `dependencies`, whose schemas Ajv applies too.
+// Other keywords hold data (`const`, `enum`, `default`, `examples`) or annotations (`x-…`), never a schema.
+const ONE_SCHEMA = ['not', 'if', 'then', 'else', 'items', 'additionalProperties', 'contains', 'propertyNames', 'unevaluatedItems',
+  'unevaluatedProperties', 'contentSchema'];
+const SCHEMA_LISTS = ['allOf', 'anyOf', 'oneOf', 'prefixItems'];
+const SCHEMA_MAPS = ['properties', 'patternProperties', 'dependentSchemas', 'dependencies', '$defs', 'definitions'];
+const escapeToken = key => key.replaceAll('~', '~0').replaceAll('/', '~1');
+// The keywords `validate.mjs` adds for Coda's own manifest schemas: they compile schemas of their own, beyond these checks.
+const MANIFEST_KEYWORDS = ['x-max-contains', 'x-ref', 'x-placeholders', 'x-unique-by', 'x-file'];
+
+// Every subschema of a schema by its JSON Pointer (`#`, `#/$defs/item`, …), with where it is to say so and what it is: in a
+// `$defs` no reference reaches too, which Ajv does not compile.
+function subschemas(schema, pointer, at, found) {
+  if (typeof schema !== 'boolean' && (schema === null || typeof schema !== 'object' || Array.isArray(schema))) return found;
+  found.set(pointer, [at, schema]);
+  if (typeof schema === 'boolean') return found;
+  for (const [key, value] of Object.entries(schema)) {
+    if (ONE_SCHEMA.includes(key)) subschemas(value, `${pointer}/${key}`, `${at}.${key}`, found);
+    else if (SCHEMA_LISTS.includes(key) && Array.isArray(value))
+      value.forEach((each, index) => subschemas(each, `${pointer}/${key}/${index}`, `${at}.${key}[${index}]`, found));
+    else if (SCHEMA_MAPS.includes(key) && value !== null && typeof value === 'object')
+      for (const [name, each] of Object.entries(value)) subschemas(each, `${pointer}/${key}/${escapeToken(name)}`, `${at}.${key}.${name}`, found);
+  }
+  return found;
+}
+
+// `#/…` as the JSON Pointer of a subschema, its `%`-escapes decoded; a broken escape names none.
+function pointerOf(ref) {
+  try { return `#${decodeURIComponent(ref.slice(1))}`; } catch { return null; }
+}
+
+// A capability's conditions are one schema that refers only to itself: no `$id` below its root, and each `$ref` and
+// `$dynamicRef` either a JSON Pointer (`#`, `#/…`) to one of its subschemas or an anchor one of them declares; never another
+// document, not even one Ajv knows already (its meta-schemas).
+function conditionsRefsProblem(conditions, where) {
+  const found = subschemas(conditions, '#', where, new Map());
+  const nodes = [...found].filter(([, [, node]]) => typeof node === 'object');
+  const anchors = new Set(nodes.flatMap(([, [, node]]) => [node.$anchor, node.$dynamicAnchor]));
+  for (const [pointer, [at, node]] of nodes) {
+    if (pointer !== '#' && Object.hasOwn(node, '$id')) return `${at}.$id：conditions 是自包含的一份 schema，根以下的子 schema 不能写 $id`;
+    const internal = MANIFEST_KEYWORDS.find(key => Object.hasOwn(node, key));
+    if (internal) return `${at}.${internal}：条件 schema 不能使用 Coda 内部清单专用的关键字 ${internal}`;
+    for (const key of ['$ref', '$dynamicRef']) {
+      const ref = node[key];
+      if (typeof ref !== 'string') continue;
+      if (!ref.startsWith('#')) return `${at}.${key}：只能引用 conditions 自身（#、#/… 或它自己的锚点），不能引用「${ref}」`;
+      const local = ref === '#' || ref.startsWith('#/') ? found.has(pointerOf(ref)) : anchors.has(ref.slice(1));
+      if (!local) return `${at}.${key}：conditions 里没有「${ref}」指向的子 schema`;
+    }
+  }
+  return null;
+}
+
+// Friend capabilities name only this definition's own operations and streams.
+function friendCapabilitiesProblem({ operations = {}, streams = {}, friendCapabilities = {} }, where) {
+  const things = { operations: ['操作', operations], streams: ['流', streams] };
+  for (const [capability, entry] of Object.entries(friendCapabilities)) {
+    for (const key of ['operations', 'streams']) {
+      const [label, defined] = things[key];
+      for (const [index, name] of (entry[key] ?? []).entries())
+        if (!Object.hasOwn(defined, name)) return `${where}.friendCapabilities.${capability}.${key}[${index}]：没有${label}「${name}」`;
+    }
+    const refs = conditionsRefsProblem(entry.conditions, `${where}.friendCapabilities.${capability}.conditions`);
+    if (refs) return refs;
+  }
+  return null;
+}
+
 // Events: a protocol outside `coda/` may not use Coda's own event domains, and a payload leaves the top-level `coda` to the host.
 const CODA_EVENT_DOMAINS = ['workflow', 'session', 'user'];
 function eventsProblem({ events = {} }, namespace, where) {
@@ -127,6 +198,7 @@ function recordsProblem(definition, where) {
   const without = '没有记录的协议（没写 spec、status）不能有';
   if (Object.keys(operations).length) return `${where}.operations：${without}操作，要定义操作须同时写 spec 和 status`;
   if (Object.keys(streams).length) return `${where}.streams：${without}流，要定义流须同时写 spec 和 status`;
+  if (definition.friendCapabilities !== undefined) return `${where}.friendCapabilities：${without}好友共享能力，要它须同时写 spec 和 status`;
   const reading = Object.entries(permissions).find(([, group]) => group.read === true);
   return reading ? `${where}.permissions.${reading[0]}.read：${without}读记录的权限，要它须同时写 spec 和 status` : null;
 }
@@ -167,6 +239,8 @@ export function definitionProblem(definition, { namespace = null, where = '协�
   if (grouping) return grouping;
   const resource = resourceProblem(definition, where);
   if (resource) return resource;
+  const sharing = friendCapabilitiesProblem(definition, where);
+  if (sharing) return sharing;
   const parts = protocolHasRecords(definition) ? [['spec', definition.spec], ['status', definition.status]] : [];
   for (const [operation, value] of Object.entries(definition.operations ?? {})) {
     parts.push([`operations.${operation}.input`, value.input]);
@@ -174,8 +248,10 @@ export function definitionProblem(definition, { namespace = null, where = '协�
   }
   for (const [stream, value] of Object.entries(definition.streams ?? {})) parts.push([`streams.${stream}.input`, value.input]);
   for (const [event, value] of Object.entries(definition.events ?? {})) parts.push([`events.${event}.payload`, value.payload]);
-  for (const [key, schema] of parts) {
-    const problem = schemaProblem(schema, `${where}.${key}`);
+  for (const [capability, { conditions }] of Object.entries(definition.friendCapabilities ?? {}))
+    if (conditions !== undefined) parts.push([`friendCapabilities.${capability}.conditions`, conditions, true]);
+  for (const [key, schema, now] of parts) {
+    const problem = schemaProblem(schema, `${where}.${key}`, now);
     if (problem) return problem;
   }
   return null;
