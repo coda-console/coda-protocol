@@ -42,7 +42,7 @@
       "additionalProperties": {"$ref": "#/$defs/permissionGroup"}
     },
     "friendCapabilities": {
-      "description": "好友共享能力：能力名 → 一项可经资源授权（coda/resource-grant@1）共享给好友的能力。不写等于没有任何共享能力；它与 permissions 互不相干：权限组不会因此对好友开放，好友也只能用到显式列在某项能力里的操作与流。每项列的操作、流都在本定义的 operations、streams 里，conditions 是可编译、同步（不写 $async）的 JSON Schema，是自包含的一份：根以下的子 schema 不写 $id，任何子 schema 都不写 Coda 内部清单专用的 x-max-contains、x-ref、x-placeholders、x-unique-by、x-file，每个子 schema 的 $ref、$dynamicRef（含没被引用到的 $defs 里的）都只指向它自己的子 schema：#、指向其中子 schema 的 #/… 或其中的锚点，不指向别的文件（元 schema 也不行）；没写 spec、status 的协议不能写它；这些由 definitionProblem 查",
+      "description": "好友共享能力：能力名 → 一项可经资源授权（coda/resource-grant@1）共享给好友的能力。不写等于没有任何共享能力；它与 permissions 互不相干：权限组不会因此对好友开放，好友也只能用到显式列在某项能力里的操作与流。每项列的操作、流都在本定义的 operations、streams 里，conditions 是纯标准 JSON Schema 2020-12 的同步规则（不写 $async），按宿主编译协议 schema 的同一份严格 Ajv 配置编译，声明检查与持有机共用编译入口 compileFriendConditions；它是自包含的一份：任何子 schema（含没被引用到的 $defs、definitions 里的）都只写标准关键字，不收 x-… 等自定义关键字（注解请用 description、examples、$comment），根以下不写 $id，不写 $dynamicRef、$dynamicAnchor、$anchor（也不写 $recursiveRef、$recursiveAnchor），只用 $ref 引用它自己的子 schema：# 或指向其中子 schema 的 #/…，不指向别的文件（元 schema 也不行）；没写 spec、status 的协议不能写它；这些由 definitionProblem 查",
       "type": "object",
       "maxProperties": 50,
       "propertyNames": {"$ref": "#/$defs/operationName"},

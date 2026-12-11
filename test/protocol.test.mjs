@@ -10,7 +10,7 @@ import { manifestProblem } from '../validate.mjs';
 import {
   AGENT_GATEWAY_PROTOCOL, AGENT_PROTOCOL, CARD_PROTOCOL, CORE_PROTOCOLS, ENVIRONMENT_PROTOCOL, RUN_PROTOCOL, RESOURCE_GRANT_PROTOCOL, RESOURCE_PROTOCOL, RUN_STATES,
   RUN_TERMINAL_STATES, SESSION_PROTOCOL,
-  definitionProblem, formatProtocolName, invocationRequestProblem, invocationResponseProblem,
+  compileFriendConditions, definitionProblem, formatProtocolName, invocationRequestProblem, invocationResponseProblem,
   ownedProtocolsProblem, parseProtocolName, protocolHasRecords, protocolNameProblem, protocolShortName, runStatusProblem,
 } from '../protocol.mjs';
 
@@ -864,56 +864,97 @@ test('friendCapabilities name the definition\'s own operations and streams, each
   assert.equal(definitionProblem({ ...own, friendCapabilities: { a: { title: 'A', streams: ['log'] } } }), '协议定义.friendCapabilities.a.streams[0]：没有流「log」');
   assert.equal(definitionProblem({ ...own, friendCapabilities: { a: { title: 'A', operations: ['constructor'] } } }), '协议定义.friendCapabilities.a.operations[0]：没有操作「constructor」');
 
-  // conditions: a JSON Schema that compiles, refers only to its own $defs, and answers now
+  // conditions: standard JSON Schema 2020-12 that the host's Ajv compiles, refers only to its own subschemas by $ref, and answers now;
+  // the declaration check and the holder compile them by one entry, compileFriendConditions, which says what definitionProblem says
+  const at = '协议定义.friendCapabilities.a.conditions';
   const conditioned = conditions => definitionProblem(shared({ a: { title: 'A', operations: ['peek'], conditions } }));
+  const refused = (conditions, problem) => {
+    assert.equal(conditioned(conditions), problem, JSON.stringify(conditions));
+    assert.throws(() => compileFriendConditions(conditions, at), { name: 'TypeError', message: problem }, JSON.stringify(conditions));
+  };
+  // taken by both, and the check compiled judges values: these it takes, those it does not
+  const taken = (conditions, valid = [], invalid = []) => {
+    assert.equal(conditioned(conditions), null, JSON.stringify(conditions));
+    const check = compileFriendConditions(conditions, at);
+    for (const value of valid) assert.equal(check(value), true, `${JSON.stringify(conditions)} takes ${JSON.stringify(value)}`);
+    for (const value of invalid) assert.equal(check(value), false, `${JSON.stringify(conditions)} refuses ${JSON.stringify(value)}`);
+  };
   assert.match(conditioned({ type: 'nope' }), /^协议定义\.friendCapabilities\.a\.conditions：不是可用的 JSON Schema/);
-  // every $ref and $dynamicRef of a subschema, also in a $defs nothing refers to, is #, a JSON Pointer to a subschema of the conditions, or an anchor of theirs
-  const outside = (at, ref) => `协议定义.friendCapabilities.a.conditions${at}：只能引用 conditions 自身（#、#/… 或它自己的锚点），不能引用「${ref}」`;
-  const nowhere = (at, ref) => `协议定义.friendCapabilities.a.conditions${at}：conditions 里没有「${ref}」指向的子 schema`;
-  assert.equal(conditioned({ $ref: 'https://json-schema.org/draft/2020-12/schema' }), outside('.$ref', 'https://json-schema.org/draft/2020-12/schema'));
-  assert.equal(conditioned({ type: 'object', $defs: { unused: { $ref: 'https://example.com/conditions.json' } } }), outside('.$defs.unused.$ref', 'https://example.com/conditions.json'));
-  assert.equal(conditioned({ $ref: 'https://example.com/conditions.json' }), outside('.$ref', 'https://example.com/conditions.json'));
-  assert.equal(conditioned({ type: 'object', properties: { dirs: { $ref: 'other.json#/$defs/dirs' } } }), outside('.properties.dirs.$ref', 'other.json#/$defs/dirs'));
-  assert.equal(conditioned({ type: 'object', properties: { default: { allOf: [true, { $ref: 'x.json' }] } } }), outside('.properties.default.allOf[1].$ref', 'x.json'));
-  assert.equal(conditioned({ definitions: { a: { $dynamicRef: 'https://example.com/meta#meta' } } }), outside('.definitions.a.$dynamicRef', 'https://example.com/meta#meta'));
-  assert.equal(conditioned({ $ref: '' }), outside('.$ref', ''));
-  assert.equal(conditioned({ dependencies: { a: { $ref: 'https://json-schema.org/draft/2020-12/schema' } } }), outside('.dependencies.a.$ref', 'https://json-schema.org/draft/2020-12/schema'));
-  assert.equal(conditioned({ $ref: '#/$defs/missing' }), nowhere('.$ref', '#/$defs/missing'));
-  assert.equal(conditioned({ type: 'object', $defs: { unused: { items: { $ref: '#/$defs/gone' } } } }), nowhere('.$defs.unused.items.$ref', '#/$defs/gone'));
-  assert.equal(conditioned({ type: 'object', $defs: { unused: { $ref: '#nowhere' } } }), nowhere('.$defs.unused.$ref', '#nowhere'));
-  assert.equal(conditioned({ type: 'object', $defs: { unused: { $ref: '#/%zz' } } }), nowhere('.$defs.unused.$ref', '#/%zz'));
+  assert.throws(() => compileFriendConditions({ type: 'nope' }, at), { name: 'TypeError', message: /^协议定义\.friendCapabilities\.a\.conditions：不是可用的 JSON Schema/ });
+  assert.throws(() => compileFriendConditions({ $async: true }), { name: 'TypeError', message: 'conditions.$async：conditions 只收标准 JSON Schema 2020-12 的关键字，不收「$async」；注解请用 description、examples、$comment' });
+  // every $ref of a subschema, also in a $defs nothing refers to, is # or a JSON Pointer to a subschema of the conditions
+  const outside = (place, ref) => `${at}${place}：只能引用 conditions 自身（# 或 #/…），不能引用「${ref}」`;
+  const nowhere = (place, ref) => `${at}${place}：conditions 里没有「${ref}」指向的子 schema`;
+  refused({ $ref: 'https://json-schema.org/draft/2020-12/schema' }, outside('.$ref', 'https://json-schema.org/draft/2020-12/schema'));
+  refused({ type: 'object', $defs: { unused: { $ref: 'https://example.com/conditions.json' } } }, outside('.$defs.unused.$ref', 'https://example.com/conditions.json'));
+  refused({ $ref: 'https://example.com/conditions.json' }, outside('.$ref', 'https://example.com/conditions.json'));
+  refused({ type: 'object', properties: { dirs: { $ref: 'other.json#/$defs/dirs' } } }, outside('.properties.dirs.$ref', 'other.json#/$defs/dirs'));
+  refused({ type: 'object', properties: { default: { allOf: [true, { $ref: 'x.json' }] } } }, outside('.properties.default.allOf[1].$ref', 'x.json'));
+  refused({ $ref: '' }, outside('.$ref', ''));
+  refused({ dependencies: { a: { $ref: 'https://json-schema.org/draft/2020-12/schema' } } }, outside('.dependencies.a.$ref', 'https://json-schema.org/draft/2020-12/schema'));
+  // no anchors to refer to: #<name> is no reference of theirs
+  refused({ type: 'object', $defs: { unused: { $ref: '#nowhere' } } }, outside('.$defs.unused.$ref', '#nowhere'));
+  refused({ $ref: '#/$defs/missing' }, nowhere('.$ref', '#/$defs/missing'));
+  refused({ type: 'object', $defs: { unused: { items: { $ref: '#/$defs/gone' } } } }, nowhere('.$defs.unused.items.$ref', '#/$defs/gone'));
+  refused({ type: 'object', $defs: { unused: { $ref: '#/%zz' } } }, nowhere('.$defs.unused.$ref', '#/%zz'));
   // a pointer names a subschema, not any value: not a keyword's value, nor data, nor a map of subschemas
-  assert.equal(conditioned({ type: 'object', $defs: { unused: { $ref: '#/type' } } }), nowhere('.$defs.unused.$ref', '#/type'));
-  for (const ref of ['#/default', '#/default/a', '#/$defs', '#/x-example'])
-    assert.equal(conditioned({ type: 'object', default: { a: {} }, 'x-example': {}, $defs: { unused: { $ref: ref } } }), nowhere('.$defs.unused.$ref', ref), ref);
-  // the keywords validate.mjs adds for Coda's own manifest schemas compile schemas of their own (the meta-schema among them): none in conditions
+  refused({ type: 'object', $defs: { unused: { $ref: '#/type' } } }, nowhere('.$defs.unused.$ref', '#/type'));
+  for (const ref of ['#/default', '#/default/a', '#/$defs'])
+    refused({ type: 'object', default: { a: {} }, $defs: { unused: { $ref: ref } } }, nowhere('.$defs.unused.$ref', ref));
+  // no dynamic reference nor anchor, wherever it points ($dynamicRef to #/$defs/… Ajv compiles, and then refuses a value it should take)
+  const dynamic = place => `${at}${place}：conditions 是自包含的一份 schema，不用动态引用与锚点，引用请用 $ref 写 # 或指向自身子 schema 的 #/…（如 #/$defs/…）`;
+  const quota = { type: 'integer', minimum: 1 };
+  refused({ $defs: { quota }, type: 'object', properties: { quota: { $dynamicRef: '#/$defs/quota' } }, required: ['quota'] }, dynamic('.properties.quota.$dynamicRef'));
+  refused({ $defs: { quota: { $dynamicAnchor: 'quota', ...quota } }, type: 'object', properties: { quota: { $dynamicRef: '#quota' } } }, dynamic('.$defs.quota.$dynamicAnchor'));
+  refused({ type: 'object', properties: { quota: { $dynamicRef: '#quota' } } }, dynamic('.properties.quota.$dynamicRef'));
+  refused({ definitions: { a: { $dynamicRef: 'https://example.com/meta#meta' } } }, dynamic('.definitions.a.$dynamicRef'));
+  refused({ $defs: { dirs: { $anchor: 'dirs', type: 'array' } }, type: 'object', properties: { dirs: { $ref: '#dirs' } } }, dynamic('.$defs.dirs.$anchor'));
+  refused({ type: 'object', $defs: { unused: { $anchor: 'unused' } } }, dynamic('.$defs.unused.$anchor'));
+  refused({ $recursiveRef: '#' }, dynamic('.$recursiveRef'));
+  // only standard keywords, in every subschema, also in a $defs nothing refers to: no x-… (Coda's own manifest keywords among them)
+  const unknown = (place, key) => `${at}${place}.${key}：conditions 只收标准 JSON Schema 2020-12 的关键字，不收「${key}」；注解请用 description、examples、$comment`;
   const meta = { $ref: 'https://json-schema.org/draft/2020-12/schema' };
-  const internal = (at, key) => `协议定义.friendCapabilities.a.conditions${at}.${key}：条件 schema 不能使用 Coda 内部清单专用的关键字 ${key}`;
-  assert.equal(conditioned({ type: 'object', 'x-max-contains': { match: meta, max: 1 } }), internal('', 'x-max-contains'));
-  assert.equal(conditioned({ type: 'string', 'x-ref': { pointer: '/a', match: meta } }), internal('', 'x-ref'));
-  assert.equal(conditioned({ type: 'string', 'x-placeholders': { config: meta } }), internal('', 'x-placeholders'));
-  assert.equal(conditioned({ type: 'array', 'x-unique-by': ['id'] }), internal('', 'x-unique-by'));
-  assert.equal(conditioned({ type: 'string', 'x-file': { type: 'file' } }), internal('', 'x-file'));
-  assert.equal(conditioned({ type: 'object', $defs: { unused: { 'x-max-contains': { match: meta, max: 0 } } } }), internal('.$defs.unused', 'x-max-contains'));
+  refused({ type: 'object', 'x-example': {} }, unknown('', 'x-example'));
+  refused({ type: 'object', 'x-example': { $ref: 'other.json' } }, unknown('', 'x-example'));
+  refused({ type: 'object', 'x-example': { $id: 'x.json', $ref: '#/nowhere' } }, unknown('', 'x-example'));
+  refused({ type: 'object', properties: { dirs: { type: 'array', 'x-example': ['/tmp'] } } }, unknown('.properties.dirs', 'x-example'));
+  refused({ type: 'object', $defs: { unused: { 'x-note': '没被引用到' } } }, unknown('.$defs.unused', 'x-note'));
+  refused({ type: 'object', definitions: { unused: { items: { 'x-example': 1 } } } }, unknown('.definitions.unused.items', 'x-example'));
+  refused({ type: 'object', future: true }, unknown('', 'future'));
+  // nor a key that is empty, nor Ajv's own keywords, which the host's Ajv knows but the standard does not
+  refused({ type: 'object', $defs: { unused: { '': true } } }, unknown('.$defs.unused', ''));
+  refused({ type: 'string', nullable: true }, unknown('', 'nullable'));
+  refused({ type: 'object', 'x-max-contains': { match: meta, max: 1 } }, unknown('', 'x-max-contains'));
+  refused({ type: 'string', 'x-ref': { pointer: '/a', match: meta } }, unknown('', 'x-ref'));
+  refused({ type: 'string', 'x-placeholders': { config: meta } }, unknown('', 'x-placeholders'));
+  refused({ type: 'array', 'x-unique-by': ['id'] }, unknown('', 'x-unique-by'));
+  refused({ type: 'string', 'x-file': { type: 'file' } }, unknown('', 'x-file'));
+  refused({ type: 'object', $defs: { unused: { 'x-max-contains': { match: meta, max: 0 } } } }, unknown('.$defs.unused', 'x-max-contains'));
   // one schema: no $id below its root
-  assert.equal(conditioned({ type: 'object', $defs: { item: { $id: 'item.json', type: 'string' } } }),
-    '协议定义.friendCapabilities.a.conditions.$defs.item.$id：conditions 是自包含的一份 schema，根以下的子 schema 不能写 $id');
-  assert.equal(conditioned({ type: 'object', properties: { a: { items: { $id: 'https://example.com/item.json' } } } }),
-    '协议定义.friendCapabilities.a.conditions.properties.a.items.$id：conditions 是自包含的一份 schema，根以下的子 schema 不能写 $id');
-  for (const conditions of [
-    { type: 'object', $defs: { unused: { properties: { child: { $ref: '#' } } } } },
-    { $defs: { a: { $defs: { 'b/c': { type: 'string' } } }, unused: { $ref: '#/$defs/a/$defs/b~1c' } }, $ref: '#/$defs/a/$defs/b~1c' },
-    { $defs: { dirs: { $anchor: 'dirs', type: 'array' } }, type: 'object', properties: { dirs: { $ref: '#dirs' } } },
-    { type: 'object', $defs: { unused: { $ref: '#/$defs/unused' } } },
-    { type: 'object', const: { $ref: 'https://example.com/x.json' }, default: { $ref: 'x.json' }, examples: [{ $ref: 'x.json' }], enum: [{ $ref: 'x.json' }] },
-    { type: 'object', 'x-example': { $ref: 'other.json' } },
-    { type: 'object', 'x-example': { $id: 'x.json', $ref: '#/nowhere' } },
-    { $defs: { a: { $defs: { 'a b': { type: 'string' } } } }, type: 'object', properties: { x: { $ref: '#/$defs/a/$defs/a%20b' }, y: { prefixItems: [{ $ref: '#/properties/x' }] } } },
-  ]) assert.equal(conditioned(conditions), null, JSON.stringify(conditions));
-  for (const conditions of [{ $async: true }, { $async: true, type: 'object', properties: { dirs: { type: 'array' } } }])
-    assert.equal(conditioned(conditions), '协议定义.friendCapabilities.a.conditions：不是可用的 JSON Schema：不能是异步的（$async）', JSON.stringify(conditions));
-  assert.equal(conditioned({ $async: false, type: 'object' }), null);
-  assert.equal(conditioned(tree), null);
+  refused({ type: 'object', $defs: { item: { $id: 'item.json', type: 'string' } } }, `${at}.$defs.item.$id：conditions 是自包含的一份 schema，根以下的子 schema 不能写 $id`);
+  refused({ type: 'object', properties: { a: { items: { $id: 'https://example.com/item.json' } } } }, `${at}.properties.a.items.$id：conditions 是自包含的一份 schema，根以下的子 schema 不能写 $id`);
+  // strict as the host is: a tuple says how long it is
+  assert.match(conditioned({ type: 'object', properties: { pair: { prefixItems: [{ type: 'string' }] } } }), /^协议定义\.friendCapabilities\.a\.conditions：不是可用的 JSON Schema：strict mode/);
+  // they answer now: $async is Ajv's, not the standard's, true or false
+  for (const conditions of [{ $async: true }, { $async: true, type: 'object', properties: { dirs: { type: 'array' } } }, { $async: false, type: 'object' }])
+    refused(conditions, unknown('', '$async'));
+
+  // $ref to their own $defs, and recursively
+  const quotas = { $defs: { quota }, type: 'object', properties: { quota: { $ref: '#/$defs/quota' } }, required: ['quota'] };
+  taken(quotas, [{ quota: 1 }, { quota: 7 }], [{ quota: '1' }, { quota: 0 }, { quota: 1.5 }, {}]);
+  taken(tree, [{}, { children: [{ children: [] }] }], [{ children: [1] }, { children: [{ children: 'x' }] }]);
+  taken({ type: 'object', $defs: { unused: { properties: { child: { $ref: '#' } } } } }, [{}]);
+  taken({ $defs: { a: { $defs: { 'b/c': { type: 'string' } } }, unused: { $ref: '#/$defs/a/$defs/b~1c' } }, $ref: '#/$defs/a/$defs/b~1c' }, ['x'], [1]);
+  taken({ type: 'object', $defs: { unused: { $ref: '#/$defs/unused' } } }, [{}]);
+  taken({ $defs: { a: { $defs: { 'a b': { type: 'string' } } } }, type: 'object',
+    properties: { x: { $ref: '#/$defs/a/$defs/a%20b' }, y: { prefixItems: [{ $ref: '#/properties/x' }], items: false, minItems: 1 } } }, [{ x: 'a', y: ['b'] }], [{ x: 1 }, { y: [1] }, { y: ['a', 'b'] }]);
+  // standard annotations, and data that holds a $ref, are no keywords of their own and no references
+  taken({ title: '额度', description: '好友每天能调几次', $comment: '至少一次', examples: [{ quota: 1 }], default: { quota: 1 }, type: 'object',
+    properties: { quota: { $ref: '#/$defs/quota', description: '次数', examples: [1, 10] } }, required: ['quota'], $defs: { quota: { ...quota, title: '次数', $comment: '整数' } } },
+  [{ quota: 1 }, { quota: 10 }], [{ quota: 0 }, { quota: '1' }, {}]);
+  taken({ type: 'object', const: { $ref: 'https://example.com/x.json' }, default: { $ref: 'x.json' }, examples: [{ $ref: 'x.json' }], enum: [{ $ref: 'x.json' }] },
+    [], [{ $ref: 'x.json' }, {}]);
+  taken(true, [{}, 1]);
 
   // a protocol of events only has no records to share
   const only = { name: 'my-plugin/pulls@1', events: { 'a.b': { payload: true } } };
@@ -930,7 +971,7 @@ test('a third-party manifest declares friendCapabilities in the definitions it c
   const changed = friendCapabilities => manifest([own, { ...definition, friendCapabilities }]);
   assert.equal(ownedProtocolsProblem(changed({ tail: { title: '看日志', streams: ['none'] } })), 'contributes.protocols[1].friendCapabilities.tail.streams[0]：没有流「none」');
   assert.equal(ownedProtocolsProblem(changed({ tail: { title: '看日志', streams: ['log'], conditions: { $async: true } } })),
-    'contributes.protocols[1].friendCapabilities.tail.conditions：不是可用的 JSON Schema：不能是异步的（$async）');
+    'contributes.protocols[1].friendCapabilities.tail.conditions.$async：conditions 只收标准 JSON Schema 2020-12 的关键字，不收「$async」；注解请用 description、examples、$comment');
   assert.match(ownedProtocolsProblem(changed({ tail: { title: '看日志' } })), /^contributes\.protocols\[1\]\.friendCapabilities\.tail/);
   // manifestProblem checks the shape alone: what the capability names, and whether its conditions compile, is ownedProtocolsProblem's
   for (const friendCapabilities of [{ tail: { title: '看日志', streams: ['none'] } }, { tail: { title: '看日志', streams: ['log'], conditions: { $async: true } } }]) {
@@ -1049,7 +1090,7 @@ test('coda/resource-grant@1 is a whole definition, not a core protocol: three wr
     const declared = kinds[kind].friendCapabilities;
     if (!Object.hasOwn(declared, capability)) return false;
     if (!Object.hasOwn(value, 'conditions')) return true;
-    return declared[capability].conditions !== undefined && new Ajv().compile(declared[capability].conditions)(value.conditions);
+    return declared[capability].conditions !== undefined && compileFriendConditions(declared[capability].conditions)(value.conditions);
   };
   for (const value of [grant, full, revoked, ...issued, ...updates]) assert.equal(fits(value), true, JSON.stringify(value));
   // on the wire, yet refused: session-read with conditions, a capability coda/session@1 does not declare, conditions that do not fit

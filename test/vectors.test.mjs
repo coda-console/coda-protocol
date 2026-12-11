@@ -8,7 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import pkg from '../package.json' with { type: 'json' };
-import { CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, definitionProblem } from '../protocol.mjs';
+import { CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, compileFriendConditions, definitionProblem } from '../protocol.mjs';
 
 const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant'];
 const read = file => JSON.parse(readFileSync(new URL(`../vectors/${file}`, import.meta.url), 'utf8'));
@@ -196,7 +196,7 @@ test('friend resource grant: each grant names a capability its kind declares, wi
     if (!Object.hasOwn(value, 'conditions')) return null;
     const { conditions } = declared[capability];
     if (conditions === undefined) return `${capability} declares no conditions`;
-    return checker.compile(conditions)(value.conditions) ? null : `the conditions do not fit those of ${capability}`;
+    return compileFriendConditions(conditions)(value.conditions) ? null : `the conditions do not fit those of ${capability}`;
   };
   const rootAuthors = new Set(delegatedFriend.valid.filter(({ grantSubject }) => grantSubject).map(({ friend }) => friend.rootAuthor));
   for (const [operation, sides] of Object.entries(resourceGrant)) for (const side of ['input', 'result']) {

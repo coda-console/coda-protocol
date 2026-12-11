@@ -349,8 +349,26 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 `operations`、`streams` 至少写一个；不许有别的键。`definitionProblem` 还查：
 
 - 列的每个操作都在本定义的 `operations` 里，每条流都在本定义的 `streams` 里，报错写到能力名与数组项，如 `<位置>.friendCapabilities.<能力>.streams[1]：没有流「x」`；
-- `conditions` 是能编译的 JSON Schema（draft 2020-12），不能是异步的（写 `$async: true` 的不收）；它是自包含的一份 schema：根以下的子 schema 不能写 `$id`；每个子 schema 的 `$ref`、`$dynamicRef`，连同没被引用到的 `$defs`、`definitions` 里的，都只能指向它自己的子 schema：`#`、指向其中某个子 schema 的 JSON Pointer `#/…`（可以自引用、递归引用；指向 `#/type` 这样的关键字取值或数据的不收），或其中声明的锚点 `#<名>`；别的文件一概不收，Ajv 预先认得的元 schema（如 `https://json-schema.org/draft/2020-12/schema`）也不收。子 schema 只按 2020-12 的位置找：`not`、`if`、`then`、`else`、`items`、`additionalProperties`、`contains`、`propertyNames`、`unevaluatedItems`、`unevaluatedProperties`、`contentSchema`，`allOf`、`anyOf`、`oneOf`、`prefixItems` 的各项，`properties`、`patternProperties`、`dependentSchemas`、`$defs`、`definitions` 的各值，以及 Ajv 也会应用的 `dependencies` 的各值；`const`、`enum`、`default`、`examples` 里的数据与 `x-…` 这类扩展注解不是 schema，里面的 `$ref` 不算引用；但 Coda 内部清单专用的关键字 `x-max-contains`、`x-ref`、`x-placeholders`、`x-unique-by`、`x-file` 会另外编译自己的 schema，任何子 schema 都不能写，写了就拒绝。报错写到所在的位置，如 `<位置>.friendCapabilities.<能力>.conditions.$defs.x.$ref`；
+- `conditions` 是**纯标准 JSON Schema 2020-12** 的同步规则：按宿主编译协议 schema 的同一份严格配置编译（`Ajv2020` 的 `{ allErrors: true, addUsedSchema: false, strict: true, strictTypes: false, strictRequired: false, allowUnionTypes: true }`，不挂任何自定义关键字），编译不过的不收，严格模式拒绝的写法（如没写长度的 `prefixItems` 元组）也不收；不能是异步的，`$async` 不论写 `true` 还是 `false` 都不收。它是自包含的一份 schema，每个子 schema，连同没被引用到的 `$defs`、`definitions` 里的，都要满足下面几条，报错写到所在的位置，如 `<位置>.friendCapabilities.<能力>.conditions.$defs.x.$ref`：
+  - 只写标准关键字：`x-…` 这类自定义关键字（包括 Coda 内部清单专用的 `x-max-contains`、`x-ref`、`x-placeholders`、`x-unique-by`、`x-file`）、Ajv 自带的非标准扩展（如 `nullable`、`discriminator`、`$async`，宿主的 Ajv 认得也不收）、空字符串键和别的未知关键字一概不收；要写注解，用标准的 `title`、`description`、`examples`、`default`、`$comment`；
+  - 根以下的子 schema 不能写 `$id`；
+  - 不用动态引用与锚点：`$dynamicRef`（不论指向别的文件、`#/$defs/…` 还是 `#<名>`）、`$dynamicAnchor`、`$anchor`，以及 2019-09 的 `$recursiveRef`、`$recursiveAnchor` 都不收。一份自包含的 schema 用不着动态作用域；Ajv 8.20.0 对 `$dynamicRef: "#/$defs/…"` 编译不报错，却会把合法的值判成不合，宿主的严格配置也不认 `$anchor`；
+  - 引用只用 `$ref`，只能是 `#` 或指向它自己某个子 schema 的 JSON Pointer `#/…`，如 `#/$defs/quota`（可以自引用、递归引用；指向 `#/type` 这样的关键字取值或数据的不收）；`#<名>` 和别的文件一概不收，Ajv 预先认得的元 schema（如 `https://json-schema.org/draft/2020-12/schema`）也不收。子 schema 只按 2020-12 的位置找：`not`、`if`、`then`、`else`、`items`、`additionalProperties`、`contains`、`propertyNames`、`unevaluatedItems`、`unevaluatedProperties`、`contentSchema`，`allOf`、`anyOf`、`oneOf`、`prefixItems` 的各项，`properties`、`patternProperties`、`dependentSchemas`、`$defs`、`definitions` 的各值，以及 Ajv 也会应用的 `dependencies` 的各值；`const`、`enum`、`default`、`examples` 里的是数据，里面的 `$ref` 不算引用；
 - 没写 `spec`、`status` 的定义（只有 `events` 的协议）不能写 `friendCapabilities`，写成 `{}` 也不行。
+
+声明检查与持有机共用一个编译入口 `compileFriendConditions(conditions, where = 'conditions')`（`@coda-console/protocol/protocol`）：先查上面几条，再用那份严格配置编译，返回同步的校验函数；不合格时抛 `TypeError`，消息是「`<where>`：说明」，和 `definitionProblem` 报的是同一句。持有机核对授权里的 `conditions` 也须用它编译、校验，所以声明检查收下的条件，持有机编译得了、判得一样。
+
+```js
+import { compileFriendConditions } from '@coda-console/protocol/protocol';
+
+const check = compileFriendConditions({
+  $defs: { quota: { type: 'integer', minimum: 1, description: '每天至多调用几次' } },
+  type: 'object', properties: { quota: { $ref: '#/$defs/quota' } }, required: ['quota'],
+});
+check({ quota: 1 }); // true
+check({ quota: 0 }); // false
+compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError：conditions.x-example：conditions 只收标准 JSON Schema 2020-12 的关键字…
+```
 
 插件在 `contributes.protocols` 里给出的定义照样查，但分两步，**两步都要调、先后不能换**：
 
@@ -726,7 +744,12 @@ Coda 会话的 `GET /history`、`GET /messages` 与它自己客户端的读法�
 - `/items/<id>` 不带查询参数；
 - 空历史同样答空页：`items`（`/messages` 是 `messages`）为 `[]`，往前翻的 `nextBefore`、往后读的 `nextAfter` 为 `null`。
 
-**附件**：`<messageId>` 是消息 ID（Coda 会话是条目 ID），`<index>` 是附件在这条消息的 `parts`（Coda 会话是条目的 `attachments`）里的序号，0–1023 的整数；那一项不是图片、视频、文件、语音，或要预览图而它没有时，答 `not_found`。字节按 provider 自己的读法取（上传、本机按摘要保存的内容，或 provider 的流式服务），不收好友给的路径：
+**附件**：`<messageId>` 是消息 ID（Coda 会话是条目 ID），`<index>` 是附件在这条消息的 `parts`（Coda 会话是条目的 `attachments`）里的序号，0–1023 的整数；那一项不是图片、视频、文件、语音，或要预览图而它没有时，答 `not_found`。字节按 provider 自己的读法取（上传、本机按摘要保存的内容，或 provider 的流式服务），不收好友给的路径。来源比普通会话的 blob 读取更窄，原文件与 `/preview` 一样（普通读法里指针的 `owner` 不是所连那台时由 Coda 转去读，这里不转）：
+
+- 附件的指针（原文件是 `blob`，预览是指针写法的 `preview`）的 `owner` 必须是当前持有机自己：持有机不替好友转去读另一台机器持有的附件内容，`owner` 是别的机器时答 `not_found`（404）；
+- 指针的 `path` 落到插件服务（`plugins/<插件 ID>/services/…`）时，那个插件必须是这条会话记录的 `provider`：不读别的插件的服务内容，不是时也答 `not_found`（404）。旧写法（`service` 加 `path`、字符串的 `preview`）本来就只从 `provider` 自己的服务取。
+
+读取时：
 
 - 读本机上传或本机保存（按摘要）的附件时（Coda 会话的附件都是这种），宿主只处理请求头 `Range`，不理 `If-Range`：不做 `If-Range` 的条件校验，客户端不能指望本机附件按 `If-Range` 应答；
 - 只有附件由外部会话 provider 的流式服务给时，`Range` 与 `If-Range` 才一并原样透传，认不认、怎样应答由 provider 决定；

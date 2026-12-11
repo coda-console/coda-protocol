@@ -2,6 +2,7 @@
 // record format (spec/status JSON Schemas) and operations (input plus an immediate result schema or a run reference).
 // Nothing here reads a live Coda store or decides who may call what.
 import { readFileSync } from 'node:fs';
+import Ajv2020 from 'ajv/dist/2020.js';
 import { RESOURCE_PROTOCOL } from './resource-protocol.mjs';
 import { explain, newAjv } from './validate.mjs';
 
@@ -28,6 +29,9 @@ const definitionCheck = ajv.compile(PROTOCOL_DEFINITION);
 const requestCheck = ajv.compile(INVOCATION_REQUEST);
 const responseCheck = ajv.compile(INVOCATION_RESPONSE);
 const runStatusCheck = ajv.compile(RUN_PROTOCOL.status);
+// Conditions are compiled as the host compiles a protocol's schemas (backend/src/components/protocols/types.mjs): this very
+// configuration, no keyword added, so that conditions a declaration check takes are conditions the holder takes.
+const conditionsAjv = new Ajv2020({ allErrors: true, addUsedSchema: false, strict: true, strictTypes: false, strictRequired: false, allowUnionTypes: true });
 
 const NAMESPACE = /^[a-z][a-z0-9-]{0,39}$/, NAME = /^[a-z0-9][a-z0-9-]{0,39}$/, MAJOR = /^[1-9][0-9]*$/;
 const SHORT_NAME_MAX = 63;
@@ -70,10 +74,9 @@ export function protocolShortName(value) {
   return parsed ? shortName(parsed) : null;
 }
 
-// `now`: the schema must answer now, not later with a promise (`$async`).
-function schemaProblem(schema, where, now = false) {
+function schemaProblem(schema, where) {
   try {
-    if (ajv.compile(schema).$async && now) return `${where}：不是可用的 JSON Schema：不能是异步的（$async）`;
+    ajv.compile(schema);
     return null;
   } catch (error) {
     return `${where}：不是可用的 JSON Schema：${error.message}`;
@@ -107,14 +110,22 @@ function permissionsProblem({ operations = {}, streams = {}, events = {}, permis
 }
 
 // Where JSON Schema 2020-12 has subschemas: one, a list or a map of them; and `dependencies`, whose schemas Ajv applies too.
-// Other keywords hold data (`const`, `enum`, `default`, `examples`) or annotations (`x-…`), never a schema.
+// Other keywords hold data (`const`, `enum`, `default`, `examples`) or annotations, never a schema.
 const ONE_SCHEMA = ['not', 'if', 'then', 'else', 'items', 'additionalProperties', 'contains', 'propertyNames', 'unevaluatedItems',
   'unevaluatedProperties', 'contentSchema'];
 const SCHEMA_LISTS = ['allOf', 'anyOf', 'oneOf', 'prefixItems'];
 const SCHEMA_MAPS = ['properties', 'patternProperties', 'dependentSchemas', 'dependencies', '$defs', 'definitions'];
 const escapeToken = key => key.replaceAll('~', '~0').replaceAll('/', '~1');
-// The keywords `validate.mjs` adds for Coda's own manifest schemas: they compile schemas of their own, beyond these checks.
-const MANIFEST_KEYWORDS = ['x-max-contains', 'x-ref', 'x-placeholders', 'x-unique-by', 'x-file'];
+// References by dynamic scope, and anchors: conditions, one schema, refer to their subschemas by `$ref` alone.
+const UNREFERENCED = ['$dynamicRef', '$dynamicAnchor', '$anchor', '$recursiveRef', '$recursiveAnchor'];
+// The keywords of JSON Schema 2020-12 (its vocabularies', and `definitions`, `dependencies` its meta-schema still takes) but
+// those refused above; none of Ajv's own (`nullable`, `discriminator`, `$async`, `id`).
+const STANDARD_KEYWORDS = new Set(['$schema', '$id', '$ref', '$vocabulary', '$comment', '$defs', 'definitions', 'prefixItems', 'items',
+  'contains', 'additionalProperties', 'properties', 'patternProperties', 'dependentSchemas', 'dependencies', 'propertyNames', 'if', 'then',
+  'else', 'allOf', 'anyOf', 'oneOf', 'not', 'unevaluatedItems', 'unevaluatedProperties', 'type', 'const', 'enum', 'multipleOf', 'maximum',
+  'exclusiveMaximum', 'minimum', 'exclusiveMinimum', 'maxLength', 'minLength', 'pattern', 'maxItems', 'minItems', 'uniqueItems',
+  'maxContains', 'minContains', 'maxProperties', 'minProperties', 'required', 'dependentRequired', 'title', 'description', 'default',
+  'deprecated', 'readOnly', 'writeOnly', 'examples', 'format', 'contentEncoding', 'contentMediaType', 'contentSchema']);
 
 // Every subschema of a schema by its JSON Pointer (`#`, `#/$defs/item`, …), with where it is to say so and what it is: in a
 // `$defs` no reference reaches too, which Ajv does not compile.
@@ -137,29 +148,40 @@ function pointerOf(ref) {
   try { return `#${decodeURIComponent(ref.slice(1))}`; } catch { return null; }
 }
 
-// A capability's conditions are one schema that refers only to itself: no `$id` below its root, and each `$ref` and
-// `$dynamicRef` either a JSON Pointer (`#`, `#/…`) to one of its subschemas or an anchor one of them declares; never another
-// document, not even one Ajv knows already (its meta-schemas).
+// A capability's conditions are one schema of standard JSON Schema 2020-12 that refers only to itself: in every subschema,
+// also in a `$defs` no reference reaches (which Ajv does not compile), no `$id` below its root, no dynamic reference nor anchor,
+// no keyword but the standard's (no `x-…`, nor Ajv's own), and each `$ref` a JSON Pointer (`#`, `#/…`) to one of its
+// subschemas; never another document, not even one Ajv knows already (its meta-schemas).
 function conditionsRefsProblem(conditions, where) {
   const found = subschemas(conditions, '#', where, new Map());
-  const nodes = [...found].filter(([, [, node]]) => typeof node === 'object');
-  const anchors = new Set(nodes.flatMap(([, [, node]]) => [node.$anchor, node.$dynamicAnchor]));
-  for (const [pointer, [at, node]] of nodes) {
+  for (const [pointer, [at, node]] of found) {
+    if (typeof node === 'boolean') continue;
     if (pointer !== '#' && Object.hasOwn(node, '$id')) return `${at}.$id：conditions 是自包含的一份 schema，根以下的子 schema 不能写 $id`;
-    const internal = MANIFEST_KEYWORDS.find(key => Object.hasOwn(node, key));
-    if (internal) return `${at}.${internal}：条件 schema 不能使用 Coda 内部清单专用的关键字 ${internal}`;
-    for (const key of ['$ref', '$dynamicRef']) {
-      const ref = node[key];
-      if (typeof ref !== 'string') continue;
-      if (!ref.startsWith('#')) return `${at}.${key}：只能引用 conditions 自身（#、#/… 或它自己的锚点），不能引用「${ref}」`;
-      const local = ref === '#' || ref.startsWith('#/') ? found.has(pointerOf(ref)) : anchors.has(ref.slice(1));
-      if (!local) return `${at}.${key}：conditions 里没有「${ref}」指向的子 schema`;
-    }
+    const dynamic = UNREFERENCED.find(key => Object.hasOwn(node, key));
+    if (dynamic) return `${at}.${dynamic}：conditions 是自包含的一份 schema，不用动态引用与锚点，引用请用 $ref 写 # 或指向自身子 schema 的 #/…（如 #/$defs/…）`;
+    const unknown = Object.keys(node).find(key => !STANDARD_KEYWORDS.has(key));
+    if (unknown !== undefined) return `${at}.${unknown}：conditions 只收标准 JSON Schema 2020-12 的关键字，不收「${unknown}」；注解请用 description、examples、$comment`;
+    const ref = node.$ref;
+    if (typeof ref !== 'string') continue;
+    if (ref !== '#' && !ref.startsWith('#/')) return `${at}.$ref：只能引用 conditions 自身（# 或 #/…），不能引用「${ref}」`;
+    if (!found.has(pointerOf(ref))) return `${at}.$ref：conditions 里没有「${ref}」指向的子 schema`;
   }
   return null;
 }
 
-// Friend capabilities name only this definition's own operations and streams.
+// The one way conditions are compiled, by the declaration check and by the holder alike: checked as above (no `$async` among
+// their keywords, so they answer now), then compiled by the host's Ajv. Throws a TypeError saying where and what is wrong.
+export function compileFriendConditions(conditions, where = 'conditions') {
+  const problem = conditionsRefsProblem(conditions, where);
+  if (problem) throw new TypeError(problem);
+  try {
+    return conditionsAjv.compile(conditions);
+  } catch (error) {
+    throw new TypeError(`${where}：不是可用的 JSON Schema：${error.message}`);
+  }
+}
+
+// Friend capabilities name only this definition's own operations and streams, and their conditions compile as the holder compiles them.
 function friendCapabilitiesProblem({ operations = {}, streams = {}, friendCapabilities = {} }, where) {
   const things = { operations: ['操作', operations], streams: ['流', streams] };
   for (const [capability, entry] of Object.entries(friendCapabilities)) {
@@ -168,8 +190,12 @@ function friendCapabilitiesProblem({ operations = {}, streams = {}, friendCapabi
       for (const [index, name] of (entry[key] ?? []).entries())
         if (!Object.hasOwn(defined, name)) return `${where}.friendCapabilities.${capability}.${key}[${index}]：没有${label}「${name}」`;
     }
-    const refs = conditionsRefsProblem(entry.conditions, `${where}.friendCapabilities.${capability}.conditions`);
-    if (refs) return refs;
+    if (entry.conditions === undefined) continue;
+    try {
+      compileFriendConditions(entry.conditions, `${where}.friendCapabilities.${capability}.conditions`);
+    } catch (error) {
+      return error.message;
+    }
   }
   return null;
 }
@@ -248,10 +274,8 @@ export function definitionProblem(definition, { namespace = null, where = '协�
   }
   for (const [stream, value] of Object.entries(definition.streams ?? {})) parts.push([`streams.${stream}.input`, value.input]);
   for (const [event, value] of Object.entries(definition.events ?? {})) parts.push([`events.${event}.payload`, value.payload]);
-  for (const [capability, { conditions }] of Object.entries(definition.friendCapabilities ?? {}))
-    if (conditions !== undefined) parts.push([`friendCapabilities.${capability}.conditions`, conditions, true]);
-  for (const [key, schema, now] of parts) {
-    const problem = schemaProblem(schema, `${where}.${key}`, now);
+  for (const [key, schema] of parts) {
+    const problem = schemaProblem(schema, `${where}.${key}`);
     if (problem) return problem;
   }
   return null;

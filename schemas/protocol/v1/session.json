@@ -345,7 +345,7 @@
       }
     },
     "friend-read": {
-      "description": "好友只读共享：会话、历史、消息与附件的白名单 GET 读取，由持有这条记录的机器的宿主统一接管，按单跳委托的好友身份与持有机上的资源授权正本放行；外部会话 provider 无须实现这条流，宿主也不把它交给 provider。只经好友共享能力 session-read 开放，不在任何权限组里。打开流的参数 input 是空对象；读什么写在流里的 HTTP 请求上：路径后缀与查询串归子协议 friend-session-read/1，只收 GET /status、/history、/messages、/history/process/<id>、/items/<id>、/media/<消息 ID>/<附件序号>[/preview]，历史分页用查询参数 before、after、limit（Coda 会话另有 task），附件读取可带 Range：本机上传或本机保存的附件宿主只处理 Range、不理 If-Range，只有由 provider 流式服务给的附件才连同 If-Range 一并透传、由 provider 应答；详见 docs/protocol.md「coda/session@1」。",
+      "description": "好友只读共享：会话、历史、消息与附件的白名单 GET 读取，由持有这条记录的机器的宿主统一接管，按单跳委托的好友身份与持有机上的资源授权正本放行；外部会话 provider 无须实现这条流，宿主也不把它交给 provider。只经好友共享能力 session-read 开放，不在任何权限组里。打开流的参数 input 是空对象；读什么写在流里的 HTTP 请求上：路径后缀与查询串归子协议 friend-session-read/1，只收 GET /status、/history、/messages、/history/process/<id>、/items/<id>、/media/<消息 ID>/<附件序号>[/preview]，历史分页用查询参数 before、after、limit（Coda 会话另有 task），附件读取可带 Range：本机上传或本机保存的附件宿主只处理 Range、不理 If-Range，只有由 provider 流式服务给的附件才连同 If-Range 一并透传、由 provider 应答；附件的原文件与预览都只从持有机自己取：指针的 owner 须是当前持有机（不转去读别的机器持有的内容），指针落到插件服务时插件须是这条会话的 provider（不读别的插件的服务内容），否则答 not_found；详见 docs/protocol.md「coda/session@1」。",
       "shape": "http",
       "subprotocol": "friend-session-read/1",
       "input": {
