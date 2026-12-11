@@ -113,7 +113,7 @@
       "additionalProperties": false
     },
     "friendCapability": {
-      "description": "一项好友共享能力：title 是给人看的一句话，说这项让好友能做什么；operations、streams 是这项能力放行的操作与流，至少写一个；conditions 是授出这项能力时可附的条件的 JSON Schema（如目录限制、额度），按资源种类定义",
+      "description": "一项好友共享能力：title 是给人看的一句话，说这项让好友能做什么；operations、streams 是这项能力放行的操作与流，至少写一个；conditions 是授出这项能力时须附的条件的 JSON Schema（如目录限制、额度），按资源种类定义：声明了它，coda/resource-grant@1 的 issue 输入与完整的 Grant 都必须带 conditions 且合这份 schema（允许不加具体限制，就在这份 schema 里收 {}），update-scope 可以不写（原条件不变）、写了也须合它；没声明的能力，issue、update-scope 与 Grant 都不能带 conditions",
       "type": "object",
       "properties": {
         "title": {"$ref": "#/$defs/title"},

@@ -207,9 +207,9 @@ agentValueProblem('review.json', review, '工具的审核');
 - **`coda/session@1`**：插件提供的外部会话。spec 是标题、容器和可选的环境引用；status 是 `head` 游标、参与者（可带头像 `avatar`）与 `post` 收不收语音（`accepts`）；媒体与头像用指针 `{ owner, path, … }` 说内容在哪台后端的哪个地址，读的一方找 Coda 取，旧的 `service`、`path` 写法照收、将退役；操作 `read`（`safe`）与 `draft`（`idempotent`，将退役）是立即结果，`post` 开运行；流 `draft` 是输入框的击键流；流 `friend-read`（`http`，子协议 `friend-session-read/1`）是好友只读共享，由持有机宿主统一接管、provider 不用实现，只经好友共享能力 `session-read` 开放，不在任何权限组里；撤回、编辑、表情是用 `about` 指向旧消息的新消息。
 - **`coda/environment@1`**：插件提供的只读外部环境。spec 带 `actions`；操作 `list` 列目录、`read` 读文件（一次至多 1 MiB）。
 - **`coda/resource@1`**：插件持有的一种资源类型在一台机器上的现状，复数名 `resource-types`；一条记录是一台机器上一个插件的一个资源类型，`key` 是类型 ID。spec 是 `{ type, title, resources, signIn? }`；status 是 `{}`；操作 `act`、`sign-in`、`install`。
-- **`coda/resource-grant@1`**（不是核心协议，不在 `CORE_PROTOCOLS` 里，由宿主实现后自己登记）：资源授权（Resource Grant），把一份资源的一项好友共享能力授给经个人证书认证的根身份 `rootAuthor`，正本只在持有机。写操作 `issue`、`update-scope`、`revoke` 不标 `safe`、`idempotent`，按信封的 `requestId` 在持有机的幂等保留窗口内去重，自动重发只限窗口内；只读操作 `get`、`list`、`lookup-request`（`safe`）归权限组 `inspect`，`lookup-request` 凭原写请求的 `requestId` 查回结局，不受窗口限制。写操作不进任何权限组。
+- **`coda/resource-grant@1`**（不是核心协议，不在 `CORE_PROTOCOLS` 里，由宿主实现后自己登记）：资源授权（Resource Grant），把一份资源的一项好友共享能力授给经个人证书认证的根身份 `rootAuthor`，正本只在持有机。写操作 `issue`、`update-scope`、`revoke` 不标 `safe`、`idempotent`，按信封的 `requestId` 在持有机的幂等保留窗口内去重：自动重发只限调用方能确认仍在窗口内的短时连接重试；无法确认仍在窗口内（进程重启、离线恢复、跨会话恢复或超窗）时不得自动重发，须先用 `lookup-request` 查回，命中就采用它的 `result` 或 `error`，明确 `not-found` 就进入「结果无法确认」、由用户核对目标实际状态后再决定是否以新的 `requestId` 重新发起，持有机不可达就保持待确认、稍后再查；只读操作 `get`、`list`、`lookup-request`（`safe`）归权限组 `inspect`，`lookup-request` 凭原写请求的 `requestId` 查回结局，不受窗口限制。写操作不进任何权限组。
 
-统一调用是 `{ record: {kind,id}, operation, input, requestId, parent: {kind,id}, awaited }`，回答恰为 `{ result }` 或 `{ run: {kind,id} }` 之一。同一 `requestId` 重发只做一次；慢操作返回运行引用，调用方 watch 运行记录取结果，没有推送或回写。
+统一调用是 `{ record: {kind,id}, operation, input, requestId, parent: {kind,id}, awaited }`，回答恰为 `{ result }` 或 `{ run: {kind,id} }` 之一。同一 `requestId` 重发只做一次（协议可以给写操作声明例外：只在持有机幂等保留窗口内去重，重发边界以那份协议的规范为准，如 `coda/resource-grant@1`）；慢操作返回运行引用，调用方 watch 运行记录取结果，没有推送或回写。
 
 旧 `executor`、`execution` 对象协议与 `@coda-console/protocol/executor` 在 3.0.0 删除；`contributes.executors` 在 5.16.0 删除。
 协议大版本、npm 包版本与插件清单 v2 独立演进；不提供旧格式兼容代码。

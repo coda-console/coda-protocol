@@ -828,6 +828,21 @@
                 "dirs": "/tmp"
               }
             }
+          },
+          {
+            "name": "restricted-exec without conditions: demo/exec@1 declares them for it",
+            "value": {
+              "resource": {
+                "kind": "demo/exec@1",
+                "id": "m-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "restricted-exec"
+            }
           }
         ]
       },
@@ -967,6 +982,26 @@
                 ]
               }
             }
+          },
+          {
+            "name": "a restricted-exec grant without the conditions it declares",
+            "value": {
+              "grantId": "grant-2",
+              "resource": {
+                "kind": "demo/exec@1",
+                "id": "m-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "restricted-exec",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000,
+              "expiresAt": 1796000000000
+            }
           }
         ]
       }
@@ -989,6 +1024,13 @@
             "name": "a new expiresAt",
             "value": {
               "grantId": "grant-1",
+              "expiresAt": 1797000000000
+            }
+          },
+          {
+            "name": "a new expiresAt of grant-3, a restricted-exec grant: conditions left out, kept as they were",
+            "value": {
+              "grantId": "grant-3",
               "expiresAt": 1797000000000
             }
           }
@@ -1312,6 +1354,30 @@
               "createdAt": 1795000000000,
               "updatedAt": 1795000000500,
               "expiresAt": 1795000000500
+            }
+          },
+          {
+            "name": "a restricted-exec grant with its conditions",
+            "value": {
+              "grantId": "grant-3",
+              "resource": {
+                "kind": "demo/exec@1",
+                "id": "m-2",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "restricted-exec",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000,
+              "conditions": {
+                "dirs": [
+                  "/srv/build"
+                ]
+              }
             }
           }
         ],

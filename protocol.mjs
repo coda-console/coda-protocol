@@ -31,7 +31,7 @@ const responseCheck = ajv.compile(INVOCATION_RESPONSE);
 const runStatusCheck = ajv.compile(RUN_PROTOCOL.status);
 // Conditions are compiled as the host compiles a protocol's schemas (backend/src/components/protocols/types.mjs): this very
 // configuration, no keyword added, so that conditions a declaration check takes are conditions the holder takes.
-const conditionsAjv = new Ajv2020({ allErrors: true, addUsedSchema: false, strict: true, strictTypes: false, strictRequired: false, allowUnionTypes: true });
+const CONDITIONS_AJV_OPTIONS = { allErrors: true, addUsedSchema: false, strict: true, strictTypes: false, strictRequired: false, allowUnionTypes: true };
 
 const NAMESPACE = /^[a-z][a-z0-9-]{0,39}$/, NAME = /^[a-z0-9][a-z0-9-]{0,39}$/, MAJOR = /^[1-9][0-9]*$/;
 const SHORT_NAME_MAX = 63;
@@ -171,11 +171,13 @@ function conditionsRefsProblem(conditions, where) {
 
 // The one way conditions are compiled, by the declaration check and by the holder alike: checked as above (no `$async` among
 // their keywords, so they answer now), then compiled by the host's Ajv. Throws a TypeError saying where and what is wrong.
+// Each call compiles with an Ajv of its own: one Ajv keeps what it compiled by the schema object, so conditions changed in place
+// would get the check compiled before, and every conditions ever compiled would stay in it.
 export function compileFriendConditions(conditions, where = 'conditions') {
   const problem = conditionsRefsProblem(conditions, where);
   if (problem) throw new TypeError(problem);
   try {
-    return conditionsAjv.compile(conditions);
+    return new Ajv2020(CONDITIONS_AJV_OPTIONS).compile(conditions);
   } catch (error) {
     throw new TypeError(`${where}：不是可用的 JSON Schema：${error.message}`);
   }

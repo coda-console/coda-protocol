@@ -6,13 +6,13 @@
   "status": {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "description": "空对象，不收别的键", "additionalProperties": false},
   "operations": {
     "issue": {
-      "description": "授出：把 resource 的 capability 授给 subject，可附 conditions 与 expiresAt；结果是新的 Grant，其中有持有机新生成的 grantId。写操作，不标 safe、idempotent：信封的 requestId 由调用方为每一次写各自生成，持有机在幂等保留窗口内按它去重、返回该次写的结果；自动重发只限窗口内、原路径、原 requestId，超窗一律禁止。回包丢失或结果待确认时，凭原 requestId 用 lookup-request 只读查回，不受窗口限制。",
+      "description": "授出：把 resource 的 capability 授给 subject，能力声明了 conditions 就必须附 conditions（没声明就不附），可附 expiresAt；结果是新的 Grant，其中有持有机新生成的 grantId。写操作，不标 safe、idempotent：信封的 requestId 由调用方为每一次写各自生成，持有机在幂等保留窗口内按它去重、返回该次写的结果。自动重发只限调用方能确认仍在保留窗口内的短时连接重试（原路径、原 requestId），超窗一律禁止；无法确认仍在窗口内（进程重启、离线恢复、跨会话恢复或已超约定窗口）时不得自动重发，须先凭原 requestId 用 lookup-request 只读查回，不受窗口限制：found 就采用它的 result 或 error；not-found 就进入「结果无法确认」，由用户核对目标实际状态后再决定是否以新的 requestId 重新发起；持有机不可达就保持待确认，稍后再查。",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
           "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
           "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
-          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
             "type": "object",
@@ -50,7 +50,7 @@
           "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
           "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
           "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
-          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
             "type": "object",
@@ -105,12 +105,12 @@
       }
     },
     "update-scope": {
-      "description": "改范围：改一份授权的 conditions 或 expiresAt，给了的换成新值，没给的不变；结果是改后的 Grant。写操作，不标 safe、idempotent：信封的 requestId 由调用方为每一次写各自生成，持有机在幂等保留窗口内按它去重、返回该次写的结果；自动重发只限窗口内、原路径、原 requestId，超窗一律禁止。回包丢失或结果待确认时，凭原 requestId 用 lookup-request 只读查回，不受窗口限制。",
+      "description": "改范围：改一份授权的 conditions 或 expiresAt，给了的换成新值，没给的不变；结果是改后的 Grant。写操作，不标 safe、idempotent：信封的 requestId 由调用方为每一次写各自生成，持有机在幂等保留窗口内按它去重、返回该次写的结果。自动重发只限调用方能确认仍在保留窗口内的短时连接重试（原路径、原 requestId），超窗一律禁止；无法确认仍在窗口内（进程重启、离线恢复、跨会话恢复或已超约定窗口）时不得自动重发，须先凭原 requestId 用 lookup-request 只读查回，不受窗口限制：found 就采用它的 result 或 error；not-found 就进入「结果无法确认」，由用户核对目标实际状态后再决定是否以新的 requestId 重新发起；持有机不可达就保持待确认，稍后再查。",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
           "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
-          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "conditions": {"description": "改后的条件，由持有机核对：不写就是原条件不变；写了须合资源种类给这项能力声明的 conditions schema；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"}
         },
         "type": "object",
@@ -124,7 +124,7 @@
           "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
           "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
           "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
-          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
             "type": "object",
@@ -179,7 +179,7 @@
       }
     },
     "revoke": {
-      "description": "撤销：撤销一份授权；结果是撤销后的 Grant，state 恒为 revoked。写操作，不标 safe、idempotent：信封的 requestId 由调用方为每一次写各自生成，持有机在幂等保留窗口内按它去重、返回该次写的结果；自动重发只限窗口内、原路径、原 requestId，超窗一律禁止。回包丢失或结果待确认时，凭原 requestId 用 lookup-request 只读查回，不受窗口限制。",
+      "description": "撤销：撤销一份授权；结果是撤销后的 Grant，state 恒为 revoked。写操作，不标 safe、idempotent：信封的 requestId 由调用方为每一次写各自生成，持有机在幂等保留窗口内按它去重、返回该次写的结果。自动重发只限调用方能确认仍在保留窗口内的短时连接重试（原路径、原 requestId），超窗一律禁止；无法确认仍在窗口内（进程重启、离线恢复、跨会话恢复或已超约定窗口）时不得自动重发，须先凭原 requestId 用 lookup-request 只读查回，不受窗口限制：found 就采用它的 result 或 error；not-found 就进入「结果无法确认」，由用户核对目标实际状态后再决定是否以新的 requestId 重新发起；持有机不可达就保持待确认，稍后再查。",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
@@ -196,7 +196,7 @@
           "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
           "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
           "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
-          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
             "type": "object",
@@ -271,7 +271,7 @@
           "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
           "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
           "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
-          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
             "type": "object",
@@ -361,7 +361,7 @@
           "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
           "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
           "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
-          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
             "type": "object",
@@ -422,7 +422,7 @@
       }
     },
     "lookup-request": {
-      "description": "按原写请求的 requestId 只读查回该次写操作的结局，不受幂等保留窗口限制：found 是持有机命中的记录，operation 是那次写的操作，outcome 是它的结果（result）或失败（error），revoke 的 result 里 state 恒为 revoked；not-found 是持有机明确查无（已过保留窗口被清除，或从未落账），调用方停止自动重发、进入「结果无法确认」。持有机不可达时调用失败，不是 not-found。",
+      "description": "按原写请求的 requestId 只读查回该次写操作的结局，不受幂等保留窗口限制：found 是持有机命中的记录，operation 是那次写的操作，outcome 是它的结果（result）或失败（error），revoke 的 result 里 state 恒为 revoked；not-found 是持有机明确查无（已过保留窗口被清除，或从未落账），调用方停止自动重发、进入「结果无法确认」，由用户核对目标实际状态后再决定是否以新的 requestId 重新发起。持有机不可达时调用失败，不是 not-found：调用方保持待确认，稍后再查。",
       "safe": true,
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -438,7 +438,7 @@
           "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
           "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
           "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
-          "conditions": {"description": "授出这项能力时附的条件：须合资源种类给这项能力声明的 conditions schema，由持有机核对；没声明 conditions 的能力不写"},
+          "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
             "type": "object",

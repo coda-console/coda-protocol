@@ -173,7 +173,7 @@ test('friend resource grant: the delegated friend is DelegatedFriend, its keys b
   assert.ok(bare.some(({ author, machine }) => author !== machine) && bare.some(({ author, bindingAuthor }) => author !== bindingAuthor), 'a bare machine binding not bound');
 });
 
-test('friend resource grant: each grant names a capability its kind declares, with conditions only where declared and fitting; the semantic negatives pass the wire and break that', () => {
+test('friend resource grant: each grant names a capability its kind declares, with conditions where and only where declared and fitting; the semantic negatives pass the wire and break that', () => {
   const { delegatedFriend, testProtocols, resourceGrant } = vector['friend-resource-grant'];
   for (const definition of testProtocols) assert.equal(definitionProblem(definition), null, definition.name);
   const kinds = new Map([...Object.values(CORE_PROTOCOLS), ...testProtocols].map(definition => [definition.name, definition]));
@@ -188,13 +188,15 @@ test('friend resource grant: each grant names a capability its kind declares, wi
     assert.deepEqual({ resource, subject, capability }, { resource: grant.resource, subject: grant.subject, capability: grant.capability }, `${operation}: ${name}: one grant per grantId`);
     byId.set(grant.grantId, grant);
   }
-  // null when the kind declares the capability, and conditions, if given, are declared for it and fit; else what is wrong
+  // null when the kind declares the capability, and conditions are given where, and only where, it declares them, and fit; an
+  // update-scope input (no resource: a change to the grant with its grantId) may leave them out, kept as they were; else what is wrong
   const capabilityProblem = value => {
-    const { resource: { kind }, capability } = Object.hasOwn(value, 'resource') ? value : byId.get(value.grantId);
+    const change = !Object.hasOwn(value, 'resource');
+    const { resource: { kind }, capability } = change ? byId.get(value.grantId) : value;
     const declared = kinds.get(kind)?.friendCapabilities ?? {};
     if (!Object.hasOwn(declared, capability)) return `${kind} declares no capability ${capability}`;
-    if (!Object.hasOwn(value, 'conditions')) return null;
     const { conditions } = declared[capability];
+    if (!Object.hasOwn(value, 'conditions')) return conditions === undefined || change ? null : `${capability} declares conditions, and none are given`;
     if (conditions === undefined) return `${capability} declares no conditions`;
     return compileFriendConditions(conditions)(value.conditions) ? null : `the conditions do not fit those of ${capability}`;
   };
@@ -216,6 +218,11 @@ test('friend resource grant: each grant names a capability its kind declares, wi
   const all = side => Object.entries(resourceGrant).flatMap(([operation, sides]) => ['input', 'result'].flatMap(at => (sides[at][side] ?? []).flatMap(({ value }) => named(operation, at, value))));
   assert.ok(all('valid').some(item => Object.hasOwn(item, 'conditions')), 'a grant with conditions its capability declares');
   assert.ok(all('semanticInvalid').some(({ capability, conditions }) => capability === 'session-read' && conditions !== undefined), 'session-read with conditions');
+  // restricted-exec declares conditions: issued or held without them it is refused; an update-scope that leaves them out is taken
+  const bare = (operation, side, kind) => (resourceGrant[operation][side][kind] ?? []).some(({ value }) => named(operation, side, value)
+    .some(item => (Object.hasOwn(item, 'resource') ? item : byId.get(item.grantId)).capability === 'restricted-exec' && !Object.hasOwn(item, 'conditions')));
+  assert.ok(bare('issue', 'input', 'semanticInvalid') && bare('issue', 'result', 'semanticInvalid'), 'restricted-exec issued and held without conditions');
+  assert.ok(bare('update-scope', 'input', 'valid'), 'an update-scope of a restricted-exec grant that leaves its conditions out');
 });
 
 test('friend resource grant: grant-2 is issued, its scope updated and revoked in turn, each result what its request asked, later than the one before', () => {

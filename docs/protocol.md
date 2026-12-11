@@ -170,7 +170,7 @@ definitionProblem(definition, { namespace: 'my-plugin' }); // 同时核对命名
 {"run": {"kind": "coda/run@1", "id": "run-1"}}
 ```
 
-`requestId` 由调用方给，重发同一个请求只做一次。`safe` 与 `idempotent` 的操作例外：调用双方都不按 `requestId` 留请求和回答，重发就再做一次。`safe` 读回来的是对方的数据，比如群消息、环境里的文件内容，留在调用双方的库里就成了镜像；`idempotent` 重做一遍结果相同，留着也没用。立即结果用 `result`；慢的操作用 `run` 指向被调用方自己的 `coda/run@1` 记录，调用方 watch 这条记录取结果，被调用方不推送。取消也是一次调用（`coda/run@1` 的 `cancel` 操作），不是写别人的记录。
+`requestId` 由调用方给，重发同一个请求只做一次。`safe` 与 `idempotent` 的操作例外：调用双方都不按 `requestId` 留请求和回答，重发就再做一次。`safe` 读回来的是对方的数据，比如群消息、环境里的文件内容，留在调用双方的库里就成了镜像；`idempotent` 重做一遍结果相同，留着也没用。协议还可以给自己的写操作声明一种例外：持有机只在**幂等保留窗口**内按 `requestId` 去重，超窗的重发不保证只做一次；这时调用方能不能自动重发、什么时候必须先查回，以那份协议的规范为准（如 `coda/resource-grant@1`）。立即结果用 `result`；慢的操作用 `run` 指向被调用方自己的 `coda/run@1` 记录，调用方 watch 这条记录取结果，被调用方不推送。取消也是一次调用（`coda/run@1` 的 `cancel` 操作），不是写别人的记录。
 
 ```js
 import { invocationRequestProblem, invocationResponseProblem } from '@coda-console/protocol/protocol';
@@ -344,7 +344,7 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 | `title` | 必填，给人看的一句话，说这项让好友能做什么，如「查看会话（只读）」 |
 | `operations` | 不重复、至少一项的操作名数组，这项放行的操作 |
 | `streams` | 不重复、至少一项的流名数组，这项放行的流 |
-| `conditions` | 可选，授出这项能力时可附的条件的 JSON Schema（如目录限制、额度），按资源种类定义 |
+| `conditions` | 可选，授出这项能力时须附的条件的 JSON Schema（如目录限制、额度），按资源种类定义；声明了它，授出的请求与授权上就必须带条件，没声明就不能带（见 `coda/resource-grant@1`） |
 
 `operations`、`streams` 至少写一个；不许有别的键。`definitionProblem` 还查：
 
@@ -356,7 +356,7 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
   - 引用只用 `$ref`，只能是 `#` 或指向它自己某个子 schema 的 JSON Pointer `#/…`，如 `#/$defs/quota`（可以自引用、递归引用；指向 `#/type` 这样的关键字取值或数据的不收）；`#<名>` 和别的文件一概不收，Ajv 预先认得的元 schema（如 `https://json-schema.org/draft/2020-12/schema`）也不收。子 schema 只按 2020-12 的位置找：`not`、`if`、`then`、`else`、`items`、`additionalProperties`、`contains`、`propertyNames`、`unevaluatedItems`、`unevaluatedProperties`、`contentSchema`，`allOf`、`anyOf`、`oneOf`、`prefixItems` 的各项，`properties`、`patternProperties`、`dependentSchemas`、`$defs`、`definitions` 的各值，以及 Ajv 也会应用的 `dependencies` 的各值；`const`、`enum`、`default`、`examples` 里的是数据，里面的 `$ref` 不算引用；
 - 没写 `spec`、`status` 的定义（只有 `events` 的协议）不能写 `friendCapabilities`，写成 `{}` 也不行。
 
-声明检查与持有机共用一个编译入口 `compileFriendConditions(conditions, where = 'conditions')`（`@coda-console/protocol/protocol`）：先查上面几条，再用那份严格配置编译，返回同步的校验函数；不合格时抛 `TypeError`，消息是「`<where>`：说明」，和 `definitionProblem` 报的是同一句。持有机核对授权里的 `conditions` 也须用它编译、校验，所以声明检查收下的条件，持有机编译得了、判得一样。
+声明检查与持有机共用一个编译入口 `compileFriendConditions(conditions, where = 'conditions')`（`@coda-console/protocol/protocol`）：先查上面几条，再用那份严格配置编译，返回同步的校验函数；不合格时抛 `TypeError`，消息是「`<where>`：说明」，和 `definitionProblem` 报的是同一句。每次调用都另起一个 Ajv 编译，不留跨调用的缓存：同一个条件对象原地改过再编译，判的就是改后的规则。持有机核对授权里的 `conditions` 也须用它编译、校验，所以声明检查收下的条件，持有机编译得了、判得一样。
 
 ```js
 import { compileFriendConditions } from '@coda-console/protocol/protocol';
@@ -1042,7 +1042,13 @@ status：
 | `subject` | `{ kind: "rootAuthor", key }`：`key` 是 `ed25519:` 加 64 位小写十六进制；不收别的键 |
 | Grant | `{ grantId, resource, subject, capability, conditions?, expiresAt?, state, createdAt, updatedAt, revokedAt?, display? }`，不收别的键 |
 
-Grant 里：`capability` 是资源种类声明的一项能力名（写法同操作名）；`conditions` 须合那项能力的 `conditions` schema，由持有机核对；`expiresAt`、`createdAt`、`updatedAt`、`revokedAt` 是 Unix 毫秒时间戳，非负安全整数；`state` 是 `active`、`revoked`、`expired` 之一；`display` 是按受众裁剪的展示投影 `{ resourceTitle?, resourceKindTitle?, capabilityTitle?, scopeSummary? }`，只供显示，不作授权判断。
+Grant 里：`capability` 是资源种类声明的一项能力名（写法同操作名）；`conditions` 按目标能力的声明由持有机核对（规则见下）；`expiresAt`、`createdAt`、`updatedAt`、`revokedAt` 是 Unix 毫秒时间戳，非负安全整数；`state` 是 `active`、`revoked`、`expired` 之一；`display` 是按受众裁剪的展示投影 `{ resourceTitle?, resourceKindTitle?, capabilityTitle?, scopeSummary? }`，只供显示，不作授权判断。
+
+`conditions` 的规则，通用报文 schema 判不出，由持有机按目标能力核验，不合的拒绝：
+
+- 目标能力**没声明** `conditions`：`issue`、`update-scope` 的输入与 Grant 都不能带 `conditions`；
+- 目标能力**声明了** `conditions`：`issue` 的输入与完整的 Grant（`issue`、`update-scope`、`revoke`、`get`、`list`、`lookup-request` 返回的授权）都**必须**带 `conditions`，且合那项能力的 `conditions` schema；能力若允许不加具体限制，就在它自己的 schema 里收 `{}`；
+- `update-scope` 的输入是局部更新：声明了 `conditions` 的能力也可以不写（原条件不变），写了就须合那份 schema。
 
 | 操作 | 输入 | 结果 | 标记 |
 | --- | --- | --- | --- |
@@ -1053,14 +1059,17 @@ Grant 里：`capability` 是资源种类声明的一项能力名（写法同操�
 | `list` | `{ resource?: { kind?, id? }, subject?, state?, limit?, cursor? }`，`limit` 为 1–100 | `{ grants, nextCursor? }` | `safe` |
 | `lookup-request` | `{ requestId }`：原写请求的 `requestId` | 见下 | `safe` |
 
-**写操作**（`issue`、`update-scope`、`revoke`）不标 `safe`、`idempotent`：持有机在**幂等保留窗口**内按信封的 `requestId` 去重，返回该次写的结果。保留窗口只约束写重试与写去重：自动重发写请求只限窗口内、原路径、原 `requestId`，超窗一律禁止。
+**写操作**（`issue`、`update-scope`、`revoke`）不标 `safe`、`idempotent`，是通用调用契约里「按持有机幂等保留窗口去重」的例外：持有机只在**幂等保留窗口**内按信封的 `requestId` 去重，返回该次写的结果。保留窗口只约束写重试与写去重，调用方的重发边界是：
+
+- **自动重发**同一 `requestId` 的写请求，只限调用方能明确确认仍在持有机保留窗口内的短时连接重试（原路径、原 `requestId`），超窗一律禁止；
+- **无法确认仍在窗口内**（进程重启、离线恢复、跨会话恢复，或已超过约定的窗口）就不得自动重发写请求，必须先凭原 `requestId` 调只读的 `lookup-request` 查回，按下面的结果处理。
 
 **只读查回不受窗口限制**：回包丢失或结果待确认时，不论是否还在窗口内，都可以凭原 `requestId` 调 `lookup-request`。结果二选一：
 
-- `{ status: "found", operation, outcome }`：持有机命中该次写，`operation` 是 `issue`、`update-scope`、`revoke` 之一，`outcome` 是 `{ result: Grant }` 或 `{ error: { code, message, retryable?, effects? } }`，直接展示；`operation` 为 `revoke` 时 `outcome.result` 同 `revoke` 的结果，`state` 恒为 `revoked`，撤销失败照样是 `{ error }`；
-- `{ status: "not-found" }`：持有机明确查无（已过窗口被清除，或从未落账）。调用方停止自动重发，进入「结果无法确认」，请用户先核对目标的实际状态，再决定是否作为新的写操作重新发起。
+- `{ status: "found", operation, outcome }`：持有机命中该次写，`operation` 是 `issue`、`update-scope`、`revoke` 之一，`outcome` 是 `{ result: Grant }` 或 `{ error: { code, message, retryable?, effects? } }`，直接采用并展示，不再重发；`operation` 为 `revoke` 时 `outcome.result` 同 `revoke` 的结果，`state` 恒为 `revoked`，撤销失败照样是 `{ error }`；
+- `{ status: "not-found" }`：持有机明确查无（已过窗口被清除，或从未落账）。调用方停止自动重发，进入「结果无法确认」，请用户先核对目标的实际状态，再决定是否以新的 `requestId` 作为新的写操作重新发起。
 
-持有机不可达时调用本身失败，不是 `not-found`：调用方保持「结果待确认」，保留原 `requestId`，恢复可达后再查，不借机重发写请求。
+持有机不可达时调用本身失败，不是 `not-found`：调用方保持「结果待确认」，保留原 `requestId`，稍后恢复可达再查，不借机重发写请求。
 
 权限组只有只读的 `inspect`（`get`、`list`、`lookup-request`，标 `trial`）。写操作不进任何权限组，不对插件开放，只由机主入口或本人批准后执行。
 

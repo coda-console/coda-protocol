@@ -882,6 +882,13 @@ test('friendCapabilities name the definition\'s own operations and streams, each
   assert.match(conditioned({ type: 'nope' }), /^协议定义\.friendCapabilities\.a\.conditions：不是可用的 JSON Schema/);
   assert.throws(() => compileFriendConditions({ type: 'nope' }, at), { name: 'TypeError', message: /^协议定义\.friendCapabilities\.a\.conditions：不是可用的 JSON Schema/ });
   assert.throws(() => compileFriendConditions({ $async: true }), { name: 'TypeError', message: 'conditions.$async：conditions 只收标准 JSON Schema 2020-12 的关键字，不收「$async」；注解请用 description、examples、$comment' });
+  // each call compiles the conditions as they are then: the same object tightened in place is judged by its new rule
+  const limited = { type: 'object', properties: { limit: { type: 'integer', maximum: 10 } }, required: ['limit'] };
+  assert.equal(compileFriendConditions(limited)({ limit: 8 }), true);
+  limited.properties.limit.maximum = 5;
+  const tightened = compileFriendConditions(limited);
+  assert.equal(tightened({ limit: 8 }), false);
+  assert.equal(tightened({ limit: 5 }), true);
   // every $ref of a subschema, also in a $defs nothing refers to, is # or a JSON Pointer to a subschema of the conditions
   const outside = (place, ref) => `${at}${place}：只能引用 conditions 自身（# 或 #/…），不能引用「${ref}」`;
   const nowhere = (place, ref) => `${at}${place}：conditions 里没有「${ref}」指向的子 schema`;
@@ -992,7 +999,7 @@ test('coda/resource-grant@1 is a whole definition, not a core protocol: three wr
     const write = ['issue', 'update-scope', 'revoke'].includes(name);
     assert.equal(operation.safe, write ? undefined : true, name);
     assert.ok(!Object.hasOwn(operation, 'idempotent') && !Object.hasOwn(operation, 'run') && operation.result, name);
-    if (write) for (const word of [/requestId/, /幂等保留窗口内/, /超窗一律禁止/, /lookup-request 只读查回，不受窗口限制/]) assert.match(operation.description, word, name);
+    if (write) for (const word of [/requestId/, /幂等保留窗口内/, /超窗一律禁止/, /无法确认仍在窗口内.*不得自动重发，须先/, /lookup-request 只读查回，不受窗口限制/]) assert.match(operation.description, word, name);
   }
   assert.match(grants.operations['lookup-request'].description, /不受幂等保留窗口限制/);
   assert.deepEqual(grants.permissions, { inspect: { title: '查看资源授权与写请求的结局', trial: true, operations: ['get', 'list', 'lookup-request'] } });
@@ -1042,7 +1049,7 @@ test('coda/resource-grant@1 is a whole definition, not a core protocol: three wr
   for (const input of [{}, { subject, capability: 'session-read' }, { resource, capability: 'session-read' }, { resource, subject }, { resource, subject, capability: 'session-read', requestId: 'r-1' },
     { resource, subject, capability: 'session-read', grantId: 'grant-1' }, { resource, subject, capability: 'session-read', expiresAt: -1 }, { resource: { kind: 'coda/session@1', id: 'chat-1' }, subject, capability: 'session-read' }])
     assert.equal(issue.input(input), false, JSON.stringify(input));
-  const updates = [{ grantId: 'grant-1' }, { grantId: 'grant-2', conditions: { dirs: [] } }, { grantId: 'grant-1', expiresAt: 0 }];
+  const updates = [{ grantId: 'grant-1' }, { grantId: 'grant-2', conditions: { dirs: [] } }, { grantId: 'grant-1', expiresAt: 0 }, { grantId: 'grant-2', expiresAt: 0 }];
   for (const input of updates) assert.equal(update.input(input), true, JSON.stringify(input));
   for (const input of [{}, { grantId: '' }, { grantId: 'grant-1', expiresAt: 1.5 }, { grantId: 'grant-1', capability: 'exec' }, { grantId: 'grant-1', subject }, { grantId: 'grant-1', requestId: 'r-2' }])
     assert.equal(update.input(input), false, JSON.stringify(input));
@@ -1082,21 +1089,26 @@ test('coda/resource-grant@1 is a whole definition, not a core protocol: three wr
     assert.equal(lookup.result(value), false, JSON.stringify(value));
 
   // The wire is one check; what the kind declares is the holder's other: its friendCapabilities has the capability, and conditions are
-  // given only where that capability declares them, fitting their schema. An update-scope input is of the grant with its grantId.
+  // given where, and only where, that capability declares them, fitting their schema. An update-scope input is of the grant with its
+  // grantId, and may leave the conditions out: they stay as they were; an issue input and a whole grant may not.
   assert.equal(definitionProblem(EXEC), null);
   const kinds = { [SESSION_PROTOCOL.name]: SESSION_PROTOCOL, [EXEC.name]: EXEC }, byId = { [grant.grantId]: grant, [full.grantId]: full };
   const fits = value => {
-    const { resource: { kind }, capability } = Object.hasOwn(value, 'resource') ? value : byId[value.grantId];
+    const change = !Object.hasOwn(value, 'resource');
+    const { resource: { kind }, capability } = change ? byId[value.grantId] : value;
     const declared = kinds[kind].friendCapabilities;
     if (!Object.hasOwn(declared, capability)) return false;
-    if (!Object.hasOwn(value, 'conditions')) return true;
-    return declared[capability].conditions !== undefined && compileFriendConditions(declared[capability].conditions)(value.conditions);
+    const { conditions } = declared[capability];
+    if (!Object.hasOwn(value, 'conditions')) return conditions === undefined || change;
+    return conditions !== undefined && compileFriendConditions(conditions)(value.conditions);
   };
   for (const value of [grant, full, revoked, ...issued, ...updates]) assert.equal(fits(value), true, JSON.stringify(value));
-  // on the wire, yet refused: session-read with conditions, a capability coda/session@1 does not declare, conditions that do not fit
+  // on the wire, yet refused: session-read with conditions, a capability coda/session@1 does not declare, conditions that do not fit,
+  // restricted-exec issued or held without the conditions it declares
   for (const [check, value] of [[issue.input, { resource, subject, capability: 'session-read', conditions: { dirs: ['/tmp'] } }], [issue.result, { ...grant, conditions: { dirs: ['/Users/a'] } }],
     [update.input, { grantId: 'grant-1', conditions: { dirs: [] } }], [issue.input, { resource, subject, capability: 'exec' }], [issue.input, { resource, subject, capability: 'restricted-exec' }],
-    [issue.input, { resource: exec, subject, capability: 'restricted-exec', conditions: { dirs: '/tmp' } }]]) {
+    [issue.input, { resource: exec, subject, capability: 'restricted-exec', conditions: { dirs: '/tmp' } }], [issue.input, { resource: exec, subject, capability: 'restricted-exec' }],
+    [get.result, without(full, 'conditions')]]) {
     assert.equal(check(value), true, `the wire: ${JSON.stringify(value)}`);
     assert.equal(fits(value), false, `the kind: ${JSON.stringify(value)}`);
   }
