@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import pkg from '../package.json' with { type: 'json' };
 
-const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge'];
+const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant'];
 const read = file => JSON.parse(readFileSync(new URL(`../vectors/${file}`, import.meta.url), 'utf8'));
 const vector = Object.fromEntries(NAMES.map(name => [name, read(`${name}.json`)]));
 const fail = message => { throw new Error(message); };
@@ -136,4 +136,21 @@ test('view bridge: levels ascend, each member comes in once, and every stable wi
   const stable = read('../stable/view.json').entries.map(({ path }) => path).filter(path => path.startsWith('window.coda.'));
   assert.ok(stable.length > 0);
   for (const path of stable) assert.ok(members.includes(path), path);
+});
+
+// What friend-resource-grant says of the package's definitions is checked against them in protocol.test.mjs; here, what it says of itself.
+test('friend resource grant: the delegated friend is DelegatedFriend, and only one with rootAuthor can be a grant\'s subject', () => {
+  const { delegatedFriend: { schema, valid, invalid } } = vector['friend-resource-grant'];
+  // the fields of DelegatedFriend in plugin.d.mts, the optional ones (`?`) not required
+  const declared = readFileSync(new URL('../plugin.d.mts', import.meta.url), 'utf8').match(/export interface DelegatedFriend \{([^}]*)\}/)[1];
+  const fields = [...declared.matchAll(/readonly (\w+)(\??): string;/g)];
+  assert.deepEqual(Object.keys(schema.properties), fields.map(([, name]) => name));
+  assert.deepEqual(schema.required, fields.filter(([, , optional]) => !optional).map(([, name]) => name));
+  const validate = ajv().compile(schema);
+  for (const { name, friend, grantSubject } of valid) {
+    assert.equal(validate(friend), true, `${name}: ${JSON.stringify(validate.errors)}`);
+    assert.equal(grantSubject, Object.hasOwn(friend, 'rootAuthor'), name);
+  }
+  assert.ok(valid.some(({ grantSubject }) => grantSubject) && valid.some(({ grantSubject }) => !grantSubject), 'a personal root identity and a bare machine binding');
+  for (const { name, friend } of invalid) assert.equal(validate(friend), false, name);
 });

@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/friend-resource-grant.schema.json",
+  "title": "Friend delegation, friend capabilities and Resource Grant vectors",
+  "description": "What a holder admits a delegated friend by, in three parts. `delegatedFriend`: `schema` is the JSON Schema of a `DelegatedFriend` (plugin.d.mts) as the host injects it; every `valid` sample conforms, `grantSubject` true exactly when it has `rootAuthor` (a bare machine binding has none, and no Resource Grant admits it); no `invalid` sample conforms. `friendCapabilities`: a definition shares nothing with friends unless it declares `friendCapabilities`, the package's definitions in `closed` declare none; an `admit` case is admitted exactly when the package's definition of `kind` declares `capability` and that capability lists the `operation` or `stream`; each `declare.valid` entry, put into `declare.definition`, passes `definitionProblem`, each `declare.invalid` entry is refused there, the problem reported at `at` (or below it) under the definition's place. `resourceGrant`: per operation of `coda/resource-grant@1`, its `input` and `result` schemas take every `valid` value and no `invalid` one; a successful `revoke`, and a `lookup-request` found for a `revoke` with a `result`, is never `active` nor `expired`.",
+  "type": "object",
+  "required": ["delegatedFriend", "friendCapabilities", "resourceGrant"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "delegatedFriend": {
+      "type": "object",
+      "required": ["schema", "valid", "invalid"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "type": "object",
+          "required": ["$schema", "type", "properties", "required", "additionalProperties"],
+          "properties": {
+            "$schema": { "const": "https://json-schema.org/draft/2020-12/schema" },
+            "type": { "const": "object" },
+            "properties": { "type": "object" },
+            "required": { "type": "array", "items": { "type": "string" } },
+            "additionalProperties": { "const": false }
+          }
+        },
+        "valid": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["name", "friend", "grantSubject"],
+            "additionalProperties": false,
+            "properties": { "name": { "$ref": "#/$defs/name" }, "friend": { "type": "object" }, "grantSubject": { "type": "boolean" } }
+          }
+        },
+        "invalid": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name", "friend"],
+            "additionalProperties": false,
+            "properties": { "name": { "$ref": "#/$defs/name" }, "friend": { "type": "object" } }
+          }
+        }
+      }
+    },
+    "friendCapabilities": {
+      "type": "object",
+      "required": ["closed", "admit", "declare"],
+      "additionalProperties": false,
+      "properties": {
+        "closed": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/kind" } },
+        "admit": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name", "kind", "capability", "admitted"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "$ref": "#/$defs/name" },
+              "kind": { "$ref": "#/$defs/kind" },
+              "capability": { "type": "string", "minLength": 1 },
+              "operation": { "type": "string", "minLength": 1 },
+              "stream": { "type": "string", "minLength": 1 },
+              "admitted": { "type": "boolean" }
+            },
+            "oneOf": [
+              { "type": "object", "properties": { "operation": { "type": "string" } }, "required": ["operation"] },
+              { "type": "object", "properties": { "stream": { "type": "string" } }, "required": ["stream"] }
+            ]
+          }
+        },
+        "declare": {
+          "type": "object",
+          "required": ["definition", "valid", "invalid"],
+          "additionalProperties": false,
+          "properties": {
+            "definition": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "friendCapabilities": false } },
+            "valid": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["name", "friendCapabilities"],
+                "additionalProperties": false,
+                "properties": { "name": { "$ref": "#/$defs/name" }, "friendCapabilities": { "type": "object" } }
+              }
+            },
+            "invalid": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["name", "friendCapabilities", "at"],
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "$ref": "#/$defs/name" },
+                  "friendCapabilities": { "type": "object" },
+                  "at": { "type": "string", "pattern": "^friendCapabilities\\." }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "resourceGrant": {
+      "type": "object",
+      "required": ["issue", "update-scope", "revoke", "get", "list", "lookup-request"],
+      "additionalProperties": false,
+      "properties": {
+        "issue": { "$ref": "#/$defs/operation" },
+        "update-scope": { "$ref": "#/$defs/operation" },
+        "revoke": { "$ref": "#/$defs/operation" },
+        "get": { "$ref": "#/$defs/operation" },
+        "list": { "$ref": "#/$defs/operation" },
+        "lookup-request": { "$ref": "#/$defs/operation" }
+      }
+    }
+  },
+  "$defs": {
+    "name": { "type": "string", "minLength": 1 },
+    "kind": { "type": "string", "pattern": "^[a-z][a-z0-9-]*/[a-z0-9][a-z0-9-]*@[1-9][0-9]*$" },
+    "samples": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "value"],
+        "additionalProperties": false,
+        "properties": { "name": { "$ref": "#/$defs/name" }, "value": {} }
+      }
+    },
+    "side": {
+      "type": "object",
+      "required": ["valid", "invalid"],
+      "additionalProperties": false,
+      "properties": { "valid": { "$ref": "#/$defs/samples" }, "invalid": { "$ref": "#/$defs/samples" } }
+    },
+    "operation": {
+      "type": "object",
+      "required": ["input", "result"],
+      "additionalProperties": false,
+      "properties": { "input": { "$ref": "#/$defs/side" }, "result": { "$ref": "#/$defs/side" } }
+    }
+  }
+}

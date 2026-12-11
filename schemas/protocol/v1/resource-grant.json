@@ -179,7 +179,7 @@
       }
     },
     "revoke": {
-      "description": "撤销：撤销一份授权；结果是撤销后的 Grant。写操作，不标 safe、idempotent：信封的 requestId 由调用方为每一次写各自生成，持有机在幂等保留窗口内按它去重、返回该次写的结果；自动重发只限窗口内、原路径、原 requestId，超窗一律禁止。回包丢失或结果待确认时，凭原 requestId 用 lookup-request 只读查回，不受窗口限制。",
+      "description": "撤销：撤销一份授权；结果是撤销后的 Grant，state 恒为 revoked。写操作，不标 safe、idempotent：信封的 requestId 由调用方为每一次写各自生成，持有机在幂等保留窗口内按它去重、返回该次写的结果；自动重发只限窗口内、原路径、原 requestId，超窗一律禁止。回包丢失或结果待确认时，凭原 requestId 用 lookup-request 只读查回，不受窗口限制。",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
@@ -247,7 +247,9 @@
             "additionalProperties": false
           }
         },
-        "$ref": "#/$defs/grant"
+        "type": "object",
+        "$ref": "#/$defs/grant",
+        "properties": {"state": {"const": "revoked", "description": "撤销成功的结果恒为 revoked，不会是 active 或 expired"}}
       }
     },
     "get": {
@@ -420,7 +422,7 @@
       }
     },
     "lookup-request": {
-      "description": "按原写请求的 requestId 只读查回该次写操作的结局，不受幂等保留窗口限制：found 是持有机命中的记录，operation 是那次写的操作，outcome 是它的结果（result）或失败（error）；not-found 是持有机明确查无（已过保留窗口被清除，或从未落账），调用方停止自动重发、进入「结果无法确认」。持有机不可达时调用失败，不是 not-found。",
+      "description": "按原写请求的 requestId 只读查回该次写操作的结局，不受幂等保留窗口限制：found 是持有机命中的记录，operation 是那次写的操作，outcome 是它的结果（result）或失败（error），revoke 的 result 里 state 恒为 revoked；not-found 是持有机明确查无（已过保留窗口被清除，或从未落账），调用方停止自动重发、进入「结果无法确认」。持有机不可达时调用失败，不是 not-found。",
       "safe": true,
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -497,6 +499,12 @@
             },
             "required": ["code", "message"],
             "additionalProperties": false
+          },
+          "revoked": {
+            "type": "object",
+            "description": "撤销后的 Grant：state 恒为 revoked，不会是 active 或 expired",
+            "$ref": "#/$defs/grant",
+            "properties": {"state": {"const": "revoked"}}
           }
         },
         "oneOf": [
@@ -504,10 +512,25 @@
             "type": "object",
             "properties": {
               "status": {"const": "found"},
-              "operation": {"enum": ["issue", "update-scope", "revoke"]},
+              "operation": {"enum": ["issue", "update-scope"]},
               "outcome": {
                 "oneOf": [
                   {"type": "object", "properties": {"result": {"$ref": "#/$defs/grant"}}, "required": ["result"], "additionalProperties": false},
+                  {"type": "object", "properties": {"error": {"$ref": "#/$defs/error"}}, "required": ["error"], "additionalProperties": false}
+                ]
+              }
+            },
+            "required": ["status", "operation", "outcome"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {"const": "found"},
+              "operation": {"const": "revoke"},
+              "outcome": {
+                "oneOf": [
+                  {"type": "object", "properties": {"result": {"$ref": "#/$defs/revoked"}}, "required": ["result"], "additionalProperties": false},
                   {"type": "object", "properties": {"error": {"$ref": "#/$defs/error"}}, "required": ["error"], "additionalProperties": false}
                 ]
               }

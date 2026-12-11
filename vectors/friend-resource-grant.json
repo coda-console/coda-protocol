@@ -1,0 +1,1550 @@
+{
+  "$schema": "./friend-resource-grant.schema.json",
+  "delegatedFriend": {
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "DelegatedFriend",
+      "type": "object",
+      "properties": {
+        "machine": {
+          "type": "string",
+          "pattern": "^ed25519:[0-9a-f]{64}$"
+        },
+        "bindingAuthor": {
+          "type": "string",
+          "pattern": "^ed25519:[0-9a-f]{64}$"
+        },
+        "author": {
+          "type": "string",
+          "pattern": "^ed25519:[0-9a-f]{64}$"
+        },
+        "rootAuthor": {
+          "type": "string",
+          "pattern": "^ed25519:[0-9a-f]{64}$"
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^(link|node):.+$"
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "viaMachine": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "machine",
+        "bindingAuthor",
+        "author",
+        "channel",
+        "scope",
+        "viaMachine"
+      ],
+      "additionalProperties": false
+    },
+    "valid": [
+      {
+        "name": "personal root identity: a personal certificate in force proves rootAuthor, which a Resource Grant names",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
+        },
+        "grantSubject": true
+      },
+      {
+        "name": "bare machine binding: no rootAuthor, so no Resource Grant admits it",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
+        },
+        "grantSubject": false
+      },
+      {
+        "name": "a delegation of the holder's own, its channel a node",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "channel": "node:5e7a",
+          "scope": "coda-space/home",
+          "viaMachine": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+        },
+        "grantSubject": true
+      }
+    ],
+    "invalid": [
+      {
+        "name": "rootAuthor null instead of absent",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "rootAuthor": null,
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
+        }
+      },
+      {
+        "name": "rootAuthor not an ed25519 key",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "rootAuthor": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
+        }
+      },
+      {
+        "name": "an upper-case key",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ED25519:2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C",
+          "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
+        }
+      },
+      {
+        "name": "no machine",
+        "friend": {
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
+        }
+      },
+      {
+        "name": "no viaMachine",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home"
+        }
+      },
+      {
+        "name": "a channel that is neither link: nor node:",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "channel": "tailnet:abc",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
+        }
+      },
+      {
+        "name": "an empty scope",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "channel": "link:8d2f0c4e",
+          "scope": "",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
+        }
+      },
+      {
+        "name": "a delegation delegated again: no field for it",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13",
+          "delegatedFriend": {
+            "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+            "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+            "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+            "channel": "link:8d2f0c4e",
+            "scope": "coda-space/home",
+            "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
+          }
+        }
+      },
+      {
+        "name": "the local human proof is apart from it",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13",
+          "principal": {
+            "author": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+          }
+        }
+      }
+    ]
+  },
+  "friendCapabilities": {
+    "closed": [
+      "coda/run@1",
+      "coda/agent@1",
+      "coda/agent-gateway@1",
+      "coda/environment@1",
+      "coda/card@1",
+      "coda/resource@1",
+      "coda/resource-grant@1"
+    ],
+    "admit": [
+      {
+        "name": "session-read opens the stream friend-read",
+        "kind": "coda/session@1",
+        "capability": "session-read",
+        "stream": "friend-read",
+        "admitted": true
+      },
+      {
+        "name": "the operation read is in the permission group read, not in the capability",
+        "kind": "coda/session@1",
+        "capability": "session-read",
+        "operation": "read",
+        "admitted": false
+      },
+      {
+        "name": "a write is in no capability",
+        "kind": "coda/session@1",
+        "capability": "session-read",
+        "operation": "post",
+        "admitted": false
+      },
+      {
+        "name": "the stream draft is in no capability",
+        "kind": "coda/session@1",
+        "capability": "session-read",
+        "stream": "draft",
+        "admitted": false
+      },
+      {
+        "name": "a capability the kind does not declare",
+        "kind": "coda/session@1",
+        "capability": "session-write",
+        "stream": "friend-read",
+        "admitted": false
+      },
+      {
+        "name": "a permission group is not a capability",
+        "kind": "coda/session@1",
+        "capability": "read",
+        "operation": "read",
+        "admitted": false
+      },
+      {
+        "name": "closed by default: coda/agent@1 declares no capability",
+        "kind": "coda/agent@1",
+        "capability": "session-read",
+        "stream": "acp-out",
+        "admitted": false
+      },
+      {
+        "name": "closed by default: coda/run@1",
+        "kind": "coda/run@1",
+        "capability": "cancel",
+        "operation": "cancel",
+        "admitted": false
+      },
+      {
+        "name": "closed by default: coda/environment@1",
+        "kind": "coda/environment@1",
+        "capability": "read",
+        "operation": "read",
+        "admitted": false
+      },
+      {
+        "name": "closed by default: the grants themselves, their group inspect no capability",
+        "kind": "coda/resource-grant@1",
+        "capability": "inspect",
+        "operation": "get",
+        "admitted": false
+      }
+    ],
+    "declare": {
+      "definition": {
+        "name": "my-plugin/thing@1",
+        "spec": {
+          "type": "object"
+        },
+        "status": {
+          "type": "object"
+        },
+        "operations": {
+          "peek": {
+            "input": {
+              "type": "object"
+            },
+            "result": {
+              "type": "object"
+            },
+            "safe": true
+          },
+          "start": {
+            "input": {
+              "type": "object"
+            },
+            "run": true
+          }
+        },
+        "streams": {
+          "log": {
+            "input": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "valid": [
+        {
+          "name": "none declared",
+          "friendCapabilities": {}
+        },
+        {
+          "name": "one operation",
+          "friendCapabilities": {
+            "look": {
+              "title": "查看",
+              "operations": [
+                "peek"
+              ]
+            }
+          }
+        },
+        {
+          "name": "one stream",
+          "friendCapabilities": {
+            "tail": {
+              "title": "看日志",
+              "streams": [
+                "log"
+              ]
+            }
+          }
+        },
+        {
+          "name": "operations, streams and conditions",
+          "friendCapabilities": {
+            "all": {
+              "title": "全部",
+              "operations": [
+                "start",
+                "peek"
+              ],
+              "streams": [
+                "log"
+              ],
+              "conditions": {
+                "type": "object",
+                "properties": {
+                  "dirs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "dirs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "name": "conditions refer to their own $defs, recursively",
+          "friendCapabilities": {
+            "deep": {
+              "title": "按树限定",
+              "operations": [
+                "peek"
+              ],
+              "conditions": {
+                "$defs": {
+                  "node": {
+                    "type": "object",
+                    "properties": {
+                      "children": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/node"
+                        }
+                      }
+                    }
+                  }
+                },
+                "$ref": "#/$defs/node"
+              }
+            }
+          }
+        },
+        {
+          "name": "a $ref in data is no reference",
+          "friendCapabilities": {
+            "look": {
+              "title": "查看",
+              "operations": [
+                "peek"
+              ],
+              "conditions": {
+                "type": "object",
+                "const": {
+                  "$ref": "https://example.com/x.json"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "invalid": [
+        {
+          "name": "an operation the definition does not have",
+          "friendCapabilities": {
+            "look": {
+              "title": "查看",
+              "operations": [
+                "peek",
+                "stop"
+              ]
+            }
+          },
+          "at": "friendCapabilities.look.operations[1]"
+        },
+        {
+          "name": "a stream the definition does not have",
+          "friendCapabilities": {
+            "tail": {
+              "title": "看日志",
+              "streams": [
+                "log",
+                "diff"
+              ]
+            }
+          },
+          "at": "friendCapabilities.tail.streams[1]"
+        },
+        {
+          "name": "an operation named as a stream",
+          "friendCapabilities": {
+            "tail": {
+              "title": "看日志",
+              "streams": [
+                "peek"
+              ]
+            }
+          },
+          "at": "friendCapabilities.tail.streams[0]"
+        },
+        {
+          "name": "neither operations nor streams",
+          "friendCapabilities": {
+            "none": {
+              "title": "空"
+            }
+          },
+          "at": "friendCapabilities.none"
+        },
+        {
+          "name": "an external $ref in conditions",
+          "friendCapabilities": {
+            "look": {
+              "title": "查看",
+              "operations": [
+                "peek"
+              ],
+              "conditions": {
+                "$ref": "https://example.com/conditions.json"
+              }
+            }
+          },
+          "at": "friendCapabilities.look.conditions.$ref"
+        },
+        {
+          "name": "the meta-schema by $ref",
+          "friendCapabilities": {
+            "look": {
+              "title": "查看",
+              "operations": [
+                "peek"
+              ],
+              "conditions": {
+                "$ref": "https://json-schema.org/draft/2020-12/schema"
+              }
+            }
+          },
+          "at": "friendCapabilities.look.conditions.$ref"
+        },
+        {
+          "name": "an external $ref in $defs nothing refers to",
+          "friendCapabilities": {
+            "look": {
+              "title": "查看",
+              "operations": [
+                "peek"
+              ],
+              "conditions": {
+                "type": "object",
+                "$defs": {
+                  "unused": {
+                    "$ref": "other.json#/$defs/dirs"
+                  }
+                }
+              }
+            }
+          },
+          "at": "friendCapabilities.look.conditions.$defs.unused.$ref"
+        },
+        {
+          "name": "asynchronous conditions",
+          "friendCapabilities": {
+            "look": {
+              "title": "查看",
+              "operations": [
+                "peek"
+              ],
+              "conditions": {
+                "$async": true
+              }
+            }
+          },
+          "at": "friendCapabilities.look.conditions"
+        }
+      ]
+    }
+  },
+  "resourceGrant": {
+    "issue": {
+      "input": {
+        "valid": [
+          {
+            "name": "resource, subject and capability",
+            "value": {
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read"
+            }
+          },
+          {
+            "name": "with conditions and expiresAt",
+            "value": {
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "conditions": {
+                "dirs": [
+                  "/tmp"
+                ]
+              },
+              "expiresAt": 1796000000000
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "no capability",
+            "value": {
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              }
+            }
+          },
+          {
+            "name": "no holder",
+            "value": {
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read"
+            }
+          },
+          {
+            "name": "a requestId of its own: it is the envelope's",
+            "value": {
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "requestId": "r-1"
+            }
+          },
+          {
+            "name": "a machine as the subject",
+            "value": {
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "machine",
+                "key": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b"
+              },
+              "capability": "session-read"
+            }
+          },
+          {
+            "name": "a bare key as the subject",
+            "value": {
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read"
+            }
+          }
+        ]
+      },
+      "result": {
+        "valid": [
+          {
+            "name": "a new grant, active",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
+            }
+          },
+          {
+            "name": "a new grant with conditions, expiresAt and display",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000,
+              "conditions": {
+                "dirs": [
+                  "/Users/a"
+                ]
+              },
+              "expiresAt": 1796000000000,
+              "display": {
+                "resourceTitle": "项目群",
+                "resourceKindTitle": "会话",
+                "capabilityTitle": "查看会话（只读）",
+                "scopeSummary": "只读"
+              }
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "no grantId",
+            "value": {
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
+            }
+          },
+          {
+            "name": "a state none of the three",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "pending",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
+            }
+          },
+          {
+            "name": "a field the grant does not have",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000,
+              "requestId": "r-1"
+            }
+          }
+        ]
+      }
+    },
+    "update-scope": {
+      "input": {
+        "valid": [
+          {
+            "name": "new conditions",
+            "value": {
+              "grantId": "grant-1",
+              "conditions": {
+                "dirs": []
+              }
+            }
+          },
+          {
+            "name": "a new expiresAt",
+            "value": {
+              "grantId": "grant-1",
+              "expiresAt": 1797000000000
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "no grantId",
+            "value": {}
+          },
+          {
+            "name": "another capability",
+            "value": {
+              "grantId": "grant-1",
+              "capability": "exec"
+            }
+          },
+          {
+            "name": "another subject",
+            "value": {
+              "grantId": "grant-1",
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d"
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "valid": [
+          {
+            "name": "the grant as changed",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000002,
+              "conditions": {
+                "dirs": [
+                  "/Users/a"
+                ]
+              },
+              "expiresAt": 1796000000000,
+              "display": {
+                "resourceTitle": "项目群",
+                "resourceKindTitle": "会话",
+                "capabilityTitle": "查看会话（只读）",
+                "scopeSummary": "只读"
+              }
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "a time that is no Unix millisecond",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1.5
+            }
+          }
+        ]
+      }
+    },
+    "revoke": {
+      "input": {
+        "valid": [
+          {
+            "name": "the grantId",
+            "value": {
+              "grantId": "grant-1"
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "no grantId",
+            "value": {}
+          },
+          {
+            "name": "a reason it does not take",
+            "value": {
+              "grantId": "grant-1",
+              "reason": "不用了"
+            }
+          }
+        ]
+      },
+      "result": {
+        "valid": [
+          {
+            "name": "revoked",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "revoked",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000001,
+              "revokedAt": 1795000000001
+            }
+          },
+          {
+            "name": "revoked, with conditions and display",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "revoked",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000,
+              "conditions": {
+                "dirs": [
+                  "/Users/a"
+                ]
+              },
+              "expiresAt": 1796000000000,
+              "display": {
+                "resourceTitle": "项目群",
+                "resourceKindTitle": "会话",
+                "capabilityTitle": "查看会话（只读）",
+                "scopeSummary": "只读"
+              },
+              "revokedAt": 1795000000001
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "a revoke never answers active",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
+            }
+          },
+          {
+            "name": "a revoke never answers expired",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "expired",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000500,
+              "expiresAt": 1795000000500
+            }
+          },
+          {
+            "name": "revoked with a field the grant does not have",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "revoked",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000001,
+              "revokedAt": 1795000000001,
+              "reason": "不用了"
+            }
+          }
+        ]
+      }
+    },
+    "get": {
+      "input": {
+        "valid": [
+          {
+            "name": "the grantId",
+            "value": {
+              "grantId": "grant-1"
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "an empty grantId",
+            "value": {
+              "grantId": ""
+            }
+          }
+        ]
+      },
+      "result": {
+        "valid": [
+          {
+            "name": "active",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
+            }
+          },
+          {
+            "name": "revoked",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "revoked",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000001,
+              "revokedAt": 1795000000001
+            }
+          },
+          {
+            "name": "expired",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "expired",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000500,
+              "expiresAt": 1795000000500
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "no state",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
+            }
+          },
+          {
+            "name": "a negative time",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "active",
+              "createdAt": -1,
+              "updatedAt": 1795000000000
+            }
+          }
+        ]
+      }
+    },
+    "list": {
+      "input": {
+        "valid": [
+          {
+            "name": "everything",
+            "value": {}
+          },
+          {
+            "name": "by subject and state, a page",
+            "value": {
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "state": "active",
+              "limit": 100,
+              "cursor": "c1"
+            }
+          },
+          {
+            "name": "by kind",
+            "value": {
+              "resource": {
+                "kind": "coda/session@1"
+              }
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "by holder: there is one holder, the one asked",
+            "value": {
+              "resource": {
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              }
+            }
+          },
+          {
+            "name": "a limit over 100",
+            "value": {
+              "limit": 101
+            }
+          },
+          {
+            "name": "an empty cursor",
+            "value": {
+              "cursor": ""
+            }
+          }
+        ]
+      },
+      "result": {
+        "valid": [
+          {
+            "name": "no grants",
+            "value": {
+              "grants": []
+            }
+          },
+          {
+            "name": "a page and the next",
+            "value": {
+              "grants": [
+                {
+                  "grantId": "grant-1",
+                  "resource": {
+                    "kind": "coda/session@1",
+                    "id": "chat-1",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "session-read",
+                  "state": "active",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000000
+                },
+                {
+                  "grantId": "grant-1",
+                  "resource": {
+                    "kind": "coda/session@1",
+                    "id": "chat-1",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "session-read",
+                  "state": "revoked",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000001,
+                  "revokedAt": 1795000000001
+                },
+                {
+                  "grantId": "grant-1",
+                  "resource": {
+                    "kind": "coda/session@1",
+                    "id": "chat-1",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "session-read",
+                  "state": "expired",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000500,
+                  "expiresAt": 1795000000500
+                }
+              ],
+              "nextCursor": "c2"
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "no grants array",
+            "value": {}
+          },
+          {
+            "name": "an empty nextCursor",
+            "value": {
+              "grants": [],
+              "nextCursor": ""
+            }
+          },
+          {
+            "name": "a grant that is none",
+            "value": {
+              "grants": [
+                {}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "lookup-request": {
+      "input": {
+        "valid": [
+          {
+            "name": "the requestId of the write",
+            "value": {
+              "requestId": "r-1"
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "no requestId",
+            "value": {}
+          },
+          {
+            "name": "a grantId is no requestId",
+            "value": {
+              "grantId": "grant-1"
+            }
+          }
+        ]
+      },
+      "result": {
+        "valid": [
+          {
+            "name": "not found: no longer held, or never written",
+            "value": {
+              "status": "not-found"
+            }
+          },
+          {
+            "name": "found: issue and its grant",
+            "value": {
+              "status": "found",
+              "operation": "issue",
+              "outcome": {
+                "result": {
+                  "grantId": "grant-1",
+                  "resource": {
+                    "kind": "coda/session@1",
+                    "id": "chat-1",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "session-read",
+                  "state": "active",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000000
+                }
+              }
+            }
+          },
+          {
+            "name": "found: update-scope and its grant",
+            "value": {
+              "status": "found",
+              "operation": "update-scope",
+              "outcome": {
+                "result": {
+                  "grantId": "grant-1",
+                  "resource": {
+                    "kind": "coda/session@1",
+                    "id": "chat-1",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "session-read",
+                  "state": "expired",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000500,
+                  "expiresAt": 1795000000500
+                }
+              }
+            }
+          },
+          {
+            "name": "found: revoke and the revoked grant",
+            "value": {
+              "status": "found",
+              "operation": "revoke",
+              "outcome": {
+                "result": {
+                  "grantId": "grant-1",
+                  "resource": {
+                    "kind": "coda/session@1",
+                    "id": "chat-1",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "session-read",
+                  "state": "revoked",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000001,
+                  "revokedAt": 1795000000001
+                }
+              }
+            }
+          },
+          {
+            "name": "found: revoke failed",
+            "value": {
+              "status": "found",
+              "operation": "revoke",
+              "outcome": {
+                "error": {
+                  "code": "forbidden",
+                  "message": "不是机主",
+                  "retryable": false,
+                  "effects": "none"
+                }
+              }
+            }
+          },
+          {
+            "name": "found: issue failed, only code and message",
+            "value": {
+              "status": "found",
+              "operation": "issue",
+              "outcome": {
+                "error": {
+                  "code": "unknown",
+                  "message": ""
+                }
+              }
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "found: revoke never answered active",
+            "value": {
+              "status": "found",
+              "operation": "revoke",
+              "outcome": {
+                "result": {
+                  "grantId": "grant-1",
+                  "resource": {
+                    "kind": "coda/session@1",
+                    "id": "chat-1",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "session-read",
+                  "state": "active",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000000
+                }
+              }
+            }
+          },
+          {
+            "name": "found: revoke never answered expired",
+            "value": {
+              "status": "found",
+              "operation": "revoke",
+              "outcome": {
+                "result": {
+                  "grantId": "grant-1",
+                  "resource": {
+                    "kind": "coda/session@1",
+                    "id": "chat-1",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "session-read",
+                  "state": "expired",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000500,
+                  "expiresAt": 1795000000500
+                }
+              }
+            }
+          },
+          {
+            "name": "found: a read is no write",
+            "value": {
+              "status": "found",
+              "operation": "get",
+              "outcome": {
+                "result": {
+                  "grantId": "grant-1",
+                  "resource": {
+                    "kind": "coda/session@1",
+                    "id": "chat-1",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "session-read",
+                  "state": "active",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000000
+                }
+              }
+            }
+          },
+          {
+            "name": "found: both a result and an error",
+            "value": {
+              "status": "found",
+              "operation": "issue",
+              "outcome": {
+                "result": {
+                  "grantId": "grant-1",
+                  "resource": {
+                    "kind": "coda/session@1",
+                    "id": "chat-1",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "session-read",
+                  "state": "active",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000000
+                },
+                "error": {
+                  "code": "forbidden",
+                  "message": "不是机主",
+                  "retryable": false,
+                  "effects": "none"
+                }
+              }
+            }
+          },
+          {
+            "name": "found: no outcome",
+            "value": {
+              "status": "found",
+              "operation": "issue"
+            }
+          },
+          {
+            "name": "not found with an operation",
+            "value": {
+              "status": "not-found",
+              "operation": "issue"
+            }
+          },
+          {
+            "name": "a status of neither",
+            "value": {
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

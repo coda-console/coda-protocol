@@ -1,6 +1,6 @@
 // Protocol definitions, names and the invocation envelope; no live store, scheduler or provider is involved.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -17,6 +17,8 @@ import {
 const reference = (kind = 'coda/run@1', id = 'run-1') => ({ kind, id });
 const { permissions: _, ...runDefinition } = RUN_PROTOCOL;
 const own = { ...runDefinition, name: 'my-plugin/thing@1' };
+// The vector the backend and the clients check friend delegation, friend capabilities and Resource Grants against (vectors/README.md).
+const friendResourceGrant = JSON.parse(readFileSync(new URL('../vectors/friend-resource-grant.json', import.meta.url), 'utf8'));
 
 test('protocol names are parsed, formatted and validated as namespace/name@major', () => {
   const parsed = parseProtocolName('my-plugin/tool-2@10');
@@ -930,6 +932,11 @@ test('a third-party manifest declares friendCapabilities in the definitions it c
   assert.equal(ownedProtocolsProblem(changed({ tail: { title: '看日志', streams: ['log'], conditions: { $async: true } } })),
     'contributes.protocols[1].friendCapabilities.tail.conditions：不是可用的 JSON Schema：不能是异步的（$async）');
   assert.match(ownedProtocolsProblem(changed({ tail: { title: '看日志' } })), /^contributes\.protocols\[1\]\.friendCapabilities\.tail/);
+  // manifestProblem checks the shape alone: what the capability names, and whether its conditions compile, is ownedProtocolsProblem's
+  for (const friendCapabilities of [{ tail: { title: '看日志', streams: ['none'] } }, { tail: { title: '看日志', streams: ['log'], conditions: { $async: true } } }]) {
+    assert.equal(manifestProblem(manifest([{ ...definition, friendCapabilities }])), null, JSON.stringify(friendCapabilities));
+    assert.match(ownedProtocolsProblem(manifest([{ ...definition, friendCapabilities }])), /^contributes\.protocols\[0\]\.friendCapabilities\.tail\./);
+  }
   assert.match(manifestProblem(changed({ tail: { title: '看日志' } })), /^contributes\.protocols\[1\]\.friendCapabilities\.tail/);
   assert.match(manifestProblem(changed({ tail: { title: '看日志', streams: ['log'], extra: 1 } })), /^contributes\.protocols\[1\]\.friendCapabilities\.tail/);
 });
@@ -977,9 +984,13 @@ test('coda/resource-grant@1 is a whole definition, not a core protocol: three wr
     { ...grant, display: { title: '项目群' } }, { ...grant, display: { resourceTitle: 1 } }, { ...grant, display: 'x' }, { ...grant, future: true },
   ];
   for (const operation of [issue, update, revoke, get]) {
-    for (const value of [grant, full]) assert.equal(operation.result(value), true, JSON.stringify(value));
+    for (const value of [grant, full]) assert.equal(operation.result(value), operation !== revoke || value.state === 'revoked', JSON.stringify(value));
     for (const value of badGrants) assert.equal(operation.result(value), false, JSON.stringify(value));
   }
+  // a revoke that succeeded answers the grant revoked, never still active nor expired
+  const revoked = { ...grant, state: 'revoked', revokedAt: 1795000000001 };
+  assert.equal(revoke.result(revoked), true);
+  for (const value of [grant, { ...grant, state: 'expired' }, { ...full, state: 'active' }, { ...full, state: 'expired' }]) assert.equal(revoke.result(value), false, JSON.stringify(value));
 
   // the writes: what each changes, and no requestId of their own (it is the envelope's)
   for (const input of [{ resource, subject, capability: 'session-read' }, { resource, subject, capability: 'exec', conditions: { dirs: ['/tmp'] }, expiresAt: 1795000000000 }])
@@ -1011,17 +1022,61 @@ test('coda/resource-grant@1 is a whole definition, not a core protocol: three wr
   for (const input of [{}, { requestId: '' }, { requestId: 'x'.repeat(2049) }, { grantId: 'grant-1' }, { requestId: 'r-1', operation: 'issue' }])
     assert.equal(lookup.input(input), false, JSON.stringify(input));
   const failure = { code: 'forbidden', message: '不是机主', retryable: false, effects: 'none' };
-  for (const value of [{ status: 'not-found' }, ...['issue', 'update-scope', 'revoke'].map(operation => ({ status: 'found', operation, outcome: { result: grant } })),
-    { status: 'found', operation: 'revoke', outcome: { result: full } }, { status: 'found', operation: 'issue', outcome: { error: failure } },
+  for (const value of [{ status: 'not-found' }, ...['issue', 'update-scope'].map(operation => ({ status: 'found', operation, outcome: { result: grant } })),
+    { status: 'found', operation: 'revoke', outcome: { result: full } }, { status: 'found', operation: 'revoke', outcome: { result: revoked } },
+    { status: 'found', operation: 'revoke', outcome: { error: failure } }, { status: 'found', operation: 'issue', outcome: { error: failure } },
     { status: 'found', operation: 'update-scope', outcome: { error: { code: 'unknown', message: '' } } }])
     assert.equal(lookup.result(value), true, JSON.stringify(value));
   for (const value of [{}, { status: 'pending' }, { status: 'not-found', operation: 'issue' }, { status: 'not-found', outcome: { result: grant } },
     { status: 'found', operation: 'get', outcome: { result: grant } }, { status: 'found', operation: 'issue' }, { status: 'found', outcome: { result: grant } },
     { status: 'found', operation: 'issue', outcome: {} }, { status: 'found', operation: 'issue', outcome: { result: grant, error: failure } },
     { status: 'found', operation: 'issue', outcome: { result: badGrants[0] } }, { status: 'found', operation: 'issue', outcome: { result: grant }, extra: 1 },
+    // a revoke found with its result: the grant revoked, never active nor expired
+    ...[grant, { ...grant, state: 'expired' }, { ...full, state: 'active' }].map(result => ({ status: 'found', operation: 'revoke', outcome: { result } })),
     ...[without(failure, 'code'), without(failure, 'message'), { ...failure, code: '' }, { ...failure, effects: 'all' }, { ...failure, retryable: 'no' }, { ...failure, future: 1 }]
       .map(error => ({ status: 'found', operation: 'issue', outcome: { error } }))])
     assert.equal(lookup.result(value), false, JSON.stringify(value));
+});
+
+test('the shared vector friend-resource-grant holds of these definitions: closed by default, admitted as declared, declarations checked, grants by their schemas', () => {
+  const { friendCapabilities: { closed, admit, declare }, resourceGrant } = friendResourceGrant;
+  const definitions = { ...CORE_PROTOCOLS, [RESOURCE_GRANT_PROTOCOL.name]: RESOURCE_GRANT_PROTOCOL };
+  assert.deepEqual(Object.keys(definitions).filter(kind => definitions[kind].friendCapabilities === undefined), closed);
+  // admitted exactly when the kind declares the capability and the capability lists the operation or the stream, which are the kind's own
+  for (const { name, kind, capability, operation, stream, admitted } of admit) {
+    const { friendCapabilities = {}, operations = {}, streams = {} } = definitions[kind];
+    assert.ok(operation === undefined ? Object.hasOwn(streams, stream) : Object.hasOwn(operations, operation), name);
+    const declared = Object.hasOwn(friendCapabilities, capability) ? friendCapabilities[capability] : {};
+    assert.equal(((operation === undefined ? declared.streams : declared.operations) ?? []).includes(operation ?? stream), admitted, name);
+  }
+  assert.ok(admit.some(({ admitted }) => admitted) && admit.some(({ admitted }) => !admitted));
+  // a declaration is checked where the definition is, and where a manifest contributes it
+  const under = (problem, place) => ['：', '.', '['].some(next => problem?.startsWith(`${place}${next}`));
+  const manifest = definition => ({ id: 'my-plugin', name: 'my-plugin', version: '1.0.0', contributes: { protocols: [definition] } });
+  for (const { name, friendCapabilities } of declare.valid) {
+    assert.equal(definitionProblem({ ...declare.definition, friendCapabilities }), null, name);
+    assert.equal(ownedProtocolsProblem(manifest({ ...declare.definition, friendCapabilities })), null, name);
+  }
+  for (const { name, friendCapabilities, at } of declare.invalid) {
+    const definition = { ...declare.definition, friendCapabilities };
+    assert.ok(under(definitionProblem(definition), `协议定义.${at}`), `${name}: ${definitionProblem(definition)}`);
+    assert.ok(under(ownedProtocolsProblem(manifest(definition)), `contributes.protocols[0].${at}`), name);
+  }
+  // each operation of coda/resource-grant@1 takes every valid value and no invalid one; a revoke that succeeded is revoked
+  const { operations } = checks(RESOURCE_GRANT_PROTOCOL);
+  assert.deepEqual(Object.keys(resourceGrant), Object.keys(operations));
+  for (const [operation, sides] of Object.entries(resourceGrant)) for (const side of ['input', 'result']) {
+    for (const { name, value } of sides[side].valid) assert.equal(operations[operation][side](value), true, `${operation}.${side}: ${name}`);
+    for (const { name, value } of sides[side].invalid) assert.equal(operations[operation][side](value), false, `${operation}.${side}: ${name}`);
+  }
+  assert.ok(resourceGrant.revoke.result.valid.every(({ value }) => value.state === 'revoked'));
+  for (const state of ['active', 'expired']) {
+    assert.ok(resourceGrant.revoke.result.invalid.some(({ value }) => value.state === state), state);
+    assert.ok(resourceGrant['lookup-request'].result.invalid.some(({ value }) => value.operation === 'revoke' && value.outcome?.result?.state === state), state);
+  }
+  const found = resourceGrant['lookup-request'].result.valid.map(({ value }) => value);
+  assert.ok(found.some(({ status }) => status === 'not-found'));
+  assert.ok(found.some(({ operation, outcome }) => operation === 'revoke' && outcome.error) && found.some(({ operation, outcome }) => operation === 'revoke' && outcome.result));
 });
 
 test('events are declared per definition; a protocol of events only has no records, and permission groups cover events alone', () => {
