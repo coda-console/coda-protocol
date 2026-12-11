@@ -7,7 +7,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | `README.md` | 正文（本文） |
 | `http.json` | 操作清单：每个操作的方法、路径、认证、请求与响应的 JSON Schema、错误、版本或能力条件、主库里的实现位置，以及请求/响应样例 |
 | `http.schema.json` | `http.json` 本身的形状 |
-| `common.schema.json` | 各操作共用的定义：错误体、`readVersion`、`writeVersion`、`requestId`、附件、草稿、列表行、项目条目、写入回执 |
+| `common.schema.json` | 各操作共用的定义：错误体、`readVersion`、`writeVersion`、`requestId`、附件、草稿、列表行、项目条目、写入回执、访客资源消耗回执（待签草稿与签认后的记录） |
 | `push-payload.schema.json` | 推送载荷：通知扩展与推送网关共用的字段 |
 | `push.json`、`push.schema.json` | 推送载荷的正反样例及其形状 |
 
@@ -173,6 +173,17 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 - **后端不在时转发的请求**：门房代答 `503`、`code: "service_unavailable"`，带 `X-Coda-Porter` 与 `error.reason`（`backend_starting`、`backend_restarting`、`backend_unavailable`、`forwards_full`）。客户端按断线重连处理，不当作凭据被拒。
 - **请求重启**：`POST /porter/v1/restart`，只有状况里带 `caller`（`local`、`device`、`space`）的调用方能请求。`202 { accepted: true }` 是接受；`403` 是认不出调用方（没带令牌、令牌不对、带了 `Origin`）或不让它重启，从不回 401，客户端不要当作凭据被拒；`429` 刚请求过；`409` 管理进程拒绝（`code`、`message` 照它说的）；`503` 管理进程没有回答。接受之后读到 `backend.state` 为 `ready` 且 `pid` 变了，才算重启完成。
 
+## 访客资源消耗签认回执（`usage-receipt-submit`）
+
+提供机按访客与托管资源的消耗，每天一份、每个访客一条 `coda/resource-usage` 回执（`id` 为 `<providerSourceId>/<YYYY-MM-DD>`，正文按 UTC 日、应用、模型分 30 分钟槽记 token）。这份回执要由访客本人签认，客户端的流程是：
+
+- **读草稿**：受限访客在提供机有待签草稿时，`snapshot` 与 `changes` 的应答带可选的 `pendingUsageReceipts`（草稿数组，未签名，不带 `sig` 与 `cert`）。没有待签草稿或旧后端时省略这个字段，旧客户端忽略它。
+- **静默根签**：客户端用访客的根私钥对草稿签名（Accord 记录，只有 `sig`，不带 `cert`、不接受代签），不需要用户操作。
+- **交回**：`POST /v1/usage/receipts`，请求体 `{ record }`。提供机按顺序检查：认证（401、403：人证主体须等于 `record.author`）→ 形状与 Ed25519 根签（400，禁带 `cert`，`id` 与 `body.provider`、`body.day` 相符）→ 先查是否已收过同一 `(author, id, version)`：收过且正文与签名一致回 `200 duplicate`（幂等，不再落一遍，即使待签草稿已推进到更高版本），收过同一键但正文或签名不同的另一份有效签认回 `409 receipt_stale` → 没收过的首次提交才核对当前待签草稿，过期或 `id`、`version`、`body` 不一致回 `409 receipt_stale`；都过了回 `accepted`。`id` 的格式是 `<providerSourceId>/<YYYY-MM-DD>`（provider 不含 `/` 与 NUL），长度上限是 UTF-8 至多 256 字节：schema 的 `maxLength` 数的是字符，只是粗筛，后端与客户端都要另按字节数执行。
+- **10 分钟节拍**：同一 `(author, kind, id)` 随提供机约 10 分钟一次的节拍递增 `version` 覆盖，当天内客户端每次读到更高的 `version` 就重新签认。草稿过期或正文变了回 409 `receipt_stale`：重新读 `snapshot` 或 `changes` 拿最新草稿再签。
+- **双落点公布**：签认后的回执由客户端先后落到两处：先经 `POST /v1/usage/receipts` 交回提供机（验签入库，返回 `accepted` 或 `duplicate`）；提供机确认后，客户端再把同一份已签记录经 Accord 记录发布接口（`POST /v1/accord/records`）公布到访客本人节点。提供机不能越权写入访客节点，也不代发；离线时由客户端补发。
+- **兼容**：全部为可选内容。旧后端不带 `pendingUsageReceipts`，旧客户端忽略它，不改变任何已有操作的读法。
+
 ## 推送载荷
 
 后端直连 APNs 与经推送网关发出的是同一种载荷（`push-payload.schema.json`）。顶层是身份字段，`reply` 是回复或卡片的元数据（不含正文），正文只在 `aps.alert.body` 里。整个载荷编码后至多 4096 字节，放不下时截短正文与卡片内容，并置 `reply.truncated: true`。
@@ -223,6 +234,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | `thread-file-legacy` | POST `/v1/threads/<id>/file` | 整份读会话文件（将退役） |
 | `client-protocols` | POST `/v1/client-protocols` | 上报本机协议 |
 | `read-marks` | POST `/v1/read-marks` | 已读回执 |
+| `usage-receipt-submit` | POST `/v1/usage/receipts` | 交回访客签认的资源消耗回执 |
 | `porter-status` | GET `/porter/v1/status` | 门房：状况 |
 | `porter-restart` | POST `/porter/v1/restart` | 门房：请求重启后端 |
 

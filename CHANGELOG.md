@@ -2,6 +2,15 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.54.0 — 2026-12-11
+
+- 为「访客与托管资源消耗签认计费」（`coda/resource-usage`）新增客户端 HTTP 契约，全部为可选或新增内容、零破坏性变更：旧后端、旧客户端的读法与以前完全相同。
+  - `client/common.schema.json` 新增 `accordAuthor`、`resourceUsageModel`、`resourceUsageSlot`（`[start, input, output, cacheRead, cacheWrite]`，`start` 对齐 30 分钟槽）、`resourceUsageItem`、`resourceUsageBody`、`pendingUsageReceipt`（提供机下发的待签草稿，不带 `sig` 与 `cert`）与 `signedUsageReceipt`（访客根签后的记录，带 `sig`、禁带 `cert`）；回执 `id` 抽成 `usageReceiptId`（`<providerSourceId>/<YYYY-MM-DD>`，provider 不含 `/` 与 NUL，UTF-8 至多 256 字节由两端另按字节执行），模型身份至少要有 `i`、`a`、`s`、`u`、`m` 之一。
+  - `client/http.json` 的 `snapshot` 与 `changes` 应答新增可选 `pendingUsageReceipts`（仅受限访客有待签草稿时出现），各补一份样例；新增操作 `usage-receipt-submit`（`POST /v1/usage/receipts`）：交回签认后的回执，应答 `accepted` 或 `duplicate`（同一 `(author, id, version)` 幂等），错误 400 `invalid_input`、401 `unauthorized`、403 `forbidden`、409 `receipt_stale`；检查顺序为认证 → 形状与根签 → 已收过同一 `(author, id, version)` 且正文与签名一致先回 `duplicate`，同键但正文或签名不同回 `receipt_stale` → 没收过的首次提交与当前待签草稿不匹配或已过期也回 `receipt_stale`；样例的签名都是真实有效的 Ed25519 根签。
+  - `client/README.md` 同步：操作索引、`common.schema.json` 的内容、新增「访客资源消耗签认回执」（10 分钟节拍、静默根签、双落点公布、兼容）。
+- 测试：`test/client.test.mjs` 新增用例覆盖待签草稿与签认记录的正反例（`sig`、`cert`、槽对齐、`app`、`model`）与 `snapshot`、`changes` 的可选字段。
+- 依据 README「版本」一节：新增可选内容，升次版本；`stable/` 不动，已有导出不变。`pendingUsageReceipts` 与 `/v1/usage/receipts` 是约定在先：主库实现它们之前，应答里不会出现，`http.json` 的 `source.commit` 仍是原提交。
+
 ## 6.53.0 — 2026-12-09
 
 - 流程动作（`workflow/actions.json`）新增后端受控的 `fast-forward-repo`，向后兼容：不写该动作的既有流程读法与以前完全相同，稳定面与客户端协议不变。

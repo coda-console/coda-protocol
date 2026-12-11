@@ -112,7 +112,8 @@
             "optionsRevision": { "description": "选项目录的修订号；变了（或 epoch 变了）再读 GET /v1/options。", "type": "integer", "minimum": 0 },
             "apiLevel": { "description": "这台 Coda 的插件 API Level。没有这个字段的后端低于任何有它的后端。", "type": "integer", "minimum": 1 },
             "agents": {},
-            "hostName": { "type": "string" }
+            "hostName": { "type": "string" },
+            "pendingUsageReceipts": { "description": "受限访客在宿主机有待签的资源消耗回执草稿时才有；旧后端或没有待签草稿时省略，旧客户端忽略这个字段。访客用根私钥签认后经 POST /v1/usage/receipts 交回，见 usage-receipt-submit。", "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/pendingUsageReceipt" } }
           }
         }
       },
@@ -134,6 +135,18 @@
                   "settledAt": 1765000000000, "readSettledAt": 1764999990000, "activity": "idle", "workflow": null, "childCount": 2 }
               ],
               "workflowRuns": []
+            }
+          }
+        },
+        {
+          "name": "受限访客有待签的资源消耗回执草稿",
+          "request": { "method": "GET", "path": "/v1/snapshot", "query": { "listing": "2" } },
+          "response": {
+            "status": 200,
+            "body": {
+              "listing": 2, "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 120, "itemCursor": 3400, "optionsRevision": 7, "apiLevel": 61,
+              "projects": [{ "id": "p-1", "name": "example" }], "threads": [], "workflowRuns": [],
+              "pendingUsageReceipts": [{ "author": "ed25519:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c", "kind": "coda/resource-usage", "id": "src-1/2026-12-10", "version": 3, "audience": ["public"], "body": { "v": 1, "provider": "src-1", "day": "2026-12-10", "unit": "token", "items": [{ "app": "", "model": { "i": "anthropic-messages", "a": "claude-sonnet-5-5", "u": "claude-sonnet-5-5" }, "slots": [[1796860800000, 1200, 340, 5000, 800], [1796862600000, 90, 30, 0, 0]] }] } }]
             }
           }
         },
@@ -206,7 +219,8 @@
             "itemsReset": { "description": "条目游标早于后端还保留的写入记录：打开着的会话重读历史，游标改用这里的 itemCursor。", "const": true },
             "records": { "description": "只在第 2 版：不进列表的 kind 里变过的记录 ID，按 kind 分组。", "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
             "details": { "description": "详情可能变了、行却没变的会话 ID：打开着的重读详情。", "type": "array", "items": { "type": "string" } },
-            "runDetails": { "description": "只在第 2 版：列表条目没变、运行本身变了的运行 ID。没有时当作空。", "type": "array", "items": { "type": "string" } }
+            "runDetails": { "description": "只在第 2 版：列表条目没变、运行本身变了的运行 ID。没有时当作空。", "type": "array", "items": { "type": "string" } },
+            "pendingUsageReceipts": { "description": "受限访客在宿主机有待签的资源消耗回执草稿时才有；旧后端或没有待签草稿时省略，旧客户端忽略这个字段。访客用根私钥签认后经 POST /v1/usage/receipts 交回，见 usage-receipt-submit。", "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/pendingUsageReceipt" } }
           }
         }
       },
@@ -244,6 +258,16 @@
             "status": 200,
             "body": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 121, "listing": 2, "threads": [], "removedThreads": [], "unlistedThreads": [], "sections": {}, "sectionEntries": {},
               "items": [], "removedItems": [], "itemCursor": 3402, "records": {}, "runDetails": [], "details": [] }
+          }
+        },
+        {
+          "name": "受限访客有待签的资源消耗回执草稿",
+          "request": { "method": "GET", "path": "/v1/changes", "query": { "stream": "1", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "after": "121", "items": "3402", "listing": "2", "wait": "0" } },
+          "response": {
+            "status": 200,
+            "body": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 122, "listing": 2, "threads": [], "removedThreads": [], "unlistedThreads": [], "sections": {}, "sectionEntries": {},
+              "items": [], "removedItems": [], "itemCursor": 3402, "records": {}, "runDetails": [], "details": [],
+              "pendingUsageReceipts": [{ "author": "ed25519:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c", "kind": "coda/resource-usage", "id": "src-1/2026-12-10", "version": 3, "audience": ["public"], "body": { "v": 1, "provider": "src-1", "day": "2026-12-10", "unit": "token", "items": [{ "app": "", "model": { "i": "anthropic-messages", "a": "claude-sonnet-5-5", "u": "claude-sonnet-5-5" }, "slots": [[1796860800000, 1200, 340, 5000, 800], [1796862600000, 90, 30, 0, 0]] }] } }] }
           }
         }
       ]
@@ -2753,6 +2777,70 @@
           "name": "回执一个会话",
           "request": { "method": "POST", "path": "/v1/read-marks", "body": { "marks": [{ "threadId": "t-1", "settledAt": 1765000000000 }] } },
           "response": { "status": 200, "body": { "updated": 1 } }
+        }
+      ]
+    },
+    {
+      "id": "usage-receipt-submit",
+      "title": "交回访客签认的资源消耗回执",
+      "method": "POST",
+      "path": "/v1/usage/receipts",
+      "auth": "bearer",
+      "description": "访客用根私钥签认提供机下发的待签资源消耗回执（snapshot 与 changes 应答里的 pendingUsageReceipts）后，交回提供机。受限访客须带已验签的人证。record 的 kind 为 coda/resource-usage，只有根签（sig），禁带 cert（不接受代签）。提供机按这个顺序检查：1) 认证：没带令牌或不对回 401，人证主体不等于 record.author 或调用方不是合法访客回 403；2) 形状与根签：形状不合、带 cert、id 与 body.provider 或 body.day 不符（id 须是 <providerSourceId>/<YYYY-MM-DD>，按 UTF-8 至多 256 字节）、Ed25519 验签不通过回 400；3) 先查是否已经收过同一 (author, id, version)：收过且正文与签名一致就回 200 duplicate，不再落一遍，即使此刻待签草稿已经推进到更高的 version；收过同一键、但正文或签名不同的另一份有效签认，回 409 receipt_stale；4) 没收过的首次提交才核对当前待签草稿，草稿已过期或 id、version、body 与它不一致回 409 receipt_stale。同一 (author, kind, id) 随提供机约 10 分钟一次的节拍递增 version 覆盖：草稿过期或正文与当前待签原件不一致回 409 receipt_stale，客户端重新读 snapshot 或 changes 拿最新草稿重签。",
+      "requires": "应答带 pendingUsageReceipts 才有待签草稿；旧后端没有这个操作，客户端不会收到草稿，也不要调用它。",
+      "request": {
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["record"],
+          "properties": { "record": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/signedUsageReceipt" } }
+        }
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["state", "id", "version"],
+          "properties": {
+            "state": { "description": "accepted：这次签认被收下；duplicate：同一 (author, id, version) 已经收过、且这次的正文与签名与收过的一致，没有再落一遍；同键但正文或签名不同不是 duplicate，回 409 receipt_stale。", "type": "string", "enum": ["accepted", "duplicate"] },
+            "id": { "type": "string", "minLength": 1 },
+            "version": { "type": "integer", "minimum": 1 }
+          }
+        }
+      },
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "record 的形状不合、带了 cert、id 与 body.provider 或 body.day 不符，或签名无效。" },
+        { "status": 401, "code": "unauthorized", "when": "没带令牌或令牌不对。" },
+        { "status": 403, "code": "forbidden", "when": "人证主体不等于 record.author，或调用方不是合法的访客。" },
+        { "status": 409, "code": "receipt_stale", "when": "两种情形：一是已经收过同一 (author, id, version)、但这次的正文或签名与收过的不同（正文与签名都一致的重放回 200 duplicate，不回它）；二是首次提交（这个 (author, id, version) 还没收过）、但待签草稿已过期，或 record 的 id、version、body 与提供机当前的待签原件不一致。都请重新读 snapshot 或 changes 拿最新草稿重签。" }
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/kernel/resource-usage.mjs", "accord.mjs"],
+      "examples": [
+        {
+          "name": "首次签认",
+          "request": { "method": "POST", "path": "/v1/usage/receipts", "body": { "record": { "author": "ed25519:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c", "kind": "coda/resource-usage", "id": "src-1/2026-12-10", "version": 3, "audience": ["public"], "body": { "v": 1, "provider": "src-1", "day": "2026-12-10", "unit": "token", "items": [{ "app": "", "model": { "i": "anthropic-messages", "a": "claude-sonnet-5-5", "u": "claude-sonnet-5-5" }, "slots": [[1796860800000, 1200, 340, 5000, 800], [1796862600000, 90, 30, 0, 0]] }] }, "sig": "01d53b139afb336cbee78b51555778ae867962d3ba1ce5ef07055792520b7ae560224d6b246200a6cbdff696460fe96f6b9e019a7c899aae9f78c4ad818efd02" } } },
+          "response": { "status": 200, "body": { "state": "accepted", "id": "src-1/2026-12-10", "version": 3 } }
+        },
+        {
+          "name": "同一 (author, id, version) 再交回：幂等重放，即使待签草稿已推进到更高版本",
+          "request": { "method": "POST", "path": "/v1/usage/receipts", "body": { "record": { "author": "ed25519:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c", "kind": "coda/resource-usage", "id": "src-1/2026-12-10", "version": 3, "audience": ["public"], "body": { "v": 1, "provider": "src-1", "day": "2026-12-10", "unit": "token", "items": [{ "app": "", "model": { "i": "anthropic-messages", "a": "claude-sonnet-5-5", "u": "claude-sonnet-5-5" }, "slots": [[1796860800000, 1200, 340, 5000, 800], [1796862600000, 90, 30, 0, 0]] }] }, "sig": "01d53b139afb336cbee78b51555778ae867962d3ba1ce5ef07055792520b7ae560224d6b246200a6cbdff696460fe96f6b9e019a7c899aae9f78c4ad818efd02" } } },
+          "response": { "status": 200, "body": { "state": "duplicate", "id": "src-1/2026-12-10", "version": 3 } }
+        },
+        {
+          "name": "带了 cert：不收代签",
+          "request": { "method": "POST", "path": "/v1/usage/receipts", "body": { "record": { "author": "ed25519:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c", "kind": "coda/resource-usage", "id": "src-1/2026-12-10", "version": 3, "audience": ["public"], "body": { "v": 1, "provider": "src-1", "day": "2026-12-10", "unit": "token", "items": [{ "app": "", "model": { "i": "anthropic-messages", "a": "claude-sonnet-5-5", "u": "claude-sonnet-5-5" }, "slots": [[1796860800000, 1200, 340, 5000, 800], [1796862600000, 90, 30, 0, 0]] }] }, "sig": "01d53b139afb336cbee78b51555778ae867962d3ba1ce5ef07055792520b7ae560224d6b246200a6cbdff696460fe96f6b9e019a7c899aae9f78c4ad818efd02", "cert": { "issuer": "ed25519:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c" } } } },
+          "response": { "status": 400, "body": { "error": { "code": "invalid_input", "message": "资源消耗回执只收根签，不带 cert" } } }
+        },
+        {
+          "name": "人证主体不是 record.author",
+          "request": { "method": "POST", "path": "/v1/usage/receipts", "body": { "record": { "author": "ed25519:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c", "kind": "coda/resource-usage", "id": "src-1/2026-12-10", "version": 3, "audience": ["public"], "body": { "v": 1, "provider": "src-1", "day": "2026-12-10", "unit": "token", "items": [{ "app": "", "model": { "i": "anthropic-messages", "a": "claude-sonnet-5-5", "u": "claude-sonnet-5-5" }, "slots": [[1796860800000, 1200, 340, 5000, 800], [1796862600000, 90, 30, 0, 0]] }] }, "sig": "01d53b139afb336cbee78b51555778ae867962d3ba1ce5ef07055792520b7ae560224d6b246200a6cbdff696460fe96f6b9e019a7c899aae9f78c4ad818efd02" } } },
+          "response": { "status": 403, "body": { "error": { "code": "forbidden", "message": "人证主体与 record.author 不一致" } } }
+        },
+        {
+          "name": "草稿已经过期",
+          "request": { "method": "POST", "path": "/v1/usage/receipts", "body": { "record": { "author": "ed25519:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c", "kind": "coda/resource-usage", "id": "src-1/2026-12-10", "version": 2, "audience": ["public"], "body": { "v": 1, "provider": "src-1", "day": "2026-12-10", "unit": "token", "items": [{ "app": "", "model": { "i": "anthropic-messages", "a": "claude-sonnet-5-5", "u": "claude-sonnet-5-5" }, "slots": [[1796860800000, 1200, 340, 5000, 800], [1796862600000, 90, 30, 0, 0]] }] }, "sig": "49f951e9cd686ef3a69f61db2f8308e82534537beb5d4a046b21b780066b00dbfa44b83623c7e1c8210007856b0efa8f605d149c101800135769954f9ddf730f" } } },
+          "response": { "status": 409, "body": { "error": { "code": "receipt_stale", "message": "待签草稿已更新，请重新读取后再签" } } }
         }
       ]
     },
