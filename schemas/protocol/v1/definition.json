@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://coda.pub/schemas/protocol/v1/definition.json",
   "title": "协议定义",
-  "description": "一个协议的名字、记录格式与操作。名字是「命名空间/名字@大版本」；spec、status 与每个操作的输入、结果都是 JSON Schema（draft 2020-12），只引用定义自身的 $defs。操作要么立刻返回结果（result），要么返回运行引用（run: true）；只读的立即结果可标 safe: true，可改状态但重发做同一件事的立即结果可标 idempotent: true。操作可写 timeout 给出默认期限。可写 streams 声明记录流；可写 events 声明协议的事件；可写 permissions 把操作、流、事件与记录的读取分成权限组，供插件在清单里按组申请。写了 events 的定义可以不写 spec、status、operations（没有记录的协议；它不能有非空的 operations、streams，也不能有 read 为真的组）；没写 events 时三者必填。可写 resource 声明种类在资源列表里的展示（见 resource）。",
+  "description": "一个协议的名字、记录格式与操作。名字是「命名空间/名字@大版本」；spec、status 与每个操作的输入、结果都是 JSON Schema（draft 2020-12），只引用定义自身的 $defs。操作要么立刻返回结果（result），要么返回运行引用（run: true）；只读的立即结果可标 safe: true，可改状态但重发做同一件事的立即结果可标 idempotent: true。操作可写 timeout 给出默认期限。可写 streams 声明记录流；可写 events 声明协议的事件；可写 permissions 把操作、流、事件与记录的读取分成权限组，供插件在清单里按组申请。写了 events 的定义可以不写 spec、status、operations（没有记录的协议；它不能有非空的 operations、streams，也不能有 read 为真的组）；没写 events 时三者必填。可写 resource 声明种类在资源列表里的展示（见 resource）。可写 friendCapabilities 显式声明哪些操作与流可经 Resource Grant 共享给好友（见 friendCapabilities），不写就是不对好友共享任何能力。",
   "type": "object",
   "properties": {
     "name": {"$ref": "#/$defs/name"},
@@ -40,6 +40,13 @@
       "maxProperties": 50,
       "propertyNames": {"$ref": "#/$defs/operationName"},
       "additionalProperties": {"$ref": "#/$defs/permissionGroup"}
+    },
+    "friendCapabilities": {
+      "description": "好友共享能力：能力名 → 一项可经资源授权（coda/resource-grant@1）共享给好友的能力。不写等于没有任何共享能力；它与 permissions 互不相干：权限组不会因此对好友开放，好友也只能用到显式列在某项能力里的操作与流。每项列的操作、流都在本定义的 operations、streams 里，conditions 是纯标准 JSON Schema 2020-12 的同步规则（不写 $async），按宿主编译协议 schema 的同一份严格 Ajv 配置编译，声明检查与持有机共用编译入口 compileFriendConditions；它是自包含的一份：任何子 schema（含没被引用到的 $defs、definitions 里的）都只写标准关键字，不收 x-… 等自定义关键字（注解请用 description、examples、$comment），根以下不写 $id，不写 $dynamicRef、$dynamicAnchor、$anchor（也不写 $recursiveRef、$recursiveAnchor），只用 $ref 引用它自己的子 schema：# 或指向其中子 schema 的 #/…，不指向别的文件（元 schema 也不行）；没写 spec、status 的协议不能写它；这些由 definitionProblem 查",
+      "type": "object",
+      "maxProperties": 50,
+      "propertyNames": {"$ref": "#/$defs/operationName"},
+      "additionalProperties": {"$ref": "#/$defs/friendCapability"}
     }
   },
   "required": ["name"],
@@ -103,6 +110,19 @@
         "sessions": {"type": "boolean", "description": "为 true 表示这组里的操作与流开放给会话（会话经工具调用），不只是开放给插件；写了这个键的组须至少有一个操作或一条流（只有 read 不够），有 events 的组不能写这个键"}
       },
       "required": ["title"],
+      "additionalProperties": false
+    },
+    "friendCapability": {
+      "description": "一项好友共享能力：title 是给人看的一句话，说这项让好友能做什么；operations、streams 是这项能力放行的操作与流，至少写一个；conditions 是授出这项能力时须附的条件的 JSON Schema（如目录限制、额度），按资源种类定义：声明了它，coda/resource-grant@1 的 issue 输入与完整的 Grant 都必须带 conditions 且合这份 schema（允许不加具体限制，就在这份 schema 里收 {}），update-scope 可以不写（原条件不变）、写了也须合它；没声明的能力，issue、update-scope 与 Grant 都不能带 conditions",
+      "type": "object",
+      "properties": {
+        "title": {"$ref": "#/$defs/title"},
+        "operations": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": {"$ref": "#/$defs/operationName"}, "description": "这项能力放行的操作名，不重复，都在本定义的 operations 里"},
+        "streams": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": {"$ref": "#/$defs/operationName"}, "description": "这项能力放行的流名，不重复，都在本定义的 streams 里"},
+        "conditions": {"$ref": "#/$defs/schema"}
+      },
+      "required": ["title"],
+      "anyOf": [{"required": ["operations"]}, {"required": ["streams"]}],
       "additionalProperties": false
     },
     "event": {

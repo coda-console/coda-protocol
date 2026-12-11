@@ -11,7 +11,7 @@ const source = read('../plugin.d.mts'), manifest = JSON.parse(read('../package.j
 const declared = [...source.matchAll(/^export (?:type|interface|declare \w+|const|function|class) (\w+)/gm)].map(([, name]) => name);
 
 test('the public types of a plugin are all declared', () => {
-  for (const name of ['Json', 'Ref', 'KeyRef', 'HandledRef', 'Effects', 'BlobPointer', 'CallError', 'QueryOptions', 'CallOptions', 'Caller', 'CallerOrigin', 'CallerPrincipal', 'Context',
+  for (const name of ['Json', 'Ref', 'KeyRef', 'HandledRef', 'Effects', 'BlobPointer', 'CallError', 'QueryOptions', 'CallOptions', 'Caller', 'CallerOrigin', 'CallerPrincipal', 'DelegatedFriend', 'Context',
     'Handler', 'StreamCaller', 'ServeContext', 'StreamContext', 'ServeHandler', 'StreamHandler', 'Interrupted', 'Resume', 'Disposable',
     'SpawnOptions', 'Process', 'Settings', 'SettingsGetOptions', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'Coda', 'ProtocolObject',
     'Contribution', 'ViewInstance', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller', 'ModelServiceApi', 'PhysicalModelService', 'LocalModelServiceHandle',
@@ -110,7 +110,7 @@ test('Coda declares openStream, a friend is a caller of a stream only', () => {
   const options = /export interface OpenStreamOptions \{([^}]*)\}/.exec(source)?.[1];
   for (const member of ['method?: \'GET\' | \'POST\'', 'suffix?: string', 'search?: string', 'headers?: Record<string, string>', 'body?: BodyInit | null', 'signal?: AbortSignal'])
     assert.ok(options.includes(member), member);
-  assert.match(source, /export type StreamCaller = ServiceCaller \| FriendCaller;/);
+  assert.match(source, /export type StreamCaller = \(ServiceCaller & \{ readonly delegatedFriend\?: DelegatedFriend \}\) \| FriendCaller;/);
   assert.match(source, /export interface ServeContext \{\s+caller: ServiceCaller;/);
   assert.match(source, /export interface StreamContext extends Omit<ServeContext, 'caller'> \{\s+caller: StreamCaller;/);
   const friend = /export interface FriendCaller \{([\s\S]*?)\n\}/.exec(source)?.[1];
@@ -139,6 +139,46 @@ test('CallerPrincipal is a read-only verified identity, hung on CallerOrigin and
   assert.match(view, /^  context: \{ session: string \| null; project\?: string \| null; args: Json \| null \};$/m);
   assert.match(view, /never from what the page says of itself/);
   assert.doesNotMatch(read('../stable/view.json'), /window\.coda\.project/);
+});
+
+test('DelegatedFriend is a read-only friend the host verified, on Caller and StreamCaller but a friend\'s, apart from CallerPrincipal', () => {
+  const delegated = /export interface DelegatedFriend \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  assert.deepEqual([...delegated.matchAll(/^  (readonly )?(\w+)(\??): (.+);$/gm)].map(([, readonly, name, optional, type]) => `${readonly}${name}${optional}: ${type}`),
+    ['readonly machine: string', 'readonly bindingAuthor: string', 'readonly author: string', 'readonly rootAuthor?: string', 'readonly channel: string',
+      'readonly scope: string', 'readonly viaMachine: string']);
+  assert.doesNotMatch(delegated, /^  (?!readonly)\w+\??:/m);
+  assert.match(delegated, /`link:<link ID>` or `node:<node ID>`/);
+  const comment = /\/\*(?:(?!\*\/)[^])*\*\/\s*\nexport interface DelegatedFriend/.exec(source)?.[0] ?? '';
+  for (const word of [/injected by the host alone/, /single-hop delegation/, /checking the binding again here/, /a caller writes of itself is of no effect/,
+    /not relayed on ordinary cross-machine calls/, /cannot be delegated again/, /kept apart from `CallerPrincipal`/, /grants no access to any resource by itself/,
+    /checks `rootAuthor` against the grant/, /verifies on its original,\s+live/])
+    assert.match(comment, word, `DelegatedFriend: ${word}`);
+
+  // Every branch of Caller may carry it; of StreamCaller, every branch but a friend's, which may never.
+  assert.match(source, /^export type Caller = \(\{ local: true \} \| \{ device: string; name\?: string \} \| \{ machine: string; device\?: string; name\?: string \}\) & \{ readonly delegatedFriend\?: DelegatedFriend \} & CallerOrigin;$/m);
+  assert.match(source, /^export type StreamCaller = \(ServiceCaller & \{ readonly delegatedFriend\?: DelegatedFriend \}\) \| FriendCaller;$/m);
+  const friend = /export interface FriendCaller \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  assert.match(friend, /^  readonly delegatedFriend\?: never;$/m);
+  // `friend` only gains optional read-only fields; `author` stays a plain string.
+  const binding = /^  friend: \{([\s\S]*?)\n  \};$/m.exec(friend)?.[1];
+  for (const member of ['author', 'channel', 'scope']) assert.match(binding, new RegExp(`^    ${member}: string;$`, 'm'));
+  for (const member of ['machine', 'bindingAuthor', 'rootAuthor']) assert.match(binding, new RegExp(`^    readonly ${member}\\?: string;$`, 'm'));
+  assert.doesNotMatch(binding, /^    (?:readonly )?author\?/m);
+
+  // CallerPrincipal, CallerOrigin, ServiceCaller and the contexts are as they were: none of them names it.
+  const principal = /export interface CallerPrincipal \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  assert.deepEqual([...principal.matchAll(/^  readonly (\w+\??):/gm)].map(([, name]) => name), ['subject', 'owner', 'grant?', 'project?', 'scopes?']);
+  assert.match(source, /^export type ServiceCaller = \(\{ local: true \} \| \{ device: string; role: 'client' \| 'backend'; name\?: string \} \| \{ plugin: string \}\) & CallerOrigin;$/m);
+  const bodyOf = head => {
+    const at = source.indexOf(`export interface ${head} {`);
+    assert.ok(at >= 0, head);
+    return /\{([\s\S]*?)\n\}/.exec(source.slice(at))[1];
+  };
+  for (const head of ['CallerPrincipal', 'CallerOrigin', 'Context', 'ServeContext', "StreamContext extends Omit<ServeContext, 'caller'>"])
+    assert.doesNotMatch(bodyOf(head), /delegatedFriend|DelegatedFriend/, head);
+  assert.match(/export interface Context \{([\s\S]*?)\n\}/.exec(source)?.[1], /^  caller\?: Caller;$/m);
+  assert.match(source, /export interface ServeContext \{\s+caller: ServiceCaller;/);
+  assert.match(source, /export interface StreamContext extends Omit<ServeContext, 'caller'> \{\s+caller: StreamCaller;/);
 });
 
 test('Coda declares openTunnel and serveTunnel, with the permission and manifest rules in their comments, and no business word', () => {

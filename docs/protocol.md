@@ -7,6 +7,7 @@
 - 协议定义文档的 JSON Schema 与校验：`schemas/protocol/v1/definition.json`、`@coda-console/protocol/protocol`；
 - 统一调用信封：`schemas/protocol/v1/request.json`、`response.json`；
 - 六个现行核心协议：`coda/run@1`、`coda/agent@1`、`coda/session@1`、`coda/environment@1`、`coda/card@1`、`coda/resource@1`；`CORE_PROTOCOLS` 里另有已退役的 `coda/agent-gateway@1`（见下文同名一节），schema 暂留待清理；
+- 资源授权 `coda/resource-grant@1`（`schemas/protocol/v1/resource-grant.json`、`RESOURCE_GRANT_PROTOCOL`）：随包提供定义，但不在 `CORE_PROTOCOLS` 里，由宿主实现后自己登记（见下文同名一节）；
 - 插件清单里的 `contributes.protocols`、`contributes.protocolImplementations` 与 `contributes.records`。
 
 `executor` 与 `execution` 两个旧对象协议和 `@coda-console/protocol/executor` 在 3.0.0 删除。
@@ -78,6 +79,7 @@ protocolShortName('coda/run@1'); // 'coda-1run-21'
 | `events` | 事件名 → `{ description?, payload, starts?, ends? }`，可选（见「事件」） |
 | `resource` | 展示声明 `{ columns, symbol? }`，可选（见「资源展示」） |
 | `permissions` | 权限组名 → `{ title, trial?, operations?, streams?, events?, read?, sessions? }`，可选（见「权限组」） |
+| `friendCapabilities` | 能力名 → `{ title, operations?, streams?, conditions? }`，可选（见「好友共享能力」） |
 
 `spec`、`status`、`input`、`result` 都是 JSON Schema draft 2020-12，只引用自己文档里的 `#/$defs/...`，不引用别的文件。`input` 必有。操作的输出二选一：
 
@@ -168,7 +170,7 @@ definitionProblem(definition, { namespace: 'my-plugin' }); // 同时核对命名
 {"run": {"kind": "coda/run@1", "id": "run-1"}}
 ```
 
-`requestId` 由调用方给，重发同一个请求只做一次。`safe` 与 `idempotent` 的操作例外：调用双方都不按 `requestId` 留请求和回答，重发就再做一次。`safe` 读回来的是对方的数据，比如群消息、环境里的文件内容，留在调用双方的库里就成了镜像；`idempotent` 重做一遍结果相同，留着也没用。立即结果用 `result`；慢的操作用 `run` 指向被调用方自己的 `coda/run@1` 记录，调用方 watch 这条记录取结果，被调用方不推送。取消也是一次调用（`coda/run@1` 的 `cancel` 操作），不是写别人的记录。
+`requestId` 由调用方给，重发同一个请求只做一次。`safe` 与 `idempotent` 的操作例外：调用双方都不按 `requestId` 留请求和回答，重发就再做一次。`safe` 读回来的是对方的数据，比如群消息、环境里的文件内容，留在调用双方的库里就成了镜像；`idempotent` 重做一遍结果相同，留着也没用。协议还可以给自己的写操作声明一种例外：持有机只在**幂等保留窗口**内按 `requestId` 去重，超窗的重发不保证只做一次；这时调用方能不能自动重发、什么时候必须先查回，以那份协议的规范为准（如 `coda/resource-grant@1`）。立即结果用 `result`；慢的操作用 `run` 指向被调用方自己的 `coda/run@1` 记录，调用方 watch 这条记录取结果，被调用方不推送。取消也是一次调用（`coda/run@1` 的 `cancel` 操作），不是写别人的记录。
 
 ```js
 import { invocationRequestProblem, invocationResponseProblem } from '@coda-console/protocol/protocol';
@@ -316,7 +318,7 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 }
 ```
 
-`coda/run@1`、`coda/agent@1`、`coda/session@1`、`coda/environment@1`、`coda/resource@1` 的分组如下，都标 `trial`（还不在稳定面里）。`coda/session@1` 的流 `draft`（外部会话输入框的击键流）和将退役的 `draft` 操作都不分组，不对插件开放：
+`coda/run@1`、`coda/agent@1`、`coda/session@1`、`coda/environment@1`、`coda/resource@1` 的分组如下，都标 `trial`（还不在稳定面里）。`coda/session@1` 的流 `draft`（外部会话输入框的击键流）、流 `friend-read`（好友只读共享，只经好友共享能力 `session-read` 开放）和将退役的 `draft` 操作都不分组，不对插件开放：
 
 | 协议 | 组 | 说明 | 管什么 |
 | --- | --- | --- | --- |
@@ -332,6 +334,54 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 | | `act` | 做资源上的动作、登录和安装 | `act`、`sign-in`、`install` |
 
 插件申请权限写在清单根的 `uses`（必需）或 `optionalUses`（可选）里（见「插件清单」）。可选权限缺席时不阻止插件运行，可用性判定与鉴权由 Coda 宿主负责。
+
+### 好友共享能力
+
+定义可以写 `friendCapabilities`，**显式**声明这个种类的哪些操作与流可以经资源授权（`coda/resource-grant@1`）共享给好友。不写就是没有任何共享能力：好友经委托到不了这个种类的任何操作与流。它和 `permissions` 互不相干：权限组不会因此整组对好友开放，能力也不是插件可以申请的东西；一项能力只放行它自己列出的操作与流。键是能力名（写法同操作名，至多 50 项），值是：
+
+| 字段 | 含义 |
+| --- | --- |
+| `title` | 必填，给人看的一句话，说这项让好友能做什么，如「查看会话（只读）」 |
+| `operations` | 不重复、至少一项的操作名数组，这项放行的操作 |
+| `streams` | 不重复、至少一项的流名数组，这项放行的流 |
+| `conditions` | 可选，授出这项能力时须附的条件的 JSON Schema（如目录限制、额度），按资源种类定义；声明了它，授出的请求与授权上就必须带条件，没声明就不能带（见 `coda/resource-grant@1`） |
+
+`operations`、`streams` 至少写一个；不许有别的键。`definitionProblem` 还查：
+
+- 列的每个操作都在本定义的 `operations` 里，每条流都在本定义的 `streams` 里，报错写到能力名与数组项，如 `<位置>.friendCapabilities.<能力>.streams[1]：没有流「x」`；
+- `conditions` 是**纯标准 JSON Schema 2020-12** 的同步规则：按宿主编译协议 schema 的同一份严格配置编译（`Ajv2020` 的 `{ allErrors: true, addUsedSchema: false, strict: true, strictTypes: false, strictRequired: false, allowUnionTypes: true }`，不挂任何自定义关键字），编译不过的不收，严格模式拒绝的写法（如没写长度的 `prefixItems` 元组）也不收；不能是异步的，`$async` 不论写 `true` 还是 `false` 都不收。它是自包含的一份 schema，每个子 schema，连同没被引用到的 `$defs`、`definitions` 里的，都要满足下面几条，报错写到所在的位置，如 `<位置>.friendCapabilities.<能力>.conditions.$defs.x.$ref`：
+  - 只写标准关键字：`x-…` 这类自定义关键字（包括 Coda 内部清单专用的 `x-max-contains`、`x-ref`、`x-placeholders`、`x-unique-by`、`x-file`）、Ajv 自带的非标准扩展（如 `nullable`、`discriminator`、`$async`，宿主的 Ajv 认得也不收）、空字符串键和别的未知关键字一概不收；要写注解，用标准的 `title`、`description`、`examples`、`default`、`$comment`；
+  - 根以下的子 schema 不能写 `$id`；
+  - 不用动态引用与锚点：`$dynamicRef`（不论指向别的文件、`#/$defs/…` 还是 `#<名>`）、`$dynamicAnchor`、`$anchor`，以及 2019-09 的 `$recursiveRef`、`$recursiveAnchor` 都不收。一份自包含的 schema 用不着动态作用域；Ajv 8.20.0 对 `$dynamicRef: "#/$defs/…"` 编译不报错，却会把合法的值判成不合，宿主的严格配置也不认 `$anchor`；
+  - 引用只用 `$ref`，只能是 `#` 或指向它自己某个子 schema 的 JSON Pointer `#/…`，如 `#/$defs/quota`（可以自引用、递归引用；指向 `#/type` 这样的关键字取值或数据的不收）；`#<名>` 和别的文件一概不收，Ajv 预先认得的元 schema（如 `https://json-schema.org/draft/2020-12/schema`）也不收。子 schema 只按 2020-12 的位置找：`not`、`if`、`then`、`else`、`items`、`additionalProperties`、`contains`、`propertyNames`、`unevaluatedItems`、`unevaluatedProperties`、`contentSchema`，`allOf`、`anyOf`、`oneOf`、`prefixItems` 的各项，`properties`、`patternProperties`、`dependentSchemas`、`$defs`、`definitions` 的各值，以及 Ajv 也会应用的 `dependencies` 的各值；`const`、`enum`、`default`、`examples` 里的是数据，里面的 `$ref` 不算引用；
+- 没写 `spec`、`status` 的定义（只有 `events` 的协议）不能写 `friendCapabilities`，写成 `{}` 也不行。
+
+声明检查与持有机共用一个编译入口 `compileFriendConditions(conditions, where = 'conditions')`（`@coda-console/protocol/protocol`）：先查上面几条，再用那份严格配置编译，返回同步的校验函数；不合格时抛 `TypeError`，消息是「`<where>`：说明」，和 `definitionProblem` 报的是同一句。每次调用都另起一个 Ajv 编译，不留跨调用的缓存：同一个条件对象原地改过再编译，判的就是改后的规则。持有机核对授权里的 `conditions` 也须用它编译、校验，所以声明检查收下的条件，持有机编译得了、判得一样。
+
+```js
+import { compileFriendConditions } from '@coda-console/protocol/protocol';
+
+const check = compileFriendConditions({
+  $defs: { quota: { type: 'integer', minimum: 1, description: '每天至多调用几次' } },
+  type: 'object', properties: { quota: { $ref: '#/$defs/quota' } }, required: ['quota'],
+});
+check({ quota: 1 }); // true
+check({ quota: 0 }); // false
+compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError：conditions.x-example：conditions 只收标准 JSON Schema 2020-12 的关键字…
+```
+
+插件在 `contributes.protocols` 里给出的定义照样查，但分两步，**两步都要调、先后不能换**：
+
+1. `manifestProblem`（`@coda-console/protocol/validate`）只按 schema 查整份清单的 JSON 形状，加上清单级既有的两条跨键约束（可选实现不与必需实现重复、保留种类的命名空间等于插件 ID）。它**不调** `definitionProblem`：`friendCapabilities` 的键与值的形状（`title`、`operations`/`streams` 至少一个、不重复、没有别的键）在这里就查，但列的操作与流在不在这份定义里、`conditions` 能不能编译，它都不管，这样的清单它照样答 `null`；
+2. 形状通过后再调 `ownedProtocolsProblem`（`@coda-console/protocol/protocol`）：对 `contributes.protocols` 的每份定义调 `definitionProblem`，做协议的语义检查：命名空间须是插件 ID（`coda` 保留）、`friendCapabilities` 列的操作与流都是这份定义自己的、`conditions` 能同步编译且只做本地引用、不写禁用的关键字，以及上面其余各条。报错写到 `contributes.protocols[<序号>].…`。
+
+准入时谁能用哪项能力，由持有记录的机器的宿主按资源授权的正本和单跳委托的好友身份实时判定，本包只管声明的形状。
+
+```json
+"friendCapabilities": {
+  "session-read": {"title": "查看会话（只读）", "streams": ["friend-read"]}
+}
+```
 
 ## 插件清单
 
@@ -435,7 +485,7 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 
 这里只查形状；Coda 当前的 API Level 与兼容判定由 Coda 实现。
 
-`manifestProblem` 校验清单的外壳与通用键（这两个键在其中）；别的键由 Coda 的贡献点登记表声明，按登记方的 schema 校验，本包不管它们的形状。命名空间约束需要插件 ID，单独用：
+`manifestProblem` 校验清单的外壳与通用键（这两个键在其中），只查形状与既有的跨键约束，不调 `definitionProblem`；别的键由 Coda 的贡献点登记表声明，按登记方的 schema 校验，本包不管它们的形状。协议定义的语义（命名空间须是插件 ID、`friendCapabilities` 列的操作与流在不在、`conditions` 能否编译）在 `manifestProblem` 通过之后再调 `ownedProtocolsProblem` 查，两步都要调（见「好友共享能力」）：
 
 ```js
 import { ownedProtocolsProblem } from '@coda-console/protocol/protocol';
@@ -646,6 +696,96 @@ status：
 - 一帧序列化后（不含换行）至多 1 MiB，即 `readFrames` 的默认上限；放不下时发送方去掉 `steps`，只发 `text` 和 `version`；接收方对超过的一帧报错、断开这条流；
 - 客户端打开外部会话的页面时开流，页面离开就结束请求体，Provider 给一个短应答；
 - 没有新帧时按空行心跳：15 秒没写过东西就写一个空行，从开流算起，每写一行重新计。空行不更新草稿，也不算版本。
+
+流 `friend-read`（`shape: "http"`、`subprotocol: "friend-session-read/1"`）是好友只读共享：会话、历史、消息与附件的白名单 `GET` 读取，由持有这条记录的机器的宿主统一接管，按单跳委托的好友身份与持有机上的资源授权正本放行。外部会话的 provider 不用实现它，宿主也不把它交给 provider。它不在任何权限组里，不对插件开放，只经好友共享能力开放：
+
+```json
+"friendCapabilities": {
+  "session-read": {"title": "查看会话（只读）", "streams": ["friend-read"]}
+}
+```
+
+参数分两层，不要混：
+
+- **打开流的参数 `input`** 是空对象 `{}`，不收任何键：读哪个会话由记录本身定，好友身份由宿主从单跳委托得到，都不写在参数里；
+- **读什么写在流里跑的 HTTP 请求上**：`http` 流的路径后缀与查询串归子协议（`OpenStreamOptions` 的 `suffix`、`search`），就是下面 `friend-session-read/1` 的请求路径与查询参数。
+
+**子协议 `friend-session-read/1`** 沿用持有机现行会话只读共享的白名单（主库 `coda-console/coda` 的 `backend/src/components/history/friend-shares.mjs`，与插件库 `coda-console/coda-plugins` 里 `plugins/friends/lib/session-read.mjs` 的 `session-read` 路径白名单一致）：
+
+- 只收 `GET`，别的方法一律答 `method_not_allowed`，什么也不做；
+- 路径只能是下表几种，别的答 `not_found`；路径段里的 ID 按 `encodeURIComponent` 编码，查询参数不合下文约束答 `invalid_input`；
+- 每一次请求（每个 `Range` 请求也是）持有机都按资源授权正本重新核对，不放行就拒绝，不给任何字节。
+
+| 路径 | 读什么 | 适用 |
+| --- | --- | --- |
+| `GET /status` | 会话状态与元数据：`{ target: { kind, id }, spec, status }`，记录的 `spec`、`status` 原样（含 `head` 游标） | 都可 |
+| `GET /history` | 分页历史，见下 | 都可，应答形状按会话种类 |
+| `GET /messages` | 用户消息的分页定位表 | Coda 会话 |
+| `GET /history/process/<id>` | 从条目 `<id>` 起折叠的一段执行过程，分页展开 | Coda 会话 |
+| `GET /items/<id>` | 单个条目的全文详情 | Coda 会话 |
+| `GET /media/<messageId>/<index>` | 消息 `<messageId>` 的第 `<index>` 个附件的原文件 | 都可 |
+| `GET /media/<messageId>/<index>/preview` | 同一附件的预览图 | 都可 |
+
+「Coda 会话」是 Coda 自己的会话（`coda/thread@1`，宿主自己登记，不在本包里），它的好友只读也走这个子协议；`coda/session@1` 的外部会话只有 `/status`、`/history`、`/media/…`，另外三种答 `not_found`。
+
+**分页历史**：外部会话（`coda/session@1`）的 `GET /history`：
+
+- 查询参数 `before`、`after` 是游标：provider 给的不透明字符串（1–2048 个字符），不能排序、不能比先后，只能原样带回、按相等判断；两个不能同时给；`limit` 是 1–100 的整数（默认 50）；都不给读最新一页；
+- 应答 `{ target: { kind, id }, messages, cursor, more, nextBefore }`：`messages`、`cursor`、`more` 原样是这条记录的操作 `read` 的结果（消息旧在前）；`nextBefore` 是往前翻下一页要带的 `before`，由宿主按这一页算：`more` 为真、且这一页第一条（最早）消息的 `cursor` 不等于所带的 `before` 时，就是那个 `cursor`；否则为 `null`（`more` 为假、页是空的，或最早的游标正是所带的 `before`），往前翻不会重复同一页。带 `after` 读时 `more` 说的是之后还有没有，`nextBefore` 照同一规则算，不说明更早还有没有；
+- 往前翻：把上一页的 `nextBefore` 作 `before` 带上，直到它为 `null`；往后读新消息：把上一页的 `cursor` 作 `after`，读回空页或 `cursor` 等于所带的 `after` 就是没有更新的；
+- 空历史照常答一页，不是错误：`{ target, messages: [], cursor: null, more: false, nextBefore: null }`。
+
+Coda 会话的 `GET /history`、`GET /messages` 与它自己客户端的读法相同，游标是条目的 `seq`（正整数）：
+
+- `/history` 不给 `task` 时按对话视图分页：`before`、`after`、`around` 至多给一个，`limit` 为 1–200（默认 50），可带 `historyVersion`（与当前不符答 `history_changed`）。都不给或给 `before` 是往前一页，应答 `{ view: "conversation", historyVersion, items, turns, nextBefore }`，更早还有时 `nextBefore` 是这一页第一条的 `seq`，否则为 `null`；给 `after`（非负整数）是往后一页，应答带 `nextAfter` 而不是 `nextBefore`，后面还有时是这一页最后一条覆盖到的 `seq`（过程摘要是它的 `data.lastSeq`），否则为 `null`，没有更新的条目时答空页 `{ view: "conversation", historyVersion, items: [], turns: [], nextAfter: null }`；给 `around`（一个 `seq`）是跳到它附近：宿主以 `before = around + 1` 往前找最近的一条可见条目作锚点（含这个 `seq` 的那一条，或它之前最近的一条），往前找不到时从 `seq = 1` 起；锚点之前取前半页（`limit` 的一半，向下取整），从锚点起取后半页，应答同时带 `nextBefore` 与 `nextAfter`，各按同样的规则为 `null`。`around` 指的 `seq` 没有对应的可见条目时，可能返回含邻近锚点的页面；若会话本身没有任何可见历史，则与普通空历史一致，返回 `items: []`、`turns: []` 及两个 `null` 游标。所以 200 不代表精确命中了目标条目，客户端要检查返回条目实际的 `seq`；
+- `/history` 给 `task`（一个原生子 Agent 的任务条目 ID）时读这个子 Agent 自己的过程，只能用 `before` 往前翻（带 `after`、`around` 答 `invalid_input`），应答 `{ items, turns, nextBefore }`，同时带的 `historyVersion` 与当前不符时答 `history_changed`；
+- `/messages`：`before`、`limit`（1–500），应答 `{ historyVersion, messages, nextBefore }`，每条是 `{ id, seq, text, createdAt, requestId? }`，`text` 只截开头；
+- `/history/process/<id>` 展开对话视图里的一条过程摘要（`kind: "process_summary"`）：路径里的 `<id>` 必须是摘要的 `data.startItemId`，不是摘要自己的顶层 `id`（如 `process:…`），传错答 `history_changed`；必带 `historyVersion`、`lastSeq`（摘要的 `data.lastSeq`）、`revision`（摘要的 `data.revision`），与当前的摘要不符也答 `history_changed`；`limit` 为 1–200（默认 50）。翻页按方向二选一：不带 `before` 时从 `after`（默认 0）往后读，按 `seq` 升序，应答 `{ items, historyVersion, revision, nextAfter }`，后面还有时 `nextAfter` 是这一页最后一条的 `seq`，否则为 `null`；带 `before`（不大于 `lastSeq + 1`，此时不带 `after`）往前读，按 `seq` 降序，应答 `{ items, historyVersion, revision, nextBefore }`，更早还有时 `nextBefore` 是这一页最后一条（最早的）`seq`，否则为 `null`；
+- `/items/<id>` 不带查询参数；
+- 空历史同样答空页：`items`（`/messages` 是 `messages`）为 `[]`，往前翻的 `nextBefore`、往后读的 `nextAfter` 为 `null`。
+
+**附件**：`<messageId>` 是消息 ID（Coda 会话是条目 ID），`<index>` 是附件在这条消息的 `parts`（Coda 会话是条目的 `attachments`）里的序号，0–1023 的整数；那一项不是图片、视频、文件、语音，或要预览图而它没有时，答 `not_found`。字节按 provider 自己的读法取（上传、本机按摘要保存的内容，或 provider 的流式服务），不收好友给的路径。来源比普通会话的 blob 读取更窄，原文件与 `/preview` 一样（普通读法里指针的 `owner` 不是所连那台时由 Coda 转去读，这里不转）：
+
+- 附件的指针（原文件是 `blob`，预览是指针写法的 `preview`）的 `owner` 必须是当前持有机自己：持有机不替好友转去读另一台机器持有的附件内容，`owner` 是别的机器时答 `not_found`（404）；
+- 指针的 `path` 落到插件服务（`plugins/<插件 ID>/services/…`）时，那个插件必须是这条会话记录的 `provider`：不读别的插件的服务内容，不是时也答 `not_found`（404）。旧写法（`service` 加 `path`、字符串的 `preview`）本来就只从 `provider` 自己的服务取。
+
+读取时：
+
+- 读本机上传或本机保存（按摘要）的附件时（Coda 会话的附件都是这种），宿主只处理请求头 `Range`，不理 `If-Range`：不做 `If-Range` 的条件校验，客户端不能指望本机附件按 `If-Range` 应答；
+- 只有附件由外部会话 provider 的流式服务给时，`Range` 与 `If-Range` 才一并原样透传，认不认、怎样应答由 provider 决定；
+- 认 `Range` 时应答 `206 Partial Content` 带 `Content-Range`，越界是 `416`（带 `Content-Range: bytes */size`），都是正常应答；应答都带 `Cache-Control: no-store`；
+- 字节还在流着时撤权（授权被撤销、过期，或不再给这位好友），持有机立即中断这条在途的流式应答，读的一方看到流异常结束，读不完。
+
+样例，`<流>` 代表这条记录的 `friend-read` 流的地址（怎样寻址是宿主的事）。历史翻页：先读最新 20 条，再凭 `nextBefore` 往前翻：
+
+```http
+GET <流>/history?limit=20
+
+200 OK
+{"target": {"kind": "coda/session@1", "id": "chat-1"},
+ "messages": [{"id": "m-41", "cursor": "c-41", "sender": "u-1", "text": "早"}, …, {"id": "m-60", "cursor": "c-60", "sender": "u-2", "text": "好"}],
+ "cursor": "c-60", "more": true, "nextBefore": "c-41"}
+
+GET <流>/history?before=c-41&limit=20
+```
+
+附件分段读取与预览：
+
+```http
+GET <流>/media/m-41/0
+Range: bytes=0-65535
+
+206 Partial Content
+Content-Type: video/mp4
+Content-Range: bytes 0-65535/1048576
+Cache-Control: no-store
+
+GET <流>/media/m-41/0/preview
+
+200 OK
+Content-Type: image/jpeg
+Cache-Control: no-store
+```
 
 消息是 `{ id, cursor, sender, senderName?, text, parts?, replyTo?, mentions?, about?, createdAt? }`：
 
@@ -887,6 +1027,51 @@ status：
   "status": {"state": "pending", "holder": "t1", "reason": "assigned", "toldAlong": true}
 }
 ```
+
+## coda/resource-grant@1
+
+资源授权（Resource Grant）：持有机把一份资源的一项好友共享能力（见「好友共享能力」）授给一个经个人证书认证的根身份 `rootAuthor`。**授权正本只在持有机**（`resource.holder`），准入时由持有机按正本实时核验；调用都发给持有机上的这条记录。本包提供定义 `RESOURCE_GRANT_PROTOCOL`，它通过 `definitionProblem` 的全部检查，但**不在 `CORE_PROTOCOLS` 里**：由宿主实现之后自己登记，免得宿主还没装配就已经露出这个协议。
+
+记录是持有机的授权簿：spec、status 都是空对象，不收别的键。
+
+| 对象 | 含义 |
+| --- | --- |
+| `grantId` | 授权号：持有机首次授出时生成的不透明字符串（1–2048 个字符），之后查询、改范围、撤销都凭它定位。它不是幂等键：同一份授权多次改范围共用同一个 `grantId` |
+| `requestId` | 调用方为每一次写操作各自生成的幂等键，就是调用信封的 `requestId`（1–2048 个字符），不写在写操作的输入里 |
+| `resource` | `{ kind, id, holder }`：`kind` 是协议名（写法同定义的 `name`），`id` 是资源记录的 ID，`holder` 是持有它、保存正本的机器（后端 ID）；都必填，不收别的键 |
+| `subject` | `{ kind: "rootAuthor", key }`：`key` 是 `ed25519:` 加 64 位小写十六进制；不收别的键 |
+| Grant | `{ grantId, resource, subject, capability, conditions?, expiresAt?, state, createdAt, updatedAt, revokedAt?, display? }`，不收别的键 |
+
+Grant 里：`capability` 是资源种类声明的一项能力名（写法同操作名）；`conditions` 按目标能力的声明由持有机核对（规则见下）；`expiresAt`、`createdAt`、`updatedAt`、`revokedAt` 是 Unix 毫秒时间戳，非负安全整数；`state` 是 `active`、`revoked`、`expired` 之一；`display` 是按受众裁剪的展示投影 `{ resourceTitle?, resourceKindTitle?, capabilityTitle?, scopeSummary? }`，只供显示，不作授权判断。
+
+`conditions` 的规则，通用报文 schema 判不出，由持有机按目标能力核验，不合的拒绝：
+
+- 目标能力**没声明** `conditions`：`issue`、`update-scope` 的输入与 Grant 都不能带 `conditions`；
+- 目标能力**声明了** `conditions`：`issue` 的输入与完整的 Grant（`issue`、`update-scope`、`revoke`、`get`、`list`、`lookup-request` 返回的授权）都**必须**带 `conditions`，且合那项能力的 `conditions` schema；能力若允许不加具体限制，就在它自己的 schema 里收 `{}`；
+- `update-scope` 的输入是局部更新：声明了 `conditions` 的能力也可以不写（原条件不变），写了就须合那份 schema。
+
+| 操作 | 输入 | 结果 | 标记 |
+| --- | --- | --- | --- |
+| `issue` | `{ resource, subject, capability, conditions?, expiresAt? }` | Grant（含新生成的 `grantId`） | 写 |
+| `update-scope` | `{ grantId, conditions?, expiresAt? }`：给了的换成新值，没给的不变 | 改后的 Grant | 写 |
+| `revoke` | `{ grantId }` | 撤销后的 Grant，`state` 恒为 `revoked`（不会是 `active`、`expired`） | 写 |
+| `get` | `{ grantId }` | Grant | `safe` |
+| `list` | `{ resource?: { kind?, id? }, subject?, state?, limit?, cursor? }`，`limit` 为 1–100 | `{ grants, nextCursor? }` | `safe` |
+| `lookup-request` | `{ requestId }`：原写请求的 `requestId` | 见下 | `safe` |
+
+**写操作**（`issue`、`update-scope`、`revoke`）不标 `safe`、`idempotent`，是通用调用契约里「按持有机幂等保留窗口去重」的例外：持有机只在**幂等保留窗口**内按信封的 `requestId` 去重，返回该次写的结果。保留窗口只约束写重试与写去重，调用方的重发边界是：
+
+- **自动重发**同一 `requestId` 的写请求，只限调用方能明确确认仍在持有机保留窗口内的短时连接重试（原路径、原 `requestId`），超窗一律禁止；
+- **无法确认仍在窗口内**（进程重启、离线恢复、跨会话恢复，或已超过约定的窗口）就不得自动重发写请求，必须先凭原 `requestId` 调只读的 `lookup-request` 查回，按下面的结果处理。
+
+**只读查回不受窗口限制**：回包丢失或结果待确认时，不论是否还在窗口内，都可以凭原 `requestId` 调 `lookup-request`。结果二选一：
+
+- `{ status: "found", operation, outcome }`：持有机命中该次写，`operation` 是 `issue`、`update-scope`、`revoke` 之一，`outcome` 是 `{ result: Grant }` 或 `{ error: { code, message, retryable?, effects? } }`，直接采用并展示，不再重发；`operation` 为 `revoke` 时 `outcome.result` 同 `revoke` 的结果，`state` 恒为 `revoked`，撤销失败照样是 `{ error }`；
+- `{ status: "not-found" }`：持有机明确查无（已过窗口被清除，或从未落账）。调用方停止自动重发，进入「结果无法确认」，请用户先核对目标的实际状态，再决定是否以新的 `requestId` 作为新的写操作重新发起。
+
+持有机不可达时调用本身失败，不是 `not-found`：调用方保持「结果待确认」，保留原 `requestId`，稍后恢复可达再查，不借机重发写请求。
+
+权限组只有只读的 `inspect`（`get`、`list`、`lookup-request`，标 `trial`）。写操作不进任何权限组，不对插件开放，只由机主入口或本人批准后执行。
 
 ## Accord 身份的显示
 

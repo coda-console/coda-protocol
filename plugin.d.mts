@@ -110,13 +110,45 @@ export interface CallerPrincipal {
 }
 
 /**
+ * A friend (outside the space) on whose behalf a call or a stream reaches this machine, as its host verified it. Read-only, and
+ * injected by the host alone: after verifying a single-hop delegation signed by the backend it names (`viaMachine`), or, for a
+ * friend bound to this machine itself, after checking the binding again here; one a caller writes of itself is of no effect.
+ * It is not relayed on ordinary cross-machine calls and cannot be delegated again: a call its handler makes onward carries
+ * none. It is kept apart from `CallerPrincipal`, this machine's own human proof: neither stands for the other, nor is one
+ * turned into the other. It grants no access to any resource by itself: admitting a friend by a Resource Grant
+ * (`coda/resource-grant@1`) checks `rootAuthor` against the grant, which the holder verifies on its original, live, then.
+ *
+ * Its keys are bound as the host checked them, and one not so bound is never injected: `author` is always `bindingAuthor`.
+ * A personal binding (a personal certificate in force) has `rootAuthor`, and `rootAuthor`, `author` and `bindingAuthor` are
+ * one key, `machine` the device the friend asks from, which may be another; a bare machine binding has no `rootAuthor`, and
+ * `author`, `bindingAuthor` and `machine` are one key.
+ */
+export interface DelegatedFriend {
+  /** The machine public key of the device the friend asks from (`ed25519:…`); in a bare machine binding, also `author` and `bindingAuthor`. */
+  readonly machine: string;
+  /** The author public key of the binding (`ed25519:…`); always `author`. */
+  readonly bindingAuthor: string;
+  /** The author verified now (`ed25519:…`); always `bindingAuthor`. */
+  readonly author: string;
+  /** The personal root identity a personal certificate in force proves (`ed25519:…`), also `author` and `bindingAuthor`; absent for a bare machine binding. */
+  readonly rootAuthor?: string;
+  /** The channel the binding came in by: `link:<link ID>` or `node:<node ID>`. */
+  readonly channel: string;
+  /** The scope the binding was admitted in. */
+  readonly scope: string;
+  /** The ID of the backend that signed the single-hop delegation; this machine's own ID for a delegation of its own. */
+  readonly viaMachine: string;
+}
+
+/**
  * Who made a doing call or a query. When a page's opener is before it, `local: true` (Coda's own client on this machine) or
  * `device` (with its `name` if known). A call forwarded from another backend has no `local` but the `machine` it was made from
  * (that one's ID), a device kept as it is: so `{ machine }` or `{ machine, device, name? }`. A bare `{ machine }` may be a page
  * opened by that machine's own client or any other call from that machine, so these fields alone do not tell whether a page
- * made the call. Each form may also carry a `CallerOrigin`.
+ * made the call. Each form may also carry a `CallerOrigin`, and `delegatedFriend` when the host verified the friend it is made
+ * on behalf of (`DelegatedFriend`).
  */
-export type Caller = ({ local: true } | { device: string; name?: string } | { machine: string; device?: string; name?: string }) & CallerOrigin;
+export type Caller = ({ local: true } | { device: string; name?: string } | { machine: string; device?: string; name?: string }) & { readonly delegatedFriend?: DelegatedFriend } & CallerOrigin;
 
 /** What a handler of a call is given beside its input. A handler of a query, and `resume`, have no `progress` nor `ask`. */
 export interface Context {
@@ -166,7 +198,7 @@ export type Handler = (input: Json, ctx: Context) => Json | Promise<Json>;
 export type ServiceCaller = ({ local: true } | { device: string; role: 'client' | 'backend'; name?: string } | { plugin: string }) & CallerOrigin;
 /**
  * A friend (outside the space, bound to this machine now) who asks a stream the plugin has opened to friends
- * (`contributes.friendStreams`). All three are of the binding the host matched the request to, never what the request says
+ * (`contributes.friendStreams`). All of `friend` is of the binding the host matched the request to, never what the request says
  * of itself.
  */
 export interface FriendCaller {
@@ -177,19 +209,28 @@ export interface FriendCaller {
     channel: string;
     /** The scope the binding was admitted in (`coda-space/…`, `coda-tailnet/…`, or the one given when the link was registered). */
     scope: string;
+    /** The machine public key of the binding (`ed25519:…`); absent from an older host. */
+    readonly machine?: string;
+    /** The author public key of the binding (`ed25519:…`); absent from an older host. */
+    readonly bindingAuthor?: string;
+    /** The personal root identity a personal certificate in force proves (`ed25519:…`); absent for a bare machine binding or from an older host. */
+    readonly rootAuthor?: string;
   };
   /** A friend's call carries no `CallerOrigin`. */
   machine?: never;
   plugin?: never;
   parent?: never;
   principal?: never;
+  /** A friend bound to this machine is `friend` itself, never a delegated one. */
+  readonly delegatedFriend?: never;
 }
 /**
  * Who asks a stream: any of those who ask a service, or a friend (`friend`), which only a stream the plugin has opened to
  * friends is asked by. A friend is none of the others: there is no `local`, `device` or `plugin` on it, nor `machine` or
  * `parent`. The host does not ask whether the friend may use the stream; the handler does, by `friend.author` as a rule.
+ * One who asks a service may also carry `delegatedFriend`, the friend the host verified it is on behalf of (`DelegatedFriend`).
  */
-export type StreamCaller = ServiceCaller | FriendCaller;
+export type StreamCaller = (ServiceCaller & { readonly delegatedFriend?: DelegatedFriend }) | FriendCaller;
 /** What a handler of a service (`coda.serve`) is given beside its request. */
 export interface ServeContext {
   caller: ServiceCaller;

@@ -1,6 +1,6 @@
 // Protocol definitions, names and the invocation envelope; no live store, scheduler or provider is involved.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -8,15 +8,17 @@ import Ajv from 'ajv/dist/2020.js';
 import { agentMessageProblem } from '../agent.mjs';
 import { manifestProblem } from '../validate.mjs';
 import {
-  AGENT_GATEWAY_PROTOCOL, AGENT_PROTOCOL, CARD_PROTOCOL, CORE_PROTOCOLS, ENVIRONMENT_PROTOCOL, RUN_PROTOCOL, RESOURCE_PROTOCOL, RUN_STATES, RUN_TERMINAL_STATES,
-  SESSION_PROTOCOL,
-  definitionProblem, formatProtocolName, invocationRequestProblem, invocationResponseProblem,
+  AGENT_GATEWAY_PROTOCOL, AGENT_PROTOCOL, CARD_PROTOCOL, CORE_PROTOCOLS, ENVIRONMENT_PROTOCOL, RUN_PROTOCOL, RESOURCE_GRANT_PROTOCOL, RESOURCE_PROTOCOL, RUN_STATES,
+  RUN_TERMINAL_STATES, SESSION_PROTOCOL,
+  compileFriendConditions, definitionProblem, formatProtocolName, invocationRequestProblem, invocationResponseProblem,
   ownedProtocolsProblem, parseProtocolName, protocolHasRecords, protocolNameProblem, protocolShortName, runStatusProblem,
 } from '../protocol.mjs';
 
 const reference = (kind = 'coda/run@1', id = 'run-1') => ({ kind, id });
 const { permissions: _, ...runDefinition } = RUN_PROTOCOL;
 const own = { ...runDefinition, name: 'my-plugin/thing@1' };
+// The vector the backend and the clients check friend delegation, friend capabilities and Resource Grants against (vectors/README.md).
+const friendResourceGrant = JSON.parse(readFileSync(new URL('../vectors/friend-resource-grant.json', import.meta.url), 'utf8'));
 
 test('protocol names are parsed, formatted and validated as namespace/name@major', () => {
   const parsed = parseProtocolName('my-plugin/tool-2@10');
@@ -797,7 +799,7 @@ test('a stream says its shape, whether it is frames, and the subprotocol of plai
 });
 
 test('coda/session@1 has the stream draft: frames written, no parameters, open to no plugin; the operation draft stays, marked as retiring', () => {
-  assert.deepEqual(Object.keys(SESSION_PROTOCOL.streams), ['draft']);
+  assert.deepEqual(Object.keys(SESSION_PROTOCOL.streams), ['draft', 'friend-read']);
   const { shape, frames, input, description } = SESSION_PROTOCOL.streams.draft;
   assert.deepEqual({ shape, frames }, { shape: 'write', frames: true });
   assert.match(description, /\{ text, version, steps\? \}/);
@@ -807,6 +809,350 @@ test('coda/session@1 has the stream draft: frames written, no parameters, open t
   for (const query of [{ text: 'x' }, { version: '1' }, { after: '' }]) assert.equal(check(query), false, JSON.stringify(query));
   for (const group of Object.values(SESSION_PROTOCOL.permissions)) assert.equal(group.streams, undefined);
   assert.match(SESSION_PROTOCOL.operations.draft.description, /^将退役，改用流 draft。/);
+});
+
+test('coda/session@1 shares sessions read-only with friends: the stream friend-read in the capability session-read, in no permission group', () => {
+  assert.equal(definitionProblem(SESSION_PROTOCOL), null);
+  const { shape, subprotocol, frames, input, description } = SESSION_PROTOCOL.streams['friend-read'];
+  assert.deepEqual({ shape, subprotocol, frames }, { shape: 'http', subprotocol: 'friend-session-read/1', frames: undefined });
+  for (const word of [/宿主统一接管/, /只读/, /白名单 GET/, /会话、历史、消息与附件/, /provider 无须实现/, /不在任何权限组里/]) assert.match(description, word);
+  const check = new Ajv().compile(input);
+  assert.equal(check({}), true);
+  assert.equal(check({ path: 'messages' }), false);
+  assert.deepEqual(SESSION_PROTOCOL.friendCapabilities, { 'session-read': { title: '查看会话（只读）', streams: ['friend-read'] } });
+  // Sharing with friends opens nothing to plugins: the groups are as they were.
+  assert.deepEqual(Object.keys(SESSION_PROTOCOL.permissions), ['read', 'post']);
+  for (const group of Object.values(SESSION_PROTOCOL.permissions)) assert.ok(!group.streams?.includes('friend-read') && !group.operations?.includes('friend-read'));
+  const { 'friend-read': _, ...streams } = SESSION_PROTOCOL.streams;
+  assert.equal(definitionProblem({ ...SESSION_PROTOCOL, streams }), '协议定义.friendCapabilities.session-read.streams[0]：没有流「friend-read」');
+});
+
+test('friendCapabilities name the definition\'s own operations and streams, each with a title, and conditions a schema that answers now', () => {
+  const ops = { start: { input: {}, run: true }, peek: { input: {}, result: {}, safe: true } };
+  const streams = { log: { input: {} } };
+  const shared = friendCapabilities => ({ ...own, operations: ops, streams, friendCapabilities });
+  const tree = { $defs: { node: { type: 'object', properties: { children: { type: 'array', items: { $ref: '#/$defs/node' } } } } }, $ref: '#/$defs/node' };
+  const dirs = { type: 'object', properties: { dirs: { type: 'array', items: { type: 'string' } } }, required: ['dirs'], additionalProperties: false };
+  for (const friendCapabilities of [
+    {},
+    { look: { title: '查看', operations: ['peek'] } },
+    { tail: { title: '看日志', streams: ['log'] } },
+    { all: { title: '全部', operations: ['start', 'peek'], streams: ['log'], conditions: dirs } },
+    { look: { title: '查看', operations: ['peek'] }, again: { title: '再看', operations: ['peek'], streams: ['log'] } },
+    { deep: { title: '按树限定', operations: ['peek'], conditions: tree } },
+    { any: { title: '任意条件', streams: ['log'], conditions: true } },
+    Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`c${i}`, { title: 'C', operations: ['peek'] }])),
+  ]) assert.equal(definitionProblem(shared(friendCapabilities)), null, JSON.stringify(friendCapabilities));
+  // apart from permissions: a capability may name what no group has, and a group what no capability has
+  assert.equal(definitionProblem({ ...shared({ look: { title: '查看', operations: ['peek'] } }), permissions: { go: { title: '开始', operations: ['start'], streams: ['log'] } } }), null);
+
+  // its shape: a title, at least one of operations and streams, each non-empty and without repeats, nothing else
+  for (const entry of [{ title: '空' }, { title: '空', operations: [] }, { title: '空', streams: [] }, { title: '空', operations: [], streams: [] }, { operations: ['peek'] },
+    { title: '', operations: ['peek'] }, { title: 'A', operations: ['peek', 'peek'] }, { title: 'A', streams: ['log', 'log'] }, { title: 'A', operations: ['peek'], future: true },
+    { title: 'A', operations: 'peek' }, { title: 'A', operations: ['Peek'] }, { title: 'A', operations: ['peek'], conditions: 1 }, { title: 'A', operations: ['peek'], conditions: null }, 'peek', null])
+    assert.match(definitionProblem(shared({ a: entry })) ?? '', /^协议定义\.friendCapabilities\.a/, JSON.stringify(entry));
+  for (const bad of [[], null, 'look', { Look: { title: 'A', operations: ['peek'] } }, { '1look': { title: 'A', operations: ['peek'] } },
+    Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`c${i}`, { title: 'C', operations: ['peek'] }]))])
+    assert.match(definitionProblem(shared(bad)) ?? '', /^协议定义\.friendCapabilities/, JSON.stringify(bad));
+
+  // every item is the definition's own, named by capability and place; an operation's name is not a stream's
+  assert.equal(definitionProblem(shared({ a: { title: 'A', operations: ['peek', 'stop'] } })), '协议定义.friendCapabilities.a.operations[1]：没有操作「stop」');
+  assert.equal(definitionProblem(shared({ a: { title: 'A', operations: ['peek'] }, b: { title: 'B', operations: ['start'], streams: ['log', 'diff'] } })),
+    '协议定义.friendCapabilities.b.streams[1]：没有流「diff」');
+  assert.equal(definitionProblem(shared({ a: { title: 'A', streams: ['peek'] } })), '协议定义.friendCapabilities.a.streams[0]：没有流「peek」');
+  assert.equal(definitionProblem(shared({ a: { title: 'A', operations: ['log'] } })), '协议定义.friendCapabilities.a.operations[0]：没有操作「log」');
+  assert.equal(definitionProblem({ ...own, friendCapabilities: { a: { title: 'A', streams: ['log'] } } }), '协议定义.friendCapabilities.a.streams[0]：没有流「log」');
+  assert.equal(definitionProblem({ ...own, friendCapabilities: { a: { title: 'A', operations: ['constructor'] } } }), '协议定义.friendCapabilities.a.operations[0]：没有操作「constructor」');
+
+  // conditions: standard JSON Schema 2020-12 that the host's Ajv compiles, refers only to its own subschemas by $ref, and answers now;
+  // the declaration check and the holder compile them by one entry, compileFriendConditions, which says what definitionProblem says
+  const at = '协议定义.friendCapabilities.a.conditions';
+  const conditioned = conditions => definitionProblem(shared({ a: { title: 'A', operations: ['peek'], conditions } }));
+  const refused = (conditions, problem) => {
+    assert.equal(conditioned(conditions), problem, JSON.stringify(conditions));
+    assert.throws(() => compileFriendConditions(conditions, at), { name: 'TypeError', message: problem }, JSON.stringify(conditions));
+  };
+  // taken by both, and the check compiled judges values: these it takes, those it does not
+  const taken = (conditions, valid = [], invalid = []) => {
+    assert.equal(conditioned(conditions), null, JSON.stringify(conditions));
+    const check = compileFriendConditions(conditions, at);
+    for (const value of valid) assert.equal(check(value), true, `${JSON.stringify(conditions)} takes ${JSON.stringify(value)}`);
+    for (const value of invalid) assert.equal(check(value), false, `${JSON.stringify(conditions)} refuses ${JSON.stringify(value)}`);
+  };
+  assert.match(conditioned({ type: 'nope' }), /^协议定义\.friendCapabilities\.a\.conditions：不是可用的 JSON Schema/);
+  assert.throws(() => compileFriendConditions({ type: 'nope' }, at), { name: 'TypeError', message: /^协议定义\.friendCapabilities\.a\.conditions：不是可用的 JSON Schema/ });
+  assert.throws(() => compileFriendConditions({ $async: true }), { name: 'TypeError', message: 'conditions.$async：conditions 只收标准 JSON Schema 2020-12 的关键字，不收「$async」；注解请用 description、examples、$comment' });
+  // each call compiles the conditions as they are then: the same object tightened in place is judged by its new rule
+  const limited = { type: 'object', properties: { limit: { type: 'integer', maximum: 10 } }, required: ['limit'] };
+  assert.equal(compileFriendConditions(limited)({ limit: 8 }), true);
+  limited.properties.limit.maximum = 5;
+  const tightened = compileFriendConditions(limited);
+  assert.equal(tightened({ limit: 8 }), false);
+  assert.equal(tightened({ limit: 5 }), true);
+  // every $ref of a subschema, also in a $defs nothing refers to, is # or a JSON Pointer to a subschema of the conditions
+  const outside = (place, ref) => `${at}${place}：只能引用 conditions 自身（# 或 #/…），不能引用「${ref}」`;
+  const nowhere = (place, ref) => `${at}${place}：conditions 里没有「${ref}」指向的子 schema`;
+  refused({ $ref: 'https://json-schema.org/draft/2020-12/schema' }, outside('.$ref', 'https://json-schema.org/draft/2020-12/schema'));
+  refused({ type: 'object', $defs: { unused: { $ref: 'https://example.com/conditions.json' } } }, outside('.$defs.unused.$ref', 'https://example.com/conditions.json'));
+  refused({ $ref: 'https://example.com/conditions.json' }, outside('.$ref', 'https://example.com/conditions.json'));
+  refused({ type: 'object', properties: { dirs: { $ref: 'other.json#/$defs/dirs' } } }, outside('.properties.dirs.$ref', 'other.json#/$defs/dirs'));
+  refused({ type: 'object', properties: { default: { allOf: [true, { $ref: 'x.json' }] } } }, outside('.properties.default.allOf[1].$ref', 'x.json'));
+  refused({ $ref: '' }, outside('.$ref', ''));
+  refused({ dependencies: { a: { $ref: 'https://json-schema.org/draft/2020-12/schema' } } }, outside('.dependencies.a.$ref', 'https://json-schema.org/draft/2020-12/schema'));
+  // no anchors to refer to: #<name> is no reference of theirs
+  refused({ type: 'object', $defs: { unused: { $ref: '#nowhere' } } }, outside('.$defs.unused.$ref', '#nowhere'));
+  refused({ $ref: '#/$defs/missing' }, nowhere('.$ref', '#/$defs/missing'));
+  refused({ type: 'object', $defs: { unused: { items: { $ref: '#/$defs/gone' } } } }, nowhere('.$defs.unused.items.$ref', '#/$defs/gone'));
+  refused({ type: 'object', $defs: { unused: { $ref: '#/%zz' } } }, nowhere('.$defs.unused.$ref', '#/%zz'));
+  // a pointer names a subschema, not any value: not a keyword's value, nor data, nor a map of subschemas
+  refused({ type: 'object', $defs: { unused: { $ref: '#/type' } } }, nowhere('.$defs.unused.$ref', '#/type'));
+  for (const ref of ['#/default', '#/default/a', '#/$defs'])
+    refused({ type: 'object', default: { a: {} }, $defs: { unused: { $ref: ref } } }, nowhere('.$defs.unused.$ref', ref));
+  // no dynamic reference nor anchor, wherever it points ($dynamicRef to #/$defs/… Ajv compiles, and then refuses a value it should take)
+  const dynamic = place => `${at}${place}：conditions 是自包含的一份 schema，不用动态引用与锚点，引用请用 $ref 写 # 或指向自身子 schema 的 #/…（如 #/$defs/…）`;
+  const quota = { type: 'integer', minimum: 1 };
+  refused({ $defs: { quota }, type: 'object', properties: { quota: { $dynamicRef: '#/$defs/quota' } }, required: ['quota'] }, dynamic('.properties.quota.$dynamicRef'));
+  refused({ $defs: { quota: { $dynamicAnchor: 'quota', ...quota } }, type: 'object', properties: { quota: { $dynamicRef: '#quota' } } }, dynamic('.$defs.quota.$dynamicAnchor'));
+  refused({ type: 'object', properties: { quota: { $dynamicRef: '#quota' } } }, dynamic('.properties.quota.$dynamicRef'));
+  refused({ definitions: { a: { $dynamicRef: 'https://example.com/meta#meta' } } }, dynamic('.definitions.a.$dynamicRef'));
+  refused({ $defs: { dirs: { $anchor: 'dirs', type: 'array' } }, type: 'object', properties: { dirs: { $ref: '#dirs' } } }, dynamic('.$defs.dirs.$anchor'));
+  refused({ type: 'object', $defs: { unused: { $anchor: 'unused' } } }, dynamic('.$defs.unused.$anchor'));
+  refused({ $recursiveRef: '#' }, dynamic('.$recursiveRef'));
+  // only standard keywords, in every subschema, also in a $defs nothing refers to: no x-… (Coda's own manifest keywords among them)
+  const unknown = (place, key) => `${at}${place}.${key}：conditions 只收标准 JSON Schema 2020-12 的关键字，不收「${key}」；注解请用 description、examples、$comment`;
+  const meta = { $ref: 'https://json-schema.org/draft/2020-12/schema' };
+  refused({ type: 'object', 'x-example': {} }, unknown('', 'x-example'));
+  refused({ type: 'object', 'x-example': { $ref: 'other.json' } }, unknown('', 'x-example'));
+  refused({ type: 'object', 'x-example': { $id: 'x.json', $ref: '#/nowhere' } }, unknown('', 'x-example'));
+  refused({ type: 'object', properties: { dirs: { type: 'array', 'x-example': ['/tmp'] } } }, unknown('.properties.dirs', 'x-example'));
+  refused({ type: 'object', $defs: { unused: { 'x-note': '没被引用到' } } }, unknown('.$defs.unused', 'x-note'));
+  refused({ type: 'object', definitions: { unused: { items: { 'x-example': 1 } } } }, unknown('.definitions.unused.items', 'x-example'));
+  refused({ type: 'object', future: true }, unknown('', 'future'));
+  // nor a key that is empty, nor Ajv's own keywords, which the host's Ajv knows but the standard does not
+  refused({ type: 'object', $defs: { unused: { '': true } } }, unknown('.$defs.unused', ''));
+  refused({ type: 'string', nullable: true }, unknown('', 'nullable'));
+  refused({ type: 'object', 'x-max-contains': { match: meta, max: 1 } }, unknown('', 'x-max-contains'));
+  refused({ type: 'string', 'x-ref': { pointer: '/a', match: meta } }, unknown('', 'x-ref'));
+  refused({ type: 'string', 'x-placeholders': { config: meta } }, unknown('', 'x-placeholders'));
+  refused({ type: 'array', 'x-unique-by': ['id'] }, unknown('', 'x-unique-by'));
+  refused({ type: 'string', 'x-file': { type: 'file' } }, unknown('', 'x-file'));
+  refused({ type: 'object', $defs: { unused: { 'x-max-contains': { match: meta, max: 0 } } } }, unknown('.$defs.unused', 'x-max-contains'));
+  // one schema: no $id below its root
+  refused({ type: 'object', $defs: { item: { $id: 'item.json', type: 'string' } } }, `${at}.$defs.item.$id：conditions 是自包含的一份 schema，根以下的子 schema 不能写 $id`);
+  refused({ type: 'object', properties: { a: { items: { $id: 'https://example.com/item.json' } } } }, `${at}.properties.a.items.$id：conditions 是自包含的一份 schema，根以下的子 schema 不能写 $id`);
+  // strict as the host is: a tuple says how long it is
+  assert.match(conditioned({ type: 'object', properties: { pair: { prefixItems: [{ type: 'string' }] } } }), /^协议定义\.friendCapabilities\.a\.conditions：不是可用的 JSON Schema：strict mode/);
+  // they answer now: $async is Ajv's, not the standard's, true or false
+  for (const conditions of [{ $async: true }, { $async: true, type: 'object', properties: { dirs: { type: 'array' } } }, { $async: false, type: 'object' }])
+    refused(conditions, unknown('', '$async'));
+
+  // $ref to their own $defs, and recursively
+  const quotas = { $defs: { quota }, type: 'object', properties: { quota: { $ref: '#/$defs/quota' } }, required: ['quota'] };
+  taken(quotas, [{ quota: 1 }, { quota: 7 }], [{ quota: '1' }, { quota: 0 }, { quota: 1.5 }, {}]);
+  taken(tree, [{}, { children: [{ children: [] }] }], [{ children: [1] }, { children: [{ children: 'x' }] }]);
+  taken({ type: 'object', $defs: { unused: { properties: { child: { $ref: '#' } } } } }, [{}]);
+  taken({ $defs: { a: { $defs: { 'b/c': { type: 'string' } } }, unused: { $ref: '#/$defs/a/$defs/b~1c' } }, $ref: '#/$defs/a/$defs/b~1c' }, ['x'], [1]);
+  taken({ type: 'object', $defs: { unused: { $ref: '#/$defs/unused' } } }, [{}]);
+  taken({ $defs: { a: { $defs: { 'a b': { type: 'string' } } } }, type: 'object',
+    properties: { x: { $ref: '#/$defs/a/$defs/a%20b' }, y: { prefixItems: [{ $ref: '#/properties/x' }], items: false, minItems: 1 } } }, [{ x: 'a', y: ['b'] }], [{ x: 1 }, { y: [1] }, { y: ['a', 'b'] }]);
+  // standard annotations, and data that holds a $ref, are no keywords of their own and no references
+  taken({ title: '额度', description: '好友每天能调几次', $comment: '至少一次', examples: [{ quota: 1 }], default: { quota: 1 }, type: 'object',
+    properties: { quota: { $ref: '#/$defs/quota', description: '次数', examples: [1, 10] } }, required: ['quota'], $defs: { quota: { ...quota, title: '次数', $comment: '整数' } } },
+  [{ quota: 1 }, { quota: 10 }], [{ quota: 0 }, { quota: '1' }, {}]);
+  taken({ type: 'object', const: { $ref: 'https://example.com/x.json' }, default: { $ref: 'x.json' }, examples: [{ $ref: 'x.json' }], enum: [{ $ref: 'x.json' }] },
+    [], [{ $ref: 'x.json' }, {}]);
+  taken(true, [{}, 1]);
+
+  // a protocol of events only has no records to share
+  const only = { name: 'my-plugin/pulls@1', events: { 'a.b': { payload: true } } };
+  for (const definition of [{ ...only, friendCapabilities: {} }, { ...only, operations: {}, friendCapabilities: { a: { title: 'A', operations: ['peek'] } } }])
+    assert.equal(definitionProblem(definition), '协议定义.friendCapabilities：没有记录的协议（没写 spec、status）不能有好友共享能力，要它须同时写 spec 和 status');
+  assert.equal(definitionProblem(only), null);
+});
+
+test('a third-party manifest declares friendCapabilities in the definitions it contributes, checked as any definition is', () => {
+  const definition = { ...own, streams: { log: { input: {} } }, friendCapabilities: { tail: { title: '看日志', streams: ['log'], conditions: { type: 'object', properties: { job: { type: 'string' } } } } } };
+  const manifest = protocols => ({ id: 'my-plugin', name: 'my-plugin', version: '1.0.0', contributes: { protocols } });
+  assert.equal(ownedProtocolsProblem(manifest([definition])), null);
+  assert.equal(manifestProblem(manifest([definition])), null);
+  const changed = friendCapabilities => manifest([own, { ...definition, friendCapabilities }]);
+  assert.equal(ownedProtocolsProblem(changed({ tail: { title: '看日志', streams: ['none'] } })), 'contributes.protocols[1].friendCapabilities.tail.streams[0]：没有流「none」');
+  assert.equal(ownedProtocolsProblem(changed({ tail: { title: '看日志', streams: ['log'], conditions: { $async: true } } })),
+    'contributes.protocols[1].friendCapabilities.tail.conditions.$async：conditions 只收标准 JSON Schema 2020-12 的关键字，不收「$async」；注解请用 description、examples、$comment');
+  assert.match(ownedProtocolsProblem(changed({ tail: { title: '看日志' } })), /^contributes\.protocols\[1\]\.friendCapabilities\.tail/);
+  // manifestProblem checks the shape alone: what the capability names, and whether its conditions compile, is ownedProtocolsProblem's
+  for (const friendCapabilities of [{ tail: { title: '看日志', streams: ['none'] } }, { tail: { title: '看日志', streams: ['log'], conditions: { $async: true } } }]) {
+    assert.equal(manifestProblem(manifest([{ ...definition, friendCapabilities }])), null, JSON.stringify(friendCapabilities));
+    assert.match(ownedProtocolsProblem(manifest([{ ...definition, friendCapabilities }])), /^contributes\.protocols\[0\]\.friendCapabilities\.tail\./);
+  }
+  assert.match(manifestProblem(changed({ tail: { title: '看日志' } })), /^contributes\.protocols\[1\]\.friendCapabilities\.tail/);
+  assert.match(manifestProblem(changed({ tail: { title: '看日志', streams: ['log'], extra: 1 } })), /^contributes\.protocols\[1\]\.friendCapabilities\.tail/);
+});
+
+test('coda/resource-grant@1 is a whole definition, not a core protocol: three writes by requestId, three reads, and only an inspect group', () => {
+  const grants = RESOURCE_GRANT_PROTOCOL;
+  assert.equal(grants.name, 'coda/resource-grant@1');
+  assert.equal(definitionProblem(grants), null);
+  assert.ok(!Object.hasOwn(CORE_PROTOCOLS, grants.name) && !Object.values(CORE_PROTOCOLS).includes(grants));
+  assert.deepEqual(Object.keys(grants.operations), ['issue', 'update-scope', 'revoke', 'get', 'list', 'lookup-request']);
+  for (const [name, operation] of Object.entries(grants.operations)) {
+    const write = ['issue', 'update-scope', 'revoke'].includes(name);
+    assert.equal(operation.safe, write ? undefined : true, name);
+    assert.ok(!Object.hasOwn(operation, 'idempotent') && !Object.hasOwn(operation, 'run') && operation.result, name);
+    if (write) for (const word of [/requestId/, /幂等保留窗口内/, /超窗一律禁止/, /无法确认仍在窗口内.*不得自动重发，须先/, /lookup-request 只读查回，不受窗口限制/]) assert.match(operation.description, word, name);
+  }
+  assert.match(grants.operations['lookup-request'].description, /不受幂等保留窗口限制/);
+  assert.deepEqual(grants.permissions, { inspect: { title: '查看资源授权与写请求的结局', trial: true, operations: ['get', 'list', 'lookup-request'] } });
+  const strict = new Ajv({ logger: { log() {}, error: message => { throw new Error(message); }, warn: message => { throw new Error(message); } } });
+  for (const schema of [grants.spec, grants.status, ...Object.values(grants.operations).flatMap(({ input, result }) => [input, result])])
+    assert.doesNotThrow(() => strict.compile(schema));
+
+  const { spec, status, operations: { issue, 'update-scope': update, revoke, get, list, 'lookup-request': lookup } } = checks(grants);
+  assert.equal(spec({}), true);
+  assert.equal(status({}), true);
+  assert.equal(spec({ grants: [] }), false);
+  assert.equal(status({ grants: [] }), false);
+
+  const key = `ed25519:${'0a'.repeat(32)}`;
+  const resource = { kind: 'coda/session@1', id: 'chat-1', holder: '9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1' };
+  const subject = { kind: 'rootAuthor', key };
+  const grant = { grantId: 'grant-1', resource, subject, capability: 'session-read', state: 'active', createdAt: 0, updatedAt: 1795000000000 };
+  // session-read declares no conditions; a grant with them is of demo/exec@1, the vector's kind for testing, whose restricted-exec declares them
+  const EXEC = friendResourceGrant.testProtocols.find(({ name }) => name === 'demo/exec@1');
+  const exec = { kind: EXEC.name, id: 'm-1', holder: resource.holder };
+  const full = { ...grant, grantId: 'grant-2', resource: exec, capability: 'restricted-exec', conditions: { dirs: ['/Users/a'] }, expiresAt: Number.MAX_SAFE_INTEGER,
+    state: 'revoked', revokedAt: 1795000000001, display: { resourceTitle: '构建机', resourceKindTitle: '受限执行', capabilityTitle: '在指定目录里执行', scopeSummary: '只在 /Users/a 里' } };
+  const without = (value, name) => Object.fromEntries(Object.entries(value).filter(([key]) => key !== name));
+  const badGrants = [
+    ...['grantId', 'resource', 'subject', 'capability', 'state', 'createdAt', 'updatedAt'].map(name => without(grant, name)),
+    { ...grant, grantId: '' }, { ...grant, grantId: 'x'.repeat(2049) }, { ...grant, grantId: 1 },
+    { ...grant, resource: without(resource, 'holder') }, { ...grant, resource: { ...resource, holder: '' } }, { ...grant, resource: { ...resource, id: '' } },
+    { ...grant, resource: { ...resource, kind: 'threads' } }, { ...grant, resource: { ...resource, kind: 'Coda/session@1' } }, { ...grant, resource: { ...resource, extra: 1 } },
+    { ...grant, subject: { kind: 'machine', key } }, { ...grant, subject: { kind: 'rootAuthor', key: key.toUpperCase() } }, { ...grant, subject: { kind: 'rootAuthor', key: key.slice(0, -1) } },
+    { ...grant, subject: { kind: 'rootAuthor', key: '0a'.repeat(32) } }, { ...grant, subject: { ...subject, extra: 1 } },
+    { ...grant, capability: 'Session-read' }, { ...grant, capability: '' }, { ...grant, state: 'pending' },
+    ...['createdAt', 'updatedAt', 'expiresAt', 'revokedAt'].flatMap(name => [-1, 1.5, '1', Number.MAX_SAFE_INTEGER + 1].map(value => ({ ...grant, [name]: value }))),
+    { ...grant, display: { title: '项目群' } }, { ...grant, display: { resourceTitle: 1 } }, { ...grant, display: 'x' }, { ...grant, future: true },
+  ];
+  for (const operation of [issue, update, revoke, get]) {
+    for (const value of [grant, full]) assert.equal(operation.result(value), operation !== revoke || value.state === 'revoked', JSON.stringify(value));
+    for (const value of badGrants) assert.equal(operation.result(value), false, JSON.stringify(value));
+  }
+  // a revoke that succeeded answers the grant revoked, never still active nor expired
+  const revoked = { ...grant, state: 'revoked', revokedAt: 1795000000001 };
+  assert.equal(revoke.result(revoked), true);
+  for (const value of [grant, { ...grant, state: 'expired' }, { ...full, state: 'active' }, { ...full, state: 'expired' }]) assert.equal(revoke.result(value), false, JSON.stringify(value));
+
+  // the writes: what each changes, and no requestId of their own (it is the envelope's)
+  const issued = [{ resource, subject, capability: 'session-read' }, { resource: exec, subject, capability: 'restricted-exec', conditions: { dirs: ['/tmp'] }, expiresAt: 1795000000000 }];
+  for (const input of issued) assert.equal(issue.input(input), true, JSON.stringify(input));
+  for (const input of [{}, { subject, capability: 'session-read' }, { resource, capability: 'session-read' }, { resource, subject }, { resource, subject, capability: 'session-read', requestId: 'r-1' },
+    { resource, subject, capability: 'session-read', grantId: 'grant-1' }, { resource, subject, capability: 'session-read', expiresAt: -1 }, { resource: { kind: 'coda/session@1', id: 'chat-1' }, subject, capability: 'session-read' }])
+    assert.equal(issue.input(input), false, JSON.stringify(input));
+  const updates = [{ grantId: 'grant-1' }, { grantId: 'grant-2', conditions: { dirs: [] } }, { grantId: 'grant-1', expiresAt: 0 }, { grantId: 'grant-2', expiresAt: 0 }];
+  for (const input of updates) assert.equal(update.input(input), true, JSON.stringify(input));
+  for (const input of [{}, { grantId: '' }, { grantId: 'grant-1', expiresAt: 1.5 }, { grantId: 'grant-1', capability: 'exec' }, { grantId: 'grant-1', subject }, { grantId: 'grant-1', requestId: 'r-2' }])
+    assert.equal(update.input(input), false, JSON.stringify(input));
+  for (const operation of [revoke, get]) {
+    assert.equal(operation.input({ grantId: 'grant-1' }), true);
+    for (const input of [{}, { grantId: '' }, { grantId: 'x'.repeat(2049) }, { grantId: 'grant-1', reason: '不用了' }]) assert.equal(operation.input(input), false, JSON.stringify(input));
+  }
+
+  for (const input of [{}, { resource: { kind: 'coda/session@1' } }, { resource: { id: 'chat-1' } }, { resource: { kind: 'remote-exec/machine@1', id: 'm-1' } },
+    { subject, state: 'active', limit: 1, cursor: 'c1' }, { state: 'expired', limit: 100 }])
+    assert.equal(list.input(input), true, JSON.stringify(input));
+  for (const input of [{ resource: { holder: 'm' } }, { resource: { kind: 'threads' } }, { resource: { id: '' } }, { subject: { kind: 'rootAuthor' } }, { subject: { kind: 'machine', key } },
+    { state: 'pending' }, { limit: 0 }, { limit: 101 }, { limit: 1.5 }, { cursor: '' }, { future: 1 }])
+    assert.equal(list.input(input), false, JSON.stringify(input));
+  for (const value of [{ grants: [] }, { grants: [grant, full], nextCursor: 'c2' }]) assert.equal(list.result(value), true, JSON.stringify(value));
+  for (const value of [{}, { grants: [{}] }, { grants: [badGrants[0]] }, { grants: [], nextCursor: '' }, { grants: [], cursor: 'c2' }])
+    assert.equal(list.result(value), false, JSON.stringify(value));
+
+  // looking a write up by its requestId: found with its result or its failure, or plainly not found
+  for (const input of [{ requestId: 'r-1' }, { requestId: 'x'.repeat(2048) }]) assert.equal(lookup.input(input), true);
+  for (const input of [{}, { requestId: '' }, { requestId: 'x'.repeat(2049) }, { grantId: 'grant-1' }, { requestId: 'r-1', operation: 'issue' }])
+    assert.equal(lookup.input(input), false, JSON.stringify(input));
+  const failure = { code: 'forbidden', message: '不是机主', retryable: false, effects: 'none' };
+  for (const value of [{ status: 'not-found' }, ...['issue', 'update-scope'].map(operation => ({ status: 'found', operation, outcome: { result: grant } })),
+    { status: 'found', operation: 'revoke', outcome: { result: full } }, { status: 'found', operation: 'revoke', outcome: { result: revoked } },
+    { status: 'found', operation: 'revoke', outcome: { error: failure } }, { status: 'found', operation: 'issue', outcome: { error: failure } },
+    { status: 'found', operation: 'update-scope', outcome: { error: { code: 'unknown', message: '' } } }])
+    assert.equal(lookup.result(value), true, JSON.stringify(value));
+  for (const value of [{}, { status: 'pending' }, { status: 'not-found', operation: 'issue' }, { status: 'not-found', outcome: { result: grant } },
+    { status: 'found', operation: 'get', outcome: { result: grant } }, { status: 'found', operation: 'issue' }, { status: 'found', outcome: { result: grant } },
+    { status: 'found', operation: 'issue', outcome: {} }, { status: 'found', operation: 'issue', outcome: { result: grant, error: failure } },
+    { status: 'found', operation: 'issue', outcome: { result: badGrants[0] } }, { status: 'found', operation: 'issue', outcome: { result: grant }, extra: 1 },
+    // a revoke found with its result: the grant revoked, never active nor expired
+    ...[grant, { ...grant, state: 'expired' }, { ...full, state: 'active' }].map(result => ({ status: 'found', operation: 'revoke', outcome: { result } })),
+    ...[without(failure, 'code'), without(failure, 'message'), { ...failure, code: '' }, { ...failure, effects: 'all' }, { ...failure, retryable: 'no' }, { ...failure, future: 1 }]
+      .map(error => ({ status: 'found', operation: 'issue', outcome: { error } }))])
+    assert.equal(lookup.result(value), false, JSON.stringify(value));
+
+  // The wire is one check; what the kind declares is the holder's other: its friendCapabilities has the capability, and conditions are
+  // given where, and only where, that capability declares them, fitting their schema. An update-scope input is of the grant with its
+  // grantId, and may leave the conditions out: they stay as they were; an issue input and a whole grant may not.
+  assert.equal(definitionProblem(EXEC), null);
+  const kinds = { [SESSION_PROTOCOL.name]: SESSION_PROTOCOL, [EXEC.name]: EXEC }, byId = { [grant.grantId]: grant, [full.grantId]: full };
+  const fits = value => {
+    const change = !Object.hasOwn(value, 'resource');
+    const { resource: { kind }, capability } = change ? byId[value.grantId] : value;
+    const declared = kinds[kind].friendCapabilities;
+    if (!Object.hasOwn(declared, capability)) return false;
+    const { conditions } = declared[capability];
+    if (!Object.hasOwn(value, 'conditions')) return conditions === undefined || change;
+    return conditions !== undefined && compileFriendConditions(conditions)(value.conditions);
+  };
+  for (const value of [grant, full, revoked, ...issued, ...updates]) assert.equal(fits(value), true, JSON.stringify(value));
+  // on the wire, yet refused: session-read with conditions, a capability coda/session@1 does not declare, conditions that do not fit,
+  // restricted-exec issued or held without the conditions it declares
+  for (const [check, value] of [[issue.input, { resource, subject, capability: 'session-read', conditions: { dirs: ['/tmp'] } }], [issue.result, { ...grant, conditions: { dirs: ['/Users/a'] } }],
+    [update.input, { grantId: 'grant-1', conditions: { dirs: [] } }], [issue.input, { resource, subject, capability: 'exec' }], [issue.input, { resource, subject, capability: 'restricted-exec' }],
+    [issue.input, { resource: exec, subject, capability: 'restricted-exec', conditions: { dirs: '/tmp' } }], [issue.input, { resource: exec, subject, capability: 'restricted-exec' }],
+    [get.result, without(full, 'conditions')]]) {
+    assert.equal(check(value), true, `the wire: ${JSON.stringify(value)}`);
+    assert.equal(fits(value), false, `the kind: ${JSON.stringify(value)}`);
+  }
+});
+
+test('the shared vector friend-resource-grant holds of these definitions: closed by default, admitted as declared, declarations checked, grants by their schemas', () => {
+  const { friendCapabilities: { closed, admit, declare }, resourceGrant } = friendResourceGrant;
+  const definitions = { ...CORE_PROTOCOLS, [RESOURCE_GRANT_PROTOCOL.name]: RESOURCE_GRANT_PROTOCOL };
+  assert.deepEqual(Object.keys(definitions).filter(kind => definitions[kind].friendCapabilities === undefined), closed);
+  // admitted exactly when the kind declares the capability and the capability lists the operation or the stream, which are the kind's own
+  for (const { name, kind, capability, operation, stream, admitted } of admit) {
+    const { friendCapabilities = {}, operations = {}, streams = {} } = definitions[kind];
+    assert.ok(operation === undefined ? Object.hasOwn(streams, stream) : Object.hasOwn(operations, operation), name);
+    const declared = Object.hasOwn(friendCapabilities, capability) ? friendCapabilities[capability] : {};
+    assert.equal(((operation === undefined ? declared.streams : declared.operations) ?? []).includes(operation ?? stream), admitted, name);
+  }
+  assert.ok(admit.some(({ admitted }) => admitted) && admit.some(({ admitted }) => !admitted));
+  // a declaration is checked where the definition is, and where a manifest contributes it
+  const under = (problem, place) => ['：', '.', '['].some(next => problem?.startsWith(`${place}${next}`));
+  const manifest = definition => ({ id: 'my-plugin', name: 'my-plugin', version: '1.0.0', contributes: { protocols: [definition] } });
+  for (const { name, friendCapabilities } of declare.valid) {
+    assert.equal(definitionProblem({ ...declare.definition, friendCapabilities }), null, name);
+    assert.equal(ownedProtocolsProblem(manifest({ ...declare.definition, friendCapabilities })), null, name);
+  }
+  for (const { name, friendCapabilities, at } of declare.invalid) {
+    const definition = { ...declare.definition, friendCapabilities };
+    assert.ok(under(definitionProblem(definition), `协议定义.${at}`), `${name}: ${definitionProblem(definition)}`);
+    assert.ok(under(ownedProtocolsProblem(manifest(definition)), `contributes.protocols[0].${at}`), name);
+  }
+  // each operation of coda/resource-grant@1 takes every valid value and no invalid one; a revoke that succeeded is revoked
+  const { operations } = checks(RESOURCE_GRANT_PROTOCOL);
+  assert.deepEqual(Object.keys(resourceGrant), Object.keys(operations));
+  for (const [operation, sides] of Object.entries(resourceGrant)) for (const side of ['input', 'result']) {
+    for (const { name, value } of sides[side].valid) assert.equal(operations[operation][side](value), true, `${operation}.${side}: ${name}`);
+    for (const { name, value } of sides[side].invalid) assert.equal(operations[operation][side](value), false, `${operation}.${side}: ${name}`);
+  }
+  assert.ok(resourceGrant.revoke.result.valid.every(({ value }) => value.state === 'revoked'));
+  for (const state of ['active', 'expired']) {
+    assert.ok(resourceGrant.revoke.result.invalid.some(({ value }) => value.state === state), state);
+    assert.ok(resourceGrant['lookup-request'].result.invalid.some(({ value }) => value.operation === 'revoke' && value.outcome?.result?.state === state), state);
+  }
+  const found = resourceGrant['lookup-request'].result.valid.map(({ value }) => value);
+  assert.ok(found.some(({ status }) => status === 'not-found'));
+  assert.ok(found.some(({ operation, outcome }) => operation === 'revoke' && outcome.error) && found.some(({ operation, outcome }) => operation === 'revoke' && outcome.result));
 });
 
 test('events are declared per definition; a protocol of events only has no records, and permission groups cover events alone', () => {
