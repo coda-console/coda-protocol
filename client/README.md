@@ -181,7 +181,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 - **静默根签**：客户端用访客的根私钥对草稿签名（Accord 记录，只有 `sig`，不带 `cert`、不接受代签），不需要用户操作。
 - **交回**：`POST /v1/usage/receipts`，请求体 `{ record }`。提供机按顺序检查：认证（401、403：人证主体须等于 `record.author`）→ 形状与 Ed25519 根签（400，禁带 `cert`，`id` 与 `body.provider`、`body.day` 相符）→ 先查是否已收过同一 `(author, id, version)`：收过且正文与签名一致回 `200 duplicate`（幂等，不再落一遍，即使待签草稿已推进到更高版本），收过同一键但正文或签名不同的另一份有效签认回 `409 receipt_stale` → 没收过的首次提交才核对当前待签草稿，过期或 `id`、`version`、`body` 不一致回 `409 receipt_stale`；都过了回 `accepted`。`id` 的格式是 `<providerSourceId>/<YYYY-MM-DD>`（provider 不含 `/` 与 NUL），长度上限是 UTF-8 至多 256 字节：schema 的 `maxLength` 数的是字符，只是粗筛，后端与客户端都要另按字节数执行。
 - **10 分钟节拍**：同一 `(author, kind, id)` 随提供机约 10 分钟一次的节拍递增 `version` 覆盖，当天内客户端每次读到更高的 `version` 就重新签认。草稿过期或正文变了回 409 `receipt_stale`：重新读 `snapshot` 或 `changes` 拿最新草稿再签。
-- **双落点公布**：签认后的回执由提供机公布到两处（提供机自己与访客侧），客户端不必管落点。
+- **双落点公布**：签认后的回执由客户端先后落到两处：先经 `POST /v1/usage/receipts` 交回提供机（验签入库，返回 `accepted` 或 `duplicate`）；提供机确认后，客户端再把同一份已签记录经 Accord 记录发布接口（`POST /v1/accord/records`）公布到访客本人节点。提供机不能越权写入访客节点，也不代发；离线时由客户端补发。
 - **兼容**：全部为可选内容。旧后端不带 `pendingUsageReceipts`，旧客户端忽略它，不改变任何已有操作的读法。
 
 ## 推送载荷
