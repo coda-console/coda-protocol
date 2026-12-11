@@ -140,6 +140,94 @@
         "ephemeral": { "type": "boolean" }
       }
     },
+    "accordAuthor": {
+      "description": "Accord 记录的作者：个人公钥，ed25519: 加 64 位小写十六进制。",
+      "type": "string",
+      "pattern": "^ed25519:[0-9a-f]{64}$"
+    },
+    "resourceUsageModel": {
+      "description": "资源消耗里的模型身份：i 服务接口种类，a 请求的模型名，s 实际型号，u 映射归并后的型号名，m 旧标签；各为 1 至 200 个字符，至少有一个。",
+      "type": "object",
+      "properties": {
+        "i": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "a": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "s": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "u": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "m": { "type": "string", "minLength": 1, "maxLength": 200 }
+      },
+      "anyOf": [{ "required": ["i"], "properties": { "i": true } }, { "required": ["a"], "properties": { "a": true } }, { "required": ["s"], "properties": { "s": true } }, { "required": ["u"], "properties": { "u": true } }, { "required": ["m"], "properties": { "m": true } }]
+    },
+    "resourceUsageSlot": {
+      "description": "一个 30 分钟槽的 token 用量：[start, input, output, cacheRead, cacheWrite]。start 是 UTC 毫秒时间戳，对齐 30 分钟槽边界；其余四项是非负整数。",
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 0, "multipleOf": 1800000 },
+        { "type": "integer", "minimum": 0 },
+        { "type": "integer", "minimum": 0 },
+        { "type": "integer", "minimum": 0 },
+        { "type": "integer", "minimum": 0 }
+      ],
+      "items": false,
+      "minItems": 5
+    },
+    "resourceUsageItem": {
+      "description": "一个应用与模型在这一天的用量。app 为空串是普通会话，非空是插件 ID（如 eggclaw-label）。",
+      "type": "object",
+      "required": ["app", "model", "slots"],
+      "properties": {
+        "app": { "type": "string", "maxLength": 64 },
+        "model": { "$ref": "#/$defs/resourceUsageModel" },
+        "slots": { "type": "array", "minItems": 1, "maxItems": 48, "items": { "$ref": "#/$defs/resourceUsageSlot" } }
+      }
+    },
+    "resourceUsageBody": {
+      "description": "coda/resource-usage 回执的正文：provider 是提供机的 providerSourceId（不含 / 与 NUL），day 是 UTC 日期，unit 目前只有 token。",
+      "type": "object",
+      "required": ["v", "provider", "day", "unit", "items"],
+      "properties": {
+        "v": { "const": 1 },
+        "provider": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^/\\u0000]+$" },
+        "day": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "unit": { "const": "token" },
+        "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/resourceUsageItem" } }
+      }
+    },
+    "usageReceiptId": {
+      "description": "资源消耗回执的 id：<providerSourceId>/<YYYY-MM-DD>，provider 不含 / 与 NUL。长度上限按 UTF-8 至多 256 字节算：JSON Schema 的 maxLength 数的是字符、不是字节，这里的 256 个字符只是粗筛，后端与客户端都要另按 UTF-8 字节数执行 256 字节上限。",
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[^/\\u0000]+/\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "pendingUsageReceipt": {
+      "description": "提供机下发给访客的待签资源消耗回执草稿：还没有签名，不带 sig 与 cert。id 见 usageReceiptId（UTF-8 至多 256 字节）。",
+      "type": "object",
+      "required": ["author", "kind", "id", "version", "audience", "body"],
+      "properties": {
+        "author": { "$ref": "#/$defs/accordAuthor" },
+        "kind": { "const": "coda/resource-usage" },
+        "id": { "$ref": "#/$defs/usageReceiptId" },
+        "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "audience": { "const": ["public"] },
+        "body": { "$ref": "#/$defs/resourceUsageBody" },
+        "sig": false,
+        "cert": false
+      }
+    },
+    "signedUsageReceipt": {
+      "description": "访客用根私钥签认后的资源消耗回执：待签草稿的全部字段加 sig；root-only，不带 cert（不接受代签）。",
+      "type": "object",
+      "required": ["author", "kind", "id", "version", "audience", "body", "sig"],
+      "properties": {
+        "author": { "$ref": "#/$defs/accordAuthor" },
+        "kind": { "const": "coda/resource-usage" },
+        "id": { "$ref": "#/$defs/usageReceiptId" },
+        "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "audience": { "const": ["public"] },
+        "body": { "$ref": "#/$defs/resourceUsageBody" },
+        "sig": { "type": "string", "pattern": "^[0-9a-f]{128}$" },
+        "cert": false
+      }
+    },
     "submission": {
       "description": "一次写入被接收后的回执：发消息、新建会话、重试准备都回这个形状。每次应答（包括同一 requestId 的重放）都按此刻的状态重新读出：operation.stage、thread、input、checkout 是应答时的样子，发消息时的 draft 是应答时的草稿（另一台设备之后存的新草稿也会出现在重放里）。第一次写入定下、重放不变的只有 operation 的 requestId、threadId、inputId 与 clearedDraftRevision。客户端不要缓存回执，也不要断言两次应答整份相等。",
       "type": "object",

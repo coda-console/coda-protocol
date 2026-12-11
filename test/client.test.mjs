@@ -1,6 +1,7 @@
 // The HTTP contract between the clients and the backend in client/: every file is exported by the package, every schema is a
 // valid draft 2020-12 schema, the operation list and the push samples conform to their own schemas, and every sample request
 // and response conforms to the schemas of its operation (a failure to the common error body and one of the errors listed).
+import { createPublicKey, verify } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -263,4 +264,64 @@ test('push payloads: each valid one conforms and fits, is taken as it says, and 
   for (const { name, payload } of push.invalid) assert.equal(validate(payload), false, name);
   for (const kind of ['request', 'run', 'session', 'machine', undefined])
     assert.ok(push.valid.some(({ payload }) => payload.reply !== null && payload.reply?.kind === kind), `a sample of reply kind ${kind ?? 'message'}`);
+});
+
+test('usage receipts: a pending draft has no sig or cert, a signed one has sig and no cert, and the snapshot and changes carry the drafts', () => {
+  const ref = name => validator({ $ref: `https://coda.pub/client/common.schema.json#/$defs/${name}` });
+  const pending = ref('pendingUsageReceipt'), signed = ref('signedUsageReceipt');
+  const draft = operation('snapshot').examples.find(({ response }) => response.body?.pendingUsageReceipts).response.body.pendingUsageReceipts[0];
+  const sig = 'cd'.repeat(64);
+  assert.equal(pending(draft), true);
+  assert.equal(pending({ ...draft, sig }), false, 'a draft is not signed');
+  assert.equal(pending({ ...draft, cert: {} }), false);
+  assert.equal(signed({ ...draft, sig }), true);
+  assert.equal(signed(draft), false, 'no sig');
+  assert.equal(signed({ ...draft, sig, cert: {} }), false, 'root-only');
+  assert.equal(signed({ ...draft, sig: 'cd' }), false);
+  const slot = (...values) => ({ ...draft, body: { ...draft.body, items: [{ ...draft.body.items[0], slots: [values] }] } });
+  assert.equal(pending(slot(1800000, 0, 0, 0, 0)), true);
+  assert.equal(pending(slot(1800001, 0, 0, 0, 0)), false, 'not on a slot boundary');
+  assert.equal(pending(slot(1800000, -1, 0, 0, 0)), false);
+  assert.equal(pending(slot(1800000, 0, 0, 0)), false);
+  assert.equal(pending({ ...draft, body: { ...draft.body, items: [{ ...draft.body.items[0], model: {} }] } }), false, 'a model has an identity');
+  assert.equal(pending({ ...draft, audience: ['friends'] }), false);
+  assert.equal(pending({ ...draft, kind: 'coda/other' }), false);
+  const snapshot = validator(operation('snapshot').response.schema), changes = validator(operation('changes').response.schema);
+  assert.equal(snapshot({ epoch: 'e', revision: 1, itemCursor: 0, threads: [], pendingUsageReceipts: [draft] }), true);
+  assert.equal(snapshot({ epoch: 'e', revision: 1, itemCursor: 0, threads: [], pendingUsageReceipts: [{ ...draft, sig }] }), false);
+  assert.equal(changes({ epoch: 'e', revision: 2, pendingUsageReceipts: [draft] }), true);
+  assert.equal(changes({ epoch: 'e', revision: 2, pendingUsageReceipts: [{}] }), false);
+  const op = operation('usage-receipt-submit'), request = validator(op.request.schema), answer = validator(op.response.schema);
+  assert.deepEqual([op.method, op.path, op.auth], ['POST', '/v1/usage/receipts', 'bearer']);
+  assert.equal(request({ record: { ...draft, sig } }), true);
+  assert.equal(request({ record: draft }), false);
+  for (const state of ['accepted', 'duplicate']) assert.equal(answer({ state, id: draft.id, version: 3 }), true);
+  assert.equal(answer({ state: 'other', id: draft.id, version: 3 }), false);
+  assert.deepEqual(op.errors.map(({ status, code }) => `${status} ${code}`), ['400 invalid_input', '401 unauthorized', '403 forbidden', '409 receipt_stale']);
+});
+
+test('usage receipts: id format, model identity, and the samples carry real Ed25519 root signatures', () => {
+  const ref = name => validator({ $ref: `https://coda.pub/client/common.schema.json#/$defs/${name}` });
+  const id = ref('usageReceiptId'), model = ref('resourceUsageModel'), body = ref('resourceUsageBody');
+  assert.equal(id('src-1/2026-12-10'), true);
+  for (const bad of ['bad', 'src-1/2026-12', '/2026-12-10', 'a/b/2026-12-10', 'a\u0000b/2026-12-10', `${'x'.repeat(250)}/2026-12-10`]) assert.equal(id(bad), false, bad);
+  assert.equal(model({ s: 'm' }), true);
+  assert.equal(model({ s: 'm', extra: true }), true);
+  for (const bad of [{}, { extra: true }, { s: '' }]) assert.equal(model(bad), false, JSON.stringify(bad));
+  const sample = operation('snapshot').examples.find(({ response }) => response.body?.pendingUsageReceipts).response.body.pendingUsageReceipts[0].body;
+  assert.equal(body({ ...sample, provider: 'a/b' }), false);
+  assert.equal(body({ ...sample, provider: 'a\u0000b' }), false);
+  // AIP-01: the signature is over "accord:record:1\n" + the RFC 8785 form of the record without sig.
+  const jcs = v => Array.isArray(v) ? `[${v.map(jcs).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}:${jcs(v[k])}`).join(',')}}` : JSON.stringify(v);
+  const spki = Buffer.from('302a300506032b6570032100', 'hex');
+  const signedBy = ({ sig, ...record }) => verify(null, Buffer.from(`accord:record:1\n${jcs(record)}`),
+    createPublicKey({ key: Buffer.concat([spki, Buffer.from(record.author.slice(8), 'hex')]), format: 'der', type: 'spki' }), Buffer.from(sig, 'hex'));
+  const samples = operation('usage-receipt-submit').examples.filter(({ response }) => response.status !== 400);
+  assert.equal(samples.length, 4);
+  for (const { name, request } of samples) assert.equal(signedBy(request.body.record), true, name);
+  const { sig, ...unsigned } = samples[0].request.body.record;
+  assert.equal(signedBy({ ...unsigned, version: 9, sig }), false, 'a changed record fails');
+  assert.equal(snapshotDraft().author, unsigned.author);
+  function snapshotDraft() { return operation('snapshot').examples.find(({ response }) => response.body?.pendingUsageReceipts).response.body.pendingUsageReceipts[0]; }
+  assert.equal(jcs(unsigned), jcs(snapshotDraft()));
 });
