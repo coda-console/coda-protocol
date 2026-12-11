@@ -4,9 +4,11 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import pkg from '../package.json' with { type: 'json' };
+import { CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, definitionProblem } from '../protocol.mjs';
 
 const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant'];
 const read = file => JSON.parse(readFileSync(new URL(`../vectors/${file}`, import.meta.url), 'utf8'));
@@ -139,8 +141,13 @@ test('view bridge: levels ascend, each member comes in once, and every stable wi
 });
 
 // What friend-resource-grant says of the package's definitions is checked against them in protocol.test.mjs; here, what it says of itself.
-test('friend resource grant: the delegated friend is DelegatedFriend, and only one with rootAuthor can be a grant\'s subject', () => {
-  const { delegatedFriend: { schema, valid, invalid } } = vector['friend-resource-grant'];
+// The keys of a binding as the host checks them (receiveDelegation): the author verified is the binding's, and a personal binding's
+// rootAuthor is that key too, a bare machine binding's machine.
+const bound = ({ machine, bindingAuthor, author, ...friend }) =>
+  author === bindingAuthor && (Object.hasOwn(friend, 'rootAuthor') ? friend.rootAuthor === author : author === machine);
+
+test('friend resource grant: the delegated friend is DelegatedFriend, its keys bound, and only one with rootAuthor can be a grant\'s subject', () => {
+  const { delegatedFriend: { schema, valid, invalid, semanticInvalid } } = vector['friend-resource-grant'];
   // the fields of DelegatedFriend in plugin.d.mts, the optional ones (`?`) not required
   const declared = readFileSync(new URL('../plugin.d.mts', import.meta.url), 'utf8').match(/export interface DelegatedFriend \{([^}]*)\}/)[1];
   const fields = [...declared.matchAll(/readonly (\w+)(\??): string;/g)];
@@ -149,8 +156,92 @@ test('friend resource grant: the delegated friend is DelegatedFriend, and only o
   const validate = ajv().compile(schema);
   for (const { name, friend, grantSubject } of valid) {
     assert.equal(validate(friend), true, `${name}: ${JSON.stringify(validate.errors)}`);
+    assert.equal(bound(friend), true, name);
     assert.equal(grantSubject, Object.hasOwn(friend, 'rootAuthor'), name);
   }
   assert.ok(valid.some(({ grantSubject }) => grantSubject) && valid.some(({ grantSubject }) => !grantSubject), 'a personal root identity and a bare machine binding');
   for (const { name, friend } of invalid) assert.equal(validate(friend), false, name);
+  // every field there and well formed, yet the keys not bound: the shape takes them, the binding does not
+  for (const { name, friend } of semanticInvalid) {
+    assert.equal(validate(friend), true, `${name}: ${JSON.stringify(validate.errors)}`);
+    assert.equal(bound(friend), false, name);
+  }
+  const unbound = semanticInvalid.map(({ friend }) => friend), personal = unbound.filter(friend => Object.hasOwn(friend, 'rootAuthor'));
+  const bare = unbound.filter(friend => !Object.hasOwn(friend, 'rootAuthor'));
+  assert.ok(personal.some(({ rootAuthor, author }) => rootAuthor !== author), 'rootAuthor apart from author');
+  assert.ok(personal.some(({ author, bindingAuthor }) => author !== bindingAuthor), 'with rootAuthor, author apart from bindingAuthor');
+  assert.ok(bare.some(({ author, machine }) => author !== machine) && bare.some(({ author, bindingAuthor }) => author !== bindingAuthor), 'a bare machine binding not bound');
+});
+
+test('friend resource grant: each grant names a capability its kind declares, with conditions only where declared and fitting; the semantic negatives pass the wire and break that', () => {
+  const { delegatedFriend, testProtocols, resourceGrant } = vector['friend-resource-grant'];
+  for (const definition of testProtocols) assert.equal(definitionProblem(definition), null, definition.name);
+  const kinds = new Map([...Object.values(CORE_PROTOCOLS), ...testProtocols].map(definition => [definition.name, definition]));
+  const checker = ajv();
+  const wire = Object.fromEntries(Object.entries(RESOURCE_GRANT_PROTOCOL.operations).map(([name, { input, result }]) => [name, { input: checker.compile(input), result: checker.compile(result) }]));
+  // what names a capability: an issue request and the grants a result holds; an update-scope input is of the grant with its grantId
+  const grantsOf = (operation, value) => operation === 'list' ? value.grants : operation === 'lookup-request' ? [value.outcome?.result].filter(Boolean) : [value];
+  const named = (operation, side, value) => side === 'result' ? grantsOf(operation, value) : ['issue', 'update-scope'].includes(operation) ? [value] : [];
+  const byId = new Map();
+  for (const [operation, { result }] of Object.entries(resourceGrant)) for (const { name, value } of result.valid) for (const grant of grantsOf(operation, value)) {
+    const { resource, subject, capability } = byId.get(grant.grantId) ?? grant;
+    assert.deepEqual({ resource, subject, capability }, { resource: grant.resource, subject: grant.subject, capability: grant.capability }, `${operation}: ${name}: one grant per grantId`);
+    byId.set(grant.grantId, grant);
+  }
+  // null when the kind declares the capability, and conditions, if given, are declared for it and fit; else what is wrong
+  const capabilityProblem = value => {
+    const { resource: { kind }, capability } = Object.hasOwn(value, 'resource') ? value : byId.get(value.grantId);
+    const declared = kinds.get(kind)?.friendCapabilities ?? {};
+    if (!Object.hasOwn(declared, capability)) return `${kind} declares no capability ${capability}`;
+    if (!Object.hasOwn(value, 'conditions')) return null;
+    const { conditions } = declared[capability];
+    if (conditions === undefined) return `${capability} declares no conditions`;
+    return checker.compile(conditions)(value.conditions) ? null : `the conditions do not fit those of ${capability}`;
+  };
+  const rootAuthors = new Set(delegatedFriend.valid.filter(({ grantSubject }) => grantSubject).map(({ friend }) => friend.rootAuthor));
+  for (const [operation, sides] of Object.entries(resourceGrant)) for (const side of ['input', 'result']) {
+    const check = wire[operation][side];
+    for (const { name, value } of sides[side].valid) {
+      assert.equal(check(value), true, `${operation}.${side}: ${name}: the wire`);
+      for (const item of named(operation, side, value)) {
+        assert.equal(capabilityProblem(item), null, `${operation}.${side}: ${name}: the kind`);
+        if (Object.hasOwn(item, 'subject')) assert.ok(rootAuthors.has(item.subject.key), `${operation}.${side}: ${name}: a friend's rootAuthor`);
+      }
+    }
+    for (const { name, value } of sides[side].semanticInvalid ?? []) {
+      assert.equal(check(value), true, `${operation}.${side}: ${name}: the wire takes it`);
+      assert.ok(named(operation, side, value).some(item => capabilityProblem(item) !== null), `${operation}.${side}: ${name}: the kind does not`);
+    }
+  }
+  const all = side => Object.entries(resourceGrant).flatMap(([operation, sides]) => ['input', 'result'].flatMap(at => (sides[at][side] ?? []).flatMap(({ value }) => named(operation, at, value))));
+  assert.ok(all('valid').some(item => Object.hasOwn(item, 'conditions')), 'a grant with conditions its capability declares');
+  assert.ok(all('semanticInvalid').some(({ capability, conditions }) => capability === 'session-read' && conditions !== undefined), 'session-read with conditions');
+});
+
+test('friend resource grant: grant-2 is issued, its scope updated and revoked in turn, each result what its request asked, later than the one before', () => {
+  const { resourceGrant } = vector['friend-resource-grant'];
+  const values = (operation, side) => resourceGrant[operation][side].valid.map(({ value }) => value);
+  const only = list => { assert.equal(list.length, 1); return list[0]; };
+  const ofGrant = (operation, side) => only(values(operation, side).filter(({ grantId }) => grantId === 'grant-2'));
+  // the grant apart from what each step writes anew: when it changed, and how it is shown
+  const kept = ({ updatedAt, display, ...grant }) => grant;
+  const issued = ofGrant('issue', 'result');
+  const request = only(values('issue', 'input').filter(({ resource, subject, capability }) =>
+    isDeepStrictEqual({ resource, subject, capability }, { resource: issued.resource, subject: issued.subject, capability: issued.capability })));
+  assert.deepEqual(Object.fromEntries(Object.keys(request).map(key => [key, issued[key]])), request, 'issued as requested');
+  assert.deepEqual([issued.state, issued.updatedAt], ['active', issued.createdAt]);
+  // update-scope: what it gives is the new value, the rest as it was
+  const change = ofGrant('update-scope', 'input'), changed = ofGrant('update-scope', 'result');
+  assert.ok(Object.hasOwn(change, 'conditions'));
+  assert.deepEqual(kept(changed), { ...kept(issued), ...change });
+  assert.ok(changed.updatedAt > issued.updatedAt);
+  // revoke: the grant as changed, revoked later
+  assert.deepEqual(ofGrant('revoke', 'input'), { grantId: 'grant-2' });
+  const revoked = ofGrant('revoke', 'result');
+  assert.deepEqual(kept(revoked), { ...kept(changed), state: 'revoked', revokedAt: revoked.revokedAt });
+  assert.ok(revoked.revokedAt > changed.updatedAt && revoked.updatedAt > changed.updatedAt);
+  // a lookup found for it answers the step it looked up
+  const step = { issue: issued, 'update-scope': changed, revoke: revoked };
+  for (const { operation, outcome } of values('lookup-request', 'result'))
+    if (outcome?.result?.grantId === 'grant-2') assert.deepEqual(outcome.result, step[operation], operation);
 });

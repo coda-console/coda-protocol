@@ -117,15 +117,20 @@ export interface CallerPrincipal {
  * none. It is kept apart from `CallerPrincipal`, this machine's own human proof: neither stands for the other, nor is one
  * turned into the other. It grants no access to any resource by itself: admitting a friend by a Resource Grant
  * (`coda/resource-grant@1`) checks `rootAuthor` against the grant, which the holder verifies on its original, live, then.
+ *
+ * Its keys are bound as the host checked them, and one not so bound is never injected: `author` is always `bindingAuthor`.
+ * A personal binding (a personal certificate in force) has `rootAuthor`, and `rootAuthor`, `author` and `bindingAuthor` are
+ * one key, `machine` the device the friend asks from, which may be another; a bare machine binding has no `rootAuthor`, and
+ * `author`, `bindingAuthor` and `machine` are one key.
  */
 export interface DelegatedFriend {
-  /** The machine public key the friend is bound by (`ed25519:…`). */
+  /** The machine public key of the device the friend asks from (`ed25519:…`); in a bare machine binding, also `author` and `bindingAuthor`. */
   readonly machine: string;
-  /** The author public key of the binding (`ed25519:…`). */
+  /** The author public key of the binding (`ed25519:…`); always `author`. */
   readonly bindingAuthor: string;
-  /** The author verified now (`ed25519:…`); in a single-hop delegation, the same as `bindingAuthor`. */
+  /** The author verified now (`ed25519:…`); always `bindingAuthor`. */
   readonly author: string;
-  /** The personal root identity a personal certificate in force proves (`ed25519:…`); absent for a bare machine binding. */
+  /** The personal root identity a personal certificate in force proves (`ed25519:…`), also `author` and `bindingAuthor`; absent for a bare machine binding. */
   readonly rootAuthor?: string;
   /** The channel the binding came in by: `link:<link ID>` or `node:<node ID>`. */
   readonly channel: string;

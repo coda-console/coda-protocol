@@ -969,8 +969,11 @@ test('coda/resource-grant@1 is a whole definition, not a core protocol: three wr
   const resource = { kind: 'coda/session@1', id: 'chat-1', holder: '9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1' };
   const subject = { kind: 'rootAuthor', key };
   const grant = { grantId: 'grant-1', resource, subject, capability: 'session-read', state: 'active', createdAt: 0, updatedAt: 1795000000000 };
-  const full = { ...grant, conditions: { dirs: ['/Users/a'] }, expiresAt: Number.MAX_SAFE_INTEGER, state: 'revoked', revokedAt: 1795000000001,
-    display: { resourceTitle: '项目群', resourceKindTitle: '会话', capabilityTitle: '查看会话（只读）', scopeSummary: '只读' } };
+  // session-read declares no conditions; a grant with them is of demo/exec@1, the vector's kind for testing, whose restricted-exec declares them
+  const EXEC = friendResourceGrant.testProtocols.find(({ name }) => name === 'demo/exec@1');
+  const exec = { kind: EXEC.name, id: 'm-1', holder: resource.holder };
+  const full = { ...grant, grantId: 'grant-2', resource: exec, capability: 'restricted-exec', conditions: { dirs: ['/Users/a'] }, expiresAt: Number.MAX_SAFE_INTEGER,
+    state: 'revoked', revokedAt: 1795000000001, display: { resourceTitle: '构建机', resourceKindTitle: '受限执行', capabilityTitle: '在指定目录里执行', scopeSummary: '只在 /Users/a 里' } };
   const without = (value, name) => Object.fromEntries(Object.entries(value).filter(([key]) => key !== name));
   const badGrants = [
     ...['grantId', 'resource', 'subject', 'capability', 'state', 'createdAt', 'updatedAt'].map(name => without(grant, name)),
@@ -993,13 +996,13 @@ test('coda/resource-grant@1 is a whole definition, not a core protocol: three wr
   for (const value of [grant, { ...grant, state: 'expired' }, { ...full, state: 'active' }, { ...full, state: 'expired' }]) assert.equal(revoke.result(value), false, JSON.stringify(value));
 
   // the writes: what each changes, and no requestId of their own (it is the envelope's)
-  for (const input of [{ resource, subject, capability: 'session-read' }, { resource, subject, capability: 'exec', conditions: { dirs: ['/tmp'] }, expiresAt: 1795000000000 }])
-    assert.equal(issue.input(input), true, JSON.stringify(input));
+  const issued = [{ resource, subject, capability: 'session-read' }, { resource: exec, subject, capability: 'restricted-exec', conditions: { dirs: ['/tmp'] }, expiresAt: 1795000000000 }];
+  for (const input of issued) assert.equal(issue.input(input), true, JSON.stringify(input));
   for (const input of [{}, { subject, capability: 'session-read' }, { resource, capability: 'session-read' }, { resource, subject }, { resource, subject, capability: 'session-read', requestId: 'r-1' },
     { resource, subject, capability: 'session-read', grantId: 'grant-1' }, { resource, subject, capability: 'session-read', expiresAt: -1 }, { resource: { kind: 'coda/session@1', id: 'chat-1' }, subject, capability: 'session-read' }])
     assert.equal(issue.input(input), false, JSON.stringify(input));
-  for (const input of [{ grantId: 'grant-1' }, { grantId: 'grant-1', conditions: { dirs: [] } }, { grantId: 'grant-1', expiresAt: 0 }])
-    assert.equal(update.input(input), true, JSON.stringify(input));
+  const updates = [{ grantId: 'grant-1' }, { grantId: 'grant-2', conditions: { dirs: [] } }, { grantId: 'grant-1', expiresAt: 0 }];
+  for (const input of updates) assert.equal(update.input(input), true, JSON.stringify(input));
   for (const input of [{}, { grantId: '' }, { grantId: 'grant-1', expiresAt: 1.5 }, { grantId: 'grant-1', capability: 'exec' }, { grantId: 'grant-1', subject }, { grantId: 'grant-1', requestId: 'r-2' }])
     assert.equal(update.input(input), false, JSON.stringify(input));
   for (const operation of [revoke, get]) {
@@ -1036,6 +1039,26 @@ test('coda/resource-grant@1 is a whole definition, not a core protocol: three wr
     ...[without(failure, 'code'), without(failure, 'message'), { ...failure, code: '' }, { ...failure, effects: 'all' }, { ...failure, retryable: 'no' }, { ...failure, future: 1 }]
       .map(error => ({ status: 'found', operation: 'issue', outcome: { error } }))])
     assert.equal(lookup.result(value), false, JSON.stringify(value));
+
+  // The wire is one check; what the kind declares is the holder's other: its friendCapabilities has the capability, and conditions are
+  // given only where that capability declares them, fitting their schema. An update-scope input is of the grant with its grantId.
+  assert.equal(definitionProblem(EXEC), null);
+  const kinds = { [SESSION_PROTOCOL.name]: SESSION_PROTOCOL, [EXEC.name]: EXEC }, byId = { [grant.grantId]: grant, [full.grantId]: full };
+  const fits = value => {
+    const { resource: { kind }, capability } = Object.hasOwn(value, 'resource') ? value : byId[value.grantId];
+    const declared = kinds[kind].friendCapabilities;
+    if (!Object.hasOwn(declared, capability)) return false;
+    if (!Object.hasOwn(value, 'conditions')) return true;
+    return declared[capability].conditions !== undefined && new Ajv().compile(declared[capability].conditions)(value.conditions);
+  };
+  for (const value of [grant, full, revoked, ...issued, ...updates]) assert.equal(fits(value), true, JSON.stringify(value));
+  // on the wire, yet refused: session-read with conditions, a capability coda/session@1 does not declare, conditions that do not fit
+  for (const [check, value] of [[issue.input, { resource, subject, capability: 'session-read', conditions: { dirs: ['/tmp'] } }], [issue.result, { ...grant, conditions: { dirs: ['/Users/a'] } }],
+    [update.input, { grantId: 'grant-1', conditions: { dirs: [] } }], [issue.input, { resource, subject, capability: 'exec' }], [issue.input, { resource, subject, capability: 'restricted-exec' }],
+    [issue.input, { resource: exec, subject, capability: 'restricted-exec', conditions: { dirs: '/tmp' } }]]) {
+    assert.equal(check(value), true, `the wire: ${JSON.stringify(value)}`);
+    assert.equal(fits(value), false, `the kind: ${JSON.stringify(value)}`);
+  }
 });
 
 test('the shared vector friend-resource-grant holds of these definitions: closed by default, admitted as declared, declarations checked, grants by their schemas', () => {

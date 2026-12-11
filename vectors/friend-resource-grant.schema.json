@@ -2,15 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://coda.pub/vectors/friend-resource-grant.schema.json",
   "title": "Friend delegation, friend capabilities and Resource Grant vectors",
-  "description": "What a holder admits a delegated friend by, in three parts. `delegatedFriend`: `schema` is the JSON Schema of a `DelegatedFriend` (plugin.d.mts) as the host injects it; every `valid` sample conforms, `grantSubject` true exactly when it has `rootAuthor` (a bare machine binding has none, and no Resource Grant admits it); no `invalid` sample conforms. `friendCapabilities`: a definition shares nothing with friends unless it declares `friendCapabilities`, the package's definitions in `closed` declare none; an `admit` case is admitted exactly when the package's definition of `kind` declares `capability` and that capability lists the `operation` or `stream`; each `declare.valid` entry, put into `declare.definition`, passes `definitionProblem`, each `declare.invalid` entry is refused there, the problem reported at `at` (or below it) under the definition's place. `resourceGrant`: per operation of `coda/resource-grant@1`, its `input` and `result` schemas take every `valid` value and no `invalid` one; a successful `revoke`, and a `lookup-request` found for a `revoke` with a `result`, is never `active` nor `expired`.",
+  "description": "What a holder admits a delegated friend by, in four parts. `delegatedFriend`: `schema` is the JSON Schema of a `DelegatedFriend` (plugin.d.mts) as the host injects it; every `valid` sample conforms and is bound: `author` is `bindingAuthor`, and with `rootAuthor` (a personal binding) `rootAuthor` is `author` too, without it (a bare machine binding) `author` is `machine` too; `grantSubject` true exactly when it has `rootAuthor` (a bare machine binding has none, and no Resource Grant admits it); no `invalid` sample conforms; every `semanticInvalid` sample conforms but is not bound, and the host refuses it. `friendCapabilities`: a definition shares nothing with friends unless it declares `friendCapabilities`, the package's definitions in `closed` declare none; an `admit` case is admitted exactly when the package's definition of `kind` declares `capability` and that capability lists the `operation` or `stream`; each `declare.valid` entry, put into `declare.definition`, passes `definitionProblem`, each `declare.invalid` entry is refused there, the problem reported at `at` (or below it) under the definition's place. `testProtocols`: definitions for testing only, each passing `definitionProblem`, which grants name beside the package's own kinds. `resourceGrant`: per operation of `coda/resource-grant@1`, its `input` and `result` schemas take every `valid` value and no `invalid` one; every grant and issue request among the `valid` values names a capability its kind (the package's or one of `testProtocols`) declares in `friendCapabilities`, and has `conditions` only where that capability declares them, fitting their schema (an `update-scope` input is of the grant with its `grantId`, which is one grant throughout); a `semanticInvalid` value, where given, is taken by the schemas too but breaks that, and the holder refuses it; a successful `revoke`, and a `lookup-request` found for a `revoke` with a `result`, is never `active` nor `expired`.",
   "type": "object",
-  "required": ["delegatedFriend", "friendCapabilities", "resourceGrant"],
+  "required": ["delegatedFriend", "friendCapabilities", "testProtocols", "resourceGrant"],
   "additionalProperties": false,
   "properties": {
     "$schema": { "type": "string" },
     "delegatedFriend": {
       "type": "object",
-      "required": ["schema", "valid", "invalid"],
+      "required": ["schema", "valid", "invalid", "semanticInvalid"],
       "additionalProperties": false,
       "properties": {
         "schema": {
@@ -37,6 +37,16 @@
         "invalid": {
           "type": "array",
           "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name", "friend"],
+            "additionalProperties": false,
+            "properties": { "name": { "$ref": "#/$defs/name" }, "friend": { "type": "object" } }
+          }
+        },
+        "semanticInvalid": {
+          "type": "array",
+          "minItems": 3,
           "items": {
             "type": "object",
             "required": ["name", "friend"],
@@ -107,6 +117,15 @@
         }
       }
     },
+    "testProtocols": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "friendCapabilities"],
+        "properties": { "name": { "$ref": "#/$defs/kind" }, "friendCapabilities": { "type": "object", "minProperties": 1 } }
+      }
+    },
     "resourceGrant": {
       "type": "object",
       "required": ["issue", "update-scope", "revoke", "get", "list", "lookup-request"],
@@ -138,7 +157,7 @@
       "type": "object",
       "required": ["valid", "invalid"],
       "additionalProperties": false,
-      "properties": { "valid": { "$ref": "#/$defs/samples" }, "invalid": { "$ref": "#/$defs/samples" } }
+      "properties": { "valid": { "$ref": "#/$defs/samples" }, "invalid": { "$ref": "#/$defs/samples" }, "semanticInvalid": { "$ref": "#/$defs/samples" } }
     },
     "operation": {
       "type": "object",

@@ -47,11 +47,11 @@
     },
     "valid": [
       {
-        "name": "personal root identity: a personal certificate in force proves rootAuthor, which a Resource Grant names",
+        "name": "personal binding: rootAuthor, author and bindingAuthor are one key, which a personal certificate in force proves and a Resource Grant names; the machine is the device the friend asks from",
         "friend": {
           "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
-          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
-          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "bindingAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "author": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "channel": "link:8d2f0c4e",
           "scope": "coda-space/home",
@@ -60,11 +60,11 @@
         "grantSubject": true
       },
       {
-        "name": "bare machine binding: no rootAuthor, so no Resource Grant admits it",
+        "name": "bare machine binding: no rootAuthor, author and bindingAuthor are the machine's key, so no Resource Grant admits it",
         "friend": {
           "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
-          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
-          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "bindingAuthor": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "author": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
           "channel": "link:8d2f0c4e",
           "scope": "coda-space/home",
           "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
@@ -72,11 +72,11 @@
         "grantSubject": false
       },
       {
-        "name": "a delegation of the holder's own, its channel a node",
+        "name": "a delegation of the holder's own, its channel a node, from another device of the same person",
         "friend": {
-          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
-          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
-          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "machine": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "bindingAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "author": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "channel": "node:5e7a",
           "scope": "coda-space/home",
@@ -90,8 +90,8 @@
         "name": "rootAuthor null instead of absent",
         "friend": {
           "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
-          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
-          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "bindingAuthor": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "author": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
           "rootAuthor": null,
           "channel": "link:8d2f0c4e",
           "scope": "coda-space/home",
@@ -102,8 +102,8 @@
         "name": "rootAuthor not an ed25519 key",
         "friend": {
           "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
-          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
-          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "bindingAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "author": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "rootAuthor": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "channel": "link:8d2f0c4e",
           "scope": "coda-space/home",
@@ -114,8 +114,8 @@
         "name": "an upper-case key",
         "friend": {
           "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
-          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
-          "author": "ED25519:2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C2C",
+          "bindingAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "author": "ED25519:0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A",
           "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "channel": "link:8d2f0c4e",
           "scope": "coda-space/home",
@@ -125,8 +125,8 @@
       {
         "name": "no machine",
         "friend": {
-          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
-          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "bindingAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "author": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "channel": "link:8d2f0c4e",
           "scope": "coda-space/home",
@@ -137,8 +137,8 @@
         "name": "no viaMachine",
         "friend": {
           "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
-          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
-          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "bindingAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "author": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "channel": "link:8d2f0c4e",
           "scope": "coda-space/home"
@@ -148,8 +148,8 @@
         "name": "a channel that is neither link: nor node:",
         "friend": {
           "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
-          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
-          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "bindingAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "author": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "channel": "tailnet:abc",
           "scope": "coda-space/home",
@@ -160,8 +160,8 @@
         "name": "an empty scope",
         "friend": {
           "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
-          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
-          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "bindingAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "author": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "channel": "link:8d2f0c4e",
           "scope": "",
@@ -172,16 +172,16 @@
         "name": "a delegation delegated again: no field for it",
         "friend": {
           "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
-          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
-          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "bindingAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "author": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "channel": "link:8d2f0c4e",
           "scope": "coda-space/home",
           "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13",
           "delegatedFriend": {
             "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
-            "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
-            "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+            "bindingAuthor": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+            "author": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
             "channel": "link:8d2f0c4e",
             "scope": "coda-space/home",
             "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
@@ -192,8 +192,8 @@
         "name": "the local human proof is apart from it",
         "friend": {
           "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
-          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
-          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "bindingAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "author": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
           "channel": "link:8d2f0c4e",
           "scope": "coda-space/home",
@@ -201,6 +201,66 @@
           "principal": {
             "author": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
           }
+        }
+      }
+    ],
+    "semanticInvalid": [
+      {
+        "name": "rootAuthor apart from author: the certificate proves a key other than the one verified",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
+        }
+      },
+      {
+        "name": "author apart from bindingAuthor, rootAuthor the author's",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
+        }
+      },
+      {
+        "name": "author apart from bindingAuthor, rootAuthor the binding's",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "rootAuthor": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
+        }
+      },
+      {
+        "name": "bare machine binding whose author and bindingAuthor are not the machine's key",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
+        }
+      },
+      {
+        "name": "bare machine binding whose author is the machine's, its bindingAuthor not",
+        "friend": {
+          "machine": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "bindingAuthor": "ed25519:2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c",
+          "author": "ed25519:1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "channel": "link:8d2f0c4e",
+          "scope": "coda-space/home",
+          "viaMachine": "4c1e2a7b-0d3f-4b8a-9e61-5a2c7d9f0b13"
         }
       }
     ]
@@ -539,6 +599,60 @@
       ]
     }
   },
+  "testProtocols": [
+    {
+      "name": "demo/exec@1",
+      "title": "受限执行（仅供测试）",
+      "spec": {
+        "type": "object"
+      },
+      "status": {
+        "type": "object"
+      },
+      "operations": {
+        "exec": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "command"
+            ],
+            "additionalProperties": false
+          },
+          "run": true
+        }
+      },
+      "friendCapabilities": {
+        "restricted-exec": {
+          "title": "在指定目录里执行",
+          "operations": [
+            "exec"
+          ],
+          "conditions": {
+            "type": "object",
+            "properties": {
+              "dirs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "required": [
+              "dirs"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  ],
   "resourceGrant": {
     "issue": {
       "input": {
@@ -559,18 +673,18 @@
             }
           },
           {
-            "name": "with conditions and expiresAt",
+            "name": "restricted-exec with conditions and expiresAt",
             "value": {
               "resource": {
-                "kind": "coda/session@1",
-                "id": "chat-1",
+                "kind": "demo/exec@1",
+                "id": "m-1",
                 "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
               },
               "subject": {
                 "kind": "rootAuthor",
                 "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
               },
-              "capability": "session-read",
+              "capability": "restricted-exec",
               "conditions": {
                 "dirs": [
                   "/tmp"
@@ -655,6 +769,66 @@
               "capability": "session-read"
             }
           }
+        ],
+        "semanticInvalid": [
+          {
+            "name": "session-read with conditions: coda/session@1 declares none for it",
+            "value": {
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "conditions": {
+                "dirs": [
+                  "/tmp"
+                ]
+              }
+            }
+          },
+          {
+            "name": "a capability coda/session@1 does not declare",
+            "value": {
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "restricted-exec",
+              "conditions": {
+                "dirs": [
+                  "/tmp"
+                ]
+              }
+            }
+          },
+          {
+            "name": "conditions that do not fit those restricted-exec declares",
+            "value": {
+              "resource": {
+                "kind": "demo/exec@1",
+                "id": "m-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "restricted-exec",
+              "conditions": {
+                "dirs": "/tmp"
+              }
+            }
+          }
         ]
       },
       "result": {
@@ -679,33 +853,33 @@
             }
           },
           {
-            "name": "a new grant with conditions, expiresAt and display",
+            "name": "a new restricted-exec grant with conditions, expiresAt and display",
             "value": {
-              "grantId": "grant-1",
+              "grantId": "grant-2",
               "resource": {
-                "kind": "coda/session@1",
-                "id": "chat-1",
+                "kind": "demo/exec@1",
+                "id": "m-1",
                 "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
               },
               "subject": {
                 "kind": "rootAuthor",
                 "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
               },
-              "capability": "session-read",
+              "capability": "restricted-exec",
               "state": "active",
               "createdAt": 1795000000000,
               "updatedAt": 1795000000000,
               "conditions": {
                 "dirs": [
-                  "/Users/a"
+                  "/tmp"
                 ]
               },
               "expiresAt": 1796000000000,
               "display": {
-                "resourceTitle": "项目群",
-                "resourceKindTitle": "会话",
-                "capabilityTitle": "查看会话（只读）",
-                "scopeSummary": "只读"
+                "resourceTitle": "构建机",
+                "resourceKindTitle": "受限执行",
+                "capabilityTitle": "在指定目录里执行",
+                "scopeSummary": "只在 /tmp 里"
               }
             }
           }
@@ -768,6 +942,32 @@
               "requestId": "r-1"
             }
           }
+        ],
+        "semanticInvalid": [
+          {
+            "name": "a session-read grant with conditions",
+            "value": {
+              "grantId": "grant-1",
+              "resource": {
+                "kind": "coda/session@1",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "session-read",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000,
+              "conditions": {
+                "dirs": [
+                  "/Users/a"
+                ]
+              }
+            }
+          }
         ]
       }
     },
@@ -775,11 +975,13 @@
       "input": {
         "valid": [
           {
-            "name": "new conditions",
+            "name": "new conditions of grant-2, a restricted-exec grant",
             "value": {
-              "grantId": "grant-1",
+              "grantId": "grant-2",
               "conditions": {
-                "dirs": []
+                "dirs": [
+                  "/Users/a"
+                ]
               }
             }
           },
@@ -813,24 +1015,35 @@
               }
             }
           }
+        ],
+        "semanticInvalid": [
+          {
+            "name": "conditions for grant-1, a session-read grant",
+            "value": {
+              "grantId": "grant-1",
+              "conditions": {
+                "dirs": []
+              }
+            }
+          }
         ]
       },
       "result": {
         "valid": [
           {
-            "name": "the grant as changed",
+            "name": "the restricted-exec grant as changed",
             "value": {
-              "grantId": "grant-1",
+              "grantId": "grant-2",
               "resource": {
-                "kind": "coda/session@1",
-                "id": "chat-1",
+                "kind": "demo/exec@1",
+                "id": "m-1",
                 "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
               },
               "subject": {
                 "kind": "rootAuthor",
                 "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
               },
-              "capability": "session-read",
+              "capability": "restricted-exec",
               "state": "active",
               "createdAt": 1795000000000,
               "updatedAt": 1795000000002,
@@ -841,10 +1054,10 @@
               },
               "expiresAt": 1796000000000,
               "display": {
-                "resourceTitle": "项目群",
-                "resourceKindTitle": "会话",
-                "capabilityTitle": "查看会话（只读）",
-                "scopeSummary": "只读"
+                "resourceTitle": "构建机",
+                "resourceKindTitle": "受限执行",
+                "capabilityTitle": "在指定目录里执行",
+                "scopeSummary": "只在 /Users/a 里"
               }
             }
           }
@@ -879,6 +1092,12 @@
             "name": "the grantId",
             "value": {
               "grantId": "grant-1"
+            }
+          },
+          {
+            "name": "grant-2, the restricted-exec grant as changed",
+            "value": {
+              "grantId": "grant-2"
             }
           }
         ],
@@ -919,22 +1138,22 @@
             }
           },
           {
-            "name": "revoked, with conditions and display",
+            "name": "a restricted-exec grant revoked, with conditions and display",
             "value": {
-              "grantId": "grant-1",
+              "grantId": "grant-2",
               "resource": {
-                "kind": "coda/session@1",
-                "id": "chat-1",
+                "kind": "demo/exec@1",
+                "id": "m-1",
                 "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
               },
               "subject": {
                 "kind": "rootAuthor",
                 "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
               },
-              "capability": "session-read",
+              "capability": "restricted-exec",
               "state": "revoked",
               "createdAt": 1795000000000,
-              "updatedAt": 1795000000000,
+              "updatedAt": 1795000000003,
               "conditions": {
                 "dirs": [
                   "/Users/a"
@@ -942,12 +1161,12 @@
               },
               "expiresAt": 1796000000000,
               "display": {
-                "resourceTitle": "项目群",
-                "resourceKindTitle": "会话",
-                "capabilityTitle": "查看会话（只读）",
-                "scopeSummary": "只读"
+                "resourceTitle": "构建机",
+                "resourceKindTitle": "受限执行",
+                "capabilityTitle": "在指定目录里执行",
+                "scopeSummary": "只在 /Users/a 里"
               },
-              "revokedAt": 1795000000001
+              "revokedAt": 1795000000003
             }
           }
         ],
