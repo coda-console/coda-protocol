@@ -1,0 +1,22 @@
+{
+  "name": "coda/work-environment@1",
+  "title": "无目录工作环境",
+  "description": "本机编排持有。宿主以 local: true 登记，不投影到空间。修订号用记录信封的 revision。仅机主原生入口管理，禁止存凭据。已有会话引用时保留记录，退役后 ID 不复用。",
+  "spec": {
+    "type": "object",
+    "required": ["name", "minimumIsolation", "allowedCapabilities"],
+    "properties": {
+      "name": {"type": "string", "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+      "minimumIsolation": {"enum": ["app-sealed", "os-sandbox"]},
+      "allowedCapabilities": {"const": ["coda"], "description": "仅本机编排裁剪后的 coda 工具，不含 workspace。"}
+    },
+    "additionalProperties": false
+  },
+  "status": {
+    "type": "object",
+    "required": ["state"],
+    "properties": {"state": {"enum": ["active", "disabled", "retired"]}},
+    "additionalProperties": false
+  },
+  "operations": {}
+}

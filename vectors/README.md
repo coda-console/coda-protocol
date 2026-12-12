@@ -101,6 +101,8 @@ header 恰好是 11 个字段。
 
 这份文件是唯一正本，从主库原样迁来，两端不再各留一份。
 
+校验 `composer-protocol.schema.json` 时先将同版本 `client/common.schema.json` 按其 `$id` 注册到同一个 Ajv。样例引用客户端契约 `$defs/composerListing`，额外要求两个数组各至少一条，以覆盖两类记录的解码。实际清单允许任一或两个数组为空，使用 `composerListingProblem` 校验。原始清单供后端整份比对，保持单项目样例不变。`test/vectors.test.mjs` 另用 `client/http.json` 中 submissions 的「首投停用」「续投停用」等 HTTP 200 回执校验向量，确认未投递时允许 `inputId: null` 且没有结果 thread。
+
 **来源**：主库提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`，取以下文件：
 
 - `Tests/Fixtures/composer-protocol.json`
@@ -180,3 +182,32 @@ header 恰好是 11 个字段。
 - 本包：`test/vectors.test.mjs` 断言 `delegatedFriend.schema` 的字段与必填项正是 `plugin.d.mts` 里 `DelegatedFriend` 的，正反样例各如其分，`valid` 都满足绑定关系、`semanticInvalid` 都符合 schema 而不满足，`grantSubject` 恰在带 `rootAuthor` 时为真；`testProtocols` 都通过 `definitionProblem`；`resourceGrant` 的 `valid` 都过通用报文 schema 且满足能力约束（授权的 `subject` 是某个 `valid` 好友的 `rootAuthor`），`semanticInvalid` 都过通用报文 schema 而不满足能力约束；`test/protocol.test.mjs` 断言 `closed` 正是本包没写 `friendCapabilities` 的定义，`admit` 按本包的定义判得出 `admitted`，`declare` 经 `definitionProblem` 与 `ownedProtocolsProblem` 判得出，`resourceGrant` 的每个值经 `RESOURCE_GRANT_PROTOCOL` 对应的 schema 判得出。
 - 后端：登记 `coda/resource-grant@1`、注入 `delegatedFriend` 与接管 `friend-read` 时，测试读这份向量，断言注入的身份符合 `delegatedFriend.schema`、`semanticInvalid` 的好友不被注入、裸机器绑定不被任何授权放行，`resourceGrant` 的 `semanticInvalid` 被持有机拒绝，准入只放行 `admit` 里 `admitted` 的组合，各操作的输入与结果按 `resourceGrant` 收拒，撤销与查回撤销从不答 `active`、`expired`。
 - 客户端：解码资源授权的检查读 `resourceGrant` 的结果样例，断言 `valid` 都解得出、撤销成功只认 `revoked`，查回分得清 `found` 的 `result`、`error` 与 `not-found`。
+
+## agent-runtime
+
+**用途**　对每个 case，取 `RUNTIME_CATALOG_FIELDS[field]` 单独校验 value，结果应为 valid。覆盖两种隔离、三种重载、就绪与未就绪、非法状态与额外字段。valid 只表示字段合法。
+
+**来源**　后端 `ed6157ed170ae5cbe4c1f72d868360176c444489` 的 `backend/src/domain/agent-runtime-catalog.mjs` 和 `backend/src/application/agent-runtime-protocols.mjs`，插件仓 `6599e6e20e8f1b748ce45b65df8cda7defc1a206` 的 `plugins/friends/lib/runtime-metadata.mjs`。
+
+**接入**　协议包 `test/vectors.test.mjs` 已校验。后端目录和 friends v2 元数据筛选应对照同一组 cases，分别验证接收和剔除。原 composer-protocol 保留单项目样例，工作环境的首投与续投样例在 `client/http.json` 的 submissions，客户端同时检查环境引用、回执和无工作区信号。
+
+## work-environment
+
+**用途**　检查环境引用、持有机和投递状态。每个 `invalid` 分组以正例为起点。对每个 JSON Pointer 独立添加或替换一个字段，其他值及可信上下文保持不变。每次必须拒绝。正例本身必须通过。
+
+`invalidEdits` 每条从原始 base 重新开始，依次删除 remove 列出的全部路径，再写入 set 的全部值。仅删除的反例应由 schema 拒绝。带 set 的反例整组替换为合法目录形状，须传修改前的可信环境检查，不能根据变体挑选上下文。首投请求省略 open 时仍须拒绝冻结目标、结果回显任一或两处缺少 open。续投的 POST 与 GET 均使用会话保存的 workEnvironment。
+
+**来源**　净室 P2a 1A 先行契约。沿用同版 `client/http.json`、`client/push.json` 的样例及本文件配套的 `work-environment.json`，不修改后端逐项对照的旧 composer 清单。
+
+| 分组 | 起点 |
+| --- | --- |
+| composer | 本向量的 composer，放入 composer-protocol 清单，提交为工作环境首投记录 |
+| list、get、create | work-environments 的 list、get、configure 三个完整 HTTP 样例 |
+| update | create 的 input 换成 get 结果的 workEnvironment、spec、status 及以 revision 为值的 expectedRevision，结果 revision 设为 17:2。两种写入都按首次保存检查 |
+| first、next | submissions 的工作环境首投、工作环境续投请求体。选项用 get 的首个候选，续投沿用详情会话 |
+| done、continued、refused、pending | 上述两条成功响应体、首投停用和续投停用两条拒绝响应体、submission-read 的进行中响应体。对 POST、GET、清单分别验同一记录 |
+| row、detail | thread-detail 的「明确无工作区」中 thread 和完整响应体，以原会话与环境为准 |
+| message、card | push 的 workEnvironments 两条 payload |
+| binding、runtime、agent | 本向量三个本机样例，配 get 的环境执行。运行时探测中、缺凭据等可以上报，但不能执行 |
+
+**接入**　后端与客户端按[语义校验](../client/README.md#工作环境的语义校验)核对各自读写的分组。协议包的 `test/work-environment-vectors.test.mjs` 演示如何组装正例和替换字段。

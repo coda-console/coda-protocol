@@ -8,9 +8,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import pkg from '../package.json' with { type: 'json' };
-import { CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, compileFriendConditions, definitionProblem } from '../protocol.mjs';
+import { RUNTIME_CATALOG_FIELDS, CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, compileFriendConditions, definitionProblem } from '../protocol.mjs';
 
-const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant'];
+const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'agent-runtime', 'work-environment'];
 const read = file => JSON.parse(readFileSync(new URL(`../vectors/${file}`, import.meta.url), 'utf8'));
 const vector = Object.fromEntries(NAMES.map(name => [name, read(`${name}.json`)]));
 const fail = message => { throw new Error(message); };
@@ -19,7 +19,7 @@ const ajv = () => new Ajv({ allErrors: true, strict: true, logger: { log() {}, w
 test('every vector is exported, is a file of the package, and conforms to its schema', async () => {
   assert.equal(pkg.exports['./vectors/*'], './vectors/*');
   assert.ok(pkg.files.includes('vectors'));
-  const checker = ajv();
+  const checker = ajv().addSchema(read('../client/common.schema.json'));
   for (const name of NAMES) {
     const exported = await import(`@coda-console/protocol/vectors/${name}.json`, { with: { type: 'json' } });
     assert.deepEqual(exported.default, vector[name], name);
@@ -113,6 +113,36 @@ test('friend invitation envelope: each seals byte for byte and opens to its invi
 
 test('composer protocol: each section holds records of its own kind', () => {
   for (const [kind, records] of Object.entries(vector['composer-protocol'])) for (const record of records) assert.equal(record.kind, kind);
+});
+
+test('composer vectors and HTTP share one submission record, including refusal after acceptance', () => {
+  const common = read('../client/common.schema.json'), schema = read('composer-protocol.schema.json');
+  const op = read('../client/http.json').operations.find(o => o.id === 'submissions');
+  const checker = ajv().addSchema(common), listing = checker.compile(schema), answer = checker.compile(op.response.schema);
+  assert.deepEqual(op.response.schema, { $ref: common.$id + '#/$defs/submissionRecord' });
+  assert.equal(schema.$ref, common.$id + '#/$defs/composerListing');
+  assert.equal(common.$defs.composerListing.properties['coda/submission@1'].$ref, '#/$defs/submissionRecords');
+  assert.equal(common.$id + common.$defs.submissionRecords.items.$ref, op.response.schema.$ref);
+  const accepts = record => {
+    const valid = listing({ ...vector['composer-protocol'], 'coda/submission@1': [record] });
+    assert.equal(valid, answer(record));
+    return valid;
+  };
+  for (const { response } of op.examples.filter(e => e.response.status === 200)) assert.ok(accepts(response.body));
+  for (const name of ['首投停用', '续投停用']) {
+    const { response: { status, body } } = op.examples.find(e => e.name === name);
+    assert.equal(status, 200);
+    assert.equal(body.spec.thread === null, name === '首投停用');
+    const [result] = body.status.results;
+    assert.equal(result.state, 'refused');
+    assert.equal(result.inputId, null);
+    assert.equal(result.code, 'invalid_state');
+    assert.ok(!Object.hasOwn(result, 'thread'));
+    assert.deepEqual(result.workEnvironment, body.spec.workEnvironment);
+    assert.deepEqual(result.target, body.spec.defaultTarget);
+    for (const change of [{ code: undefined }, { message: undefined }, { inputId: 'wrong' }, { state: 'done', inputId: 'i', views: [] }])
+      assert.ok(!accepts({ ...body, status: { ...body.status, results: [{ ...result, ...change }] } }));
+  }
 });
 
 test('telemetry gap: the event schema takes every valid sample and no invalid one', () => {
@@ -251,4 +281,10 @@ test('friend resource grant: grant-2 is issued, its scope updated and revoked in
   const step = { issue: issued, 'update-scope': changed, revoke: revoked };
   for (const { operation, outcome } of values('lookup-request', 'result'))
     if (outcome?.result?.grantId === 'grant-2') assert.deepEqual(outcome.result, step[operation], operation);
+});
+
+test('runtime metadata: each field is independently valid or invalid, regardless of readiness to execute', () => {
+  const checks = Object.fromEntries(Object.entries(RUNTIME_CATALOG_FIELDS).map(([name, schema]) => [name, ajv().compile(schema)]));
+  for (const { name, field, value, valid } of vector['agent-runtime'].cases)
+    assert.equal(checks[field](value), valid, name);
 });

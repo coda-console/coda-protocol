@@ -20,6 +20,12 @@ export const ENVIRONMENT_PROTOCOL = read('environment.json');
 export const CARD_PROTOCOL = read('card.json');
 // Not a core protocol: the host lists it among its own once it implements it.
 export const RESOURCE_GRANT_PROTOCOL = read('resource-grant.json');
+export const WORK_ENVIRONMENT_PROTOCOL = read('work-environment.json');
+export const LOCAL_SEALED_BINDING = read('local-sealed-binding.json');
+export const AGENT_RUNTIME_PROTOCOL = read('agent-runtime.json');
+// Also used independently by the gateway and the v2 friends catalog.
+const { capabilities, readiness } = AGENT_RUNTIME_PROTOCOL.spec.properties;
+export const RUNTIME_CATALOG_FIELDS = Object.freeze({ capabilities, readiness });
 export { RESOURCE_PROTOCOL };
 export const CORE_PROTOCOLS = Object.freeze(Object.fromEntries(
   [RUN_PROTOCOL, AGENT_PROTOCOL, AGENT_GATEWAY_PROTOCOL, SESSION_PROTOCOL, ENVIRONMENT_PROTOCOL, CARD_PROTOCOL, RESOURCE_PROTOCOL].map(protocol => [protocol.name, protocol])));
