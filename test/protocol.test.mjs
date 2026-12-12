@@ -1266,6 +1266,18 @@ test('resource: columns are scalar top-level fields of spec', () => {
     assert.equal(typeof definitionProblem(withResource(resource)), 'string', JSON.stringify(resource));
 });
 
+test('events declare an optional scope: project or machine', () => {
+  const only = { name: 'my-plugin/pulls@1', events: { 'a.b': { payload: { type: 'object' } } } };
+  const withScope = scope => ({ ...only, events: { 'a.b': { payload: { type: 'object' }, ...(scope === undefined ? {} : { scope }) } } });
+  for (const scope of [undefined, 'project', 'machine']) assert.equal(definitionProblem(withScope(scope)), null, String(scope));
+  for (const scope of ['space', '', null, 1, ['machine'], 'Machine']) assert.equal(typeof definitionProblem(withScope(scope)), 'string', JSON.stringify(scope));
+  assert.equal(typeof definitionProblem({ ...only, events: { 'a.b': { payload: {}, scopes: 'machine' } } }), 'string');
+  const manifest = protocols => ({ id: 'my-plugin', name: 'my-plugin', contributes: { protocols } });
+  for (const scope of ['project', 'machine']) assert.equal(ownedProtocolsProblem(manifest([withScope(scope)])), null, scope);
+  for (const scope of ['space', '', null, 1]) assert.equal(typeof ownedProtocolsProblem(manifest([withScope(scope)])), 'string', JSON.stringify(scope));
+  assert.equal(typeof ownedProtocolsProblem(manifest([{ ...only, events: { 'a.b': { payload: {}, extra: 1 } } }])), 'string');
+});
+
 test('permission group sessions: for groups with an operation or a stream, never with events', () => {
   const ops = { start: { input: {}, run: true }, peek: { input: {}, result: {}, safe: true } };
   const streams = { log: { input: {} } };

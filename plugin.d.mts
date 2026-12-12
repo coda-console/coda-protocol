@@ -489,8 +489,18 @@ export interface RecordFilter { scope?: 'local' | 'available'; id?: string }
 /** A record read anew, made or gone: by its ID, as it is now, or as it was last. */
 export interface RecordChange { type: 'ADDED' | 'MODIFIED' | 'DELETED'; id: string; entry: Entry }
 
+/** The scope of an event: a project's (the default), or this machine's (bound to no project). */
+export type EventScope = 'project' | 'machine';
+
+/** Where an event came from, for display only. */
+export interface EventOrigin {
+  readonly kind: string;
+  readonly id?: string;
+  readonly plugin?: string | null;
+}
+
 /** An event, as a module's handler of it is given it (`coda.on`). */
-export interface Event {
+export interface Event<T = { [key: string]: Json }> {
   /** Its name, the full dotted one (`pull_request.closed`), one on this machine. */
   name: string;
   /** The protocol it is of, with its major version (`github/pull-request@1`): the event's version. */
@@ -498,11 +508,41 @@ export interface Event {
   /** What it is about, `<kind>:<id>`. */
   subject: string;
   /** The ID of the project of this machine it was published in. */
-  project: string;
+  readonly project: string;
   /** What it says, as its protocol's payload schema has it. */
-  data: { [key: string]: Json };
+  data: T;
   /** The ID of the plugin that published it; `coda` for Coda's own. */
   publisher: string;
+  readonly id?: string;
+  readonly owner?: string;
+  readonly scope?: 'project';
+  readonly origin?: EventOrigin | null;
+}
+
+/** An event of this machine, bound to no project (its protocol's event declares `scope: 'machine'`). */
+export interface MachineEvent<T = { [key: string]: Json }> {
+  readonly project: null;
+  readonly scope: 'machine';
+  readonly name: string;
+  readonly kind: string;
+  readonly subject: string;
+  readonly data: T;
+  readonly publisher: string;
+  readonly id?: string;
+  readonly owner?: string;
+  readonly origin?: EventOrigin | null;
+}
+
+export type ProtocolEvent<T = { [key: string]: Json }> = Event<T> | MachineEvent<T>;
+
+export interface EmitEventOptions {
+  readonly subject: string;
+  readonly data?: { [key: string]: Json };
+  readonly project?: string;
+}
+
+export interface EmitEventResult {
+  readonly id: string;
 }
 
 export interface Coda {
@@ -615,7 +655,9 @@ export interface Coda {
    * Given each one published in a project the plugin applies in, at most once, while the module is activated; not sorted by
    * subject. What it throws is logged; the event is not given again.
    */
-  on(name: string, fn: (event: Event) => void): Disposable;
+  on<E extends ProtocolEvent = Event>(name: string, fn: (event: E) => void): Disposable;
+  /** Publishes an event of a protocol this plugin owns; its `name` is the event's full dotted name. */
+  emit(name: string, options: EmitEventOptions): Promise<EmitEventResult>;
   /** Trial. The plugin itself: its ID, its directory, and its state directory on this backend (`null` when the backend has no state root). */
   plugin: Readonly<{ id: string; path: string; state: string | null }>;
   /**

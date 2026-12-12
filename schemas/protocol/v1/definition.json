@@ -132,7 +132,12 @@
         "description": {"$ref": "#/$defs/description"},
         "payload": {"$ref": "#/$defs/schema"},
         "starts": {"type": "boolean"},
-        "ends": {"type": "boolean"}
+        "ends": {"type": "boolean"},
+        "scope": {
+          "type": "string",
+          "enum": ["project", "machine"],
+          "description": "事件作用域：省略或写 project 为目录级（必传本机有效目录）；写 machine 为本机机器级（不绑定目录）。"
+        }
       },
       "required": ["payload"],
       "additionalProperties": false

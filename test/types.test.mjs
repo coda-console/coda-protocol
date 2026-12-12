@@ -13,7 +13,7 @@ const declared = [...source.matchAll(/^export (?:type|interface|declare \w+|cons
 test('the public types of a plugin are all declared', () => {
   for (const name of ['Json', 'Ref', 'KeyRef', 'HandledRef', 'Effects', 'BlobPointer', 'CallError', 'QueryOptions', 'CallOptions', 'Caller', 'CallerOrigin', 'CallerPrincipal', 'DelegatedFriend', 'Context',
     'Handler', 'StreamCaller', 'ServeContext', 'StreamContext', 'ServeHandler', 'StreamHandler', 'Interrupted', 'Resume', 'Disposable',
-    'SpawnOptions', 'Process', 'Settings', 'SettingsGetOptions', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'Coda', 'ProtocolObject',
+    'SpawnOptions', 'Process', 'Settings', 'SettingsGetOptions', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'EventScope', 'EventOrigin', 'MachineEvent', 'ProtocolEvent', 'EmitEventOptions', 'EmitEventResult', 'Coda', 'ProtocolObject',
     'Contribution', 'ViewInstance', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller', 'ModelServiceApi', 'PhysicalModelService', 'LocalModelServiceHandle',
     'TunnelNode', 'TunnelEndpoint', 'TunnelError', 'OpenTunnelOptions', 'TunnelRelayOpening', 'TunnelRelayDecision', 'TunnelPeer', 'TunnelEndpointHandler', 'ServeTunnelHandlers',
     'ManifestContributions', 'AgentDeclaration', 'PackagedAgentDeclaration']) assert.ok(declared.includes(name), `${name} 没有导出`);
@@ -229,4 +229,24 @@ test('the types are exported as ./types and shipped in the package', () => {
   assert.equal(manifest.exports['./types'], './plugin.d.mts');
   assert.ok(manifest.files.includes('plugin.d.mts'));
   assert.equal(fileURLToPath(import.meta.resolve('@coda-console/protocol/types')), fileURLToPath(new URL('../plugin.d.mts', import.meta.url)));
+});
+
+test('events: the envelope, machine events, coda.emit and a compatible coda.on', () => {
+  assert.match(source, /export type EventScope = 'project' \| 'machine';/);
+  const origin = /export interface EventOrigin \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  assert.match(origin, /readonly kind: string;/);
+  assert.match(origin, /readonly id\?: string;/);
+  assert.match(origin, /readonly plugin\?: string \| null;/);
+  const event = /export interface Event<[^>]*(?:>[^>]*)?> \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  for (const field of ['name: string;', 'kind: string;', 'subject: string;', 'readonly project: string;', 'publisher: string;', 'data: T;',
+    'readonly id?: string;', 'readonly owner?: string;', "readonly scope?: 'project';", 'readonly origin?: EventOrigin | null;']) assert.ok(event.includes(field), field);
+  const machine = /export interface MachineEvent<[^>]*(?:>[^>]*)?> \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  for (const field of ['readonly project: null;', "readonly scope: 'machine';", 'readonly name: string;', 'readonly kind: string;', 'readonly subject: string;',
+    'readonly data: T;', 'readonly publisher: string;', 'readonly id?: string;', 'readonly owner?: string;', 'readonly origin?: EventOrigin | null;']) assert.ok(machine.includes(field), field);
+  assert.match(source, /export type ProtocolEvent<T = .*?> = Event<T> \| MachineEvent<T>;/);
+  assert.match(/export interface EmitEventOptions \{([\s\S]*?)\n\}/.exec(source)?.[1], /readonly subject: string;\s*readonly data\?: \{ \[key: string\]: Json \};\s*readonly project\?: string;/);
+  assert.match(/export interface EmitEventResult \{([\s\S]*?)\n\}/.exec(source)?.[1], /readonly id: string;/);
+  const coda = /export interface Coda \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  assert.match(coda, /^  emit\(name: string, options: EmitEventOptions\): Promise<EmitEventResult>;$/m);
+  assert.match(coda, /^  on<E extends ProtocolEvent = Event>\(name: string, fn: \(event: E\) => void\): Disposable;$/m);
 });

@@ -2,6 +2,13 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.56.0 — 2026-12-11
+
+- 协议事件新增可选作用域声明，全部为可选或新增内容、零破坏性变更：
+  - 协议定义（`schemas/protocol/v1/definition.json`）的事件新增可选 `scope`（`project` 或 `machine`）：省略或写 `project` 为目录级，写 `machine` 为本机机器级、不绑定目录；非法值与未知键照旧被 `definitionProblem`、`ownedProtocolsProblem`（含插件内嵌的 `contributes.protocols`）拒绝。
+  - 插件类型（`plugin.d.mts`）新增导出 `EventScope`、`EventOrigin`、`MachineEvent`、`ProtocolEvent`、`EmitEventOptions`、`EmitEventResult`；`Event` 改为带默认泛型的接口并追加可选的 `id`、`owner`、`scope`、`origin`，原有字段不变；`Coda` 新增 `emit(name, options)`，`on` 改为 `on<E extends ProtocolEvent = Event>`，不传泛型的既有调用照旧推导为 `Event`。
+- 测试：`test/protocol.test.mjs` 补事件 `scope` 正反例，`test/types.test.mjs` 补新类型与 `emit`、`on` 的断言。`stable/` 不动。
+
 ## 6.55.0 — 2026-12-11
 
 - 按提案「好友全空间统一与资源授权」（coda-env#62，`docs/proposals/unified-friend-space-and-resource-grants.md`）落地阶段 1 的协议契约，全部为新增或可选内容、零破坏性变更：不写 `friendCapabilities` 的定义、不读 `delegatedFriend` 的插件，读法与以前完全相同。
