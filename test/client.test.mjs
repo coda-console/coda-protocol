@@ -372,8 +372,36 @@ test('work environments: first submission needs a matching draft form and closed
     for (const change of [{ workEnvironment: undefined }, { workspaceMounted: true }, { workspaceMounted: undefined },
       { views: undefined }, { thread: undefined }, { target: { ...result.target, checkout: {} } }])
       assert.ok(!answer({ ...record, status: { ...record.status, results: [{ ...result, ...change }] } }));
-    const refused = { ...result, views: undefined, thread: undefined, state: 'refused', code: 'invalid_state', message: '停用', inputId: null };
-    assert.ok(answer({ ...record, status: { ...record.status, results: [refused] } }));
+  }
+});
+
+test('work environments: resolve the session before accepting run, reject it in both sealed echoes', () => {
+  const op = operation('submissions'), request = validator(op.request.schema), answer = validator(op.response.schema);
+  const follow = op.examples.find(e => e.name === '工作环境续投');
+  const closed = validator({ $ref: 'https://coda.pub/client/common.schema.json#/$defs/environmentMessageTarget' });
+  assert.ok(closed(follow.request.body.defaultTarget));
+  for (const run of [true, false]) {
+    const { request: { body }, response } = op.examples.find(e => e.name === `工作环境续投拒绝 run: ${run}`);
+    assert.equal(body.composer, follow.request.body.composer);
+    assert.deepEqual(body.defaultTarget, { ...follow.request.body.defaultTarget, run });
+    assert.ok(request(body), 'the wire request alone cannot tell which session has a directory');
+    assert.ok(!closed(body.defaultTarget));
+    assert.equal(response.status, 400);
+    assert.equal(response.body.error.code, 'invalid_input');
+    assert.equal(response.body.error.effects, 'none');
+    for (const pick of [r => r.spec.defaultTarget, r => r.status.results[0].target]) {
+      const record = structuredClone(follow.response.body);
+      pick(record).run = run;
+      assert.ok(!answer(record), 'each sealed echo independently excludes run');
+    }
+    const directory = structuredClone(follow.response.body);
+    delete directory.spec.workEnvironment;
+    directory.spec.projectId = 'p-1';
+    const [result] = directory.status.results;
+    delete result.workEnvironment;
+    result.workspaceMounted = true;
+    directory.spec.defaultTarget.run = result.target.run = run;
+    assert.ok(answer(directory), errors(answer));
   }
 });
 

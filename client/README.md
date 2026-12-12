@@ -18,6 +18,8 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 - JS：`import http from '@coda-console/protocol/client/http.json' with { type: 'json' };`（导出 `./client/*`）。把四份 `*.schema.json` 加进同一个 Ajv 实例，就能编译 `http.json` 里任一操作的 schema。
 - Swift：直接读包里 `client/` 下的 JSON 文件。遇到 `https://coda.pub/client/<文件>#…` 的 `$ref`，读同目录的 `<文件>`。不生成代码。
 
+**共用 schema**　`common.schema.json#/$defs/submissionRecord` 是 `coda/submission@1` 的正本，HTTP 和 composer 向量共同引用。普通写入回执仍用 `$defs/submission`。客户端可单独分发 `client/`，Swift 只在本目录解析引用。宿主的 work-environment.json 是协议定义，整个文件不能当作 JSON Schema 注册。改协议正本后运行 `node scripts/sync-work-environment.mjs`，从工作环境定义和本机净室绑定同步 `environmentSpec`、`environmentStatus`、`localId`、`agentRef`、`environmentComposer`。不要手改这五项。`test/work-environment.test.mjs` 对照正本检查一致性。
+
 **来源**：主库 `coda-console/coda` 的提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`（当时 `main` 的最新提交）。`http.json` 每个操作的 `source` 列出它在这个提交里的实现与客户端调用点。主库以后改了这里写的行为，先改这里、发版，两端再升依赖。
 
 **自检**：`test/client.test.mjs` 检查每份 schema 本身合法、`http.json` 与 `push.json` 符合各自的 schema；每个操作的 schema 都能编译，每个样例的方法与路径合乎操作，成功样例的查询参数、请求体与应答体符合操作的 schema，失败样例的应答体是共用错误体、且状态码与 `code` 列在该操作的 `errors` 里（操作声明了 `answered` 时，凭那个响应头而不凭状态码判断样例是操作自己的应答还是入口的拒绝），400 以外的失败样例的查询参数与请求体也符合操作的 schema（只有 400 说请求本身不合）；标了 `replays` 的重放样例与原样例请求相同、`operation` 里第一次写入定下的字段相同、整份应答不同；历史页里执行过程摘要的 `data` 正好构成展开它的请求；推送样例符合载荷 schema、编码后不超过 4096 字节，客户端能否认出目标、能否存成回复预览与样例所标相符，反例都不符合。
@@ -46,7 +48,8 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 1. 首投只走 `submissions`。输入框键为 `new-work:<holder>:<id>`，对应 `coda/composer@1.spec.workEnvironment`，与 `project`、`thread` 互斥。请求的 `agent.agent` 用所选 `coda://agents/<UUID>`，设置仍在 `agent.settings`。默认目标为 `{kind:"thread",workEnvironment,runtime,open?}`，open 默认 true。不得带 checkout（含 null）、members、handoffSource、封装、派生或目标级 Agent 覆盖字段，不带 trigger 和 draftRevision。旧 `new:<projectId>` 和 `thread-create` 保持目录语义。
 2. 持有机核对草稿键、环境引用、运行时和 Agent 的一致性，禁止命令执行、插件模式、改道及追加目标。身份去重包含环境与所选运行时。没有项目、checkout 或工作树，不创建占位物。续投沿用会话 ID 与 `{kind:"message",thread}`，只发给当前会话，沿用已绑定实例和运行时。拒绝隐式或显式切换。
-3. POST 应答及 `GET /v1/submissions/<requestId>` 同形。`spec.projectId` 与 `spec.workEnvironment` 恰一，首投 `spec.thread:null`，续投为会话 ID。环境的 `status.results` 至多一项，target 回显冻结目标，每项带同一 `workEnvironment` 和 `workspaceMounted:false`。只有 done 才认 `thread` 和 `views`，用 `(workEnvironment.holder,thread)` 接续，按 target.open 决定打开。refused 读 code/message，空结果表示尚未投递完成。重放不得新建第二个会话。
+   - 目录会话的通用消息目标仍可携带 `run`。请求里的会话 ID 无法表明归属。持有机按既有去重顺序处理新请求，解析输入框与目标会话后，在受理和命令解析前，净室续投只接受 `environmentMessageTarget`。只要显式带 `run`（含 false），返回 HTTP 400、`error.code: "invalid_input"`、`error.effects: "none"`，不记提交、不清草稿、不执行命令。客户端须省略该键。净室续投的 `spec.defaultTarget` 和 `status.results[].target` 同样只含 kind 和 thread。
+3. POST 应答及 `GET /v1/submissions/<requestId>` 同形。`spec.projectId` 与 `spec.workEnvironment` 恰一，首投 `spec.thread:null`，续投为会话 ID。环境的 `status.results` 至多一项，target 回显冻结目标，每项带同一 `workEnvironment` 和 `workspaceMounted:false`。只有 done 才认 `thread` 和 `views`，用 `(workEnvironment.holder,thread)` 接续，按 target.open 决定打开。refused 读 code/message，空结果表示尚未投递完成。重放不得新建第二个会话。首投、续投受理后到投递时环境已停用，均回 HTTP 200，结果为 `state:"refused"`、`code:"invalid_state"`、`message`、`inputId:null`，不带结果 thread。
 4. 快照、变化的 `threads[]`、归档、子会话分页、详情和普通写入回执的 `thread` 共用 `threadRow`。环境行必须带 `workEnvironment`、`workspaceMounted:false`、`views`，省略 projectId。详情和普通写入回执顶层 `checkout:null`。目录行可显式给 true。旧行缺信号沿用原目录加载逻辑，缺详情、路径或 checkout 都不能说明无工作区。无目录隐藏目录、文件、Git、工作树与依赖目录的操作。引用与信号矛盾时拒绝按目录处理并重读。
 5. 推送回复和卡片的 `reply.projectId` 与 `reply.workEnvironment` 恰一。环境通知须有 `machineID` 且等于 holder，与转发方 serviceID 区分。通知扩展沿用原预览条件，持有机不符不缓存。其他推送不变。支持本节的通知扩展同时跑 `push.json` 的 `valid` 和 `workEnvironments` 两组正例。
 

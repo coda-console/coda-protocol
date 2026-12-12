@@ -7,6 +7,7 @@
 - 净室 P2a 第 1A 步先行契约。新增 [本机无目录工作环境](docs/protocol.md#codawork-environment1) `WORK_ENVIRONMENT_PROTOCOL` 与参与者绑定分支 `LOCAL_SEALED_BINDING`。宿主本机持有，按原生入口管理，无插件权限组或好友能力。修订号沿用记录信封。
 - `AGENT_RUNTIME_PROTOCOL` 收入既有 `coda/agent-runtime@1`，增加资源展示，不改变原权限组、操作或流。它与工作环境均由宿主唯一登记，不进 `CORE_PROTOCOLS`。`RUNTIME_CATALOG_FIELDS` 从运行时定义导出独立可选的 capabilities、readiness，供后端与 friends 共用，新增 [agent-runtime 向量](vectors/README.md#agent-runtime)。
 - [客户端契约](client/README.md)新增可选的 `health.workEnvironments`、既有 `/v1/calls` 的机主列表、单读与配置调用、`/v1/submissions` 的环境草稿与首投。扩展 composer 向量 schema、会话行、详情、增量与回执，明确环境引用、工作区挂载信号、侧栏和空 checkout。推送回复与卡片可用环境引用代替 projectId，新增 `push.json` 的 workEnvironments 正例组。旧目录输入与旧向量仍适用。先升级接收端再开放入口，不支持同会话切换运行时。
+- 净室续投禁止显式 `run`（包括 false），归属解析后、受理前以 400 `invalid_input`、`effects: "none"` 拒绝。HTTP 与 composer 向量共用 `submissionRecord`，覆盖首投、续投在投递时环境停用的拒绝回执。客户端独立分发的环境字段由 `scripts/sync-work-environment.mjs` 从协议正本同步。
 - `test/work-environment.test.mjs`、`test/client.test.mjs`、`test/vectors.test.mjs` 校验定义、绑定、元数据、原生调用与正反样例。内部契约扩展升次版本，`stable/`、外部会话和外部环境不变。
 
 ## 6.56.0 — 2026-12-11

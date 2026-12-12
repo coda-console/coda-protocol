@@ -21,7 +21,7 @@
             "oneOf": [{"type": "object", "required": ["project"], "properties": {"project": true}}, {"type": "object", "required": ["workEnvironment"], "properties": {"workEnvironment": true}}],
             "properties": {
               "project": { "type": "string" },
-              "workEnvironment": { "$ref": "#/$defs/workEnvironmentRef" },
+              "workEnvironment": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef" },
               "modes": { "type": "array", "items": { "type": "object", "required": ["mode", "values"], "properties": { "mode": { "type": "string" }, "values": { "type": "object" } } } }
             }
           },
@@ -46,74 +46,10 @@
     "coda/submission@1": {
       "type": "array",
       "minItems": 1,
-      "items": {
-        "type": "object",
-        "allOf": [{ "$ref": "#/$defs/envelope" }],
-        "properties": {
-          "kind": { "const": "coda/submission@1" },
-          "spec": {
-            "type": "object",
-            "required": ["composer", "thread", "text", "attachments", "quotes", "agent", "modes", "defaultTarget", "tell", "targets", "divert"],
-            "oneOf": [{"type": "object", "required": ["projectId"], "properties": {"projectId": true}}, {"type": "object", "required": ["workEnvironment"], "properties": {"workEnvironment": true}}],
-            "properties": {
-              "composer": { "type": "string" },
-              "thread": { "type": ["string", "null"] },
-              "projectId": { "type": "string" },
-              "workEnvironment": { "$ref": "#/$defs/workEnvironmentRef" },
-              "text": { "type": "string" },
-              "attachments": { "type": "array" },
-              "quotes": { "type": "array" },
-              "agent": { "type": "object", "required": ["agent", "settings"], "properties": { "agent": { "type": "string" }, "settings": { "type": "object" } } },
-              "modes": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "required": ["mode", "values", "sent", "changedSinceSent"],
-                  "properties": { "mode": { "type": "string" }, "values": { "type": "object" }, "sent": { "type": "integer", "minimum": 0 }, "changedSinceSent": { "type": "boolean" } }
-                }
-              },
-              "defaultTarget": { "$ref": "#/$defs/target" },
-              "tell": { "type": "array" },
-              "targets": { "type": "array", "items": { "$ref": "#/$defs/target" } },
-              "divert": { "type": "boolean" }
-            }
-          },
-          "status": {
-            "type": "object",
-            "required": ["clearedDraftRevision", "results"],
-            "properties": {
-              "clearedDraftRevision": { "type": ["integer", "null"] },
-              "results": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "required": ["target", "requestId", "inputId", "state", "thread"],
-                  "properties": {
-                    "target": { "$ref": "#/$defs/target" },
-                    "requestId": { "type": "string" },
-                    "inputId": { "type": "string" },
-                    "state": { "type": "string" },
-                    "thread": { "type": "string" }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
+      "items": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/submissionRecord"}
     }
   },
   "$defs": {
-    "workEnvironmentRef": {
-      "type": "object",
-      "required": ["kind", "holder", "id"],
-      "properties": {
-        "kind": {"const": "coda/work-environment@1"},
-        "holder": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
-        "id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
-      },
-      "additionalProperties": false
-    },
     "envelope": {
       "type": "object",
       "required": ["kind", "id", "revision", "spec", "status"],
@@ -125,7 +61,6 @@
         "spec": { "type": "object" },
         "status": { "type": "object" }
       }
-    },
-    "target": { "type": "object", "required": ["kind"], "properties": { "kind": { "type": "string" } } }
+    }
   }
 }

@@ -56,9 +56,16 @@
   "then": { "required": ["machineID"], "properties": { "machineID": true } },
   "$defs": {
     "common": {
+      "required": ["id", "truncated"],
+      "oneOf": [
+        { "required": ["projectId"], "properties": { "projectId": true } },
+        { "required": ["workEnvironment"], "properties": { "workEnvironment": true } }
+      ],
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1 },
+        "projectId": { "type": "string" },
+        "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"},
         "targetThreadID": { "description": "消息或卡片实际所在的会话（可能是子会话或流程步骤的会话）；没有或为空时就是 threadID。", "type": "string" },
         "truncated": { "type": "boolean" }
       }
@@ -66,19 +73,13 @@
     "message": {
       "description": "一轮结束时的最后一条回复。",
       "allOf": [{ "$ref": "#/$defs/common" }],
-      "oneOf": [
-        { "required": ["projectId"], "properties": { "projectId": true } },
-        { "required": ["workEnvironment"], "properties": { "workEnvironment": true } }
-      ],
       "type": "object",
-      "required": ["id", "seq", "turnId", "historyVersion", "agent", "createdAt", "truncated"],
+      "required": ["seq", "turnId", "historyVersion", "agent", "createdAt"],
       "properties": {
         "kind": false,
         "seq": { "type": "integer", "minimum": 1 },
         "turnId": { "type": "string", "minLength": 1 },
         "historyVersion": { "type": "integer", "minimum": 0 },
-        "projectId": { "type": "string" },
-        "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"},
         "agent": { "type": "string" },
         "createdAt": { "type": "number" },
         "state": { "type": ["string", "null"] },
@@ -88,19 +89,13 @@
     "request": {
       "description": "等用户处理的一张卡片：request 是卡片的显示字段（截短时可能缺项，只读，等详情到了再替换），request.id 等于 id。",
       "allOf": [{ "$ref": "#/$defs/common" }],
-      "oneOf": [
-        { "required": ["projectId"], "properties": { "projectId": true } },
-        { "required": ["workEnvironment"], "properties": { "workEnvironment": true } }
-      ],
       "type": "object",
-      "required": ["id", "kind", "seq", "turnId", "historyVersion", "agent", "createdAt", "truncated", "request"],
+      "required": ["kind", "seq", "turnId", "historyVersion", "agent", "createdAt", "request"],
       "properties": {
         "kind": { "const": "request" },
         "seq": { "const": 0 },
         "turnId": { "type": "string" },
         "historyVersion": { "type": "integer", "minimum": 0 },
-        "projectId": { "type": "string" },
-        "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"},
         "agent": { "type": "string" },
         "createdAt": { "type": "number" },
         "request": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }

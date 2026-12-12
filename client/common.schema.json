@@ -108,19 +108,29 @@
         "revision": { "description": "空草稿从 0 开始，每次改动加一。", "type": "integer", "minimum": 0 }
       }
     },
-    "localId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
-    "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
-    "workEnvironmentRef": {
+    "localId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "agentRef": {
+      "type": "string",
+      "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "localResourceRef": {
       "type": "object",
       "required": ["kind", "holder", "id"],
-      "properties": {"kind": {"const": "coda/work-environment@1"}, "holder": {"$ref": "#/$defs/localId"}, "id": {"$ref": "#/$defs/localId"}},
+      "properties": {"kind": {"type": "string"}, "holder": {"$ref": "#/$defs/localId"}, "id": {"$ref": "#/$defs/localId"}},
       "additionalProperties": false
     },
-    "runtimeRef": {
+    "workEnvironmentRef": {
+      "allOf": [{"$ref": "#/$defs/localResourceRef"}],
       "type": "object",
-      "required": ["kind", "holder", "id"],
-      "properties": {"kind": {"const": "coda/agent-runtime@1"}, "holder": {"$ref": "#/$defs/localId"}, "id": {"$ref": "#/$defs/localId"}},
-      "additionalProperties": false
+      "properties": {"kind": {"const": "coda/work-environment@1"}}
+    },
+    "runtimeRef": {
+      "allOf": [{"$ref": "#/$defs/localResourceRef"}],
+      "type": "object",
+      "properties": {"kind": {"const": "coda/agent-runtime@1"}}
     },
     "sideViews": {
       "type": "array",
@@ -137,18 +147,46 @@
     },
     "environmentSpec": {
       "type": "object",
-      "required": ["name", "minimumIsolation", "allowedCapabilities"],
+      "required": [
+        "name",
+        "minimumIsolation",
+        "allowedCapabilities"
+      ],
       "properties": {
-        "name": {"type": "string", "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
-        "minimumIsolation": {"enum": ["app-sealed", "os-sandbox"]},
-        "allowedCapabilities": {"const": ["coda"], "description": "仅本机编排裁剪后的 coda 工具，不含 workspace。"}
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"
+        },
+        "minimumIsolation": {
+          "enum": [
+            "app-sealed",
+            "os-sandbox"
+          ]
+        },
+        "allowedCapabilities": {
+          "const": [
+            "coda"
+          ],
+          "description": "仅本机编排裁剪后的 coda 工具，不含 workspace。"
+        }
       },
       "additionalProperties": false
     },
     "environmentStatus": {
       "type": "object",
-      "required": ["state"],
-      "properties": {"state": {"enum": ["active", "disabled", "retired"]}},
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "active",
+            "disabled",
+            "retired"
+          ]
+        }
+      },
       "additionalProperties": false
     },
     "environmentRevision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
@@ -193,16 +231,28 @@
       },
       "additionalProperties": false
     },
+    "environmentMessageTarget": {
+      "type": "object",
+      "required": ["kind", "thread"],
+      "properties": {"kind": {"const": "message"}, "thread": {"type": "string", "minLength": 1}},
+      "additionalProperties": false
+    },
+    "nonEnvironmentTarget": {"type": "object", "properties": {"workEnvironment": false, "runtime": false}},
+    "hasWorkEnvironment": {
+      "type": "object",
+      "required": ["workEnvironment"],
+      "properties": {"workEnvironment": true}
+    },
     "threadCheckout": {
       "type": "object",
       "if": {
         "type": "object",
-        "properties": {"thread": {"type": "object", "required": ["workEnvironment"], "properties": {"workEnvironment": true}}}
+        "properties": {"thread": {"$ref": "#/$defs/hasWorkEnvironment"}}
       },
       "then": {"type": "object", "required": ["checkout"], "properties": {"checkout": {"const": null}}}
     },
     "threadRow": {
-      "if": { "required": ["workEnvironment"], "properties": { "workEnvironment": true } },
+      "if": { "$ref": "#/$defs/hasWorkEnvironment" },
       "then": {
         "required": ["workspaceMounted", "views"],
         "properties": { "projectId": false, "workspaceMounted": { "const": false }, "views": true, "checkout": { "const": null } }
@@ -332,12 +382,245 @@
         "cert": false
       }
     },
+    "submissionTarget": {
+      "description": "记录里的一个目标：defaultTarget、targets 的每一项与 results 的 target 都是这个形状，各自还带请求里写的其余字段。新会话的目标（kind 为 thread）没写 open 时记录里是 true；客户端读 status.results[].target.open 决定是否打开新会话。",
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {"enum": ["message", "thread", "loop"]},
+        "open": {"description": "只有 kind 为 thread 的目标有：true 打开它建出的会话。", "type": "boolean"}
+      },
+      "if": {
+        "anyOf": [
+          {"type": "object", "required": ["runtime"], "properties": {"runtime": true}},
+          {"$ref": "#/$defs/hasWorkEnvironment"}
+        ]
+      },
+      "then": {"$ref": "#/$defs/environmentTarget"}
+    },
+    "submissionRecord": {
+      "description": "coda/submission@1 记录：一次提交的内容与每个目标的结果。注意它不是 common.schema.json 的 submission（写入回执）：没有 operation、thread、input、writeVersion。",
+      "type": "object",
+      "required": ["kind", "id", "revision", "spec", "status"],
+      "properties": {
+        "kind": {"const": "coda/submission@1"},
+        "id": {"description": "就是请求的 requestId。", "type": "string", "minLength": 1},
+        "revision": {"description": "<instance>:<counter>", "type": "string", "pattern": "^[^:]+:[0-9]+$"},
+        "labels": {"description": "受限访客提交的带 person。", "type": "object"},
+        "spec": {
+          "type": "object",
+          "required": ["composer", "thread", "text", "attachments", "quotes", "agent", "modes", "defaultTarget"],
+          "properties": {
+            "composer": {"type": "string", "minLength": 1},
+            "thread": {"description": "新建会话为 null，已有会话为会话 ID。", "type": ["string", "null"]},
+            "projectId": {"description": "输入框所在的项目。", "type": "string", "minLength": 1},
+            "text": {"type": "string"},
+            "attachments": {"type": "array", "items": {"type": "string", "minLength": 1}},
+            "quotes": {"type": "array", "items": {"type": "string"}},
+            "agent": {
+              "type": "object",
+              "required": ["agent", "settings"],
+              "properties": {"agent": {"type": "string", "minLength": 1}, "settings": {"type": "object"}}
+            },
+            "modes": {
+              "description": "提交时输入框里的模式与参数值（服务端冻结）。",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["mode", "values", "sent", "changedSinceSent"],
+                "properties": {
+                  "mode": {"type": "string", "minLength": 1},
+                  "values": {"type": "object"},
+                  "sent": {"type": "integer", "minimum": 0},
+                  "changedSinceSent": {"type": "boolean"}
+                }
+              }
+            },
+            "defaultTarget": {
+              "type": "object",
+              "allOf": [{"$ref": "#/$defs/submissionTarget"}],
+              "properties": {"members": {"type": "array", "items": {"type": "string", "minLength": 1}}}
+            },
+            "tell": {"description": "模式给这次提交追加的对 Agent 的话。", "type": "array", "items": {"type": "string", "minLength": 1}},
+            "targets": {"description": "模式追加的目标。", "type": "array", "items": {"$ref": "#/$defs/submissionTarget"}},
+            "divert": {"description": "true：默认目标被改道，不再发往 defaultTarget。", "type": "boolean"},
+            "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"}
+          },
+          "oneOf": [
+            {"type": "object", "required": ["projectId"], "properties": {"projectId": true}},
+            {"$ref": "#/$defs/hasWorkEnvironment"}
+          ],
+          "if": {"$ref": "#/$defs/hasWorkEnvironment"},
+          "then": {
+            "type": "object",
+            "properties": {
+              "modes": {"const": []},
+              "targets": {"const": []},
+              "tell": {"const": []},
+              "divert": {"const": false},
+              "agent": {"type": "object", "properties": {"agent": {"$ref": "#/$defs/agentRef"}}}
+            },
+            "if": {"type": "object", "properties": {"thread": {"const": null}}},
+            "then": {
+              "type": "object",
+              "properties": {
+                "composer": {"$ref": "#/$defs/environmentComposer"},
+                "defaultTarget": {"$ref": "#/$defs/environmentTarget"}
+              }
+            },
+            "else": {
+              "type": "object",
+              "properties": {
+                "composer": {"not": {"type": "string", "pattern": "^new-work:"}},
+                "defaultTarget": {"$ref": "#/$defs/environmentMessageTarget"}
+              }
+            }
+          },
+          "else": {
+            "type": "object",
+            "properties": {
+              "composer": {"not": {"type": "string", "pattern": "^new-work:"}},
+              "defaultTarget": {"$ref": "#/$defs/nonEnvironmentTarget"},
+              "targets": {"type": "array", "items": {"$ref": "#/$defs/nonEnvironmentTarget"}}
+            }
+          }
+        },
+        "status": {
+          "type": "object",
+          "required": ["clearedDraftRevision", "results"],
+          "properties": {
+            "clearedDraftRevision": {"type": ["integer", "null"], "minimum": 0},
+            "results": {
+              "description": "每个目标一条，按目标的顺序（没改道时 defaultTarget 在最前）；处理完才有，未处理完的重放会接着做。",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["target", "requestId", "inputId", "state"],
+                "properties": {
+                  "target": {"$ref": "#/$defs/submissionTarget"},
+                  "requestId": {"type": "string", "minLength": 1},
+                  "inputId": {"type": ["string", "null"], "minLength": 1},
+                  "state": {"enum": ["done", "refused"]},
+                  "thread": {"description": "done 时是收到它的会话；新建会话的是新会话的 ID。", "type": "string", "minLength": 1},
+                  "code": {
+                    "description": "refused 时这一个目标被拒的错误码，如 invalid_input、forbidden、checkout_conflict、environment_cycle、invalid_environment。",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "message": {"type": "string"},
+                  "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
+                  "workspaceMounted": {"type": "boolean"},
+                  "views": {"$ref": "#/$defs/sideViews"}
+                },
+                "allOf": [
+                  {
+                    "if": {"properties": {"state": {"const": "done"}}},
+                    "then": {"required": ["thread"], "properties": {"thread": true, "inputId": {"type": "string"}}}
+                  },
+                  {
+                    "if": {"properties": {"state": {"const": "refused"}}},
+                    "then": {
+                      "required": ["code", "message"],
+                      "properties": {"code": true, "message": true, "inputId": {"type": "null"}}
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "type": "object",
+        "properties": {"spec": {"$ref": "#/$defs/hasWorkEnvironment"}}
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "object",
+            "properties": {
+              "results": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["workEnvironment", "workspaceMounted"],
+                  "properties": {
+                    "workEnvironment": true,
+                    "workspaceMounted": {"const": false},
+                    "checkout": false,
+                    "projectId": false
+                  },
+                  "if": {"type": "object", "properties": {"state": {"const": "done"}}},
+                  "then": {
+                    "type": "object",
+                    "required": ["views"],
+                    "properties": {"views": true}
+                  }
+                },
+                "maxItems": 1
+              }
+            }
+          }
+        },
+        "if": {"type": "object", "properties": {"spec": {"type": "object", "properties": {"thread": {"const": null}}}}},
+        "then": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "object",
+              "properties": {
+                "results": {
+                  "type": "array",
+                  "items": {"type": "object", "properties": {"target": {"$ref": "#/$defs/environmentTarget"}}}
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "object",
+              "properties": {
+                "results": {
+                  "type": "array",
+                  "items": {"type": "object", "properties": {"target": {"$ref": "#/$defs/environmentMessageTarget"}}}
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "object",
+            "properties": {
+              "results": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "workEnvironment": false,
+                    "workspaceMounted": {"const": true},
+                    "target": {"$ref": "#/$defs/nonEnvironmentTarget"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "submission": {
       "description": "一次写入被接收后的回执：发消息、新建会话、重试准备都回这个形状。每次应答（包括同一 requestId 的重放）都按此刻的状态重新读出：operation.stage、thread、input、checkout 是应答时的样子，发消息时的 draft 是应答时的草稿（另一台设备之后存的新草稿也会出现在重放里）。第一次写入定下、重放不变的只有 operation 的 requestId、threadId、inputId 与 clearedDraftRevision。客户端不要缓存回执，也不要断言两次应答整份相等。",
       "type": "object",
       "required": ["operation", "thread", "input"],
       "allOf": [{ "$ref": "#/$defs/threadCheckout" }],
-      "if": { "properties": { "thread": { "type": "object", "required": ["workEnvironment"], "properties": { "workEnvironment": true } } } },
+      "if": { "properties": { "thread": { "$ref": "#/$defs/hasWorkEnvironment" } } },
       "else": { "properties": { "checkout": { "type": "object" } } },
       "properties": {
         "operation": {

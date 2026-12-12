@@ -53,10 +53,23 @@ test('runtime metadata comes from the record, each field optional, native and tr
   }
 });
 
+test('standalone client fields match their protocol sources (node scripts/sync-work-environment.mjs)', () => {
+  const defs = common.$defs, binding = LOCAL_SEALED_BINDING;
+  assert.deepEqual(defs.environmentSpec, environment.spec);
+  assert.deepEqual(defs.environmentStatus, environment.status);
+  assert.deepEqual(defs.agentRef, binding.properties.agentRef);
+  assert.deepEqual(defs.localId, binding.$defs.localId);
+  assert.deepEqual(defs.localId, runtime.spec.properties.nativeAgent);
+  assert.deepEqual(binding.properties.agent, runtime.spec.properties.agent);
+  const uuid = defs.localId.pattern.slice(1, -1);
+  assert.equal(defs.agentRef.pattern, `^coda://agents/${uuid}$`);
+  assert.equal(defs.environmentComposer.pattern, `^new-work:${uuid}:${uuid}$`);
+  assert.equal(defs.runtimeRef.properties.kind.const, runtime.name);
+  assert.equal(defs.workEnvironmentRef.properties.kind.const, environment.name);
+});
+
 test('environment and native calls: closed records, revision on updates, no credentials or weaker isolation', () => {
   const spec = ajv.compile(environment.spec), status = ajv.compile(environment.status);
-  assert.deepEqual(common.$defs.environmentSpec, environment.spec);
-  assert.deepEqual(common.$defs.environmentStatus, environment.status);
   assert.ok(spec(row.spec));
   assert.ok(spec({ ...row.spec, minimumIsolation: 'os-sandbox' }));
   for (const key of Object.keys(row.spec)) assert.ok(!spec(without(row.spec, key)));
