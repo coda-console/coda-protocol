@@ -508,7 +508,7 @@ export interface Event<T = { [key: string]: Json }> {
   /** What it is about, `<kind>:<id>`. */
   subject: string;
   /** The ID of the project of this machine it was published in. */
-  readonly project: string;
+  project: string;
   /** What it says, as its protocol's payload schema has it. */
   data: T;
   /** The ID of the plugin that published it; `coda` for Coda's own. */
@@ -652,10 +652,11 @@ export interface Coda {
   replace(kind: string, entries: (RecordValue & { key: string })[]): Promise<Entry[]>;
   /**
    * Handles an event the plugin subscribes to: one of an event group in its `uses`, any other throwing at once (`forbidden`).
-   * Given each one published in a project the plugin applies in, at most once, while the module is activated; not sorted by
-   * subject. What it throws is logged; the event is not given again.
+   * Given each project event published in a project the plugin applies in, and each machine event (`project: null`) published
+   * on this machine, at most once, while the module is activated; not sorted by subject. What it throws is logged; the event
+   * is not given again.
    */
-  on<E extends ProtocolEvent = Event>(name: string, fn: (event: E) => void): Disposable;
+  on<E extends ProtocolEvent<unknown> = ProtocolEvent>(name: string, fn: (event: E) => void): Disposable;
   /** Publishes an event of a protocol this plugin owns; its `name` is the event's full dotted name. */
   emit(name: string, options: EmitEventOptions): Promise<EmitEventResult>;
   /** Trial. The plugin itself: its ID, its directory, and its state directory on this backend (`null` when the backend has no state root). */

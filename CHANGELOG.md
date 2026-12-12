@@ -6,8 +6,8 @@
 
 - 协议事件新增可选作用域声明，全部为可选或新增内容、零破坏性变更：
   - 协议定义（`schemas/protocol/v1/definition.json`）的事件新增可选 `scope`（`project` 或 `machine`）：省略或写 `project` 为目录级，写 `machine` 为本机机器级、不绑定目录；非法值与未知键照旧被 `definitionProblem`、`ownedProtocolsProblem`（含插件内嵌的 `contributes.protocols`）拒绝。
-  - 插件类型（`plugin.d.mts`）新增导出 `EventScope`、`EventOrigin`、`MachineEvent`、`ProtocolEvent`、`EmitEventOptions`、`EmitEventResult`；`Event` 改为带默认泛型的接口并追加可选的 `id`、`owner`、`scope`、`origin`，原有字段不变；`Coda` 新增 `emit(name, options)`，`on` 改为 `on<E extends ProtocolEvent = Event>`，不传泛型的既有调用照旧推导为 `Event`。
-- 测试：`test/protocol.test.mjs` 补事件 `scope` 正反例，`test/types.test.mjs` 补新类型与 `emit`、`on` 的断言。`stable/` 不动。
+  - 插件类型（`plugin.d.mts`，内部/试验面，见 `README.md#版本`）新增导出 `EventScope`、`EventOrigin`、`MachineEvent`、`ProtocolEvent`、`EmitEventOptions`、`EmitEventResult`；`Event` 原有 6 个字段（`name`、`kind`、`subject`、`project`、`data`、`publisher`）保持不变（`project` 仍可写），新增默认泛型与只读的可选信封元数据 `id`、`owner`、`scope`、`origin`；`Coda` 新增 `emit(name, options)`，`on` 扩展为 `on<E extends ProtocolEvent<unknown> = ProtocolEvent>`：未显式传泛型时回调参数默认按 `ProtocolEvent` 联合类型收窄、`project` 为 `string | null`，既防机器级事件的 `project: null` 被当作字符串调用，也支持传入无索引签名的具名载荷接口，如 `Event<Payload>`、`MachineEvent<Payload>`；`on` 的 JSDoc 同时说明目录事件与机器级事件。
+- 测试：`test/protocol.test.mjs` 补事件 `scope` 正反例，`test/types.test.mjs` 补新类型与 `emit`、`on` 的断言。另用 `tsc --strict --noEmit` 实测正反例（不入库）：`coda.on('machine.ready', e => e.project.toUpperCase())` 因 `project` 可能为 `null` 报错；判空后调用、`coda.on<Event>` 里写 `e.project = 'local'`、`MachineEvent<Payload>` 与 `Event<Payload>`（`Payload` 无索引签名）读取 `data.count` 均通过。`stable/` 不动。
 
 ## 6.55.0 — 2026-12-11
 

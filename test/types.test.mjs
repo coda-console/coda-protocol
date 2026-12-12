@@ -238,8 +238,10 @@ test('events: the envelope, machine events, coda.emit and a compatible coda.on',
   assert.match(origin, /readonly id\?: string;/);
   assert.match(origin, /readonly plugin\?: string \| null;/);
   const event = /export interface Event<[^>]*(?:>[^>]*)?> \{([\s\S]*?)\n\}/.exec(source)?.[1];
-  for (const field of ['name: string;', 'kind: string;', 'subject: string;', 'readonly project: string;', 'publisher: string;', 'data: T;',
+  for (const field of ['name: string;', 'kind: string;', 'subject: string;', 'project: string;', 'publisher: string;', 'data: T;',
     'readonly id?: string;', 'readonly owner?: string;', "readonly scope?: 'project';", 'readonly origin?: EventOrigin | null;']) assert.ok(event.includes(field), field);
+  assert.ok(!event.includes('readonly project: string;'));
+  for (const field of ['name', 'kind', 'subject', 'data', 'publisher']) assert.ok(!event.includes(`readonly ${field}`), field);
   const machine = /export interface MachineEvent<[^>]*(?:>[^>]*)?> \{([\s\S]*?)\n\}/.exec(source)?.[1];
   for (const field of ['readonly project: null;', "readonly scope: 'machine';", 'readonly name: string;', 'readonly kind: string;', 'readonly subject: string;',
     'readonly data: T;', 'readonly publisher: string;', 'readonly id?: string;', 'readonly owner?: string;', 'readonly origin?: EventOrigin | null;']) assert.ok(machine.includes(field), field);
@@ -248,5 +250,5 @@ test('events: the envelope, machine events, coda.emit and a compatible coda.on',
   assert.match(/export interface EmitEventResult \{([\s\S]*?)\n\}/.exec(source)?.[1], /readonly id: string;/);
   const coda = /export interface Coda \{([\s\S]*?)\n\}/.exec(source)?.[1];
   assert.match(coda, /^  emit\(name: string, options: EmitEventOptions\): Promise<EmitEventResult>;$/m);
-  assert.match(coda, /^  on<E extends ProtocolEvent = Event>\(name: string, fn: \(event: E\) => void\): Disposable;$/m);
+  assert.match(coda, /^  on<E extends ProtocolEvent<unknown> = ProtocolEvent>\(name: string, fn: \(event: E\) => void\): Disposable;$/m);
 });
