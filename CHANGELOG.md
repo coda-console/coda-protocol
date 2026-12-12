@@ -8,6 +8,7 @@
 - `AGENT_RUNTIME_PROTOCOL` 收入既有 `coda/agent-runtime@1`，增加资源展示，不改变原权限组、操作或流。它与工作环境均由宿主唯一登记，不进 `CORE_PROTOCOLS`。`RUNTIME_CATALOG_FIELDS` 从运行时定义导出独立可选的 capabilities、readiness，供后端与 friends 共用，新增 [agent-runtime 向量](vectors/README.md#agent-runtime)。
 - [客户端契约](client/README.md)新增可选的 `health.workEnvironments`、既有 `/v1/calls` 的机主列表、单读与配置调用、`/v1/submissions` 的环境草稿与首投。扩展 composer 向量 schema、会话行、详情、增量与回执，明确环境引用、工作区挂载信号、侧栏和空 checkout。推送回复与卡片可用环境引用代替 projectId，新增 `push.json` 的 workEnvironments 正例组。旧目录输入与旧向量仍适用。先升级接收端再开放入口，不支持同会话切换运行时。
 - 净室续投禁止显式 `run`（包括 false），归属解析后、受理前以 400 `invalid_input`、`effects: "none"` 拒绝。HTTP 与 composer 向量共用 `submissionRecord`，覆盖首投、续投在投递时环境停用的拒绝回执。客户端独立分发的环境字段由 `scripts/sync-work-environment.mjs` 从协议正本同步。
+- 环境草稿独占输入框。POST 与既有 GET 查回、composer 向量共用提交记录形状和归属校验，区分进行中、成功与拒绝。新增 [validate 语义校验](client/README.md#工作环境的语义校验)和[工作环境反例](vectors/README.md#work-environment)，覆盖管理、投递、会话、推送与本机执行条件。
 - `test/work-environment.test.mjs`、`test/client.test.mjs`、`test/vectors.test.mjs` 校验定义、绑定、元数据、原生调用与正反样例。内部契约扩展升次版本，`stable/`、外部会话和外部环境不变。
 
 ## 6.56.0 — 2026-12-11

@@ -2514,6 +2514,104 @@
       ]
     },
     {
+      "id": "submission-read",
+      "title": "查回输入框提交",
+      "method": "GET",
+      "path": "/v1/submissions/{requestId}",
+      "auth": "bearer",
+      "description": "按原请求身份读取当前记录。净室与 POST 共用 submissionRecordProblem 核对归属与冻结目标。results 为空表示尚未投递完成。",
+      "response": {
+        "status": [
+          200
+        ],
+        "contentType": "application/json",
+        "schema": {
+          "$ref": "https://coda.pub/client/common.schema.json#/$defs/submissionRecord"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthorized",
+          "when": "令牌无效。"
+        },
+        {
+          "status": 403,
+          "code": "forbidden",
+          "when": "访客只能读取自己的提交。"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "when": "提交不存在。"
+        },
+        {
+          "status": 409,
+          "code": "forbidden",
+          "when": "工作环境提交只能由本机机主原生入口读取。"
+        }
+      ],
+      "source": [
+        "backend/src/components/composers/composers.mjs",
+        "backend/src/transport/http.mjs"
+      ],
+      "examples": [
+        {
+          "name": "工作环境首投进行中",
+          "request": {
+            "method": "GET",
+            "path": "/v1/submissions/r-sealed"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-sealed",
+              "revision": "18:1",
+              "spec": {
+                "composer": "new-work:11111111-1111-1111-1111-111111111111:22222222-2222-2222-2222-222222222222",
+                "text": "润色这段话",
+                "agent": {
+                  "agent": "coda://agents/44444444-4444-4444-4444-444444444444",
+                  "settings": {}
+                },
+                "defaultTarget": {
+                  "kind": "thread",
+                  "workEnvironment": {
+                    "kind": "coda/work-environment@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "22222222-2222-2222-2222-222222222222"
+                  },
+                  "runtime": {
+                    "kind": "coda/agent-runtime@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "33333333-3333-3333-3333-333333333333"
+                  },
+                  "open": true
+                },
+                "thread": null,
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "22222222-2222-2222-2222-222222222222"
+                },
+                "attachments": [],
+                "quotes": [],
+                "modes": [],
+                "tell": [],
+                "targets": [],
+                "divert": false
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": []
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": "thread-message",
       "title": "发消息",
       "method": "POST",

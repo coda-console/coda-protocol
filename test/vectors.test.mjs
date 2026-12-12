@@ -10,7 +10,7 @@ import Ajv from 'ajv/dist/2020.js';
 import pkg from '../package.json' with { type: 'json' };
 import { RUNTIME_CATALOG_FIELDS, CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, compileFriendConditions, definitionProblem } from '../protocol.mjs';
 
-const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'agent-runtime'];
+const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'agent-runtime', 'work-environment'];
 const read = file => JSON.parse(readFileSync(new URL(`../vectors/${file}`, import.meta.url), 'utf8'));
 const vector = Object.fromEntries(NAMES.map(name => [name, read(`${name}.json`)]));
 const fail = message => { throw new Error(message); };

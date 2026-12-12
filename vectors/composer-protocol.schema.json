@@ -13,6 +13,15 @@
       "items": {
         "type": "object",
         "allOf": [{ "$ref": "#/$defs/envelope" }],
+        "if": { "properties": { "spec": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/hasWorkEnvironment" } } },
+        "then": {
+          "properties": {
+            "id": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentComposer" },
+            "spec": { "type": "object", "properties": { "thread": false, "projectId": false, "modes": { "const": [] } } },
+            "status": { "type": "object", "properties": { "modes": { "const": [] } } }
+          }
+        },
+        "else": { "properties": { "id": { "not": { "type": "string", "pattern": "^new-work:" } } } },
         "properties": {
           "kind": { "const": "coda/composer@1" },
           "spec": {

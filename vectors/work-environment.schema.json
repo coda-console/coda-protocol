@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/work-environment.schema.json",
+  "title": "本机工作环境归属与状态反例",
+  "description": "每个 invalid 分组的键是相对于该组正例的 JSON Pointer。逐条独立添加或替换一个字段，必须拒绝。基准样例及上下文见 vectors/README.md。",
+  "type": "object",
+  "required": ["composer", "binding", "runtime", "agent", "invalid"],
+  "additionalProperties": false,
+  "properties": {
+    "composer": {"type":"object"},
+    "binding": {"type":"object"},
+    "runtime": {"type":"object"},
+    "agent": {"type":"object"},
+    "invalid": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"enum":["composer","list","get","create","update","first","next","done","continued","refused","pending","row","detail","message","card","binding","runtime","agent"]},
+      "additionalProperties": {"type":"object","minProperties":1,"propertyNames":{"type":"string","pattern":"^/.+"}}
+    }
+  }
+}

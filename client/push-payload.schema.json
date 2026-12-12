@@ -53,7 +53,19 @@
     }
   },
   "if": { "required": ["reply"], "properties": { "reply": { "type": "object", "required": ["workEnvironment"], "properties": { "workEnvironment": true } } } },
-  "then": { "required": ["machineID"], "properties": { "machineID": true } },
+  "then": {
+    "required": ["machineID"],
+    "properties": {
+      "machineID": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/localId" },
+      "pushVerification": false,
+      "reply": {
+        "type": "object",
+        "properties": { "kind": { "const": "request" }, "sessionID": false, "condition": false },
+        "if": { "required": ["kind"], "properties": { "kind": true } },
+        "else": { "properties": { "request": false } }
+      }
+    }
+  },
   "$defs": {
     "common": {
       "required": ["id", "truncated"],

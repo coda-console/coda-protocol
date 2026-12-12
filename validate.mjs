@@ -429,3 +429,8 @@ export function resourceRecordsProblem(output) {
   }
   return null;
 }
+
+export {
+  submissionRequestProblem, submissionRecordProblem, composerListingProblem, workEnvironmentCallProblem,
+  threadRowProblem, threadDetailProblem, pushPayloadProblem, localSealedExecutionProblem,
+} from './client/work-environment.mjs';

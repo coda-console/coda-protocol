@@ -190,3 +190,22 @@ header 恰好是 11 个字段。
 **来源**　后端 `ed6157ed170ae5cbe4c1f72d868360176c444489` 的 `backend/src/domain/agent-runtime-catalog.mjs` 和 `backend/src/application/agent-runtime-protocols.mjs`，插件仓 `6599e6e20e8f1b748ce45b65df8cda7defc1a206` 的 `plugins/friends/lib/runtime-metadata.mjs`。
 
 **接入**　协议包 `test/vectors.test.mjs` 已校验。后端目录和 friends v2 元数据筛选应对照同一组 cases，分别验证接收和剔除。原 composer-protocol 保留单项目样例，工作环境的首投与续投样例在 `client/http.json` 的 submissions，客户端同时检查环境引用、回执和无工作区信号。
+
+## work-environment
+
+**用途**　检查环境引用、持有机和投递状态。每个 `invalid` 分组以正例为起点。对每个 JSON Pointer 独立添加或替换一个字段，其他值及可信上下文保持不变。每次必须拒绝。正例本身必须通过。
+
+**来源**　净室 P2a 1A 先行契约。沿用同版 `client/http.json`、`client/push.json` 的样例及本文件配套的 `work-environment.json`，不修改后端逐项对照的旧 composer 清单。
+
+| 分组 | 起点 |
+| --- | --- |
+| composer | 本向量的 composer，放入 composer-protocol 清单，提交为工作环境首投记录 |
+| list、get、create | work-environments 的 list、get、configure 三个完整 HTTP 样例 |
+| update | create 的 input 换成 get 结果的 workEnvironment、spec、status 及以 revision 为值的 expectedRevision，结果 revision 设为 17:2。两种写入都按首次保存检查 |
+| first、next | submissions 的工作环境首投、工作环境续投请求体。选项用 get 的首个候选，续投沿用详情会话 |
+| done、continued、refused、pending | 上述两条成功响应体、首投停用和续投停用两条拒绝响应体、submission-read 的进行中响应体。对 POST、GET、清单分别验同一记录 |
+| row、detail | thread-detail 的「明确无工作区」中 thread 和完整响应体，以原会话与环境为准 |
+| message、card | push 的 workEnvironments 两条 payload |
+| binding、runtime、agent | 本向量三个本机样例，配 get 的环境执行。运行时探测中、缺凭据等可以上报，但不能执行 |
+
+**接入**　后端与客户端按[语义校验](../client/README.md#工作环境的语义校验)核对各自读写的分组。协议包的 `test/work-environment-vectors.test.mjs` 演示如何组装正例和替换字段。

@@ -1,0 +1,177 @@
+{
+  "composer": {
+    "kind": "coda/composer@1",
+    "id": "new-work:11111111-1111-1111-1111-111111111111:22222222-2222-2222-2222-222222222222",
+    "revision": "18:1",
+    "spec": {
+      "workEnvironment": {"kind": "coda/work-environment@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "22222222-2222-2222-2222-222222222222"},
+      "modes": []
+    },
+    "status": {"compactions": 0, "modes": []}
+  },
+  "binding": {
+    "version": 1, "mode": "local-sealed", "agent": "codex",
+    "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+    "target": "33333333-3333-3333-3333-333333333333",
+    "provider": {"kind": "local", "machine": "11111111-1111-1111-1111-111111111111", "plugin": "codex"}
+  },
+  "runtime": {
+    "id": "33333333-3333-3333-3333-333333333333", "provider": "codex",
+    "spec": {
+      "nativeAgent": "44444444-4444-4444-4444-444444444444", "agent": "codex", "title": "Codex",
+      "models": [], "defaultModel": "", "efforts": [], "isolated": true, "platform": "darwin",
+      "capabilities": {
+        "isolation": "app-sealed", "mcpReload": "dynamic", "systemPrompt": true,
+        "modalities": {"imageInput": true, "imageToolResult": false}, "residualMetaTools": []
+      },
+      "readiness": {"installed": true, "published": true, "credentials": {"state": "ready"}, "catalog": {"state": "ready"}}
+    }
+  },
+  "agent": {"id": "44444444-4444-4444-4444-444444444444", "provider": "coda", "spec": {"plugin": "codex", "agent": "codex"}},
+  "invalid": {
+    "composer": {
+      "/spec/thread": "t-sealed",
+      "/spec/project": "p",
+      "/id": "new:p",
+      "/spec/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
+      "/spec/workEnvironment/id": "99999999-9999-9999-9999-999999999999",
+      "/spec/modes": [{"mode":"a/b","values":{}}]
+    },
+    "list": {
+      "/request/body/input/spec": {},
+      "/response/body/result/environments/0/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
+      "/response/body/result/environments/0/projectId": "p"
+    },
+    "get": {
+      "/request/body/input/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
+      "/request/body/input/expectedRevision": "1:1",
+      "/response/body/result/environments": [],
+      "/response/body/result/workEnvironment/id": "99999999-9999-9999-9999-999999999999",
+      "/response/body/result/runtimes/0/runtime/holder": "99999999-9999-9999-9999-999999999999",
+      "/response/body/result/runtimes/0/available": false,
+      "/response/body/result/status/state": "disabled",
+      "/response/body/result/checkout": {},
+      "/response/body/result/workspaceMounted": true
+    },
+    "create": {
+      "/request/body/input/status": {"state":"active"},
+      "/request/body/input/spec/credentials": {},
+      "/request/body/input/spec/allowedCapabilities": ["coda","workspace"],
+      "/response/body/result/spec/name": "其他",
+      "/response/body/result": {"environments":[]}
+    },
+    "update": {
+      "/request/body/input/expectedRevision": "1",
+      "/request/body/input/status/state": "disabled",
+      "/request/body/input/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
+      "/response/body/result/workEnvironment/id": "99999999-9999-9999-9999-999999999999"
+    },
+    "first": {
+      "/composer": "new:p",
+      "/defaultTarget/checkout": null,
+      "/defaultTarget/workEnvironment/id": "99999999-9999-9999-9999-999999999999",
+      "/defaultTarget/runtime/holder": "99999999-9999-9999-9999-999999999999",
+      "/defaultTarget/runtime/id": "99999999-9999-9999-9999-999999999999",
+      "/agent/agent": "coda://agents/99999999-9999-9999-9999-999999999999"
+    },
+    "next": {
+      "/defaultTarget/thread": "other",
+      "/defaultTarget/run": false,
+      "/defaultTarget/runtime": {},
+      "/trigger": "a/b",
+      "/agent/agent": "coda://agents/99999999-9999-9999-9999-999999999999"
+    },
+    "done": {
+      "/status/results/0/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
+      "/status/results/0/workEnvironment/id": "99999999-9999-9999-9999-999999999999",
+      "/status/results/0/target/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
+      "/status/results/0/target/runtime/id": "99999999-9999-9999-9999-999999999999",
+      "/status/results/0/target/open": false,
+      "/status/results/0/requestId": "other",
+      "/status/results/0/thread": "new:p",
+      "/spec/agent/runtime": {},
+      "/status/results/0/code": "invalid_input",
+      "/status/results/0/message": "failed",
+      "/status/results/0/inputId": null,
+      "/status/results/0/projectId": "p",
+      "/status/clearedDraftRevision": 1,
+      "/spec/checkout": null
+    },
+    "continued": {
+      "/spec/composer": "new:p",
+      "/spec/thread": "other",
+      "/spec/defaultTarget/thread": "other",
+      "/status/results/0/thread": "other",
+      "/status/results/0/target/thread": "other",
+      "/status/results/0/workEnvironment/id": "99999999-9999-9999-9999-999999999999"
+    },
+    "refused": {
+      "/status/results/0/thread": "t-sealed",
+      "/status/results/0/views": [],
+      "/status/results/0/inputId": "i",
+      "/status/results/0/workEnvironment/holder": "99999999-9999-9999-9999-999999999999"
+    },
+    "pending": {
+      "/spec/composer": "new-work:11111111-1111-1111-1111-111111111111:99999999-9999-9999-9999-999999999999",
+      "/spec/defaultTarget/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
+      "/spec/defaultTarget/runtime/holder": "99999999-9999-9999-9999-999999999999",
+      "/spec/workEnvironment/id": "99999999-9999-9999-9999-999999999999",
+      "/status/thread": "t-sealed",
+      "/status/views": [],
+      "/status/state": "done",
+      "/status/code": "invalid_state",
+      "/spec/projectId": "p"
+    },
+    "row": {
+      "/workspaceMounted": true,
+      "/projectId": "p",
+      "/checkoutId": "c",
+      "/workEnvironment/holder": "99999999-9999-9999-9999-999999999999"
+    },
+    "detail": {
+      "/checkout": {},
+      "/projectId": "p",
+      "/thread/id": "other",
+      "/thread/workEnvironment/id": "99999999-9999-9999-9999-999999999999"
+    },
+    "message": {
+      "/machineID": "99999999-9999-9999-9999-999999999999",
+      "/reply/projectId": "p",
+      "/reply/request": {"id":"q"},
+      "/reply/kind": "run",
+      "/pushVerification": {"owner":"o","nonce":"n"}
+    },
+    "card": {
+      "/reply/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
+      "/reply/request/id": "other",
+      "/reply/request/threadId": "other",
+      "/reply/request/turnId": "other",
+      "/reply/projectId": "p",
+      "/reply/seq": 1
+    },
+    "binding": {
+      "/mode": "remote-mcp",
+      "/runtime": {},
+      "/provider/machine": "99999999-9999-9999-9999-999999999999",
+      "/provider/plugin": "other",
+      "/agentRef": "coda://agents/99999999-9999-9999-9999-999999999999",
+      "/target": "99999999-9999-9999-9999-999999999999"
+    },
+    "runtime": {
+      "/spec/transit": {"upstreamTarget":"99999999-9999-9999-9999-999999999999"},
+      "/spec/nativeAgent": "99999999-9999-9999-9999-999999999999",
+      "/spec/capabilities/credentials": {},
+      "/spec/readiness/catalog/state": "missing",
+      "/spec/readiness/credentials/state": "probing",
+      "/spec/readiness/installed": false,
+      "/spec/readiness/published": false,
+      "/spec/readiness/credentials": {"state":"missing"},
+      "/spec/readiness/catalog": {"state":"probing"}
+    },
+    "agent": {
+      "/spec/plugin": "other",
+      "/spec/agent": "other",
+      "/provider": "other"
+    }
+  }
+}

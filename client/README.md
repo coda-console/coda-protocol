@@ -53,6 +53,18 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 4. 快照、变化的 `threads[]`、归档、子会话分页、详情和普通写入回执的 `thread` 共用 `threadRow`。环境行必须带 `workEnvironment`、`workspaceMounted:false`、`views`，省略 projectId。详情和普通写入回执顶层 `checkout:null`。目录行可显式给 true。旧行缺信号沿用原目录加载逻辑，缺详情、路径或 checkout 都不能说明无工作区。无目录隐藏目录、文件、Git、工作树与依赖目录的操作。引用与信号矛盾时拒绝按目录处理并重读。
 5. 推送回复和卡片的 `reply.projectId` 与 `reply.workEnvironment` 恰一。环境通知须有 `machineID` 且等于 holder，与转发方 serviceID 区分。通知扩展沿用原预览条件，持有机不符不缓存。其他推送不变。支持本节的通知扩展同时跑 `push.json` 的 `valid` 和 `workEnvironments` 两组正例。
 
+### 工作环境的语义校验
+
+JSON Schema 限制单个字段与分支。后端在返回记录前、客户端在缓存或打开会话前，还要核对跨字段关系。JS 从 `@coda-console/protocol/validate` 导入下列函数，返回 `null` 表示通过，否则返回首个问题的文字。Swift 按同一规则实现，用[共用反例](../vectors/README.md#work-environment)核对。传入的是 JSON 请求体或成功响应体。上下文由调用方从原请求、本机记录或已知归属提供，不从待验回执取值。
+
+- `submissionRecordProblem(record, context)` 同时校验形状和归属。POST 传 `{request, holder}`，GET 传 `{requestId, holder}`，保留了原请求时也传 request。已知选项可加 `workEnvironment`、`agentRef`、`runtime`（引用），续投加 `threadId`。草稿键的两段 UUID 与 spec 的环境一致，首投目标引用同一环境、本机运行时。续投的 composer、spec.thread、消息目标及成功会话 ID 一致。即使结果为空也核对冻结目标。每条结果的 requestId 等于记录 ID，workEnvironment 等于 spec 的完整引用，target 完整回显 defaultTarget。done 不带 code、message，refused 不带 thread、views。首投不清会话草稿。若不符，不接续，向原持有机重读。
+- `submissionRequestProblem(request, context)` 在身份去重及归属解析后使用。首投传选项和 holder，续投传已绑定的 `{holder, workEnvironment, threadId, agentRef}`。缺后者时，通用请求不能独立判定净室续投。不能仅凭请求体决定执行权限。
+- `composerListingProblem(listing, {holder})` 校验环境草稿键与 spec，逐条调用同一提交记录校验。清单可能包含不同环境的历史提交，无需属于当前草稿。
+- `workEnvironmentCallProblem(request, response, {holder})` 核对操作与回包类型、请求机器、环境和候选持有机。只验请求时省略 response。确定为首次保存时可传 `fresh:true` 核对配置和状态，幂等重放可能读到后续修订。停用、退役环境的候选均不可用，需给 reason。
+- `threadRowProblem(row, context)`、`threadDetailProblem(detail, context)` 可传 holder、workEnvironment 和 threadId。详情以 thread 内的归属与挂载信号为准。旧目录行仍可缺信号。
+- `pushPayloadProblem(payload, context)` 核对持有机，可传已知 holder 和 workEnvironment。禁止混入验证、运行、机器或外部会话通知。卡片内若保留会话与轮次，须对应实际目标会话和回复轮次。转发服务标识不参与持有机比对。
+- `localSealedExecutionProblem(binding, {holder, environment, runtime, agent})` 供持有机用本机读取的环境记录、运行时记录及原生 Agent 记录检查执行条件。还须由宿主验证来源、实际托管、实例身份和工具裁剪。历史记录与目录上报单独按原 schema 读取，不用当前就绪状态过滤历史。
+
 ## 连接与认证
 
 客户端手里是一个基地址：本机后端是回环端口 `http://127.0.0.1:<端口>`，经空间节点或状态层转发时可以带路径前缀。产品接口都在 `<基地址>/v1/<路径>`，门房在 `<基地址>/porter/v1/<路径>`，同一个前缀。
@@ -247,6 +259,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | `thread-children` | GET `/v1/threads/<id>/children` | 子会话的「更多」 |
 | `thread-archives` | GET `/v1/threads/archives` | 更早的归档 |
 | `thread-create` | POST `/v1/threads` | 新建会话 |
+| `submission-read` | GET `/v1/submissions/{requestId}` | 按请求身份查回提交记录 |
 | `submissions` | POST `/v1/submissions` | 输入框提交：新建会话、发消息；新建时可带 `members` 现场合成匿名临时组合 |
 | `thread-message` | POST `/v1/threads/<id>/messages` | 发消息 |
 | `thread-draft-read` | GET `/v1/threads/<id>/draft` | 读草稿 |
@@ -275,7 +288,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 - 会话的其他读写：卡片的读、答与忽略（`/v1/threads/<id>/requests/<requestId>[/dismiss]`），待发送消息的改写、撤回、立即插话（`/v1/threads/<id>/messages/<itemId>/edit|withdraw|interject`），交互草图（`…/messages/<itemId>/visualization[/state]`），设置、置顶、隐藏、折叠、归档、改名、已打开、转发、唤醒、停止目标（`/v1/threads/<id>/settings|pin|hide|fold|archive|title|opened|forward|wake|stop-target`），等待项与循环（`…/waits/<id>/release`、`…/loops/<id>/stop`），后台任务（`…/tasks/<id>[/output|/stop]`、`…/items/<id>/output`），会话的改动（`…/changes`），流程（`…/workflows…`、`…/workflow-runs`、`/v1/workflow-runs/<id>…`），网页预览（`…/web-preview`），推送回复（`…/push-reply`），会话检索（`/v1/threads/search`）。
 - 外部会话：`/v1/sessions/<id>/messages|read|pin|hide|fold|archive`、`/v1/sessions/<id>/posts/<run>/cancel|dismiss`。
-- 输入框与发送：`/v1/composers/<id>[/enter|exit|values]`、`GET /v1/submissions/<id>`（`POST /v1/submissions` 见 `submissions`）。
+- 输入框与发送：`/v1/composers/<id>[/enter|exit|values]`。
 - 目录与插件：`/v1/projects…`、`/v1/plugins…`（含页面实例与插件服务）、`/v1/repositories`、`/v1/catalog`、`/v1/options/refresh`、`/v1/directories`、`/v1/resources…`、`POST /v1/files`。
 - 机器与空间：`/v1/machine/name`、`/v1/desktop-presence`、`/v1/system-dialogs/answer`、`/v1/backend/update`、`/v1/network/peers[/probe]`、`/v1/accord/cert|invites|network-friends|records`、`/v1/mobile-pairing…`、`/v1/devices…`、空间服务的 `/v1/services/space/…`。
 - 诊断：`/v1/network-diagnostics`、`/v1/client-performance`。

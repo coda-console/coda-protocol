@@ -100,7 +100,7 @@
     },
     "required": ["agent", "title", "models", "defaultModel", "efforts", "isolated", "platform"],
     "additionalProperties": false,
-    "not": {"required": ["nativeAgent", "transit"]}
+    "not": {"required": ["nativeAgent", "transit"], "properties": {"nativeAgent": true, "transit": true}}
   },
   "status": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
   "streams": {

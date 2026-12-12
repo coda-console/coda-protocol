@@ -207,6 +207,7 @@
       "type": "object",
       "required": ["workEnvironment", "revision", "spec", "status", "workspaceMounted", "sideViews", "runtimes"],
       "properties": {
+        "project": false, "projectId": false, "checkout": false, "thread": false, "environments": false,
         "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
         "revision": {"$ref": "#/$defs/environmentRevision"},
         "spec": {"$ref": "#/$defs/environmentSpec"},
@@ -214,7 +215,9 @@
         "workspaceMounted": {"const": false},
         "sideViews": {"$ref": "#/$defs/sideViews"},
         "runtimes": {"type": "array", "items": {"$ref": "#/$defs/runtimeChoice"}}
-      }
+      },
+      "if": {"properties": {"status": {"type": "object", "properties": {"state": {"const": "active"}}}}},
+      "else": {"properties": {"runtimes": {"type": "array", "items": {"type": "object", "properties": {"available": {"const": false}}}}}}
     },
     "environmentComposer": {
       "type": "string",
@@ -249,13 +252,19 @@
         "type": "object",
         "properties": {"thread": {"$ref": "#/$defs/hasWorkEnvironment"}}
       },
-      "then": {"type": "object", "required": ["checkout"], "properties": {"checkout": {"const": null}}}
+      "then": {
+        "type": "object", "required": ["checkout"],
+        "properties": {"checkout": {"const": null}, "projectId": false, "workspaceMounted": false, "workEnvironment": false}
+      }
     },
     "threadRow": {
       "if": { "$ref": "#/$defs/hasWorkEnvironment" },
       "then": {
         "required": ["workspaceMounted", "views"],
-        "properties": { "projectId": false, "workspaceMounted": { "const": false }, "views": true, "checkout": { "const": null } }
+        "properties": {
+          "project": false, "projectId": false, "workspaceMounted": { "const": false }, "views": true,
+          "checkout": { "const": null }, "checkoutId": { "const": null }
+        }
       },
       "else": { "properties": { "workspaceMounted": { "const": true } } },
       "description": "列表里的一行会话。这里只列客户端依赖的字段；第 1 版另有只在打开会话时才用的厚字段，第 2 版去掉它们并可能带 childCount、agentTarget。",
@@ -458,7 +467,11 @@
               "targets": {"const": []},
               "tell": {"const": []},
               "divert": {"const": false},
-              "agent": {"type": "object", "properties": {"agent": {"$ref": "#/$defs/agentRef"}}}
+              "project": false, "checkout": false, "runtime": false, "nextRuntime": false, "trigger": false, "run": false,
+              "agent": {
+                "type": "object",
+                "properties": {"agent": {"$ref": "#/$defs/agentRef"}, "runtime": false, "nextRuntime": false, "workEnvironment": false}
+              }
             },
             "if": {"type": "object", "properties": {"thread": {"const": null}}},
             "then": {
@@ -471,7 +484,7 @@
             "else": {
               "type": "object",
               "properties": {
-                "composer": {"not": {"type": "string", "pattern": "^new-work:"}},
+                "composer": {"not": {"type": "string", "pattern": "^new(-work)?:"}},
                 "defaultTarget": {"$ref": "#/$defs/environmentMessageTarget"}
               }
             }
@@ -540,6 +553,8 @@
           "status": {
             "type": "object",
             "properties": {
+              "thread": false, "views": false, "state": false, "inputId": false, "workEnvironment": false,
+              "code": false, "message": false, "target": false, "workspaceMounted": false,
               "results": {
                 "type": "array",
                 "items": {
@@ -548,6 +563,7 @@
                   "properties": {
                     "workEnvironment": true,
                     "workspaceMounted": {"const": false},
+                    "project": false, "runtime": false, "nextRuntime": false,
                     "checkout": false,
                     "projectId": false
                   },
@@ -555,8 +571,12 @@
                   "then": {
                     "type": "object",
                     "required": ["views"],
-                    "properties": {"views": true}
-                  }
+                    "properties": {
+                      "views": true, "code": false, "message": false,
+                      "thread": {"not": {"type": "string", "pattern": "^new(-work)?:"}}
+                    }
+                  },
+                  "else": {"type": "object", "properties": {"thread": false, "views": false}}
                 },
                 "maxItems": 1
               }
@@ -570,6 +590,7 @@
             "status": {
               "type": "object",
               "properties": {
+                "clearedDraftRevision": {"const": null},
                 "results": {
                   "type": "array",
                   "items": {"type": "object", "properties": {"target": {"$ref": "#/$defs/environmentTarget"}}}
