@@ -623,6 +623,35 @@ status：
 
 `attachment-in` 的成功应答体和失败都原样带回给调用方，不能只转完请求体就回 204。`file-out` 的请求的 `Range`，应答的状态（`200`、`206`、`416`）、`Content-Range`、`Content-Length`、`Accept-Ranges`，以及失败和中断，都原样带给调用方。
 
+## coda/work-environment@1
+
+[定义](../schemas/protocol/v1/work-environment.json)由 `@coda-console/protocol/protocol` 导出为 `WORK_ENVIRONMENT_PROTOCOL`。这是净室 P2a 第 1A 步的先行契约。本机编排持有，宿主登记时用 `{...definition, kind: definition.name, local: true, listed: false}`，不开 spaceProjection。协议定义本身只写通用键，两个新定义都由宿主登记一次，不进 CORE_PROTOCOLS。不要把本机记录、ID 或会话经通用列表区段、空间目录或访客投影泄出。没有 permissions、friendCapabilities、资源展示或记录操作。管理与选择走[原生客户端契约](../client/README.md)的本机 machine 操作。
+
+| 字段 | 约束 |
+| --- | --- |
+| 信封 id、revision | 持有机分配小写 UUID，本机修订号为 `<sequence>:<version>`（两段十进制数）。更新按整串比较，沿用信封，不在 spec 再存一份 |
+| spec.name | 非空白单行名称，至多 200 字，无 NUL |
+| spec.minimumIsolation | `app-sealed` 或更高的 `os-sandbox`。要求后者只能用后者 |
+| spec.allowedCapabilities | 固定为 `["coda"]`，仅允许编排裁剪后的工具。不得注册 workspace、开放原生路径或命令 |
+| status.state | 创建为 `active`。可停用为 `disabled`，停用可重新启用。退役 `retired` 为终态。只有 active 可新开、续投和恢复执行，其余仍可读历史 |
+
+spec、status 都是封闭对象，表内字段必填，不保存裸凭据、目录、插件锁或配置。没有删除操作，已有会话引用时保留正本，ID 不再分配。身份是 `{kind:"coda/work-environment@1",holder,id}`，holder 是持有机 UUID。与外部会话的 `coda/environment@1` 无关。
+
+本机会话仍由宿主定义 `coda/thread@1`。spec 的 project 与 workEnvironment 恰一。opened、退出、额度及其恢复事件中的 projectId 与 workEnvironment 同样恰一，含嵌套的原事件。无目录时 worktree 和 onDisk 为 false，workspace 查询返回协议错误 `unsupported`，不返回 gone。旧目录会话、目录查询结果和外部会话不变。
+
+## coda/agent-runtime@1
+
+[定义](../schemas/protocol/v1/agent-runtime.json)导出为 `AGENT_RUNTIME_PROTOCOL`。宿主用 name 作 kind，替换原本机定义。唯一权限组 runtime 仍为 trial，含读记录、三条帧流 runtime-out、runtime-in、runtime-result 和幂等 forget。资源列依次为 title、agent、platform。展示不授予调用权。nativeAgent 是本机 Agent 实例 UUID，与中转的 transit 互斥。settlementOwner 标记代结算方。网关仍由宿主定义。
+
+`RUNTIME_CATALOG_FIELDS` 直接引用 spec.properties 中两个独立可选、出现即完整的封闭对象。网关目录与好友 v2 签名目录共用它，逐项校验，单项不合不影响另一项。保留原字段层级和每跳合法字段。缺失沿用旧目录读法，不能作为本机净室就绪证明。
+
+- `capabilities` 的 isolation 为 app-sealed 或 os-sandbox，mcpReload 为 dynamic、cold-reload 或 session-locked，systemPrompt 是布尔值，modalities 的 imageInput 和 imageToolResult 均为布尔值，residualMetaTools 是至多 32 个长度 1–200 的字符串。
+- `readiness` 的 installed、published 为布尔值。credentials 和 catalog 都要求 state，可选 reason 为 1–200 字的脱敏说明。credentials.state 为 ready、missing 或 error，catalog.state 为 probing、ready、empty 或 error。非就绪状态也可合法上报。
+
+[本机净室绑定](../schemas/protocol/v1/local-sealed-binding.json)导出为 `LOCAL_SEALED_BINDING`，是宿主参与者联合类型的新分支。必填 version 1、mode `local-sealed`、agent（程序 ID）、agentRef（`coda://agents/<UUID>`）、target（本机运行时 UUID）、provider（kind 固定 local、machine 为持有机 UUID、plugin 为运行时提供方 ID）。旧绑定照旧，缺绑定沿用 local，不能据此恢复净室会话。
+
+持有机在首投、续投和恢复执行时核验环境、实例和绑定。target 对应的 runtime 与环境同机，nativeAgent 必须匹配 agentRef 和参与者实例，agent 匹配程序，provider.plugin 同时匹配运行时提供方和本机 Agent 的 spec.plugin。拒绝中转、封装、远端或不匹配的替代品。两项元数据都必须有效，隔离满足最低要求，installed 和 published 都为 true，credentials 和 catalog 都 ready，且能落实工具裁剪。失败不得降级或换绑。此分支不改变原 local、remote-mcp 和旧历史分支的含义。
+
 ## coda/session@1
 
 插件提供的外部会话，比如一个微信群：参与者、消息、草稿和发消息。

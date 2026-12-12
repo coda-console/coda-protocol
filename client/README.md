@@ -22,6 +22,34 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 **自检**：`test/client.test.mjs` 检查每份 schema 本身合法、`http.json` 与 `push.json` 符合各自的 schema；每个操作的 schema 都能编译，每个样例的方法与路径合乎操作，成功样例的查询参数、请求体与应答体符合操作的 schema，失败样例的应答体是共用错误体、且状态码与 `code` 列在该操作的 `errors` 里（操作声明了 `answered` 时，凭那个响应头而不凭状态码判断样例是操作自己的应答还是入口的拒绝），400 以外的失败样例的查询参数与请求体也符合操作的 schema（只有 400 说请求本身不合）；标了 `replays` 的重放样例与原样例请求相同、`operation` 里第一次写入定下的字段相同、整份应答不同；历史页里执行过程摘要的 `data` 正好构成展开它的请求；推送样例符合载荷 schema、编码后不超过 4096 字节，客户端能否认出目标、能否存成回复预览与样例所标相符，反例都不符合。
 
+## 本机无目录工作环境（净室 P2a 1A）
+
+这是先行约定。上面的来源提交描述原有入口，未实现本节。读端先兼容，再启用生产端。仅当目标后端对当前机主原生客户端声明 `health.workEnvironments: true` 才展示管理和首投入口，换机或重连重新判断。缺省不支持，不靠 Level、路径或空 checkout 猜。首次连接、重新进入选择器、配置成功或提交被拒后刷新列表。
+
+### 管理与选择
+
+`work-environments` 沿用 `POST /v1/calls` 的统一信封，直接发往持有机。记录为 `{kind:"coda/machine@1",id:holder}`，`parent` 是 `{kind:"devices",id:客户端标识}`，`awaited:true`。写入用稳定的 `requestId`，同内容重发去重，换内容冲突。身份来自入口核验，不能只凭 parent 或请求体放行。仅本机机主原生调用，禁止插件、会话、访客、好友和跨机转发。三个操作均不进权限组。
+
+| operation | input | 成功时的 result |
+| --- | --- | --- |
+| `list-work-environments`（只读） | `{}` | `{environments: environmentRow[]}`，含停用和退役记录 |
+| `get-work-environment`（只读） | `{workEnvironment}` | `environmentRow` |
+| `configure-work-environment` | 创建给 `{spec}`，更新给 `{workEnvironment,expectedRevision,spec,status}` | 保存后的 `environmentRow` |
+
+创建由持有机分配新 ID。更新用上次读到的完整 `revision`，不一致回 409 `revision_conflict`，重新读取后由用户决定。状态和隔离规则见 [工作环境协议](../docs/protocol.md#codawork-environment1)。
+
+- `workEnvironmentRef` 和 `runtimeRef` 都是 `{kind,holder,id}`，kind 分别固定为 `coda/work-environment@1` 和 `coda/agent-runtime@1`。两种 ID 和机器 ID 都用小写 UUID。持有机同时持有会话、环境、Agent 和运行时。后端逐一核对，客户端不得在别台机器上按裸 ID 找替代品。
+- `environmentRow` 带 `workEnvironment`、记录的 `spec/status/revision`、`workspaceMounted:false`、草稿的 `sideViews` 和 `runtimes`。每项候选给 `agentRef`（实例 URI）、`runtime`（运行时引用）、`title` 和 `available`，不可用时必须有脱敏的 `reason`。只允许选 active 环境中的可用项。候选是当时的投影，提交与恢复时由持有机重验。
+- 侧栏以当前环境的 `sideViews`（草稿）或 `views`（会话）为准。条目沿用 `{plugin,id,title,icon?}`，1A 无视图给 `[]`。缺失或不可读不回退全局插件。换环境清掉原选择与视图。
+
+### 首投、续投与读取
+
+1. 首投只走 `submissions`。输入框键为 `new-work:<holder>:<id>`，对应 `coda/composer@1.spec.workEnvironment`，与 `project`、`thread` 互斥。请求的 `agent.agent` 用所选 `coda://agents/<UUID>`，设置仍在 `agent.settings`。默认目标为 `{kind:"thread",workEnvironment,runtime,open?}`，open 默认 true。不得带 checkout（含 null）、members、handoffSource、封装、派生或目标级 Agent 覆盖字段，不带 trigger 和 draftRevision。旧 `new:<projectId>` 和 `thread-create` 保持目录语义。
+2. 持有机核对草稿键、环境引用、运行时和 Agent 的一致性，禁止命令执行、插件模式、改道及追加目标。身份去重包含环境与所选运行时。没有项目、checkout 或工作树，不创建占位物。续投沿用会话 ID 与 `{kind:"message",thread}`，只发给当前会话，沿用已绑定实例和运行时。拒绝隐式或显式切换。
+3. POST 应答及 `GET /v1/submissions/<requestId>` 同形。`spec.projectId` 与 `spec.workEnvironment` 恰一，首投 `spec.thread:null`，续投为会话 ID。环境的 `status.results` 至多一项，target 回显冻结目标，每项带同一 `workEnvironment` 和 `workspaceMounted:false`。只有 done 才认 `thread` 和 `views`，用 `(workEnvironment.holder,thread)` 接续，按 target.open 决定打开。refused 读 code/message，空结果表示尚未投递完成。重放不得新建第二个会话。
+4. 快照、变化的 `threads[]`、归档、子会话分页、详情和普通写入回执的 `thread` 共用 `threadRow`。环境行必须带 `workEnvironment`、`workspaceMounted:false`、`views`，省略 projectId。详情和普通写入回执顶层 `checkout:null`。目录行可显式给 true。旧行缺信号沿用原目录加载逻辑，缺详情、路径或 checkout 都不能说明无工作区。无目录隐藏目录、文件、Git、工作树与依赖目录的操作。引用与信号矛盾时拒绝按目录处理并重读。
+5. 推送回复和卡片的 `reply.projectId` 与 `reply.workEnvironment` 恰一。环境通知须有 `machineID` 且等于 holder，与转发方 serviceID 区分。通知扩展沿用原预览条件，持有机不符不缓存。其他推送不变。支持本节的通知扩展同时跑 `push.json` 的 `valid` 和 `workEnvironments` 两组正例。
+
 ## 连接与认证
 
 客户端手里是一个基地址：本机后端是回环端口 `http://127.0.0.1:<端口>`，经空间节点或状态层转发时可以带路径前缀。产品接口都在 `<基地址>/v1/<路径>`，门房在 `<基地址>/porter/v1/<路径>`，同一个前缀。
@@ -137,7 +165,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 - **身份**：会产生效果的写入（新建会话、发消息等）带客户端生成的 `requestId`（至多 100 个字符）。同一身份、同一内容再发一次，不再做一遍；同一身份换了内容，回 409 `idempotency_conflict`。所以结果不明（超时、断线）时用原来的身份原样重发。`POST /v1/threads` 先按形状校验、再查身份：形状不合的请求回 400，不论身份用没用过；`POST /v1/submissions`（`submissions`）的顺序不同：顶层不合（多出不认识的字段、`requestId` 不对）回 400，然后先查身份：同一身份换了内容回 409，此时 `defaultTarget` 不看，`kind` 改成不认识的值也先回 409，同一内容回此刻读出的记录；身份没用过才检查整份提交的形状（400）并受理，受理后逐个目标投递，目标自己的不合（如 `worktree` 缺 `baseRef`）是 200 应答里那一条 `refused` 的结果，不是 400。
 - **回执**：发消息、新建会话、重试准备都回写入回执（`common.schema.json#/$defs/submission`）：`operation`（`requestId`、`threadId`、`inputId`、`stage`、`clearedDraftRevision`）、`thread`、`input`、`checkout`，发消息时另有 `draft`。每次应答（包括重放）都按应答时的状态重新读出：重放回的不是第一次的整份回执，`stage` 可能已推进，`draft` 是此刻的草稿（另一台设备之后存的新草稿也在里面）。第一次写入定下、重放不变的只有 `operation` 的 `requestId`、`threadId`、`inputId` 与 `clearedDraftRevision`。客户端不要缓存回执，也不要断言两次应答整份相等。
-- **输入框提交与匿名临时组合**（`submissions`）：`POST /v1/submissions` 的请求体与 `POST /v1/threads` 不同（身份是 `requestId`，输入框是 `composer`：`new:<projectId>` 或会话 ID，Agent 在 `agent`，发往哪里在 `defaultTarget`），应答是 `coda/submission@1` 记录，不是上面的写入回执：受理后每个目标的成败在 `status.results` 里，某个目标被拒时整份仍是 200、那一条 `state` 为 `refused`；记录里每个目标（`spec.defaultTarget`、`spec.targets[]`、`status.results[].target`）都带可选布尔 `open`，客户端读 `results[].target.open` 决定是否打开建出的新会话。受限访客（有项目授权）提交时，受理前先受 403 限制：不能带 `trigger`、非空 `attachments`，不能写 `defaultTarget.run`（`false` 也不行），目标只能是被授权项目的新会话或自己会话的消息。新建会话的默认目标（`kind` 为 `thread`）可以带 `members`：至少 2 个互异的、本机已登记的项目 ID，后端现场合成一个匿名临时组合，新会话落在其中；成员没有主次，顺序不影响语义，同一 `requestId` 下成员集合相同、顺序不同视为同一内容，集合不同回 409 `idempotency_conflict`；`checkout` 与 `handoffSource` 在带 `members` 时不接受（后端固定以受管本地入口走新工作副本），声明 `ephemeralCompositions: true` 的后端也不接受受限访客带 `members`（403）。不带 `members` 时 `checkout` 受理只按形状收，各 `kind` 的要求（`worktree` 要 `baseRef` 等）到投递才查。只有 `health.ephemeralCompositions` 为 `true` 的后端才认 `members`，旧后端没有它：客户端不展示多选组合入口。合成出的项目在快照与变化的 `projects` 条目里带 `ephemeral: true`（普通项目省略或为 `false`，旧数据缺省按 `false`），条目的其余字段与普通项目一样。
+- **输入框提交与匿名临时组合**（`submissions`）：`POST /v1/submissions` 的请求体与 `POST /v1/threads` 不同（身份是 `requestId`，输入框是 `composer`：`new:<projectId>`、工作环境草稿或会话 ID，Agent 在 `agent`，发往哪里在 `defaultTarget`），应答是 `coda/submission@1` 记录，不是上面的写入回执：受理后每个目标的成败在 `status.results` 里，某个目标被拒时整份仍是 200、那一条 `state` 为 `refused`；记录里每个目标（`spec.defaultTarget`、`spec.targets[]`、`status.results[].target`）都带可选布尔 `open`，客户端读 `results[].target.open` 决定是否打开建出的新会话。受限访客（有项目授权）提交时，受理前先受 403 限制：不能带 `trigger`、非空 `attachments`，不能写 `defaultTarget.run`（`false` 也不行），目标只能是被授权项目的新会话或自己会话的消息。新建会话的默认目标（`kind` 为 `thread`）可以带 `members`：至少 2 个互异的、本机已登记的项目 ID，后端现场合成一个匿名临时组合，新会话落在其中；成员没有主次，顺序不影响语义，同一 `requestId` 下成员集合相同、顺序不同视为同一内容，集合不同回 409 `idempotency_conflict`；`checkout` 与 `handoffSource` 在带 `members` 时不接受（后端固定以受管本地入口走新工作副本），声明 `ephemeralCompositions: true` 的后端也不接受受限访客带 `members`（403）。不带 `members` 时 `checkout` 受理只按形状收，各 `kind` 的要求（`worktree` 要 `baseRef` 等）到投递才查。只有 `health.ephemeralCompositions` 为 `true` 的后端才认 `members`，旧后端没有它：客户端不展示多选组合入口。合成出的项目在快照与变化的 `projects` 条目里带 `ephemeral: true`（普通项目省略或为 `false`，旧数据缺省按 `false`），条目的其余字段与普通项目一样。
 - **发消息清草稿**：带 `draftRevision` 发消息时，以下都满足才在同一事务里清掉草稿：服务端草稿的当前版本正好等于 `draftRevision`；草稿文字与消息文字去掉首尾空白后相同；草稿附件的 ID 与消息的 `attachments` 相同、顺序一致。清掉时 `clearedDraftRevision` 是清除后的版本（`draftRevision + 1`）。不满足时消息照样发送成功，草稿不动，`clearedDraftRevision` 为 null：比如另一台设备把草稿改掉又改回同样的内容，版本已经前进，用旧版本发出的消息不清草稿。
 - **写版本**：路径以 `/v1/threads`、`/v1/projects`、`/v1/plugins`、`/v1/machine` 开头的 POST，只要应答是对象，就带 `writeVersion { epoch, revision }`：本机列表到达这个版本时已含这次写入的效果，客户端的本地预期由列表接替，不必整份重读。没带的（旧后端）由确认之后发出的读取接替。
 - **草稿**（`thread-draft-read`、`thread-draft-save`）：存草稿带基于的 `revision`。内容与服务端相同算成功；版本不对且内容不同时不覆盖，仍回 200，带当前草稿与 `conflict: true`。

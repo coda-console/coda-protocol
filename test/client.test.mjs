@@ -246,7 +246,8 @@ function preview(payload) {
   if (!target(payload) || !nonEmpty(payload.serviceID) || !(Number.isFinite(payload.settledAt) && payload.settledAt > 0)) return false;
   if (!reply || typeof reply !== 'object' || !nonEmpty(reply.id) || !(reply.historyVersion >= 0)) return false;
   for (const key of ['seq', 'historyVersion', 'createdAt']) if (typeof reply[key] !== 'number') return false;
-  for (const key of ['turnId', 'projectId', 'agent']) if (typeof reply[key] !== 'string') return false;
+  if (reply.workEnvironment ? reply.workEnvironment.holder !== payload.machineID : typeof reply.projectId !== 'string') return false;
+  for (const key of ['turnId', 'agent']) if (typeof reply[key] !== 'string') return false;
   if (typeof reply.truncated !== 'boolean') return false;
   const message = reply.kind === undefined && nonEmpty(reply.turnId) && reply.seq > 0;
   const card = reply.kind === 'request' && reply.request?.id === reply.id;
@@ -255,7 +256,7 @@ function preview(payload) {
 
 test('push payloads: each valid one conforms and fits, is taken as it says, and no invalid one conforms', () => {
   const validate = checker.getSchema('https://coda.pub/client/push-payload.schema.json');
-  for (const { name, target: targeted, preview: previewed, payload } of push.valid) {
+  for (const { name, target: targeted, preview: previewed, payload } of [...push.valid, ...push.workEnvironments]) {
     assert.equal(validate(payload), true, `${name}: ${errors(validate)}`);
     assert.ok(Buffer.byteLength(JSON.stringify(payload)) <= 4096, `${name}: at most 4096 bytes`);
     assert.equal(target(payload), targeted, `${name}: target`);
@@ -324,4 +325,75 @@ test('usage receipts: id format, model identity, and the samples carry real Ed25
   assert.equal(snapshotDraft().author, unsigned.author);
   function snapshotDraft() { return operation('snapshot').examples.find(({ response }) => response.body?.pendingUsageReceipts).response.body.pendingUsageReceipts[0]; }
   assert.equal(jcs(unsigned), jcs(snapshotDraft()));
+});
+
+test('work environments: owner operations, full update vs create, explicit unavailable reason', () => {
+  const op = operation('work-environments'), request = validator(op.request.schema), answer = validator(op.response.schema);
+  const { request: create, response } = op.examples.find(e => e.name === 'configure-work-environment');
+  const { workEnvironment, revision, spec, runtimes } = response.body.result;
+  const input = { workEnvironment, expectedRevision: revision, spec, status: { state: 'disabled' } };
+  assert.ok(request({ ...create.body, input }));
+  for (const field of Object.keys(input)) assert.ok(!request({ ...create.body, input: { ...input, [field]: undefined } }));
+  assert.ok(!request({ ...create.body, parent: { kind: 'plugin', id: 'test' } }));
+  const candidate = { ...runtimes[0], available: false };
+  assert.ok(!answer({ result: { ...response.body.result, runtimes: [candidate] } }));
+  assert.ok(answer({ result: { ...response.body.result, runtimes: [{ ...candidate, reason: '未安装' }] } }));
+  const health = validator(operation('health').response.schema);
+  assert.ok(!health({ ...operation('health').examples[0].response.body, workEnvironments: false }));
+});
+
+test('work environments: first submission needs a matching draft form and closed target, follow-up stays a message', () => {
+  const op = operation('submissions'), request = validator(op.request.schema), answer = validator(op.response.schema);
+  const vector = validator(read('../vectors/composer-protocol.schema.json'));
+  const first = op.examples.find(e => e.name === '工作环境首投'), next = op.examples.find(e => e.name === '工作环境续投');
+  const body = first.request.body, target = body.defaultTarget, env = target.workEnvironment;
+  assert.equal(body.composer, `new-work:${env.holder}:${env.id}`);
+  assert.equal(target.runtime.holder, env.holder);
+  for (const change of [{ checkout: null }, { checkout: { kind: 'original' } }, { members: ['a', 'b'] }, { handoffSource: 't' },
+    { parentThreadId: 't' }, { packaged: 'p' }, { agent: body.agent }, { runtime: undefined }, { workEnvironment: undefined },
+    { runtime: env }, { workEnvironment: { ...env, holder: undefined } }, { nextRuntime: target.runtime }])
+    assert.ok(!request({ ...body, defaultTarget: { ...target, ...change } }), JSON.stringify(change));
+  for (const change of [{ composer: 'new:p' }, { composer: 'new-work:bad' }, { agent: { agent: 'codex', settings: {} } },
+    { defaultTarget: { kind: 'thread' } }, { trigger: 'a/b' }, { draftRevision: 0 }, { defaultTarget: next.request.body.defaultTarget }])
+    assert.ok(!request({ ...body, ...change }));
+  for (const field of ['runtime', 'workEnvironment', 'nextRuntime', 'expectedParticipant'])
+    assert.ok(!request({ ...next.request.body, defaultTarget: { ...next.request.body.defaultTarget, [field]: target.runtime } }));
+  const composer = { kind: 'coda/composer@1', id: body.composer, revision: '1:1',
+    spec: { workEnvironment: env, modes: [] }, status: { compactions: 0, modes: [] } };
+  assert.ok(vector({ 'coda/composer@1': [composer], 'coda/submission@1': [first.response.body, next.response.body] }), errors(vector));
+  for (const { response: { body: record } } of [first, next]) {
+    const [result] = record.status.results;
+    assert.deepEqual(record.spec.workEnvironment, env);
+    assert.deepEqual(result.workEnvironment, env);
+    assert.deepEqual(result.target, record.spec.defaultTarget);
+    assert.equal(result.thread, next.request.body.composer);
+    for (const change of [{ projectId: 'p' }, { workEnvironment: undefined }])
+      assert.ok(!answer({ ...record, spec: { ...record.spec, ...change } }));
+    for (const change of [{ workEnvironment: undefined }, { workspaceMounted: true }, { workspaceMounted: undefined },
+      { views: undefined }, { thread: undefined }, { target: { ...result.target, checkout: {} } }])
+      assert.ok(!answer({ ...record, status: { ...record.status, results: [{ ...result, ...change }] } }));
+    const refused = { ...result, views: undefined, thread: undefined, state: 'refused', code: 'invalid_state', message: '停用', inputId: null };
+    assert.ok(answer({ ...record, status: { ...record.status, results: [refused] } }));
+  }
+});
+
+test('work environments: every list, detail, receipt and push distinguishes no workspace from missing detail', () => {
+  const detail = operation('thread-detail'), body = detail.examples.find(e => e.name === '明确无工作区').response.body;
+  const { thread } = body;
+  for (const id of ['snapshot', 'changes', 'thread-archives', 'thread-children']) {
+    const schema = operation(id).response.schema.properties.threads;
+    const list = validator(schema);
+    assert.ok(list([thread, { id: 'old' }, { id: 'p', projectId: 'p', workspaceMounted: true }]));
+    for (const change of [{ projectId: 'p' }, { views: undefined }, { views: [{}] }, { workEnvironment: undefined },
+      { workspaceMounted: undefined }, { workspaceMounted: true }]) assert.ok(!list([{ ...thread, ...change }]), id);
+  }
+  const receipt = { ...operation('thread-message').examples[0].response.body, thread, checkout: null };
+  for (const [schema, value] of [[detail.response.schema, body], [operation('thread-message').response.schema, receipt]]) {
+    const check = validator(schema);
+    assert.ok(check(value), errors(check));
+    for (const checkout of [undefined, {}]) assert.ok(!check({ ...value, checkout }));
+  }
+  assert.deepEqual(push.workEnvironments.map(e => e.payload.reply.kind ?? 'message').sort(), ['message', 'request']);
+  for (const { payload } of push.workEnvironments)
+    assert.equal(preview({ ...payload, machineID: 'another' }), false);
 });

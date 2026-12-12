@@ -17,9 +17,11 @@
           "kind": { "const": "coda/composer@1" },
           "spec": {
             "type": "object",
-            "required": ["project", "modes"],
+            "required": ["modes"],
+            "oneOf": [{"type": "object", "required": ["project"], "properties": {"project": true}}, {"type": "object", "required": ["workEnvironment"], "properties": {"workEnvironment": true}}],
             "properties": {
               "project": { "type": "string" },
+              "workEnvironment": { "$ref": "#/$defs/workEnvironmentRef" },
               "modes": { "type": "array", "items": { "type": "object", "required": ["mode", "values"], "properties": { "mode": { "type": "string" }, "values": { "type": "object" } } } }
             }
           },
@@ -51,11 +53,13 @@
           "kind": { "const": "coda/submission@1" },
           "spec": {
             "type": "object",
-            "required": ["composer", "thread", "projectId", "text", "attachments", "quotes", "agent", "modes", "defaultTarget", "tell", "targets", "divert"],
+            "required": ["composer", "thread", "text", "attachments", "quotes", "agent", "modes", "defaultTarget", "tell", "targets", "divert"],
+            "oneOf": [{"type": "object", "required": ["projectId"], "properties": {"projectId": true}}, {"type": "object", "required": ["workEnvironment"], "properties": {"workEnvironment": true}}],
             "properties": {
               "composer": { "type": "string" },
               "thread": { "type": ["string", "null"] },
               "projectId": { "type": "string" },
+              "workEnvironment": { "$ref": "#/$defs/workEnvironmentRef" },
               "text": { "type": "string" },
               "attachments": { "type": "array" },
               "quotes": { "type": "array" },
@@ -100,6 +104,16 @@
     }
   },
   "$defs": {
+    "workEnvironmentRef": {
+      "type": "object",
+      "required": ["kind", "holder", "id"],
+      "properties": {
+        "kind": {"const": "coda/work-environment@1"},
+        "holder": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+        "id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+      },
+      "additionalProperties": false
+    },
     "envelope": {
       "type": "object",
       "required": ["kind", "id", "revision", "spec", "status"],

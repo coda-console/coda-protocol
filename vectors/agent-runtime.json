@@ -1,0 +1,178 @@
+{
+  "cases": [
+    {
+      "name": "本机净室",
+      "field": "capabilities",
+      "value": {
+        "isolation": "app-sealed",
+        "mcpReload": "dynamic",
+        "systemPrompt": true,
+        "modalities": {"imageInput": true, "imageToolResult": false},
+        "residualMetaTools": []
+      },
+      "valid": true
+    },
+    {
+      "name": "系统沙箱",
+      "field": "capabilities",
+      "value": {
+        "isolation": "os-sandbox",
+        "mcpReload": "cold-reload",
+        "systemPrompt": true,
+        "modalities": {"imageInput": true, "imageToolResult": false},
+        "residualMetaTools": ["tool"]
+      },
+      "valid": true
+    },
+    {
+      "name": "锁定",
+      "field": "capabilities",
+      "value": {
+        "isolation": "app-sealed",
+        "mcpReload": "session-locked",
+        "systemPrompt": true,
+        "modalities": {"imageInput": true, "imageToolResult": false},
+        "residualMetaTools": []
+      },
+      "valid": true
+    },
+    {
+      "name": "隔离不足",
+      "field": "capabilities",
+      "value": {
+        "isolation": "none",
+        "mcpReload": "dynamic",
+        "systemPrompt": true,
+        "modalities": {"imageInput": true, "imageToolResult": false},
+        "residualMetaTools": []
+      },
+      "valid": false
+    },
+    {
+      "name": "未知重载",
+      "field": "capabilities",
+      "value": {
+        "isolation": "app-sealed",
+        "mcpReload": "hot",
+        "systemPrompt": true,
+        "modalities": {"imageInput": true, "imageToolResult": false},
+        "residualMetaTools": []
+      },
+      "valid": false
+    },
+    {
+      "name": "缺图像标志",
+      "field": "capabilities",
+      "value": {
+        "isolation": "app-sealed",
+        "mcpReload": "dynamic",
+        "systemPrompt": true,
+        "modalities": {"imageInput": true},
+        "residualMetaTools": []
+      },
+      "valid": false
+    },
+    {
+      "name": "残余工具过多",
+      "field": "capabilities",
+      "value": {
+        "isolation": "app-sealed",
+        "mcpReload": "dynamic",
+        "systemPrompt": true,
+        "modalities": {"imageInput": true, "imageToolResult": false},
+        "residualMetaTools": ["x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x"]
+      },
+      "valid": false
+    },
+    {
+      "name": "标志非布尔",
+      "field": "capabilities",
+      "value": {
+        "isolation": "app-sealed",
+        "mcpReload": "dynamic",
+        "systemPrompt": 1,
+        "modalities": {"imageInput": true, "imageToolResult": false},
+        "residualMetaTools": []
+      },
+      "valid": false
+    },
+    {
+      "name": "多余字段",
+      "field": "capabilities",
+      "value": {
+        "isolation": "app-sealed",
+        "mcpReload": "dynamic",
+        "systemPrompt": true,
+        "modalities": {"imageInput": true, "imageToolResult": false},
+        "residualMetaTools": [],
+        "workspace": true
+      },
+      "valid": false
+    },
+    {
+      "name": "就绪",
+      "field": "readiness",
+      "value": {"installed": true, "published": true, "credentials": {"state": "ready"}, "catalog": {"state": "ready"}},
+      "valid": true
+    },
+    {
+      "name": "探测中",
+      "field": "readiness",
+      "value": {"installed": true, "published": true, "credentials": {"state": "ready"}, "catalog": {"state": "probing"}},
+      "valid": true
+    },
+    {
+      "name": "未安装、未发布",
+      "field": "readiness",
+      "value": {
+        "installed": false,
+        "published": false,
+        "credentials": {"state": "missing", "reason": "请登录"},
+        "catalog": {"state": "empty"}
+      },
+      "valid": true
+    },
+    {
+      "name": "探测失败",
+      "field": "readiness",
+      "value": {"installed": true, "published": true, "credentials": {"state": "error"}, "catalog": {"state": "error"}},
+      "valid": true
+    },
+    {
+      "name": "目录状态错位",
+      "field": "readiness",
+      "value": {"installed": true, "published": true, "credentials": {"state": "ready"}, "catalog": {"state": "missing"}},
+      "valid": false
+    },
+    {
+      "name": "凭据状态错位",
+      "field": "readiness",
+      "value": {"installed": true, "published": true, "credentials": {"state": "probing"}, "catalog": {"state": "ready"}},
+      "valid": false
+    },
+    {
+      "name": "空原因",
+      "field": "readiness",
+      "value": {"installed": true, "published": true, "credentials": {"state": "ready"}, "catalog": {"state": "error", "reason": ""}},
+      "valid": false
+    },
+    {
+      "name": "多余凭据键",
+      "field": "readiness",
+      "value": {
+        "installed": true,
+        "published": true,
+        "credentials": {"state": "ready", "secret": "example"},
+        "catalog": {"state": "ready"}
+      },
+      "valid": false
+    },
+    {
+      "name": "缺 published",
+      "field": "readiness",
+      "value": {"installed": true, "credentials": {"state": "ready"}, "catalog": {"state": "ready"}},
+      "valid": false
+    },
+    {"name": "显式空值", "field": "readiness", "value": null, "valid": false}
+  ]
+}

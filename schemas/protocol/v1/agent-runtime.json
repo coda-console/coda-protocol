@@ -1,0 +1,170 @@
+{
+  "name": "coda/agent-runtime@1",
+  "title": "隔离 Agent 运行时",
+  "spec": {
+    "type": "object",
+    "properties": {
+      "agent": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+      "title": {"type": "string", "minLength": 1, "maxLength": 200},
+      "models": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {"type": "string", "minLength": 1, "maxLength": 200},
+            "name": {"type": "string", "minLength": 1, "maxLength": 200},
+            "efforts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {"type": "string", "minLength": 1, "maxLength": 200},
+                  "name": {"type": "string", "minLength": 1, "maxLength": 200}
+                },
+                "required": ["id"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["id"],
+          "additionalProperties": false
+        }
+      },
+      "defaultModel": {"type": "string", "maxLength": 200},
+      "efforts": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {"type": "string", "minLength": 1, "maxLength": 200},
+            "name": {"type": "string", "minLength": 1, "maxLength": 200}
+          },
+          "required": ["id"],
+          "additionalProperties": false
+        }
+      },
+      "isolated": {"const": true},
+      "capabilities": {
+        "type": "object",
+        "properties": {
+          "isolation": {"enum": ["app-sealed", "os-sandbox"]},
+          "mcpReload": {"enum": ["dynamic", "cold-reload", "session-locked"]},
+          "systemPrompt": {"type": "boolean"},
+          "modalities": {
+            "type": "object",
+            "properties": {"imageInput": {"type": "boolean"}, "imageToolResult": {"type": "boolean"}},
+            "required": ["imageInput", "imageToolResult"],
+            "additionalProperties": false
+          },
+          "residualMetaTools": {"type": "array", "maxItems": 32, "items": {"type": "string", "minLength": 1, "maxLength": 200}}
+        },
+        "required": ["isolation", "mcpReload", "systemPrompt", "modalities", "residualMetaTools"],
+        "additionalProperties": false
+      },
+      "readiness": {
+        "type": "object",
+        "properties": {
+          "installed": {"type": "boolean"},
+          "published": {"type": "boolean"},
+          "credentials": {
+            "type": "object",
+            "properties": {
+              "state": {"enum": ["ready", "missing", "error"]},
+              "reason": {"type": "string", "minLength": 1, "maxLength": 200}
+            },
+            "required": ["state"],
+            "additionalProperties": false
+          },
+          "catalog": {
+            "type": "object",
+            "properties": {
+              "state": {"enum": ["probing", "ready", "empty", "error"]},
+              "reason": {"type": "string", "minLength": 1, "maxLength": 200}
+            },
+            "required": ["state"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["installed", "published", "credentials", "catalog"],
+        "additionalProperties": false
+      },
+      "platform": {"type": "string", "minLength": 1, "maxLength": 200},
+      "nativeAgent": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+      "settlementOwner": {"type": "string", "minLength": 1, "maxLength": 200},
+      "transit": {
+        "type": "object",
+        "properties": {"upstreamTarget": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}},
+        "required": ["upstreamTarget"],
+        "additionalProperties": false
+      }
+    },
+    "required": ["agent", "title", "models", "defaultModel", "efforts", "isolated", "platform"],
+    "additionalProperties": false,
+    "not": {"required": ["nativeAgent", "transit"]}
+  },
+  "status": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+  "streams": {
+    "runtime-out": {
+      "description": "打开隔离会话，首帧 {ready:true}，后续为 ACP、MCP 回调、回调取消或终止错误。断流结束本次连接。",
+      "shape": "read",
+      "frames": true,
+      "input": {
+        "type": "object",
+        "properties": {
+          "participant": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+          "connection": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+        },
+        "required": ["participant", "connection"],
+        "additionalProperties": false
+      }
+    },
+    "runtime-in": {
+      "description": "向同一次连接逐条提交 ACP 或 MCP 回调答复。204 表示收下该帧。ACP 答复走 runtime-out；200 返回未开轮或重复执行的回执。",
+      "shape": "write",
+      "frames": true,
+      "input": {
+        "type": "object",
+        "properties": {"connection": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}},
+        "required": ["connection"],
+        "additionalProperties": false
+      }
+    },
+    "runtime-result": {
+      "description": "重新认证并按原执行绑定回查。请求和回答各一帧，不开轮。",
+      "shape": "write",
+      "frames": true,
+      "input": {
+        "type": "object",
+        "properties": {
+          "participant": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+          "executionId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+        },
+        "required": ["participant", "executionId"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "operations": {
+    "forget": {
+      "description": "按经过认证的请求方、目标记录和 participant 清理隔离运行时状态，已清理时成功。",
+      "idempotent": true,
+      "input": {
+        "type": "object",
+        "properties": {"participant": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}},
+        "required": ["participant"],
+        "additionalProperties": false
+      },
+      "result": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
+    }
+  },
+  "permissions": {
+    "runtime": {
+      "title": "发现并连接隔离 Agent 运行时、清理会话状态",
+      "trial": true,
+      "read": true,
+      "streams": ["runtime-out", "runtime-in", "runtime-result"],
+      "operations": ["forget"]
+    }
+  },
+  "resource": {"columns": ["title", "agent", "platform"]}
+}

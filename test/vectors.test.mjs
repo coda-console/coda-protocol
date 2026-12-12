@@ -8,9 +8,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import pkg from '../package.json' with { type: 'json' };
-import { CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, compileFriendConditions, definitionProblem } from '../protocol.mjs';
+import { RUNTIME_CATALOG_FIELDS, CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, compileFriendConditions, definitionProblem } from '../protocol.mjs';
 
-const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant'];
+const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'agent-runtime'];
 const read = file => JSON.parse(readFileSync(new URL(`../vectors/${file}`, import.meta.url), 'utf8'));
 const vector = Object.fromEntries(NAMES.map(name => [name, read(`${name}.json`)]));
 const fail = message => { throw new Error(message); };
@@ -251,4 +251,10 @@ test('friend resource grant: grant-2 is issued, its scope updated and revoked in
   const step = { issue: issued, 'update-scope': changed, revoke: revoked };
   for (const { operation, outcome } of values('lookup-request', 'result'))
     if (outcome?.result?.grantId === 'grant-2') assert.deepEqual(outcome.result, step[operation], operation);
+});
+
+test('runtime metadata: each field is independently valid or invalid, regardless of readiness to execute', () => {
+  const checks = Object.fromEntries(Object.entries(RUNTIME_CATALOG_FIELDS).map(([name, schema]) => [name, ajv().compile(schema)]));
+  for (const { name, field, value, valid } of vector['agent-runtime'].cases)
+    assert.equal(checks[field](value), valid, name);
 });

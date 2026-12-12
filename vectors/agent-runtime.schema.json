@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/agent-runtime.schema.json",
+  "title": "隔离运行时目录字段独立校验",
+  "type": "object",
+  "required": ["cases"],
+  "properties": {
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "field", "value", "valid"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "field": {"enum": ["capabilities", "readiness"]},
+          "value": true,
+          "valid": {"type": "boolean"}
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false
+}

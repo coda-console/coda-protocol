@@ -22,6 +22,7 @@
             "epoch": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/epoch" },
             "sessions": { "description": "当前接回的会话托管。", "type": "array", "items": { "type": "object" } },
             "immediateChanges": { "description": "有这个字段（true）才能对 GET /v1/changes 带 wait=0；没有的旧后端不要靠超时去猜。", "const": true },
+            "workEnvironments": { "description": "此持有机向机主原生客户端开放本机无目录环境与首投。缺省不支持。", "const": true },
             "ephemeralCompositions": { "description": "有这个字段（true）才允许在 POST /v1/submissions 的新建会话默认目标里带 members 现场合成匿名临时组合；没有的旧后端不展示多选组合入口。", "const": true },
             "listing": { "description": "给得出的最高列表版本；没有这个字段只有第 1 版。", "type": "integer", "minimum": 1 },
             "serviceID": { "description": "这台后端的身份，用来认出几个入口是不是同一台。", "type": "string", "minLength": 1 },
@@ -51,7 +52,7 @@
             "status": 200,
             "headers": { "Server-Timing": "app;dur=0.4", "Cache-Control": "no-store" },
             "body": {
-              "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "listing": 2,
+              "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "workEnvironments": true, "listing": 2,
               "serviceID": "11111111-2222-4333-8444-555555555555", "name": "example", "platform": "darwin", "arch": "arm64",
               "release": "0.0.0", "commit": "0000000000000000000000000000000000000000", "schema": 254, "conditions": []
             }
@@ -122,6 +123,30 @@
       ],
       "source": ["backend/src/transport/http.mjs", "backend/src/kernel/listing.mjs", "Sources/CodaCore/ChangeStream.swift"],
       "examples": [
+        {
+          "name": "明确无工作区",
+          "request": {"method": "GET", "path": "/v1/snapshot", "headers": {"Accept-Encoding": "gzip"}},
+          "response": {
+            "status": 200,
+            "body": {
+              "epoch": "e",
+              "revision": 2,
+              "itemCursor": 1,
+              "threads": [
+                {
+                  "id": "t-sealed",
+                  "workEnvironment": {
+                    "kind": "coda/work-environment@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "22222222-2222-2222-2222-222222222222"
+                  },
+                  "workspaceMounted": false,
+                  "views": []
+                }
+              ]
+            }
+          }
+        },
         {
           "name": "第 2 版列表",
           "request": { "method": "GET", "path": "/v1/snapshot", "query": { "listing": "2" }, "headers": { "Accept-Encoding": "gzip" } },
@@ -230,6 +255,30 @@
       "source": ["backend/src/transport/http.mjs", "backend/src/kernel/change-feed.mjs", "backend/src/kernel/listing.mjs", "Sources/CodaCore/ChangeStream.swift"],
       "examples": [
         {
+          "name": "明确无工作区",
+          "request": {"method": "GET", "path": "/v1/changes", "query": {"epoch": "e", "after": "1", "items": "0", "stream": "1"}},
+          "response": {
+            "status": 200,
+            "body": {
+              "epoch": "e",
+              "revision": 2,
+              "itemCursor": 1,
+              "threads": [
+                {
+                  "id": "t-sealed",
+                  "workEnvironment": {
+                    "kind": "coda/work-environment@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "22222222-2222-2222-2222-222222222222"
+                  },
+                  "workspaceMounted": false,
+                  "views": []
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "第 2 版：一行变了，带回两条新记录",
           "request": { "method": "GET", "path": "/v1/changes", "query": { "stream": "1", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "after": "120", "items": "3400", "listing": "2" } },
           "response": {
@@ -335,8 +384,9 @@
         "schema": {
           "type": "object",
           "required": ["thread", "readVersion"],
+          "allOf": [{ "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadCheckout" }],
           "properties": {
-            "thread": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "settledAt": { "type": "number" }, "historyVersion": { "type": "integer" } } },
+            "thread": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" },
             "checkout": { "type": ["object", "null"] },
             "requests": { "type": "array" },
             "workflow": { "type": ["object", "null"] },
@@ -350,6 +400,27 @@
       ],
       "source": ["backend/src/transport/http.mjs", "backend/src/application/service.mjs", "Sources/CodaCore/ChangeStream.swift"],
       "examples": [
+        {
+          "name": "明确无工作区",
+          "request": {"method": "GET", "path": "/v1/threads/t-sealed"},
+          "response": {
+            "status": 200,
+            "body": {
+              "thread": {
+                "id": "t-sealed",
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "22222222-2222-2222-2222-222222222222"
+                },
+                "workspaceMounted": false,
+                "views": []
+              },
+              "checkout": null,
+              "readVersion": {"epoch": "e", "revision": 2, "itemCursor": 1}
+            }
+          }
+        },
         {
           "name": "读一个会话",
           "request": { "method": "GET", "path": "/v1/threads/t-1" },
@@ -724,13 +795,275 @@
       ]
     },
     {
+      "id": "work-environments",
+      "title": "本机工作环境",
+      "method": "POST",
+      "path": "/v1/calls",
+      "auth": "bearer",
+      "description": "机主原生客户端调用本机 coda/machine@1，三个操作均不进入权限组。list-work-environments 返回 environments 全表，get-work-environment 与 configure-work-environment 返回一行。创建由持有机分配 ID，初态 active。更新提交完整 spec、status 和原修订号，retired 为终态。按 requestId 去重。",
+      "requires": "health.workEnvironments 为 true。拒绝跨机、访客、插件、会话及好友。",
+      "request": {
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["record", "operation", "input", "requestId", "parent", "awaited"],
+          "properties": {
+            "record": {
+              "type": "object",
+              "required": ["kind", "id"],
+              "properties": {"kind": {"const": "coda/machine@1"}, "id": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/localId"}},
+              "additionalProperties": false
+            },
+            "operation": {"type": "string", "minLength": 1},
+            "input": {"type": "object"},
+            "requestId": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/requestId"},
+            "parent": {
+              "type": "object",
+              "required": ["kind", "id"],
+              "properties": {"kind": {"const": "devices"}, "id": {"type": "string", "minLength": 1, "maxLength": 2048}},
+              "additionalProperties": false
+            },
+            "awaited": {"const": true}
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "operation": {"const": "list-work-environments"},
+                "input": {"type": "object", "required": [], "properties": {}, "additionalProperties": false}
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "operation": {"const": "get-work-environment"},
+                "input": {
+                  "type": "object",
+                  "required": ["workEnvironment"],
+                  "properties": {"workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"}},
+                  "additionalProperties": false
+                }
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "operation": {"const": "configure-work-environment"},
+                "input": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": ["spec"],
+                      "properties": {"spec": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec"}},
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": ["workEnvironment", "expectedRevision", "spec", "status"],
+                      "properties": {
+                        "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"},
+                        "expectedRevision": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRevision"},
+                        "spec": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec"},
+                        "status": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentStatus"}
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["result"],
+          "properties": {
+            "result": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": ["environments"],
+                  "properties": {
+                    "environments": {"type": "array", "items": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRow"}}
+                  },
+                  "additionalProperties": false
+                },
+                {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRow"}
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "errors": [
+        {"status": 400, "code": "invalid_input", "when": "信封或输入有误。"},
+        {"status": 401, "code": "unauthorized", "when": "令牌无效。"},
+        {"status": 403, "code": "forbidden", "when": "入口拒绝。"},
+        {"status": 404, "code": "not_found", "when": "环境不存在。"},
+        {"status": 409, "code": "forbidden", "when": "当前身份或持有机不允许。"},
+        {"status": 409, "code": "revision_conflict", "when": "修订号已变，重读。"},
+        {"status": 409, "code": "invalid_state", "when": "环境已退役。"},
+        {"status": 409, "code": "idempotency_conflict", "when": "同一身份换了内容。"}
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/components/protocols/calls.mjs", "backend/src/kernel/machine-protocol.mjs", "Sources/CodaCore/ProtocolCall.swift"],
+      "examples": [
+        {
+          "name": "list-work-environments",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/machine@1", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "list-work-environments",
+              "input": {},
+              "requestId": "call-0",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "environments": [
+                  {
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "22222222-2222-2222-2222-222222222222"
+                    },
+                    "revision": "17:1",
+                    "spec": {"name": "写作", "minimumIsolation": "app-sealed", "allowedCapabilities": ["coda"]},
+                    "status": {"state": "active"},
+                    "workspaceMounted": false,
+                    "sideViews": [],
+                    "runtimes": [
+                      {
+                        "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                        "runtime": {
+                          "kind": "coda/agent-runtime@1",
+                          "holder": "11111111-1111-1111-1111-111111111111",
+                          "id": "33333333-3333-3333-3333-333333333333"
+                        },
+                        "title": "Codex",
+                        "available": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "get-work-environment",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/machine@1", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "get-work-environment",
+              "input": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "22222222-2222-2222-2222-222222222222"
+                }
+              },
+              "requestId": "call-1",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "22222222-2222-2222-2222-222222222222"
+                },
+                "revision": "17:1",
+                "spec": {"name": "写作", "minimumIsolation": "app-sealed", "allowedCapabilities": ["coda"]},
+                "status": {"state": "active"},
+                "workspaceMounted": false,
+                "sideViews": [],
+                "runtimes": [
+                  {
+                    "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                    "runtime": {
+                      "kind": "coda/agent-runtime@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "33333333-3333-3333-3333-333333333333"
+                    },
+                    "title": "Codex",
+                    "available": true
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "configure-work-environment",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/machine@1", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "configure-work-environment",
+              "input": {"spec": {"name": "写作", "minimumIsolation": "app-sealed", "allowedCapabilities": ["coda"]}},
+              "requestId": "call-2",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "22222222-2222-2222-2222-222222222222"
+                },
+                "revision": "17:1",
+                "spec": {"name": "写作", "minimumIsolation": "app-sealed", "allowedCapabilities": ["coda"]},
+                "status": {"state": "active"},
+                "workspaceMounted": false,
+                "sideViews": [],
+                "runtimes": [
+                  {
+                    "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                    "runtime": {
+                      "kind": "coda/agent-runtime@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "33333333-3333-3333-3333-333333333333"
+                    },
+                    "title": "Codex",
+                    "available": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": "submissions",
       "title": "输入框提交（新建会话或发消息）",
       "method": "POST",
       "path": "/v1/submissions",
       "auth": "bearer",
-      "description": "输入框的提交：一次提交里的消息发往一个或几个目标，默认目标 kind 为 thread 的就是新建会话。请求体不是 POST /v1/threads 的：身份是 requestId，输入框是 composer，Agent 与新会话的设置在 agent 与 defaultTarget 里。模式的快照、改道与追加的目标由服务端按输入框里的模式决定，客户端不写。检查的顺序（与 POST /v1/threads 的「先形状、再身份」不同）：1) 顶层先看：多出不认识的字段（如 modes）、requestId 不是至多 100 个字符的非空文字，回 400 invalid_input；2) 再按 requestId 查身份：已经用于不同的内容（或别的操作）回 409 idempotency_conflict，此时 defaultTarget 里的东西一概不看，kind 改成不认识的值也先回 409；同一身份同一内容重发，不再做一遍，回此刻读出的记录；3) 身份没用过才往下：agent 的组合、composer 对应的项目或会话（404 not_found）、draftRevision、trigger、整份提交的形状（含 defaultTarget，不合回 400 invalid_input）、消息是否为空，都在受理前，任何一条不合都不受理、不记下身份；4) 受理（记下身份）之后逐个目标投递，每个目标各自的成败写在 status.results 里：某个目标被拒时整个应答仍是 200，那一条 state 为 refused，带 code 与 message，其余目标照做。因为受理已经记下身份，被拒的目标原样重发还是同一条记录，改了内容再发要换新的 requestId。新建会话的结果 target.kind 为 thread，thread 是新会话的 ID；target.open 是客户端是否打开它的依据。受限访客（有项目授权的访客）也可以提交，但在检查之前先受 403 forbidden 的限制（所以访客的请求先是 403、后才是 409）：composer 须是被授权项目的 new:<projectId> 或自己的会话；不能带 trigger 与非空的 attachments（不能用插件的模式或附带文件）；defaultTarget.run 不能写，连 false 也不行（访客的发送不能作为命令执行）；会话的输入框只能发到这个会话；agent 须是对该项目授权的（目标自己写了 agent 也一样），封装 Agent 须与授权一致；目标只能是新会话（thread）或发给自己会话的消息（message），不能是 loop 或别人的会话。访客的提交不动输入框里的模式。应答是 coda/submission@1 记录，没有 writeVersion，也不是 common.schema.json 的 submission；也可用 GET /v1/submissions/<requestId> 再读一次它（受限访客只能读自己发出的）。defaultTarget.members：新建会话时现场合成匿名临时组合，见该字段的说明与 health.ephemeralCompositions；没有这个字段的旧后端不会认它，回 400 invalid_input，客户端不要展示多选组合入口；声明 ephemeralCompositions: true 的后端不接受访客带 members（403 forbidden）。",
-      "requires": "defaultTarget.members 只在 health.ephemeralCompositions 为 true 时使用。",
+      "description": "输入框的提交：一次提交里的消息发往一个或几个目标，默认目标 kind 为 thread 的就是新建会话。请求体不是 POST /v1/threads 的：身份是 requestId，输入框是 composer，Agent 与新会话的设置在 agent 与 defaultTarget 里。模式的快照、改道与追加的目标由服务端按输入框里的模式决定，客户端不写。检查的顺序（与 POST /v1/threads 的「先形状、再身份」不同）：1) 顶层先看：多出不认识的字段（如 modes）、requestId 不是至多 100 个字符的非空文字，回 400 invalid_input；2) 再按 requestId 查身份：已经用于不同的内容（或别的操作）回 409 idempotency_conflict，此时 defaultTarget 里的东西一概不看，kind 改成不认识的值也先回 409；同一身份同一内容重发，不再做一遍，回此刻读出的记录；3) 身份没用过才往下：agent 的组合、composer 对应的项目、工作环境或会话（404 not_found）、draftRevision、trigger、整份提交的形状（含 defaultTarget，不合回 400 invalid_input）、消息是否为空，都在受理前，任何一条不合都不受理、不记下身份；4) 受理（记下身份）之后逐个目标投递，每个目标各自的成败写在 status.results 里：某个目标被拒时整个应答仍是 200，那一条 state 为 refused，带 code 与 message，其余目标照做。因为受理已经记下身份，被拒的目标原样重发还是同一条记录，改了内容再发要换新的 requestId。新建会话的结果 target.kind 为 thread，thread 是新会话的 ID；target.open 是客户端是否打开它的依据。受限访客（有项目授权的访客）也可以提交，但在检查之前先受 403 forbidden 的限制（所以访客的请求先是 403、后才是 409）：composer 须是被授权项目的 new:<projectId> 或自己的会话；不能带 trigger 与非空的 attachments（不能用插件的模式或附带文件）；defaultTarget.run 不能写，连 false 也不行（访客的发送不能作为命令执行）；会话的输入框只能发到这个会话；agent 须是对该项目授权的（目标自己写了 agent 也一样），封装 Agent 须与授权一致；目标只能是新会话（thread）或发给自己会话的消息（message），不能是 loop 或别人的会话。访客的提交不动输入框里的模式。应答是 coda/submission@1 记录，没有 writeVersion，也不是 common.schema.json 的 submission；也可用 GET /v1/submissions/<requestId> 再读一次它（受限访客只能读自己发出的）。defaultTarget.members：新建会话时现场合成匿名临时组合，见该字段的说明与 health.ephemeralCompositions；没有这个字段的旧后端不会认它，回 400 invalid_input，客户端不要展示多选组合入口；声明 ephemeralCompositions: true 的后端不接受访客带 members（403 forbidden）。",
+      "requires": "defaultTarget.members 只在 health.ephemeralCompositions 为 true 时使用。工作环境仅限 health.workEnvironments 为 true 的机主原生入口，见 client/README.md。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -748,7 +1081,7 @@
               "$ref": "https://coda.pub/client/common.schema.json#/$defs/requestId"
             },
             "composer": {
-              "description": "输入框的身份：new:<projectId> 是项目里的新会话输入框，会话 ID 是这个会话的输入框。",
+              "description": "输入框的身份：new:<projectId> 是项目里的新会话输入框，会话 ID 是这个会话的输入框。 工作环境草稿是 new-work:<holder>:<id>，两段须与 defaultTarget.workEnvironment 相同。",
               "type": "string",
               "minLength": 1
             },
@@ -793,7 +1126,7 @@
               }
             },
             "defaultTarget": {
-              "description": "这次提交默认发往的地方；kind 为 thread 的是新建会话，为 message 的是发给已有会话，为 loop 的是循环发。输入框里的模式可以再追加目标，或改道。",
+              "description": "这次提交默认发往的地方；kind 为 thread 的是新建会话，为 message 的是发给已有会话，为 loop 的是循环发。输入框里的模式可以再追加目标，或改道。 工作环境首投只收 environmentTarget，不默认 checkout。",
               "oneOf": [
                 {
                   "type": "object",
@@ -953,6 +1286,9 @@
                       "pattern": "^P(?:(?:0|1)D)?(?:T(?:[0-9]+H)?(?:[0-9]+M)?)?$"
                     }
                   }
+                },
+                {
+                  "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentTarget"
                 }
               ]
             },
@@ -966,6 +1302,21 @@
               "type": "integer",
               "minimum": 0
             }
+          },
+          "if": {"type": "object", "properties": {"composer": {"type": "string", "pattern": "^new-work:"}}},
+          "then": {
+            "type": "object",
+            "properties": {
+              "composer": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentComposer"},
+              "agent": {"type": "object", "properties": {"agent": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/agentRef"}}},
+              "defaultTarget": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentTarget"},
+              "trigger": false,
+              "draftRevision": false
+            }
+          },
+          "else": {
+            "type": "object",
+            "properties": {"defaultTarget": {"type": "object", "properties": {"workEnvironment": false, "runtime": false}}}
           }
         }
       },
@@ -1007,7 +1358,6 @@
               "required": [
                 "composer",
                 "thread",
-                "projectId",
                 "text",
                 "attachments",
                 "quotes",
@@ -1021,7 +1371,7 @@
                   "minLength": 1
                 },
                 "thread": {
-                  "description": "会话的输入框是那个会话，项目里新建会话的输入框是 null。",
+                  "description": "新建会话为 null，已有会话为会话 ID。",
                   "type": [
                     "string",
                     "null"
@@ -1128,6 +1478,71 @@
                 "divert": {
                   "description": "true：默认目标被改道，不再发往 defaultTarget。",
                   "type": "boolean"
+                },
+                "workEnvironment": {
+                  "$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"
+                }
+              },
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "projectId"
+                  ],
+                  "properties": {
+                    "projectId": true
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "workEnvironment"
+                  ],
+                  "properties": {
+                    "workEnvironment": true
+                  }
+                }
+              ],
+              "if": {"type": "object", "required": ["workEnvironment"], "properties": {"workEnvironment": true}},
+              "then": {
+                "type": "object",
+                "properties": {
+                  "modes": {"const": []},
+                  "targets": {"const": []},
+                  "tell": {"const": []},
+                  "divert": {"const": false},
+                  "agent": {
+                    "type": "object",
+                    "properties": {"agent": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/agentRef"}}
+                  }
+                },
+                "if": {"type": "object", "properties": {"thread": {"const": null}}},
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "composer": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentComposer"},
+                    "defaultTarget": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentTarget"}
+                  }
+                },
+                "else": {
+                  "type": "object",
+                  "properties": {
+                    "composer": {"not": {"type": "string", "pattern": "^new-work:"}},
+                    "defaultTarget": {
+                      "type": "object",
+                      "required": ["kind", "thread"],
+                      "properties": {"kind": {"const": "message"}, "thread": {"type": "string", "minLength": 1}, "run": {"type": "boolean"}},
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              },
+              "else": {
+                "type": "object",
+                "properties": {
+                  "composer": {"not": {"type": "string", "pattern": "^new-work:"}},
+                  "defaultTarget": {"type": "object", "properties": {"workEnvironment": false, "runtime": false}},
+                  "targets": {"type": "array", "items": {"type": "object", "properties": {"workEnvironment": false, "runtime": false}}}
                 }
               }
             },
@@ -1189,6 +1604,15 @@
                       },
                       "message": {
                         "type": "string"
+                      },
+                      "workEnvironment": {
+                        "$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"
+                      },
+                      "workspaceMounted": {
+                        "type": "boolean"
+                      },
+                      "views": {
+                        "$ref": "https://coda.pub/client/common.schema.json#/$defs/sideViews"
                       }
                     },
                     "allOf": [
@@ -1259,6 +1683,115 @@
                   "description": "只有 kind 为 thread 的目标有：true 打开它建出的会话。",
                   "type": "boolean"
                 }
+              },
+              "if": {
+                "anyOf": [
+                  {"type": "object", "required": ["runtime"], "properties": {"runtime": true}},
+                  {"type": "object", "required": ["workEnvironment"], "properties": {"workEnvironment": true}}
+                ]
+              },
+              "then": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentTarget"}
+            }
+          },
+          "if": {
+            "type": "object",
+            "properties": {"spec": {"type": "object", "required": ["workEnvironment"], "properties": {"workEnvironment": true}}}
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "object",
+                "properties": {
+                  "results": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["workEnvironment", "workspaceMounted"],
+                      "properties": {
+                        "workEnvironment": true,
+                        "workspaceMounted": {"const": false},
+                        "checkout": false,
+                        "projectId": false,
+                        "thread": {"type": "string", "minLength": 1}
+                      },
+                      "if": {"type": "object", "properties": {"state": {"const": "done"}}},
+                      "then": {
+                        "type": "object",
+                        "required": ["views"],
+                        "properties": {"views": true, "inputId": {"type": "string", "minLength": 1}}
+                      }
+                    },
+                    "maxItems": 1
+                  }
+                }
+              }
+            },
+            "if": {"type": "object", "properties": {"spec": {"type": "object", "properties": {"thread": {"const": null}}}}},
+            "then": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {"target": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentTarget"}}
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target": {
+                            "type": "object",
+                            "required": ["kind", "thread"],
+                            "properties": {
+                              "kind": {"const": "message"},
+                              "thread": {"type": "string", "minLength": 1},
+                              "run": {"type": "boolean"}
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "object",
+                "properties": {
+                  "results": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "workEnvironment": false,
+                        "workspaceMounted": {"const": true},
+                        "target": {"type": "object", "properties": {"workEnvironment": false, "runtime": false}}
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -1268,7 +1801,7 @@
         {
           "status": 400,
           "code": "invalid_input",
-          "when": "请求没有被受理：顶层多出不认识的字段、requestId 不对（这两类先于身份检查，不论身份用没用过）；身份没用过时，agent 的组合不对、defaultTarget 或整份提交的形状不合（kind 不认识、members 少于 2 项、有重复、不是项目 ID 的字符串数组，或与 checkout、handoffSource 同时出现，或放在 message、loop 的目标里）、draftRevision 用在新会话的输入框里、trigger 的模式没有声明 trigger、消息为空、附件超过 20 个。checkout 里 worktree 缺 baseRef 一类各 kind 的要求不在这里，是 200 应答里那一条 refused 结果。"
+          "when": "请求没有被受理：顶层多出不认识的字段、requestId 不对（这两类先于身份检查，不论身份用没用过）；身份没用过时，agent 的组合不对、defaultTarget 或整份提交的形状不合（kind 不认识、members 少于 2 项、有重复、不是项目 ID 的字符串数组，或与 checkout、handoffSource 同时出现，或放在 message、loop 的目标里）、draftRevision 用在新会话的输入框里、trigger 的模式没有声明 trigger、消息为空、附件超过 20 个。checkout 里 worktree 缺 baseRef 一类各 kind 的要求不在这里，是 200 应答里那一条 refused 结果。 工作环境草稿与首投目标不匹配、夹带目录字段或更换运行时也拒绝。"
         },
         {
           "status": 400,
@@ -2098,6 +2631,163 @@
                     "state": "refused",
                     "code": "invalid_input",
                     "message": "起点分支 为空或格式无效"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "工作环境首投",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "r-sealed",
+              "composer": "new-work:11111111-1111-1111-1111-111111111111:22222222-2222-2222-2222-222222222222",
+              "text": "润色这段话",
+              "agent": {"agent": "coda://agents/44444444-4444-4444-4444-444444444444", "settings": {}},
+              "defaultTarget": {
+                "kind": "thread",
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "22222222-2222-2222-2222-222222222222"
+                },
+                "runtime": {
+                  "kind": "coda/agent-runtime@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "33333333-3333-3333-3333-333333333333"
+                },
+                "open": true
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-sealed",
+              "revision": "18:2",
+              "spec": {
+                "composer": "new-work:11111111-1111-1111-1111-111111111111:22222222-2222-2222-2222-222222222222",
+                "text": "润色这段话",
+                "agent": {"agent": "coda://agents/44444444-4444-4444-4444-444444444444", "settings": {}},
+                "defaultTarget": {
+                  "kind": "thread",
+                  "workEnvironment": {
+                    "kind": "coda/work-environment@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "22222222-2222-2222-2222-222222222222"
+                  },
+                  "runtime": {
+                    "kind": "coda/agent-runtime@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "33333333-3333-3333-3333-333333333333"
+                  },
+                  "open": true
+                },
+                "thread": null,
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "22222222-2222-2222-2222-222222222222"
+                },
+                "attachments": [],
+                "quotes": [],
+                "modes": [],
+                "tell": [],
+                "targets": [],
+                "divert": false
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "thread",
+                      "workEnvironment": {
+                        "kind": "coda/work-environment@1",
+                        "holder": "11111111-1111-1111-1111-111111111111",
+                        "id": "22222222-2222-2222-2222-222222222222"
+                      },
+                      "runtime": {
+                        "kind": "coda/agent-runtime@1",
+                        "holder": "11111111-1111-1111-1111-111111111111",
+                        "id": "33333333-3333-3333-3333-333333333333"
+                      },
+                      "open": true
+                    },
+                    "requestId": "r-sealed",
+                    "inputId": "in-r-sealed",
+                    "state": "done",
+                    "thread": "t-sealed",
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "22222222-2222-2222-2222-222222222222"
+                    },
+                    "workspaceMounted": false,
+                    "views": []
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "工作环境续投",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "r-next",
+              "composer": "t-sealed",
+              "text": "再精简一点",
+              "agent": {"agent": "coda://agents/44444444-4444-4444-4444-444444444444", "settings": {}},
+              "defaultTarget": {"kind": "message", "thread": "t-sealed"}
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-next",
+              "revision": "19:2",
+              "spec": {
+                "composer": "t-sealed",
+                "text": "再精简一点",
+                "agent": {"agent": "coda://agents/44444444-4444-4444-4444-444444444444", "settings": {}},
+                "defaultTarget": {"kind": "message", "thread": "t-sealed"},
+                "thread": "t-sealed",
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "22222222-2222-2222-2222-222222222222"
+                },
+                "attachments": [],
+                "quotes": [],
+                "modes": [],
+                "tell": [],
+                "targets": [],
+                "divert": false
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {"kind": "message", "thread": "t-sealed"},
+                    "requestId": "r-next",
+                    "inputId": "in-r-next",
+                    "state": "done",
+                    "thread": "t-sealed",
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "22222222-2222-2222-2222-222222222222"
+                    },
+                    "workspaceMounted": false,
+                    "views": []
                   }
                 ]
               }

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schemas/protocol/v1/local-sealed-binding.json",
+  "title": "本机净室参与者绑定",
+  "type": "object",
+  "required": ["version", "mode", "agent", "agentRef", "target", "provider"],
+  "properties": {
+    "version": {"const": 1},
+    "mode": {"const": "local-sealed"},
+    "agent": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+    "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+    "target": {"description": "provider.machine 上 coda/agent-runtime@1 的记录 ID。", "type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+    "provider": {
+      "type": "object",
+      "required": ["kind", "machine", "plugin"],
+      "properties": {
+        "kind": {"const": "local"},
+        "machine": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+        "plugin": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

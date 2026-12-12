@@ -108,7 +108,106 @@
         "revision": { "description": "空草稿从 0 开始，每次改动加一。", "type": "integer", "minimum": 0 }
       }
     },
+    "localId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+    "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+    "workEnvironmentRef": {
+      "type": "object",
+      "required": ["kind", "holder", "id"],
+      "properties": {"kind": {"const": "coda/work-environment@1"}, "holder": {"$ref": "#/$defs/localId"}, "id": {"$ref": "#/$defs/localId"}},
+      "additionalProperties": false
+    },
+    "runtimeRef": {
+      "type": "object",
+      "required": ["kind", "holder", "id"],
+      "properties": {"kind": {"const": "coda/agent-runtime@1"}, "holder": {"$ref": "#/$defs/localId"}, "id": {"$ref": "#/$defs/localId"}},
+      "additionalProperties": false
+    },
+    "sideViews": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["plugin", "id", "title"],
+        "properties": {
+          "plugin": {"type": "string", "minLength": 1},
+          "id": {"type": "string", "minLength": 1},
+          "title": {"type": "string", "minLength": 1},
+          "icon": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "environmentSpec": {
+      "type": "object",
+      "required": ["name", "minimumIsolation", "allowedCapabilities"],
+      "properties": {
+        "name": {"type": "string", "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+        "minimumIsolation": {"enum": ["app-sealed", "os-sandbox"]},
+        "allowedCapabilities": {"const": ["coda"], "description": "仅本机编排裁剪后的 coda 工具，不含 workspace。"}
+      },
+      "additionalProperties": false
+    },
+    "environmentStatus": {
+      "type": "object",
+      "required": ["state"],
+      "properties": {"state": {"enum": ["active", "disabled", "retired"]}},
+      "additionalProperties": false
+    },
+    "environmentRevision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+    "runtimeChoice": {
+      "type": "object",
+      "required": ["agentRef", "runtime", "title", "available"],
+      "properties": {
+        "agentRef": {"$ref": "#/$defs/agentRef"},
+        "runtime": {"$ref": "#/$defs/runtimeRef"},
+        "title": {"type": "string", "minLength": 1},
+        "available": {"type": "boolean"},
+        "reason": {"type": "string", "minLength": 1}
+      },
+      "if": {"type": "object", "properties": {"available": {"const": false}}},
+      "then": {"type": "object", "required": ["reason"], "properties": {"reason": true}}
+    },
+    "environmentRow": {
+      "type": "object",
+      "required": ["workEnvironment", "revision", "spec", "status", "workspaceMounted", "sideViews", "runtimes"],
+      "properties": {
+        "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
+        "revision": {"$ref": "#/$defs/environmentRevision"},
+        "spec": {"$ref": "#/$defs/environmentSpec"},
+        "status": {"$ref": "#/$defs/environmentStatus"},
+        "workspaceMounted": {"const": false},
+        "sideViews": {"$ref": "#/$defs/sideViews"},
+        "runtimes": {"type": "array", "items": {"$ref": "#/$defs/runtimeChoice"}}
+      }
+    },
+    "environmentComposer": {
+      "type": "string",
+      "pattern": "^new-work:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "environmentTarget": {
+      "type": "object",
+      "required": ["kind", "workEnvironment", "runtime"],
+      "properties": {
+        "kind": {"const": "thread"},
+        "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
+        "runtime": {"$ref": "#/$defs/runtimeRef"},
+        "open": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "threadCheckout": {
+      "type": "object",
+      "if": {
+        "type": "object",
+        "properties": {"thread": {"type": "object", "required": ["workEnvironment"], "properties": {"workEnvironment": true}}}
+      },
+      "then": {"type": "object", "required": ["checkout"], "properties": {"checkout": {"const": null}}}
+    },
     "threadRow": {
+      "if": { "required": ["workEnvironment"], "properties": { "workEnvironment": true } },
+      "then": {
+        "required": ["workspaceMounted", "views"],
+        "properties": { "projectId": false, "workspaceMounted": { "const": false }, "views": true, "checkout": { "const": null } }
+      },
+      "else": { "properties": { "workspaceMounted": { "const": true } } },
       "description": "列表里的一行会话。这里只列客户端依赖的字段；第 1 版另有只在打开会话时才用的厚字段，第 2 版去掉它们并可能带 childCount、agentTarget。",
       "type": "object",
       "required": ["id"],
@@ -116,6 +215,10 @@
         "id": { "type": "string", "minLength": 1 },
         "title": { "type": "string" },
         "projectId": { "type": "string" },
+        "workEnvironment": { "$ref": "#/$defs/workEnvironmentRef" },
+        "workspaceMounted": { "description": "无目录恒 false，目录为 true。旧数据缺省沿用原目录语义，不从 checkout 推断。", "type": "boolean" },
+        "views": { "$ref": "#/$defs/sideViews" },
+        "historyVersion": { "type": "integer" },
         "parentThreadId": { "type": ["string", "null"] },
         "archived": { "type": "boolean" },
         "pinned": { "type": "boolean" },
@@ -137,6 +240,7 @@
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "name": { "type": "string" },
+        "sideViews": { "$ref": "#/$defs/sideViews" },
         "ephemeral": { "type": "boolean" }
       }
     },
@@ -232,6 +336,9 @@
       "description": "一次写入被接收后的回执：发消息、新建会话、重试准备都回这个形状。每次应答（包括同一 requestId 的重放）都按此刻的状态重新读出：operation.stage、thread、input、checkout 是应答时的样子，发消息时的 draft 是应答时的草稿（另一台设备之后存的新草稿也会出现在重放里）。第一次写入定下、重放不变的只有 operation 的 requestId、threadId、inputId 与 clearedDraftRevision。客户端不要缓存回执，也不要断言两次应答整份相等。",
       "type": "object",
       "required": ["operation", "thread", "input"],
+      "allOf": [{ "$ref": "#/$defs/threadCheckout" }],
+      "if": { "properties": { "thread": { "type": "object", "required": ["workEnvironment"], "properties": { "workEnvironment": true } } } },
+      "else": { "properties": { "checkout": { "type": "object" } } },
       "properties": {
         "operation": {
           "type": "object",
@@ -247,9 +354,9 @@
             }
           }
         },
-        "thread": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } },
+        "thread": { "$ref": "#/$defs/threadRow" },
         "input": { "type": "object" },
-        "checkout": { "type": "object" },
+        "checkout": { "type": ["object", "null"] },
         "draft": { "$ref": "#/$defs/draft" },
         "writeVersion": { "$ref": "#/$defs/writeVersion" }
       }

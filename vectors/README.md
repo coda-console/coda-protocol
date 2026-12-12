@@ -180,3 +180,11 @@ header 恰好是 11 个字段。
 - 本包：`test/vectors.test.mjs` 断言 `delegatedFriend.schema` 的字段与必填项正是 `plugin.d.mts` 里 `DelegatedFriend` 的，正反样例各如其分，`valid` 都满足绑定关系、`semanticInvalid` 都符合 schema 而不满足，`grantSubject` 恰在带 `rootAuthor` 时为真；`testProtocols` 都通过 `definitionProblem`；`resourceGrant` 的 `valid` 都过通用报文 schema 且满足能力约束（授权的 `subject` 是某个 `valid` 好友的 `rootAuthor`），`semanticInvalid` 都过通用报文 schema 而不满足能力约束；`test/protocol.test.mjs` 断言 `closed` 正是本包没写 `friendCapabilities` 的定义，`admit` 按本包的定义判得出 `admitted`，`declare` 经 `definitionProblem` 与 `ownedProtocolsProblem` 判得出，`resourceGrant` 的每个值经 `RESOURCE_GRANT_PROTOCOL` 对应的 schema 判得出。
 - 后端：登记 `coda/resource-grant@1`、注入 `delegatedFriend` 与接管 `friend-read` 时，测试读这份向量，断言注入的身份符合 `delegatedFriend.schema`、`semanticInvalid` 的好友不被注入、裸机器绑定不被任何授权放行，`resourceGrant` 的 `semanticInvalid` 被持有机拒绝，准入只放行 `admit` 里 `admitted` 的组合，各操作的输入与结果按 `resourceGrant` 收拒，撤销与查回撤销从不答 `active`、`expired`。
 - 客户端：解码资源授权的检查读 `resourceGrant` 的结果样例，断言 `valid` 都解得出、撤销成功只认 `revoked`，查回分得清 `found` 的 `result`、`error` 与 `not-found`。
+
+## agent-runtime
+
+**用途**　对每个 case，取 `RUNTIME_CATALOG_FIELDS[field]` 单独校验 value，结果应为 valid。覆盖两种隔离、三种重载、就绪与未就绪、非法状态与额外字段。valid 只表示字段合法。
+
+**来源**　后端 `ed6157ed170ae5cbe4c1f72d868360176c444489` 的 `backend/src/domain/agent-runtime-catalog.mjs` 和 `backend/src/application/agent-runtime-protocols.mjs`，插件仓 `6599e6e20e8f1b748ce45b65df8cda7defc1a206` 的 `plugins/friends/lib/runtime-metadata.mjs`。
+
+**接入**　协议包 `test/vectors.test.mjs` 已校验。后端目录和 friends v2 元数据筛选应对照同一组 cases，分别验证接收和剔除。原 composer-protocol 保留单项目样例，工作环境的首投与续投样例在 `client/http.json` 的 submissions，客户端同时检查环境引用、回执和无工作区信号。
