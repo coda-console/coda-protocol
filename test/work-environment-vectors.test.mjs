@@ -45,6 +45,46 @@ function cases(group, base, problem) {
   }
 }
 
+test('live composer sections may be empty independently, only the shared sample needs both populated', () => {
+  const live = ajv.getSchema(common.$id + '#/$defs/composerListing');
+  const context = { holder, workEnvironment };
+  const history = [first.response.body, next.response.body];
+  for (const [drafts, records] of [[[composer], []], [[], history], [[], []], [[composer], history]]) {
+    const sections = { 'coda/composer@1': drafts, 'coda/submission@1': records };
+    assert.ok(live(sections));
+    assert.equal(composerListingProblem(sections, context), null);
+    assert.equal(listSchema(sections), drafts.length > 0 && records.length > 0);
+  }
+  for (const invalid of [{}, { 'coda/composer@1': [] }, { 'coda/submission@1': [] },
+    { 'coda/composer@1': null, 'coda/submission@1': [] },
+    { 'coda/composer@1': [first.response.body], 'coda/submission@1': [] },
+    { 'coda/composer@1': [], 'coda/submission@1': [composer] }])
+    assert.ok(composerListingProblem(invalid, context));
+  const wrong = { ...context, workEnvironment: { ...workEnvironment, id: holder } };
+  assert.ok(composerListingProblem({ 'coda/composer@1': [composer], 'coda/submission@1': [] }, wrong));
+  assert.ok(composerListingProblem({ 'coda/composer@1': [], 'coda/submission@1': history }, wrong));
+});
+
+test('snapshot and change entries share the record arrays without requiring both sections on each read', () => {
+  const snapshot = ajv.compile(operation('snapshot').response.schema);
+  const changes = ajv.compile(operation('changes').response.schema);
+  const base = { epoch: 'e', revision: 1 };
+  const session = { ...composer, id: thread.threadId, spec: { thread: thread.threadId, modes: [] },
+    status: { modes: [] }, provider: 'coda', creationSequence: 18, createdAt: 1 };
+  for (const [kind, records, wrong] of [
+    ['coda/composer@1', [composer, session], first.response.body],
+    ['coda/submission@1', [first.response.body, next.response.body], composer],
+  ]) {
+    for (const [entries, valid] of [[[], true], [records, true], [[wrong], false]]) {
+      assert.equal(snapshot({ ...base, itemCursor: 0, threads: [], [kind]: entries }), valid);
+      assert.equal(changes({ ...base, sectionEntries: { [kind]: { entries } } }), valid);
+    }
+    assert.ok(!changes({ ...base, sectionEntries: { [kind]: { order: [] } } }));
+    assert.ok(!changes({ ...base, sectionEntries: { [kind]: { entries: [], order: [0] } } }));
+    assert.ok(changes({ ...base, listing: 2, records: { [kind]: records.map(record => record.id) } }));
+  }
+});
+
 test('environment composers reject session fields and project keys in the schema and mismatched UUIDs in context', () => {
   assert.equal(composerListingProblem(legacy), null);
   const sample = listing(first.response.body);
@@ -83,7 +123,6 @@ test('sealed requests use the selected pair or the existing thread, including wh
 test('POST, GET and vectors reject every inconsistent sealed receipt, including pending and refused', () => {
   const lookup = operation('submission-read');
   assert.deepEqual(lookup.response.schema, operation('submissions').response.schema);
-  assert.deepEqual(listingSchema.properties['coda/submission@1'].items, lookup.response.schema);
   for (const { request, response } of operation('submissions').examples.filter(e => e.response.status === 200))
     assert.equal(submissionRecordProblem(response.body, { request: request.body }), null);
   for (const { request, response } of lookup.examples)

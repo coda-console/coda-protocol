@@ -120,7 +120,9 @@ test('composer vectors and HTTP share one submission record, including refusal a
   const op = read('../client/http.json').operations.find(o => o.id === 'submissions');
   const checker = ajv().addSchema(common), listing = checker.compile(schema), answer = checker.compile(op.response.schema);
   assert.deepEqual(op.response.schema, { $ref: common.$id + '#/$defs/submissionRecord' });
-  assert.deepEqual(schema.properties['coda/submission@1'].items, op.response.schema);
+  assert.equal(schema.$ref, common.$id + '#/$defs/composerListing');
+  assert.equal(common.$defs.composerListing.properties['coda/submission@1'].$ref, '#/$defs/submissionRecords');
+  assert.equal(common.$id + common.$defs.submissionRecords.items.$ref, op.response.schema.$ref);
   const accepts = record => {
     const valid = listing({ ...vector['composer-protocol'], 'coda/submission@1': [record] });
     assert.equal(valid, answer(record));

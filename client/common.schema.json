@@ -398,6 +398,76 @@
         "cert": false
       }
     },
+    "composerRecord": {
+      "type": "object",
+      "required": ["kind", "id", "revision", "spec", "status"],
+      "properties": {
+        "kind": {"const": "coda/composer@1"},
+        "id": {"type": "string", "minLength": 1},
+        "revision": {"type": "string", "pattern": "^[^:]+:[0-9]+$"},
+        "spec": {
+          "type": "object",
+          "required": ["modes"],
+          "oneOf": [
+            {"required": ["project"], "properties": {"project": true}},
+            {"required": ["thread"], "properties": {"thread": true}},
+            {"$ref": "#/$defs/hasWorkEnvironment"}
+          ],
+          "properties": {
+            "project": {"type": "string"},
+            "thread": {"type": "string", "minLength": 1},
+            "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
+            "modes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["mode", "values"],
+                "properties": {"mode": {"type": "string"}, "values": {"type": "object"}}
+              }
+            }
+          }
+        },
+        "status": {
+          "type": "object",
+          "required": ["modes"],
+          "properties": {
+            "compactions": {"description": "旧输入框可能缺失，按 0 读取。", "type": "integer", "minimum": 0},
+            "modes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["mode", "sent", "changedSinceSent", "presets"],
+                "properties": {
+                  "mode": {"type": "string"}, "sent": {"type": "integer", "minimum": 0},
+                  "changedSinceSent": {"type": "boolean"}, "presets": {"type": "object"}
+                }
+              }
+            }
+          }
+        }
+      },
+      "if": {"properties": {"spec": {"$ref": "#/$defs/hasWorkEnvironment"}}},
+      "then": {
+        "properties": {
+          "id": {"$ref": "#/$defs/environmentComposer"},
+          "spec": {"type": "object", "properties": {"projectId": false, "modes": {"const": []}}},
+          "status": {"type": "object", "required": ["compactions"], "properties": {"compactions": true, "modes": {"const": []}}}
+        }
+      },
+      "else": {"properties": {"id": {"not": {"type": "string", "pattern": "^new-work:"}}}}
+    },
+    "composerRecords": {"type": "array", "items": {"$ref": "#/$defs/composerRecord"}},
+    "submissionRecords": {"type": "array", "items": {"$ref": "#/$defs/submissionRecord"}},
+    "composerListing": {
+      "description": "从清单取出的输入框和提交两个区段。两键必有，数组均可为空。",
+      "type": "object",
+      "required": ["coda/composer@1", "coda/submission@1"],
+      "additionalProperties": false,
+      "properties": {
+        "coda/composer@1": {"$ref": "#/$defs/composerRecords"},
+        "coda/submission@1": {"$ref": "#/$defs/submissionRecords"}
+      }
+    },
     "submissionTarget": {
       "description": "记录里的一个目标：defaultTarget、targets 的每一项与 results 的 target 都是这个形状，各自还带请求里写的其余字段。新会话的目标（kind 为 thread）没写 open 时记录里是 true；客户端读 status.results[].target.open 决定是否打开新会话。",
       "type": "object",

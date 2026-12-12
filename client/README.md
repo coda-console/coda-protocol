@@ -18,7 +18,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 - JS：`import http from '@coda-console/protocol/client/http.json' with { type: 'json' };`（导出 `./client/*`）。把四份 `*.schema.json` 加进同一个 Ajv 实例，就能编译 `http.json` 里任一操作的 schema。
 - Swift：直接读包里 `client/` 下的 JSON 文件。遇到 `https://coda.pub/client/<文件>#…` 的 `$ref`，读同目录的 `<文件>`。不生成代码。
 
-**共用 schema**　`common.schema.json#/$defs/submissionRecord` 是 `coda/submission@1` 的正本，HTTP 和 composer 向量共同引用。普通写入回执仍用 `$defs/submission`。客户端可单独分发 `client/`，Swift 只在本目录解析引用。宿主的 work-environment.json 是协议定义，整个文件不能当作 JSON Schema 注册。改协议正本后运行 `node scripts/sync-work-environment.mjs`，从工作环境定义和本机净室绑定同步 `environmentSpec`、`environmentStatus`、`localId`、`agentRef`、`environmentComposer`。不要手改这五项。`test/work-environment.test.mjs` 对照正本检查一致性。
+**共用 schema**　`common.schema.json` 的 `$defs/composerListing` 定义输入框与提交记录的清单。两个区段分别复用 `composerRecords`、`submissionRecords`，单条正本为 `composerRecord`、`submissionRecord`。普通写入回执仍用 `$defs/submission`。客户端可单独分发 `client/`，Swift 只在本目录解析引用。宿主的 work-environment.json 是协议定义，整个文件不能当作 JSON Schema 注册。改协议正本后运行 `node scripts/sync-work-environment.mjs`，从工作环境定义和本机净室绑定同步 `environmentSpec`、`environmentStatus`、`localId`、`agentRef`、`environmentComposer`。不要手改这五项。`test/work-environment.test.mjs` 对照正本检查一致性。
 
 **来源**：主库 `coda-console/coda` 的提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`（当时 `main` 的最新提交）。`http.json` 每个操作的 `source` 列出它在这个提交里的实现与客户端调用点。主库以后改了这里写的行为，先改这里、发版，两端再升依赖。
 
@@ -66,7 +66,7 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 - `submissionRequestProblem(request, context)` 在身份去重和归属解析后使用。首投传选定的 `{holder, workEnvironment, threadId: null, agentRef, runtime}`，runtime 为运行时引用。续投必须传会话保存的 `{holder, workEnvironment, threadId, agentRef}`。消息请求本身不带环境，不能单独用来核准执行。
 - `submissionRecordProblem(record, context)` 在 POST 应答传上述同一上下文加 `request`，GET 查回传上述上下文加 `requestId`，保留了原请求时一并传 `request`。按请求身份保存最初的选择或会话绑定，续投两种入口都必须传原会话的 `workEnvironment`。只传 `{request, holder}` 或 `{requestId, holder}` 不足以验证续投归属。即使 results 为空或已拒绝也执行相同检查。缺可信归属时先恢复上下文，校验失败时不接续，向原持有机重读。
 - 首投草稿键和冻结目标应与同一环境、本机运行时匹配。续投的 composer、spec.thread、消息目标和成功会话 ID 相同。结果 requestId 等于记录 ID，workEnvironment 与 spec 一致，target 完整回显 defaultTarget。done 不带 code、message，refused 不带 thread、views。
-- `composerListingProblem(listing, context)` 对单一环境清单传 `{holder, workEnvironment}`，同时限定草稿和提交记录。混合清单只传 holder 做整体形状检查，再按各自可信归属分组检查草稿，逐条按上述 POST 或 GET 约定验证提交。不能以当前草稿替代历史会话的归属。
+- `composerListingProblem(listing, context)` 接收从清单取出的 `{"coda/composer@1":[…],"coda/submission@1":[…]}`。两键必有，数组可各自为空。未首投时提交数组为空，只有历史提交时输入框数组为空，初始两者皆空也合法。对单一环境清单传 `{holder, workEnvironment}`，同时限定草稿和提交记录。混合清单只传 holder 做整体形状检查，再按各自可信归属分组检查草稿，逐条按上述 POST 或 GET 约定验证提交。不能以当前草稿替代历史会话的归属。
 
 **请求省略值**
 
@@ -151,6 +151,8 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 
 第 2 版里「列表里没有」不等于删了。删除只认两种信号：变化应答的 `removedThreads`，或按 ID 读详情（`thread-detail`）得到 404、`not_found`。
 
+第 1 版快照中的 `coda/composer@1` 和 `coda/submission@1` 区段是完整记录数组。增量的 `sectionEntries` 只含发生变化的区段，先按 id 合并 entries 和 order。未返回的区段保持原值。第 2 版 `records` 只给变动 ID，不能直接当作记录数组校验。
+
 **整份重读的条件**：冷启动（手里没有列表）；`epoch` 变了；变化应答带 `reset`；变化应答的 `listing` 与手里列表的不同；增量套不上手里的列表；后端不支持变化流（应答里没有任何增量字段，而 `revision` 变了）。整份重读之后：`epoch` 没变时保留手里的条目游标（同一次运行里，变化流还会补发游标之后的记录）；`epoch` 变了或还没有游标时改用快照的 `itemCursor`。
 
 **归档与子会话**：第 2 版只保留近期的归档。更早的归档按页读 `thread-archives`；一个会话下面收起来的子会话按页读 `thread-children`。两者的 `cursor` 都是后端给的不透明字符串，原样带回；`limit=0` 是计数。
@@ -168,7 +170,7 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 **应答**（`http.json` 里 `changes` 的 schema）：总有 `epoch`、`revision`；第 2 版带 `listing: 2`；订阅草稿时带 `draftRevision`。带 `stream=1` 时：
 
 - `epoch` 不同，或 `after` 不在这次运行的范围里：`reset: true`，整份重读快照。
-- 否则是增量：`threads`（`after` 之后变过的行，整行）、`removedThreads`（已删除）、`unlistedThreads`（只在第 2 版：退出列表、会话还在）、`order`（顺序变了时的完整 ID 顺序）、`sections`（变过的区段，整份）、`sectionEntries`（逐条比较的区段，现在只有 `workflowRuns`：`entries` 是变过的运行，列出哪些或顺序变了时 `order` 给完整的 `runId` 顺序）。第 2 版另有 `records`（不进列表的 kind 里变过的记录 ID）与 `runDetails`（列表条目没变、运行本身变了的运行 ID）。`details` 是详情可能变了、行却没变的会话 ID。
+- 否则是增量：`threads`（`after` 之后变过的行，整行）、`removedThreads`（已删除）、`unlistedThreads`（只在第 2 版：退出列表、会话还在）、`order`（顺序变了时的完整 ID 顺序）、`sections`（变过的区段，整份）、`sectionEntries`（逐条比较的区段，`entries` 是变过的条目，列出哪些或顺序变了时 `order` 给完整的键顺序。流程运行按 `runId`，协议记录按 `id`）。第 2 版另有 `records`（不进列表的 kind 里变过的记录 ID）与 `runDetails`（列表条目没变、运行本身变了的运行 ID）。`details` 是详情可能变了、行却没变的会话 ID。
 - 记录：`items`（游标之后各会话写过的对话记录，工具调用只带卡片字段，`detailOmitted: true`，全文用 `thread-item` 读）、`removedItems`、`itemCursor`。一次最多 2000 条写入记录，还有剩余时带 `itemsMore: true`，客户端接着再问。游标早于后端还保留的写入记录时带 `itemsReset: true` 与新的 `itemCursor`：打开着的会话重读历史，游标改用这个值。
 
 没有的列表字段当作空。不带 `stream=1` 的旧用法只回 `epoch` 与 `revision`（及 `listing`、`draftRevision`），客户端自己重读。

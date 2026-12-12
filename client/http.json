@@ -108,6 +108,8 @@
             "itemCursor": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/itemCursor" },
             "listing": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/listingVersion" },
             "threads": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" } },
+            "coda/composer@1": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/composerRecords" },
+            "coda/submission@1": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/submissionRecords" },
             "projects": { "description": "项目条目；这里只列客户端依赖的字段，其余字段照旧、可以多出。", "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/projectRow" } },
             "workflowRuns": { "type": "array", "items": { "type": "object" } },
             "optionsRevision": { "description": "选项目录的修订号；变了（或 epoch 变了）再读 GET /v1/options。", "type": "integer", "minimum": 0 },
@@ -226,15 +228,21 @@
               "properties": { "projects": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/projectRow" } } }
             },
             "sectionEntries": {
-              "description": "逐条比较的区段（现在只有 workflowRuns，键为 runId）：entries 是变过的条目；列出哪些或顺序变了时 order 给完整的键顺序。",
+              "description": "逐条比较的区段。workflowRuns 按 runId 比较，第 1 版的输入框和提交记录按 id 比较。entries 是变过的条目，列出哪些或顺序变了时 order 给完整的键顺序。",
               "type": "object",
-              "additionalProperties": {
-                "type": "object",
-                "required": ["entries"],
-                "properties": {
-                  "entries": { "type": "array", "items": { "type": "object" } },
-                  "order": { "type": "array", "items": { "type": "string" } }
+              "allOf": [{
+                "type": "object", "additionalProperties": {
+                  "type": "object",
+                  "required": ["entries"],
+                  "properties": {
+                    "entries": { "type": "array", "items": { "type": "object" } },
+                    "order": { "type": "array", "items": { "type": "string" } }
+                  }
                 }
+              }],
+              "properties": {
+                "coda/composer@1": { "type": "object", "properties": { "entries": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/composerRecords" } } },
+                "coda/submission@1": { "type": "object", "properties": { "entries": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/submissionRecords" } } }
               }
             },
             "items": { "description": "items 游标之后各会话写过的对话记录；工具调用只带卡片字段（detailOmitted: true），全文经 GET /v1/threads/<id>/items/<itemId> 读。", "type": "array", "items": { "type": "object" } },

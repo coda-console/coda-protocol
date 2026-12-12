@@ -101,7 +101,7 @@ header 恰好是 11 个字段。
 
 这份文件是唯一正本，从主库原样迁来，两端不再各留一份。
 
-校验 `composer-protocol.schema.json` 时先将同版本 `client/common.schema.json` 按其 `$id` 注册到同一个 Ajv。输入框引用 `$defs/workEnvironmentRef`，提交记录与 HTTP 共用 `$defs/submissionRecord`。原始清单供后端整份比对，保持单项目样例不变。`test/vectors.test.mjs` 另用 `client/http.json` 中 submissions 的「首投停用」「续投停用」等 HTTP 200 回执校验向量，确认未投递时允许 `inputId: null` 且没有结果 thread。
+校验 `composer-protocol.schema.json` 时先将同版本 `client/common.schema.json` 按其 `$id` 注册到同一个 Ajv。样例引用客户端契约 `$defs/composerListing`，额外要求两个数组各至少一条，以覆盖两类记录的解码。实际清单允许任一或两个数组为空，使用 `composerListingProblem` 校验。原始清单供后端整份比对，保持单项目样例不变。`test/vectors.test.mjs` 另用 `client/http.json` 中 submissions 的「首投停用」「续投停用」等 HTTP 200 回执校验向量，确认未投递时允许 `inputId: null` 且没有结果 thread。
 
 **来源**：主库提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`，取以下文件：
 

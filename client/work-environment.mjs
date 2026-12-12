@@ -21,7 +21,7 @@ function compile() {
     request: ajv.compile(operation('submissions').request.schema),
     call: ajv.compile(calls.request.schema), response: ajv.compile(calls.response.schema),
     push: ajv.compile(read('push-payload.schema.json')),
-    listing: ajv.compile(read('../vectors/composer-protocol.schema.json')),
+    listing: def('composerListing'),
     binding: ajv.compile(read('../schemas/protocol/v1/local-sealed-binding.json')),
     runtime: ajv.compile(read('../schemas/protocol/v1/agent-runtime.json').spec),
   };

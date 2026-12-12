@@ -10,6 +10,7 @@
 - 净室续投禁止显式 `run`（包括 false），归属解析后、受理前以 400 `invalid_input`、`effects: "none"` 拒绝。HTTP 与 composer 向量共用 `submissionRecord`，覆盖首投、续投在投递时环境停用的拒绝回执。客户端独立分发的环境字段由 `scripts/sync-work-environment.mjs` 从协议正本同步。
 - 环境草稿独占输入框。POST 与既有 GET 查回、composer 向量共用提交记录形状和归属校验，区分进行中、成功与拒绝。新增 [validate 语义校验](client/README.md#工作环境的语义校验)和[工作环境反例](vectors/README.md#work-environment)，覆盖管理、投递、会话、推送与本机执行条件。
 - 净室首投请求的 open 缺省 true，冻结记录与结果必须显式写出。校验附件、引用和清草稿版本。续投、查回和读取使用可信归属，新增整组替换及缺字段反例。
+- `composerListingProblem` 改用客户端 `composerListing`。输入框和提交区段允许独立为空，快照与增量复用同一套记录定义。仅 composer 测试样例要求两个区段均有记录。
 - `test/work-environment.test.mjs`、`test/client.test.mjs`、`test/vectors.test.mjs` 校验定义、绑定、元数据、原生调用与正反样例。内部契约扩展升次版本，`stable/`、外部会话和外部环境不变。
 
 ## 6.56.0 — 2026-12-11
