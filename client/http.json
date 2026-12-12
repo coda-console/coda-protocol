@@ -1126,7 +1126,7 @@
               }
             },
             "defaultTarget": {
-              "description": "这次提交默认发往的地方；kind 为 thread 的是新建会话，为 message 的是发给已有会话，为 loop 的是循环发。输入框里的模式可以再追加目标，或改道。 工作环境首投只收 environmentTarget，不默认 checkout。",
+              "description": "这次提交默认发往的地方。kind 为 thread 的是新建会话，为 message 的是发给已有会话，为 loop 的是循环发。输入框里的模式可以再追加目标，或改道。工作环境首投只收 environmentTarget，不默认 checkout。请求可省略 open，持有机冻结时补 true，显式 false 保留。冻结和结果均用 frozenEnvironmentTarget。净室续投应答须按会话保存的 workEnvironment 验归属。",
               "oneOf": [
                 {
                   "type": "object",
@@ -2519,7 +2519,7 @@
       "method": "GET",
       "path": "/v1/submissions/{requestId}",
       "auth": "bearer",
-      "description": "按原请求身份读取当前记录。净室与 POST 共用 submissionRecordProblem 核对归属与冻结目标。results 为空表示尚未投递完成。",
+      "description": "按原请求身份读取当前记录。净室与 POST 共用 submissionRecordProblem，须传原请求选定或会话保存的 workEnvironment，核对归属与冻结目标。results 为空表示尚未投递完成。",
       "response": {
         "status": [
           200

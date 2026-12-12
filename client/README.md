@@ -46,24 +46,47 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 ### 首投、续投与读取
 
-1. 首投只走 `submissions`。输入框键为 `new-work:<holder>:<id>`，对应 `coda/composer@1.spec.workEnvironment`，与 `project`、`thread` 互斥。请求的 `agent.agent` 用所选 `coda://agents/<UUID>`，设置仍在 `agent.settings`。默认目标为 `{kind:"thread",workEnvironment,runtime,open?}`，open 默认 true。不得带 checkout（含 null）、members、handoffSource、封装、派生或目标级 Agent 覆盖字段，不带 trigger 和 draftRevision。旧 `new:<projectId>` 和 `thread-create` 保持目录语义。
+1. 首投只走 `submissions`。输入框键为 `new-work:<holder>:<id>`，对应 `coda/composer@1.spec.workEnvironment`，与 `project`、`thread` 互斥。请求的 `agent.agent` 用所选 `coda://agents/<UUID>`，设置仍在 `agent.settings`。默认目标为 `{kind:"thread",workEnvironment,runtime,open?}`，仅请求可省略 open。持有机在冻结并持久化前将缺省值补为 true，保留显式 false。不得带 checkout（含 null）、members、handoffSource、封装、派生或目标级 Agent 覆盖字段，不带 trigger 和 draftRevision。旧 `new:<projectId>` 和 `thread-create` 保持目录语义。
 2. 持有机核对草稿键、环境引用、运行时和 Agent 的一致性，禁止命令执行、插件模式、改道及追加目标。身份去重包含环境与所选运行时。没有项目、checkout 或工作树，不创建占位物。续投沿用会话 ID 与 `{kind:"message",thread}`，只发给当前会话，沿用已绑定实例和运行时。拒绝隐式或显式切换。
    - 目录会话的通用消息目标仍可携带 `run`。请求里的会话 ID 无法表明归属。持有机按既有去重顺序处理新请求，解析输入框与目标会话后，在受理和命令解析前，净室续投只接受 `environmentMessageTarget`。只要显式带 `run`（含 false），返回 HTTP 400、`error.code: "invalid_input"`、`error.effects: "none"`，不记提交、不清草稿、不执行命令。客户端须省略该键。净室续投的 `spec.defaultTarget` 和 `status.results[].target` 同样只含 kind 和 thread。
-3. POST 应答及 `GET /v1/submissions/<requestId>` 同形。`spec.projectId` 与 `spec.workEnvironment` 恰一，首投 `spec.thread:null`，续投为会话 ID。环境的 `status.results` 至多一项，target 回显冻结目标，每项带同一 `workEnvironment` 和 `workspaceMounted:false`。只有 done 才认 `thread` 和 `views`，用 `(workEnvironment.holder,thread)` 接续，按 target.open 决定打开。refused 读 code/message，空结果表示尚未投递完成。重放不得新建第二个会话。首投、续投受理后到投递时环境已停用，均回 HTTP 200，结果为 `state:"refused"`、`code:"invalid_state"`、`message`、`inputId:null`，不带结果 thread。
+3. POST 应答及 `GET /v1/submissions/<requestId>` 同形。`spec.projectId` 与 `spec.workEnvironment` 恰一，首投 `spec.thread:null`，续投为会话 ID。环境的 `status.results` 至多一项，target 回显冻结目标，每项带同一 `workEnvironment` 和 `workspaceMounted:false`。只有 done 才认 `thread` 和 `views`，用 `(workEnvironment.holder,thread)` 接续，首投成功时严格读取 `status.results[0].target.open`，true 打开，false 不打开。缺失、非布尔或与冻结值不同时拒绝该记录并重读，不能用布尔访问器的缺省值决定是否打开。refused 读 code/message，空结果表示尚未投递完成。重放不得新建第二个会话。首投、续投受理后到投递时环境已停用，均回 HTTP 200，结果为 `state:"refused"`、`code:"invalid_state"`、`message`、`inputId:null`，不带结果 thread。
 4. 快照、变化的 `threads[]`、归档、子会话分页、详情和普通写入回执的 `thread` 共用 `threadRow`。环境行必须带 `workEnvironment`、`workspaceMounted:false`、`views`，省略 projectId。详情和普通写入回执顶层 `checkout:null`。目录行可显式给 true。旧行缺信号沿用原目录加载逻辑，缺详情、路径或 checkout 都不能说明无工作区。无目录隐藏目录、文件、Git、工作树与依赖目录的操作。引用与信号矛盾时拒绝按目录处理并重读。
 5. 推送回复和卡片的 `reply.projectId` 与 `reply.workEnvironment` 恰一。环境通知须有 `machineID` 且等于 holder，与转发方 serviceID 区分。通知扩展沿用原预览条件，持有机不符不缓存。其他推送不变。支持本节的通知扩展同时跑 `push.json` 的 `valid` 和 `workEnvironments` 两组正例。
 
 ### 工作环境的语义校验
 
-JSON Schema 限制单个字段与分支。后端在返回记录前、客户端在缓存或打开会话前，还要核对跨字段关系。JS 从 `@coda-console/protocol/validate` 导入下列函数，返回 `null` 表示通过，否则返回首个问题的文字。Swift 按同一规则实现，用[共用反例](../vectors/README.md#work-environment)核对。传入的是 JSON 请求体或成功响应体。上下文由调用方从原请求、本机记录或已知归属提供，不从待验回执取值。
+JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体或成功响应体。通过返回 `null`，失败返回首个问题的文字。Swift 实现同一规则，用[共用反例](../vectors/README.md#work-environment)核对。
 
-- `submissionRecordProblem(record, context)` 同时校验形状和归属。POST 传 `{request, holder}`，GET 传 `{requestId, holder}`，保留了原请求时也传 request。已知选项可加 `workEnvironment`、`agentRef`、`runtime`（引用），续投加 `threadId`。草稿键的两段 UUID 与 spec 的环境一致，首投目标引用同一环境、本机运行时。续投的 composer、spec.thread、消息目标及成功会话 ID 一致。即使结果为空也核对冻结目标。每条结果的 requestId 等于记录 ID，workEnvironment 等于 spec 的完整引用，target 完整回显 defaultTarget。done 不带 code、message，refused 不带 thread、views。首投不清会话草稿。若不符，不接续，向原持有机重读。
-- `submissionRequestProblem(request, context)` 在身份去重及归属解析后使用。首投传选项和 holder，续投传已绑定的 `{holder, workEnvironment, threadId, agentRef}`。缺后者时，通用请求不能独立判定净室续投。不能仅凭请求体决定执行权限。
-- `composerListingProblem(listing, {holder})` 校验环境草稿键与 spec，逐条调用同一提交记录校验。清单可能包含不同环境的历史提交，无需属于当前草稿。
-- `workEnvironmentCallProblem(request, response, {holder})` 核对操作与回包类型、请求机器、环境和候选持有机。只验请求时省略 response。确定为首次保存时可传 `fresh:true` 核对配置和状态，幂等重放可能读到后续修订。停用、退役环境的候选均不可用，需给 reason。
-- `threadRowProblem(row, context)`、`threadDetailProblem(detail, context)` 可传 holder、workEnvironment 和 threadId。详情以 thread 内的归属与挂载信号为准。旧目录行仍可缺信号。
-- `pushPayloadProblem(payload, context)` 核对持有机，可传已知 holder 和 workEnvironment。禁止混入验证、运行、机器或外部会话通知。卡片内若保留会话与轮次，须对应实际目标会话和回复轮次。转发服务标识不参与持有机比对。
-- `localSealedExecutionProblem(binding, {holder, environment, runtime, agent})` 供持有机用本机读取的环境记录、运行时记录及原生 Agent 记录检查执行条件。还须由宿主验证来源、实际托管、实例身份和工具裁剪。历史记录与目录上报单独按原 schema 读取，不用当前就绪状态过滤历史。
+**先从原请求、持有机记录或已保存的会话确定归属，再选校验上下文。** 后端返回前、客户端缓存和接续前都要检查。不要根据待验报文是否含 `workEnvironment` 决定是否校验。同一持有机可同时有目录和净室会话，单给 holder 无法识别整组归属被替换。
+
+除执行校验外，省略可信上下文时只做形状检查（含报文内部一致性及已提供字段的对照）。通过不能证明归属。首次发现的行或通知若没有可信归属，先向持有机确认，不能据此把已知净室改为目录或直接接续。显式传入 `workEnvironment` 就要求完整匹配，传 null、undefined 或残缺引用均报错。
+
+**提交与查回**
+
+- `submissionRequestProblem(request, context)` 在身份去重和归属解析后使用。首投传选定的 `{holder, workEnvironment, threadId: null, agentRef, runtime}`，runtime 为运行时引用。续投必须传会话保存的 `{holder, workEnvironment, threadId, agentRef}`。消息请求本身不带环境，不能单独用来核准执行。
+- `submissionRecordProblem(record, context)` 在 POST 应答传上述同一上下文加 `request`，GET 查回传上述上下文加 `requestId`，保留了原请求时一并传 `request`。按请求身份保存最初的选择或会话绑定，续投两种入口都必须传原会话的 `workEnvironment`。只传 `{request, holder}` 或 `{requestId, holder}` 不足以验证续投归属。即使 results 为空或已拒绝也执行相同检查。缺可信归属时先恢复上下文，校验失败时不接续，向原持有机重读。
+- 首投草稿键和冻结目标应与同一环境、本机运行时匹配。续投的 composer、spec.thread、消息目标和成功会话 ID 相同。结果 requestId 等于记录 ID，workEnvironment 与 spec 一致，target 完整回显 defaultTarget。done 不带 code、message，refused 不带 thread、views。
+- `composerListingProblem(listing, context)` 对单一环境清单传 `{holder, workEnvironment}`，同时限定草稿和提交记录。混合清单只传 holder 做整体形状检查，再按各自可信归属分组检查草稿，逐条按上述 POST 或 GET 约定验证提交。不能以当前草稿替代历史会话的归属。
+
+**请求省略值**
+
+| 请求 | 持久化与回显 |
+| --- | --- |
+| 首投 defaultTarget.open 缺省 true | spec.defaultTarget 和每条结果 target 均用 `frozenEnvironmentTarget`，显式写布尔值。进行中也要先冻结。续投消息不带 open |
+| attachments、quotes 可省略 | spec 中分别写出数组，缺省为 `[]`，保留原顺序。给出原请求时一并核对正文、附件、引用与 Agent |
+| 续投 draftRevision 可省略 | 属于清草稿条件，不原样回显。status.clearedDraftRevision 必填。未指定、未清除或首投均为 null，成功清除为原版本加一 |
+| 创建环境只给 spec | status.state 初始为 active，回包必须显式给当前状态。更新必须给完整 status 和 expectedRevision |
+
+净室禁用 trigger、run、插件模式与追加目标。tell、targets、divert 属于可选的服务端贡献字段，客户端不提交，净室若回显只能为空数组、空数组、false。
+
+**管理、读取与执行**
+
+| 函数 | 可信上下文与核对内容 |
+| --- | --- |
+| `workEnvironmentCallProblem(request, response, context)` | 列表和创建传 `{holder}`，单读和更新可再传所选 workEnvironment。核对原调用、回包类型及候选持有机。只验请求可省略 response。首次保存传 fresh:true，重放可能读到后续修订。停用、退役候选不可用且需 reason |
+| `threadRowProblem(row, context)`、`threadDetailProblem(detail, context)` | 已知净室必须传 `{holder, workEnvironment, threadId}`。以 thread 行内的归属和挂载信号为准，旧目录行仍可缺信号 |
+| `pushPayloadProblem(payload, context)` | 已知净室必须传实际目标会话的 `{holder, workEnvironment, threadId}`。核对 machineID 和目标会话（targetThreadID 为空时取 threadID），不使用转发方 serviceID。卡片内保留的 ID、会话和轮次也须一致 |
+| `localSealedExecutionProblem(binding, context)` | 必须传本机读取的 `{holder, environment, runtime, agent}`，缺项报错。环境行带 workEnvironment，原始环境记录带 kind、id。可另传会话保存的 workEnvironment 交叉核对。宿主还须验证来源、实际托管、实例身份和工具裁剪。历史与目录上报按原 schema 读取 |
 
 ## 连接与认证
 

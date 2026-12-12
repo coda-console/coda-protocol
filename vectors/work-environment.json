@@ -28,6 +28,24 @@
     }
   },
   "agent": {"id": "44444444-4444-4444-4444-444444444444", "provider": "coda", "spec": {"plugin": "codex", "agent": "codex"}},
+  "invalidEdits": [
+    {"base":"done","remove":["/spec/defaultTarget/open"]},
+    {"base":"done","remove":["/status/results/0/target/open"]},
+    {"base":"done","remove":["/spec/defaultTarget/open","/status/results/0/target/open"]},
+    {"base":"done","remove":["/spec/attachments"]},
+    {"base":"done","remove":["/spec/quotes"]},
+    {"base":"pending","remove":["/spec/defaultTarget/open"]},
+    {"base":"continued","remove":["/status/clearedDraftRevision"]},
+    {"base":"continued","remove":["/spec/workEnvironment","/status/results/0/workEnvironment","/status/results/0/workspaceMounted"]},
+    {"base":"continued","remove":["/spec/workEnvironment","/status/results/0/workEnvironment","/status/results/0/workspaceMounted"],"set":{"/spec/projectId":"p"}},
+    {"base":"next","remove":["/defaultTarget/thread"],"set":{"/composer":"new:p","/defaultTarget/kind":"thread"}},
+    {"base":"composer","remove":["/spec/workEnvironment"],"set":{"/id":"new:p","/spec/project":"p"}},
+    {"base":"row","remove":["/workEnvironment","/workspaceMounted","/views"],"set":{"/projectId":"p"}},
+    {"base":"detail","remove":["/thread/workEnvironment","/thread/workspaceMounted","/thread/views"],"set":{"/thread/projectId":"p"}},
+    {"base":"message","remove":["/reply/workEnvironment"],"set":{"/reply/projectId":"p"}},
+    {"base":"card","remove":["/reply/workEnvironment"],"set":{"/reply/projectId":"p"}},
+    {"base":"create","remove":["/response/body/result/status"]}
+  ],
   "invalid": {
     "composer": {
       "/spec/thread": "t-sealed",
@@ -98,6 +116,7 @@
       "/spec/checkout": null
     },
     "continued": {
+      "/status/clearedDraftRevision": 0,
       "/spec/composer": "new:p",
       "/spec/thread": "other",
       "/spec/defaultTarget/thread": "other",

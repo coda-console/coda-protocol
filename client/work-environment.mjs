@@ -15,6 +15,7 @@ function compile() {
   const calls = operation('work-environments');
   return {
     submissionRecord: def('submissionRecord'), message: def('environmentMessageTarget'), agentRef: def('agentRef'),
+    workEnvironmentRef: def('workEnvironmentRef'),
     environmentSpec: def('environmentSpec'), environmentStatus: def('environmentStatus'),
     threadRow: def('threadRow'), threadDetail: ajv.compile(operation('thread-detail').response.schema),
     request: ajv.compile(operation('submissions').request.schema),
@@ -33,9 +34,14 @@ function shape(name, value) {
 }
 
 const draft = ref => 'new-work:' + ref.holder + ':' + ref.id;
-const withDefaults = target => target.kind === 'thread' ? { open: true, ...target } : target;
-function ownerProblem(ref, { holder, workEnvironment }) {
-  if (workEnvironment !== undefined && !equal(ref, workEnvironment)) return 'workEnvironment 与已知归属不符';
+// Absence of a trusted reference permits only a structural check. An expected
+// environment applies even when the wire value looks like a directory record.
+function ownerProblem(ref, context) {
+  const { holder, workEnvironment } = context;
+  if (Object.hasOwn(context, 'workEnvironment')) {
+    if (shape('workEnvironmentRef', workEnvironment)) return '可信上下文缺少有效的 workEnvironment';
+    if (!equal(ref, workEnvironment)) return 'workEnvironment 与已知归属不符';
+  }
   if (ref && holder !== undefined && ref.holder !== holder) return 'workEnvironment.holder 与持有机不符';
   return null;
 }
@@ -43,7 +49,7 @@ function ownerProblem(ref, { holder, workEnvironment }) {
 // A message alone cannot identify a sealed thread. Supply the resolved
 // workEnvironment, threadId and agentRef on continuation, after deduplication.
 function targetProblem({ composer, defaultTarget: target, agent }, ref, context) {
-  const problem = ownerProblem(ref, context) || shape('agentRef', agent.agent);
+  const problem = shape('agentRef', agent.agent);
   if (problem) return problem;
   if (context.agentRef !== undefined && agent.agent !== context.agentRef) return 'agent.agent 与选定实例不符';
   if (target.workEnvironment) {
@@ -62,7 +68,8 @@ export function submissionRequestProblem(request, context = {}) {
   const problem = shape('request', request);
   if (problem) return problem;
   const ref = request.defaultTarget.workEnvironment ?? context.workEnvironment;
-  if (!ref) return null;
+  const mismatch = ownerProblem(ref, context);
+  if (mismatch || !ref) return mismatch;
   if (Object.hasOwn(request, 'trigger')) return '净室提交不能触发模式';
   return targetProblem(request, ref, context);
 }
@@ -76,7 +83,9 @@ export function submissionRecordProblem(record, context = {}) {
   if ((requestId !== undefined && id !== requestId) || (request && id !== request.requestId))
     return '提交 ID 与 requestId 不符';
   const ref = spec.workEnvironment;
-  if (!ref) return request?.defaultTarget?.workEnvironment ? '缺少工作环境归属' : ownerProblem(ref, context);
+  const ownership = ownerProblem(ref, context);
+  if (ownership) return ownership;
+  if (!ref) return request?.defaultTarget?.workEnvironment ? '缺少工作环境归属' : null;
   const target = spec.defaultTarget;
   const mismatch = targetProblem(spec, ref, context);
   if (mismatch) return mismatch;
@@ -84,8 +93,14 @@ export function submissionRecordProblem(record, context = {}) {
   if (request) {
     const invalid = submissionRequestProblem(request, { ...context, workEnvironment: ref });
     if (invalid) return invalid;
-    if (spec.composer !== request.composer || !equal(withDefaults(target), withDefaults(request.defaultTarget)) || !equal(spec.agent, request.agent))
+    const expected = spec.thread === null ? { open: true, ...request.defaultTarget } : request.defaultTarget;
+    if (spec.composer !== request.composer || !equal(target, expected) || !equal(spec.agent, request.agent))
       return '冻结的输入框、目标或实例与原请求不符';
+    if (spec.text !== request.text || !equal(spec.attachments, request.attachments ?? []) || !equal(spec.quotes, request.quotes ?? []))
+      return '冻结的正文、附件或引用与原请求不符';
+    if (status.clearedDraftRevision !== null &&
+        (request.draftRevision === undefined || status.clearedDraftRevision !== request.draftRevision + 1))
+      return '清除后的草稿版本与原请求不符';
   }
   for (const result of status.results) {
     if (result.requestId !== id) return '结果 requestId 与提交 ID 不符';
@@ -96,24 +111,25 @@ export function submissionRecordProblem(record, context = {}) {
   return null;
 }
 
-export function composerListingProblem(listing, { holder } = {}) {
+export function composerListingProblem(listing, context = {}) {
   const problem = shape('listing', listing);
   if (problem) return problem;
   for (const { id, spec: { workEnvironment: ref } } of listing['coda/composer@1']) {
-    if (ref && (id !== draft(ref) || ownerProblem(ref, { holder }))) return '环境输入框 ID 与归属不符';
+    if (ownerProblem(ref, context) || (ref && id !== draft(ref))) return '环境输入框 ID 与归属不符';
   }
   for (const record of listing['coda/submission@1']) {
-    const invalid = submissionRecordProblem(record, { holder });
+    const invalid = submissionRecordProblem(record, context);
     if (invalid) return invalid;
   }
   return null;
 }
 
-export function workEnvironmentCallProblem(request, response, { holder, fresh = false } = {}) {
+export function workEnvironmentCallProblem(request, response, context = {}) {
   const problem = shape('call', request);
   if (problem) return problem;
   const { operation, record, input } = request;
-  if ((holder !== undefined && holder !== record.id) || ownerProblem(input.workEnvironment, { holder: record.id }))
+  const { holder, fresh = false } = context;
+  if ((holder !== undefined && holder !== record.id) || ownerProblem(input.workEnvironment, { ...context, holder: record.id }))
     return '调用目标与持有机不符';
   if (response === undefined) return null;
   const invalid = shape('response', response);
@@ -126,8 +142,9 @@ export function workEnvironmentCallProblem(request, response, { holder, fresh = 
     return '首次保存的环境配置或状态不符';
   const ids = new Set();
   for (const row of result.environments ?? [result]) {
-    const mismatch = ownerProblem(row.workEnvironment, { holder: record.id, workEnvironment: input.workEnvironment });
+    const mismatch = ownerProblem(row.workEnvironment, { holder: record.id });
     if (mismatch) return mismatch;
+    if (input.workEnvironment && !equal(row.workEnvironment, input.workEnvironment)) return '返回的环境与调用目标不符';
     if (ids.has(row.workEnvironment.id)) return '重复的环境 ID';
     ids.add(row.workEnvironment.id);
     const runtimes = new Set();
@@ -155,9 +172,11 @@ export function pushPayloadProblem(payload, context = {}) {
   const mismatch = ownerProblem(reply?.workEnvironment, context);
   if (mismatch || !reply?.workEnvironment) return mismatch;
   if (machineID !== reply.workEnvironment.holder) return '推送 machineID 与环境持有机不符';
+  const targetThreadId = reply.targetThreadID || payload.threadID;
+  if (context.threadId !== undefined && targetThreadId !== context.threadId) return '推送目标会话不符';
   if (reply.kind === 'request') {
     const { id, threadId, turnId } = reply.request;
-    if (id !== reply.id || (threadId !== undefined && threadId !== (reply.targetThreadID || payload.threadID)) ||
+    if (id !== reply.id || (threadId !== undefined && threadId !== targetThreadId) ||
         (turnId !== undefined && (turnId ?? '') !== reply.turnId)) return '推送卡片 ID、会话或轮次不符';
   }
   return null;
@@ -165,12 +184,16 @@ export function pushPayloadProblem(payload, context = {}) {
 
 // Check a proposed execution against holder-local records. Historical
 // bindings and catalog reports are independently readable while offline.
-export function localSealedExecutionProblem(binding, { holder, environment, runtime, agent } = {}) {
+export function localSealedExecutionProblem(binding, context = {}) {
+  const { holder, environment, runtime, agent } = context;
   const problem = shape('binding', binding) || shape('runtime', runtime?.spec) ||
     shape('environmentSpec', environment?.spec) || shape('environmentStatus', environment?.status);
   if (problem) return problem;
   const { spec, provider } = runtime;
-  if (ownerProblem(environment.workEnvironment, { holder }) || binding.provider.machine !== holder ||
+  const ref = environment.workEnvironment ?? { kind: environment.kind, id: environment.id, holder };
+  if (shape('workEnvironmentRef', ref) || ownerProblem(ref, context) ||
+      (environment.id !== undefined && environment.id !== ref.id) ||
+      (environment.kind !== undefined && environment.kind !== ref.kind) || binding.provider.machine !== holder ||
       binding.target !== runtime.id || binding.provider.plugin !== provider ||
       !spec.nativeAgent || binding.agentRef !== 'coda://agents/' + spec.nativeAgent || binding.agent !== spec.agent ||
       agent?.id !== spec.nativeAgent || agent.provider !== 'coda' || agent.spec?.plugin !== provider || agent.spec?.agent !== spec.agent)

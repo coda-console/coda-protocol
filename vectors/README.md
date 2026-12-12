@@ -195,6 +195,8 @@ header 恰好是 11 个字段。
 
 **用途**　检查环境引用、持有机和投递状态。每个 `invalid` 分组以正例为起点。对每个 JSON Pointer 独立添加或替换一个字段，其他值及可信上下文保持不变。每次必须拒绝。正例本身必须通过。
 
+`invalidEdits` 每条从原始 base 重新开始，依次删除 remove 列出的全部路径，再写入 set 的全部值。仅删除的反例应由 schema 拒绝。带 set 的反例整组替换为合法目录形状，须传修改前的可信环境检查，不能根据变体挑选上下文。首投请求省略 open 时仍须拒绝冻结目标、结果回显任一或两处缺少 open。续投的 POST 与 GET 均使用会话保存的 workEnvironment。
+
 **来源**　净室 P2a 1A 先行契约。沿用同版 `client/http.json`、`client/push.json` 的样例及本文件配套的 `work-environment.json`，不修改后端逐项对照的旧 composer 清单。
 
 | 分组 | 起点 |

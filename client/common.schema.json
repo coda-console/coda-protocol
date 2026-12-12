@@ -230,9 +230,16 @@
         "kind": {"const": "thread"},
         "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
         "runtime": {"$ref": "#/$defs/runtimeRef"},
-        "open": {"type": "boolean"}
+        "open": {"type": "boolean", "description": "仅请求可省略。持有机冻结时将缺省值写成 true，保留显式 false。"}
       },
       "additionalProperties": false
+    },
+    "frozenEnvironmentTarget": {
+      "description": "首投冻结目标与结果回显均须写出 open，读取时不补默认值。",
+      "allOf": [{"$ref": "#/$defs/environmentTarget"}],
+      "type": "object",
+      "required": ["open"],
+      "properties": {"open": true}
     },
     "environmentMessageTarget": {
       "type": "object",
@@ -405,7 +412,7 @@
           {"$ref": "#/$defs/hasWorkEnvironment"}
         ]
       },
-      "then": {"$ref": "#/$defs/environmentTarget"}
+      "then": {"$ref": "#/$defs/frozenEnvironmentTarget"}
     },
     "submissionRecord": {
       "description": "coda/submission@1 记录：一次提交的内容与每个目标的结果。注意它不是 common.schema.json 的 submission（写入回执）：没有 operation、thread、input、writeVersion。",
@@ -478,7 +485,7 @@
               "type": "object",
               "properties": {
                 "composer": {"$ref": "#/$defs/environmentComposer"},
-                "defaultTarget": {"$ref": "#/$defs/environmentTarget"}
+                "defaultTarget": {"$ref": "#/$defs/frozenEnvironmentTarget"}
               }
             },
             "else": {
@@ -555,6 +562,7 @@
             "properties": {
               "thread": false, "views": false, "state": false, "inputId": false, "workEnvironment": false,
               "code": false, "message": false, "target": false, "workspaceMounted": false,
+              "clearedDraftRevision": {"type": ["integer", "null"], "minimum": 1},
               "results": {
                 "type": "array",
                 "items": {
@@ -593,7 +601,7 @@
                 "clearedDraftRevision": {"const": null},
                 "results": {
                   "type": "array",
-                  "items": {"type": "object", "properties": {"target": {"$ref": "#/$defs/environmentTarget"}}}
+                  "items": {"type": "object", "properties": {"target": {"$ref": "#/$defs/frozenEnvironmentTarget"}}}
                 }
               }
             }

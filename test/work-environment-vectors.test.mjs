@@ -20,7 +20,7 @@ const get = example('work-environments', 'get-work-environment');
 const create = example('work-environments', 'configure-work-environment');
 const environment = get.response.body.result, { workEnvironment, revision, spec, status } = environment;
 const { holder } = workEnvironment, [{ agentRef, runtime }] = environment.runtimes;
-const selection = { holder, workEnvironment, agentRef, runtime };
+const selection = { holder, workEnvironment, threadId: null, agentRef, runtime };
 const detail = example('thread-detail', '明确无工作区').response.body;
 const thread = { holder, workEnvironment, agentRef, threadId: detail.thread.id };
 const { composer, binding, agent } = vectors;
@@ -30,11 +30,15 @@ const ajv = new Ajv({ strict: true, allowUnionTypes: true }).addSchema(common);
 const listSchema = ajv.compile(listingSchema);
 const recordSchema = ajv.compile(operation('submissions').response.schema);
 
+function field(value, pointer) {
+  const parts = pointer.slice(1).split('/'), key = parts.pop();
+  return [parts.reduce((object, part) => object[part], value), key];
+}
+
 function cases(group, base, problem) {
   assert.equal(problem(base), null, group + ' positive');
   for (const [path, replacement] of Object.entries(vectors.invalid[group])) {
-    const changed = structuredClone(base), parts = path.slice(1).split('/');
-    const key = parts.pop(), parent = parts.reduce((object, part) => object[part], changed);
+    const changed = structuredClone(base), [parent, key] = field(changed, path);
     assert.notDeepEqual(parent[key], replacement, group + path);
     parent[key] = replacement;
     assert.equal(typeof problem(changed), 'string', group + path);
@@ -90,8 +94,8 @@ test('POST, GET and vectors reject every inconsistent sealed receipt, including 
     const context = record.spec.thread === null ? selection : thread;
     cases(group, record, value => {
       const postIssue = submissionRecordProblem(value, { ...context, request });
-      const getIssue = submissionRecordProblem(value, { requestId: record.id });
-      const vectorIssue = composerListingProblem(listing(value));
+      const getIssue = submissionRecordProblem(value, { ...context, requestId: record.id });
+      const vectorIssue = composerListingProblem(listing(value), { holder, workEnvironment });
       assert.equal(Boolean(postIssue), Boolean(getIssue), postIssue ?? getIssue);
       assert.equal(Boolean(getIssue), Boolean(vectorIssue), getIssue ?? vectorIssue);
       return getIssue;
@@ -150,4 +154,146 @@ test('execution checks the binding, native provider, isolation and readiness wit
   }
   for (const patch of [{ status: { state: 'retired' } }, { spec: { ...spec, minimumIsolation: 'os-sandbox' } }])
     assert.ok(localSealedExecutionProblem(binding, { ...execution, environment: { ...environment, ...patch } }));
+});
+
+test('deleted defaults and whole-branch substitutions across all sealed entry points', () => {
+  const pending = operation('submission-read').examples[0].response.body;
+  const [message, card] = ['message', 'request'].map(kind =>
+    push.workEnvironments.find(({ payload }) => (payload.reply.kind ?? 'message') === kind).payload);
+  const bases = { done: first.response.body, pending, continued: next.response.body, next: next.request.body,
+    composer, row: detail.thread, detail, message, card, create };
+  for (const { base, remove, set } of vectors.invalidEdits) {
+    const original = bases[base], value = structuredClone(original), label = base + ' ' + remove.join(',');
+    for (const path of remove) {
+      const [parent, key] = field(value, path);
+      assert.ok(Object.hasOwn(parent, key), path);
+      delete parent[key];
+    }
+    for (const [path, replacement] of Object.entries(set ?? {})) {
+      const [parent, key] = field(value, path);
+      parent[key] = replacement;
+    }
+    // A complete directory value can be valid on its own. It cannot replace
+    // the value expected for this particular sealed thread.
+    function check(problem, context) {
+      assert.equal(problem(original, context), null, label);
+      assert.equal(problem(value) === null, Boolean(set), label);
+      assert.ok(problem(value, context), label);
+    }
+    switch (base) {
+      case 'done': case 'pending': case 'continued': {
+        const continuing = base === 'continued', context = continuing ? thread : selection;
+        const request = structuredClone((continuing ? next : first).request.body);
+        delete request.defaultTarget.open;
+        assert.equal(recordSchema(value), Boolean(set), label);
+        assert.equal(listSchema(listing(value)), Boolean(set), label);
+        check(submissionRecordProblem, { ...context, request });
+        check(submissionRecordProblem, { ...context, requestId: original.id });
+        check((r, c) => composerListingProblem(listing(r), c), { holder, workEnvironment });
+        break;
+      }
+      case 'next': check(submissionRequestProblem, thread); break;
+      case 'composer': check((draft, c) => composerListingProblem(listing(first.response.body, draft), c), { holder, workEnvironment }); break;
+      case 'row': check(threadRowProblem, thread); break;
+      case 'detail': check(threadDetailProblem, thread); break;
+      case 'message': case 'card':
+        check(pushPayloadProblem, { holder: original.machineID, workEnvironment: original.reply.workEnvironment,
+          threadId: original.reply.targetThreadID || original.threadID });
+        break;
+      case 'create': check((e, c) => workEnvironmentCallProblem(e.request.body, e.response.body, c), { holder, fresh: true }); break;
+      default: assert.fail(base);
+    }
+  }
+});
+
+test('only the request may omit open, including a refusal, and false stays false', () => {
+  for (const sample of [first, post('首投停用')]) {
+    const request = structuredClone(sample.request.body), record = structuredClone(sample.response.body);
+    const frozen = record.spec.defaultTarget, echo = record.status.results[0].target;
+    delete request.defaultTarget.open;
+    assert.equal(submissionRequestProblem(request, selection), null);
+    assert.equal(submissionRecordProblem(record, { ...selection, request }), null);
+    assert.ok(!Object.hasOwn(request.defaultTarget, 'open'));
+    frozen.open = echo.open = false;
+    assert.ok(submissionRecordProblem(record, { ...selection, request }));
+    request.defaultTarget.open = false;
+    assert.equal(submissionRecordProblem(record, { ...selection, request }), null);
+    assert.equal(composerListingProblem(listing(record)), null);
+    delete frozen.open;
+    delete echo.open;
+    assert.ok(!recordSchema(record));
+    assert.ok(!listSchema(listing(record)));
+  }
+});
+
+test('frozen content matches omitted and explicit arrays, clearing a draft requires the original revision', () => {
+  for (const sample of [first, next]) {
+    const request = structuredClone(sample.request.body), record = structuredClone(sample.response.body);
+    const context = { ...(sample === first ? selection : thread), request };
+    for (const key of ['attachments', 'quotes']) {
+      record.spec[key] = ['a', 'b'];
+      assert.ok(submissionRecordProblem(record, context));
+      request[key] = ['a', 'b'];
+      assert.equal(submissionRecordProblem(record, context), null);
+    }
+    record.spec.text += '!';
+    assert.ok(submissionRecordProblem(record, context));
+  }
+  const record = structuredClone(next.response.body), request = structuredClone(next.request.body);
+  record.status.clearedDraftRevision = 3;
+  assert.ok(submissionRecordProblem(record, { ...thread, request }));
+  request.draftRevision = 2;
+  assert.equal(submissionRecordProblem(record, { ...thread, request }), null);
+  record.status.clearedDraftRevision = 2;
+  assert.ok(submissionRecordProblem(record, { ...thread, request }));
+  record.status.clearedDraftRevision = null;
+  assert.equal(submissionRecordProblem(record, { ...thread, request }), null);
+});
+
+test('trusted ownership is independent of shape, even with missing results, changed machine or missing context fields', () => {
+  const directoryFirst = structuredClone(first.response.body);
+  const [created] = directoryFirst.status.results;
+  delete directoryFirst.spec.workEnvironment;
+  delete created.workEnvironment;
+  delete created.workspaceMounted;
+  Object.assign(directoryFirst.spec, { projectId: 'p', composer: 'new:p', defaultTarget: { kind: 'thread', open: true } });
+  created.target = directoryFirst.spec.defaultTarget;
+  assert.equal(submissionRecordProblem(directoryFirst), null);
+  assert.ok(submissionRecordProblem(directoryFirst, { request: first.request.body }));
+  assert.ok(submissionRecordProblem(directoryFirst, { ...selection, requestId: directoryFirst.id }));
+  assert.ok(submissionRequestProblem({ ...first.request.body, composer: 'new:p', defaultTarget: created.target }, selection));
+  for (const sample of [next, post('续投停用')]) {
+    const directory = structuredClone(sample.response.body);
+    delete directory.spec.workEnvironment;
+    directory.spec.projectId = 'p';
+    for (const result of directory.status.results) {
+      delete result.workEnvironment;
+      delete result.workspaceMounted;
+    }
+    for (const results of [directory.status.results, []]) {
+      directory.status.results = results;
+      for (const identity of [{ request: sample.request.body }, { requestId: directory.id }]) {
+        assert.equal(submissionRecordProblem(directory, { ...identity, holder }), null);
+        assert.ok(submissionRecordProblem(directory, { ...identity, holder, workEnvironment }));
+      }
+    }
+  }
+  for (const invalid of [null, undefined, {}, { ...workEnvironment, kind: 'coda/agent-runtime@1' }]) {
+    assert.ok(submissionRequestProblem(next.request.body, { ...thread, workEnvironment: invalid }));
+    assert.ok(threadRowProblem({ id: thread.threadId }, { ...thread, workEnvironment: invalid }));
+  }
+  assert.ok(submissionRequestProblem(first.request.body, thread));
+  assert.ok(submissionRequestProblem(next.request.body, selection));
+  assert.ok(workEnvironmentCallProblem(get.request.body, get.response.body, { holder, workEnvironment: { ...workEnvironment, id: holder } }));
+  assert.ok(workEnvironmentCallProblem(create.request.body, create.response.body, { holder, workEnvironment }));
+  assert.ok(localSealedExecutionProblem(binding, { ...execution, workEnvironment: { ...workEnvironment, id: holder } }));
+  const raw = { kind: workEnvironment.kind, id: workEnvironment.id, spec, status };
+  assert.equal(localSealedExecutionProblem(binding, { ...execution, environment: raw, workEnvironment }), null);
+  assert.ok(localSealedExecutionProblem(binding, { ...execution, environment: { ...raw, kind: 'coda/project@1' } }));
+  for (const { payload } of push.workEnvironments) {
+    const expected = { holder: payload.machineID, threadId: payload.threadID, workEnvironment: payload.reply.workEnvironment };
+    assert.ok(pushPayloadProblem({ ...payload, reply: null }, expected));
+    assert.ok(pushPayloadProblem({ ...payload, reply: { kind: 'run' } }, expected));
+    assert.ok(pushPayloadProblem(payload, { ...expected, threadId: 'other' }));
+  }
 });
