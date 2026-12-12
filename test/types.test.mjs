@@ -246,9 +246,10 @@ test('events: the envelope, machine events, coda.emit and a compatible coda.on',
   for (const field of ['readonly project: null;', "readonly scope: 'machine';", 'readonly name: string;', 'readonly kind: string;', 'readonly subject: string;',
     'readonly data: T;', 'readonly publisher: string;', 'readonly id?: string;', 'readonly owner?: string;', 'readonly origin?: EventOrigin | null;']) assert.ok(machine.includes(field), field);
   assert.match(source, /export type ProtocolEvent<T = .*?> = Event<T> \| MachineEvent<T>;/);
-  assert.match(/export interface EmitEventOptions \{([\s\S]*?)\n\}/.exec(source)?.[1], /readonly subject: string;\s*readonly data\?: \{ \[key: string\]: Json \};\s*readonly project\?: string;/);
+  assert.match(/export interface EmitEventOptions \{([\s\S]*?)\n\}/.exec(source)?.[1], /readonly subject: string;\s*readonly data\?: Json;\s*readonly project\?: string;/);
   assert.match(/export interface EmitEventResult \{([\s\S]*?)\n\}/.exec(source)?.[1], /readonly id: string;/);
   const coda = /export interface Coda \{([\s\S]*?)\n\}/.exec(source)?.[1];
   assert.match(coda, /^  emit\(name: string, options: EmitEventOptions\): Promise<EmitEventResult>;$/m);
-  assert.match(coda, /^  on<E extends ProtocolEvent<unknown> = ProtocolEvent>\(name: string, fn: \(event: E\) => void\): Disposable;$/m);
+  assert.match(coda, /^  on<T = \{ \[key: string\]: Json \}>\(name: string, fn: \(event: Event<T>\) => void, options\?: \{ readonly scope\?: 'project' \}\): Disposable;$/m);
+  assert.match(coda, /^  on<T = \{ \[key: string\]: Json \}>\(name: string, fn: \(event: MachineEvent<T>\) => void, options: \{ readonly scope: 'machine' \}\): Disposable;$/m);
 });

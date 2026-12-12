@@ -537,7 +537,7 @@ export type ProtocolEvent<T = { [key: string]: Json }> = Event<T> | MachineEvent
 
 export interface EmitEventOptions {
   readonly subject: string;
-  readonly data?: { [key: string]: Json };
+  readonly data?: Json;
   readonly project?: string;
 }
 
@@ -652,11 +652,14 @@ export interface Coda {
   replace(kind: string, entries: (RecordValue & { key: string })[]): Promise<Entry[]>;
   /**
    * Handles an event the plugin subscribes to: one of an event group in its `uses`, any other throwing at once (`forbidden`).
-   * Given each project event published in a project the plugin applies in, and each machine event (`project: null`) published
-   * on this machine, at most once, while the module is activated; not sorted by subject. What it throws is logged; the event
-   * is not given again.
+   * By default (or `{ scope: 'project' }`) subscribes to a project event (`Event`), given each one published in a project the
+   * plugin applies in; with `{ scope: 'machine' }` subscribes to a machine event (`MachineEvent`, `project: null`), given each
+   * one published on this machine — throwing at once (`invalid_input`) when `scope` does not match the event's declared scope,
+   * and never delivering across scopes. At most once while the module is activated; not sorted by subject. What it throws is
+   * logged; the event is not given again.
    */
-  on<E extends ProtocolEvent<unknown> = ProtocolEvent>(name: string, fn: (event: E) => void): Disposable;
+  on<T = { [key: string]: Json }>(name: string, fn: (event: Event<T>) => void, options?: { readonly scope?: 'project' }): Disposable;
+  on<T = { [key: string]: Json }>(name: string, fn: (event: MachineEvent<T>) => void, options: { readonly scope: 'machine' }): Disposable;
   /** Publishes an event of a protocol this plugin owns; its `name` is the event's full dotted name. */
   emit(name: string, options: EmitEventOptions): Promise<EmitEventResult>;
   /** Trial. The plugin itself: its ID, its directory, and its state directory on this backend (`null` when the backend has no state root). */
