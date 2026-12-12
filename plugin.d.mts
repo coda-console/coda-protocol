@@ -520,7 +520,7 @@ export interface Event<T = { [key: string]: Json }> {
 }
 
 /** An event of this machine, bound to no project (its protocol's event declares `scope: 'machine'`). */
-export interface MachineEvent<T = { [key: string]: Json }> {
+export interface MachineEvent<T = Json> {
   readonly project: null;
   readonly scope: 'machine';
   readonly name: string;
@@ -533,7 +533,7 @@ export interface MachineEvent<T = { [key: string]: Json }> {
   readonly origin?: EventOrigin | null;
 }
 
-export type ProtocolEvent<T = { [key: string]: Json }> = Event<T> | MachineEvent<T>;
+export type ProtocolEvent<T = Json> = Event<T> | MachineEvent<T>;
 
 export interface EmitEventOptions {
   readonly subject: string;
@@ -658,8 +658,9 @@ export interface Coda {
    * and never delivering across scopes. At most once while the module is activated; not sorted by subject. What it throws is
    * logged; the event is not given again.
    */
+  on<T = Json>(name: string, fn: (event: MachineEvent<T>) => void, options: { readonly scope: 'machine' }): Disposable;
   on<T = { [key: string]: Json }>(name: string, fn: (event: Event<T>) => void, options?: { readonly scope?: 'project' }): Disposable;
-  on<T = { [key: string]: Json }>(name: string, fn: (event: MachineEvent<T>) => void, options: { readonly scope: 'machine' }): Disposable;
+  on(name: string, fn: (event: Event) => void): Disposable;
   /** Publishes an event of a protocol this plugin owns; its `name` is the event's full dotted name. */
   emit(name: string, options: EmitEventOptions): Promise<EmitEventResult>;
   /** Trial. The plugin itself: its ID, its directory, and its state directory on this backend (`null` when the backend has no state root). */

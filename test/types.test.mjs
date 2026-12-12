@@ -250,6 +250,13 @@ test('events: the envelope, machine events, coda.emit and a compatible coda.on',
   assert.match(/export interface EmitEventResult \{([\s\S]*?)\n\}/.exec(source)?.[1], /readonly id: string;/);
   const coda = /export interface Coda \{([\s\S]*?)\n\}/.exec(source)?.[1];
   assert.match(coda, /^  emit\(name: string, options: EmitEventOptions\): Promise<EmitEventResult>;$/m);
-  assert.match(coda, /^  on<T = \{ \[key: string\]: Json \}>\(name: string, fn: \(event: Event<T>\) => void, options\?: \{ readonly scope\?: 'project' \}\): Disposable;$/m);
-  assert.match(coda, /^  on<T = \{ \[key: string\]: Json \}>\(name: string, fn: \(event: MachineEvent<T>\) => void, options: \{ readonly scope: 'machine' \}\): Disposable;$/m);
+  const ons = coda.split('\n').filter(line => /^  on[<(]/.test(line));
+  assert.deepEqual(ons, [
+    "  on<T = Json>(name: string, fn: (event: MachineEvent<T>) => void, options: { readonly scope: 'machine' }): Disposable;",
+    "  on<T = { [key: string]: Json }>(name: string, fn: (event: Event<T>) => void, options?: { readonly scope?: 'project' }): Disposable;",
+    '  on(name: string, fn: (event: Event) => void): Disposable;',
+  ]);
+  assert.match(source, /^export interface Event<T = \{ \[key: string\]: Json \}> \{$/m);
+  assert.match(source, /^export interface MachineEvent<T = Json> \{$/m);
+  assert.match(source, /^export type ProtocolEvent<T = Json> = Event<T> \| MachineEvent<T>;$/m);
 });
