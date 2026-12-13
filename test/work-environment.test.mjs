@@ -5,6 +5,7 @@ import {
   AGENT_RUNTIME_PROTOCOL as runtime, CORE_PROTOCOLS, LOCAL_SEALED_BINDING, RUNTIME_CATALOG_FIELDS,
   WORK_ENVIRONMENT_PROTOCOL as environment, definitionProblem, invocationRequestProblem, invocationResponseProblem,
 } from '@coda-console/protocol/protocol';
+import { workEnvironmentCallProblem } from '@coda-console/protocol/validate';
 import common from '../client/common.schema.json' with { type: 'json' };
 import http from '../client/http.json' with { type: 'json' };
 
@@ -55,6 +56,8 @@ test('runtime metadata comes from the record, each field optional, native and tr
 
 test('standalone client fields match their protocol sources (node scripts/sync-work-environment.mjs)', () => {
   const defs = common.$defs, binding = LOCAL_SEALED_BINDING;
+  for (const field of ['models', 'defaultModel', 'efforts'])
+    assert.deepEqual(defs.runtimeChoice.properties[field], runtime.spec.properties[field]);
   assert.deepEqual(defs.environmentSpec, environment.spec);
   assert.deepEqual(defs.environmentStatus, environment.status);
   assert.deepEqual(defs.agentRef, binding.properties.agentRef);
@@ -80,7 +83,8 @@ test('environment and native calls: closed records, revision on updates, no cred
   assert.equal(calls.path, '/v1/calls');
   for (const { request, response } of calls.examples) {
     assert.equal(invocationRequestProblem(request.body), null);
-    assert.equal(invocationResponseProblem(response.body), null);
+    if (response.status === 200) assert.equal(invocationResponseProblem(response.body), null);
+    else assert.equal(workEnvironmentCallProblem(request.body), null);
   }
 });
 

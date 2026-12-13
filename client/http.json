@@ -22,6 +22,7 @@
             "epoch": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/epoch" },
             "sessions": { "description": "当前接回的会话托管。", "type": "array", "items": { "type": "object" } },
             "immediateChanges": { "description": "有这个字段（true）才能对 GET /v1/changes 带 wait=0；没有的旧后端不要靠超时去猜。", "const": true },
+            "workEnvironmentSwitching": { "description": "此持有机支持在已有无目录工作环境会话中随下一条消息携带 defaultTarget.nextRuntime 切换本机净室运行时与模型设置。缺省不支持。", "const": true },
             "workEnvironments": { "description": "此持有机向机主原生客户端开放本机无目录环境与首投。缺省不支持。", "const": true },
             "ephemeralCompositions": { "description": "有这个字段（true）才允许在 POST /v1/submissions 的新建会话默认目标里带 members 现场合成匿名临时组合；没有的旧后端不展示多选组合入口。", "const": true },
             "listing": { "description": "给得出的最高列表版本；没有这个字段只有第 1 版。", "type": "integer", "minimum": 1 },
@@ -52,7 +53,7 @@
             "status": 200,
             "headers": { "Server-Timing": "app;dur=0.4", "Cache-Control": "no-store" },
             "body": {
-              "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "workEnvironments": true, "listing": 2,
+              "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "workEnvironments": true, "workEnvironmentSwitching": true, "listing": 2,
               "serviceID": "11111111-2222-4333-8444-555555555555", "name": "example", "platform": "darwin", "arch": "arm64",
               "release": "0.0.0", "commit": "0000000000000000000000000000000000000000", "schema": 254, "conditions": []
             }
@@ -910,12 +911,12 @@
       },
       "errors": [
         {"status": 400, "code": "invalid_input", "when": "信封或输入有误。"},
+        {"status": 400, "code": "invalid_state", "when": "configure-work-environment 更新已退役的环境。"},
         {"status": 401, "code": "unauthorized", "when": "令牌无效。"},
         {"status": 403, "code": "forbidden", "when": "入口拒绝。"},
         {"status": 404, "code": "not_found", "when": "环境不存在。"},
         {"status": 409, "code": "forbidden", "when": "当前身份或持有机不允许。"},
         {"status": 409, "code": "revision_conflict", "when": "修订号已变，重读。"},
-        {"status": 409, "code": "invalid_state", "when": "环境已退役。"},
         {"status": 409, "code": "idempotency_conflict", "when": "同一身份换了内容。"}
       ],
       "source": ["backend/src/transport/http.mjs", "backend/src/components/protocols/calls.mjs", "backend/src/kernel/machine-protocol.mjs", "Sources/CodaCore/ProtocolCall.swift"],
@@ -959,6 +960,18 @@
                           "id": "33333333-3333-3333-3333-333333333333"
                         },
                         "title": "Codex",
+                        "models": [{"id": "model-a", "efforts": [{"id": "high", "name": "高"}]}],
+                        "defaultModel": "model-a",
+                        "efforts": [{"id": "high"}],
+                        "available": true
+                      },
+                      {
+                        "agentRef": "coda://agents/77777777-7777-7777-7777-777777777777",
+                        "runtime": {"kind": "coda/agent-runtime@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "66666666-6666-6666-6666-666666666666"},
+                        "title": "Claude",
+                        "models": [{"id": "model-b"}],
+                        "defaultModel": "model-b",
+                        "efforts": [{"id": "medium"}],
                         "available": true
                       }
                     ]
@@ -1061,6 +1074,26 @@
               }
             }
           }
+        },
+        {
+          "name": "更新已退役的工作环境",
+          "request": {
+            "method": "POST", "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/machine@1", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "configure-work-environment",
+              "input": {
+                "workEnvironment": {"kind": "coda/work-environment@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "22222222-2222-2222-2222-222222222222"},
+                "expectedRevision": "17:3",
+                "spec": {"name": "写作", "minimumIsolation": "app-sealed", "allowedCapabilities": ["coda"]},
+                "status": {"state": "active"}
+              },
+              "requestId": "call-retired",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {"status": 400, "body": {"error": {"code": "invalid_state", "message": "环境已退役。"}}}
         }
       ]
     },
@@ -1071,7 +1104,7 @@
       "path": "/v1/submissions",
       "auth": "bearer",
       "description": "输入框的提交：一次提交里的消息发往一个或几个目标，默认目标 kind 为 thread 的就是新建会话。请求体不是 POST /v1/threads 的：身份是 requestId，输入框是 composer，Agent 与新会话的设置在 agent 与 defaultTarget 里。模式的快照、改道与追加的目标由服务端按输入框里的模式决定，客户端不写。检查的顺序（与 POST /v1/threads 的「先形状、再身份」不同）：1) 顶层先看：多出不认识的字段（如 modes）、requestId 不是至多 100 个字符的非空文字，回 400 invalid_input；2) 再按 requestId 查身份：已经用于不同的内容（或别的操作）回 409 idempotency_conflict，此时 defaultTarget 里的东西一概不看，kind 改成不认识的值也先回 409；同一身份同一内容重发，不再做一遍，回此刻读出的记录；3) 身份没用过才往下：agent 的组合、composer 对应的项目、工作环境或会话（404 not_found）、draftRevision、trigger、整份提交的形状（含 defaultTarget，不合回 400 invalid_input）、消息是否为空，都在受理前，任何一条不合都不受理、不记下身份；4) 受理（记下身份）之后逐个目标投递，每个目标各自的成败写在 status.results 里：某个目标被拒时整个应答仍是 200，那一条 state 为 refused，带 code 与 message，其余目标照做。因为受理已经记下身份，被拒的目标原样重发还是同一条记录，改了内容再发要换新的 requestId。新建会话的结果 target.kind 为 thread，thread 是新会话的 ID；target.open 是客户端是否打开它的依据。受限访客（有项目授权的访客）也可以提交，但在检查之前先受 403 forbidden 的限制（所以访客的请求先是 403、后才是 409）：composer 须是被授权项目的 new:<projectId> 或自己的会话；不能带 trigger 与非空的 attachments（不能用插件的模式或附带文件）；defaultTarget.run 不能写，连 false 也不行（访客的发送不能作为命令执行）；会话的输入框只能发到这个会话；agent 须是对该项目授权的（目标自己写了 agent 也一样），封装 Agent 须与授权一致；目标只能是新会话（thread）或发给自己会话的消息（message），不能是 loop 或别人的会话。访客的提交不动输入框里的模式。应答是 coda/submission@1 记录，没有 writeVersion，也不是 common.schema.json 的 submission；也可用 GET /v1/submissions/<requestId> 再读一次它（受限访客只能读自己发出的）。defaultTarget.members：新建会话时现场合成匿名临时组合，见该字段的说明与 health.ephemeralCompositions；没有这个字段的旧后端不会认它，回 400 invalid_input，客户端不要展示多选组合入口；声明 ephemeralCompositions: true 的后端不接受访客带 members（403 forbidden）。",
-      "requires": "defaultTarget.members 只在 health.ephemeralCompositions 为 true 时使用。工作环境仅限 health.workEnvironments 为 true 的机主原生入口，见 client/README.md。",
+      "requires": "defaultTarget.members 只在 health.ephemeralCompositions 为 true 时使用。工作环境仅限 health.workEnvironments 为 true 的机主原生入口。仅当 health.workEnvironmentSwitching 为 true 时，净室续投可带 defaultTarget.nextRuntime，见 client/README.md。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -1267,6 +1300,10 @@
                       "type": "string",
                       "minLength": 1
                     },
+                    "nextRuntime": {
+                      "description": "仅净室续投。随本条消息原子切换到本机候选，实例和设置取自 agent。",
+                      "$ref": "https://coda.pub/client/common.schema.json#/$defs/runtimeRef"
+                    },
                     "run": {
                       "description": "目录会话可用。持有机解析出净室会话归属后，在受理前拒绝任何显式 run（含 false），回 400 invalid_input，error.effects 为 none，不清草稿、不执行命令。",
                       "type": "boolean"
@@ -1324,7 +1361,15 @@
             }
           },
           "else": {
-            "properties": {"defaultTarget": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/nonEnvironmentTarget"}}
+            "if": {"properties": {"defaultTarget": {"type": "object", "required": ["nextRuntime"], "properties": {"nextRuntime": true}}}},
+            "then": {
+              "properties": {
+                "defaultTarget": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentMessageTarget"},
+                "agent": {"type": "object", "properties": {"agent": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/agentRef"}}},
+                "trigger": false
+              }
+            },
+            "else": {"properties": {"defaultTarget": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/nonEnvironmentTarget"}}}
           }
         }
       },
@@ -1339,7 +1384,7 @@
         {
           "status": 400,
           "code": "invalid_input",
-          "when": "请求没有被受理：顶层多出不认识的字段、requestId 不对（这两类先于身份检查，不论身份用没用过）；身份没用过时，agent 的组合不对、defaultTarget 或整份提交的形状不合（kind 不认识、members 少于 2 项、有重复、不是项目 ID 的字符串数组，或与 checkout、handoffSource 同时出现，或放在 message、loop 的目标里）、draftRevision 用在新会话的输入框里、trigger 的模式没有声明 trigger、消息为空、附件超过 20 个。checkout 里 worktree 缺 baseRef 一类各 kind 的要求不在这里，是 200 应答里那一条 refused 结果。 工作环境草稿与首投目标不匹配、夹带目录字段或更换运行时也拒绝。持有机解析出净室会话归属后，在受理前拒绝任何显式 run（含 false），回 400 invalid_input，error.effects 为 none，不清草稿、不执行命令。"
+          "when": "请求没有被受理：顶层多出不认识的字段、requestId 不对（这两类先于身份检查，不论身份用没用过）；身份没用过时，agent 的组合不对、defaultTarget 或整份提交的形状不合（kind 不认识、members 少于 2 项、有重复、不是项目 ID 的字符串数组，或与 checkout、handoffSource 同时出现，或放在 message、loop 的目标里）、draftRevision 用在新会话的输入框里、trigger 的模式没有声明 trigger、消息为空、附件超过 20 个。checkout 里 worktree 缺 baseRef 一类各 kind 的要求不在这里，是 200 应答里那一条 refused 结果。 工作环境草稿与首投目标不匹配、夹带目录字段、隐式切换或目录目标携带 nextRuntime 也拒绝。持有机解析出净室会话归属后，在受理前拒绝任何显式 run（含 false），回 400 invalid_input，error.effects 为 none，不清草稿、不执行命令。"
         },
         {
           "status": 400,
@@ -2333,6 +2378,74 @@
           }
         },
         {
+          "name": "工作环境续投切换运行时",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "r-switch",
+              "composer": "t-sealed",
+              "text": "再给一个版本",
+              "agent": {"agent": "coda://agents/77777777-7777-7777-7777-777777777777", "settings": {"model": "model-b", "effort": "medium"}},
+              "defaultTarget": {
+                "kind": "message", "thread": "t-sealed",
+                "nextRuntime": {"kind": "coda/agent-runtime@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "66666666-6666-6666-6666-666666666666"}
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-switch",
+              "revision": "20:2",
+              "spec": {
+                "composer": "t-sealed",
+                "text": "再给一个版本",
+                "agent": {"agent": "coda://agents/77777777-7777-7777-7777-777777777777", "settings": {"model": "model-b", "effort": "medium"}},
+                "defaultTarget": {
+                  "kind": "message", "thread": "t-sealed",
+                  "nextRuntime": {"kind": "coda/agent-runtime@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "66666666-6666-6666-6666-666666666666"}
+                },
+                "thread": "t-sealed",
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "22222222-2222-2222-2222-222222222222"
+                },
+                "attachments": [],
+                "quotes": [],
+                "modes": [],
+                "tell": [],
+                "targets": [],
+                "divert": false
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "message", "thread": "t-sealed",
+                      "nextRuntime": {"kind": "coda/agent-runtime@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "66666666-6666-6666-6666-666666666666"}
+                    },
+                    "requestId": "r-switch",
+                    "inputId": "in-r-switch",
+                    "state": "done",
+                    "thread": "t-sealed",
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "22222222-2222-2222-2222-222222222222"
+                    },
+                    "workspaceMounted": false,
+                    "views": []
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
           "name": "首投停用",
           "request": {
             "method": "POST",
@@ -2546,17 +2659,12 @@
         {
           "status": 403,
           "code": "forbidden",
-          "when": "访客只能读取自己的提交。"
+          "when": "受限访客读取他人的提交或不存在的请求 ID。"
         },
         {
           "status": 404,
           "code": "not_found",
-          "when": "提交不存在。"
-        },
-        {
-          "status": 409,
-          "code": "forbidden",
-          "when": "工作环境提交只能由本机机主原生入口读取。"
+          "when": "提交不存在（受限访客除外），或非机主普通配对设备读取净室提交（按缺失处理）。"
         }
       ],
       "source": [
@@ -2616,6 +2724,21 @@
               }
             }
           }
+        },
+        {
+          "name": "非机主普通配对设备读取净室提交",
+          "request": {"method": "GET", "path": "/v1/submissions/r-next"},
+          "response": {"status": 404, "body": {"error": {"code": "not_found", "message": "提交不存在。"}}}
+        },
+        {
+          "name": "受限访客读取他人提交",
+          "request": {"method": "GET", "path": "/v1/submissions/r-next"},
+          "response": {"status": 403, "body": {"error": {"code": "forbidden", "message": "无权读取提交。"}}}
+        },
+        {
+          "name": "受限访客读取不存在的请求 ID",
+          "request": {"method": "GET", "path": "/v1/submissions/r-missing"},
+          "response": {"status": 403, "body": {"error": {"code": "forbidden", "message": "无权读取提交。"}}}
         }
       ]
     },

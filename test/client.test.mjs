@@ -339,7 +339,11 @@ test('work environments: owner operations, full update vs create, explicit unava
   assert.ok(!answer({ result: { ...response.body.result, runtimes: [candidate] } }));
   assert.ok(answer({ result: { ...response.body.result, runtimes: [{ ...candidate, reason: '未安装' }] } }));
   const health = validator(operation('health').response.schema);
-  assert.ok(!health({ ...operation('health').examples[0].response.body, workEnvironments: false }));
+  const enabled = operation('health').examples.find(e => e.response.body?.workEnvironmentSwitching).response.body;
+  for (const key of ['workEnvironments', 'workEnvironmentSwitching'])
+    assert.ok(!health({ ...enabled, [key]: false }));
+  assert.ok(!op.errors.some(e => e.status === 409 && e.code === 'invalid_state'));
+  assert.ok(!operation('submission-read').errors.some(e => e.status === 409 && e.code === 'forbidden'));
 });
 
 test('work environments: first submission needs a matching draft form and closed target, follow-up stays a message', () => {
@@ -356,7 +360,7 @@ test('work environments: first submission needs a matching draft form and closed
   for (const change of [{ composer: 'new:p' }, { composer: 'new-work:bad' }, { agent: { agent: 'codex', settings: {} } },
     { defaultTarget: { kind: 'thread' } }, { trigger: 'a/b' }, { draftRevision: 0 }, { defaultTarget: next.request.body.defaultTarget }])
     assert.ok(!request({ ...body, ...change }));
-  for (const field of ['runtime', 'workEnvironment', 'nextRuntime', 'expectedParticipant'])
+  for (const field of ['runtime', 'workEnvironment', 'expectedParticipant'])
     assert.ok(!request({ ...next.request.body, defaultTarget: { ...next.request.body.defaultTarget, [field]: target.runtime } }));
   const composer = { kind: 'coda/composer@1', id: body.composer, revision: '1:1',
     spec: { workEnvironment: env, modes: [] }, status: { compactions: 0, modes: [] } };

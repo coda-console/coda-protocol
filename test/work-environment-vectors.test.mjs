@@ -125,7 +125,7 @@ test('POST, GET and vectors reject every inconsistent sealed receipt, including 
   assert.deepEqual(lookup.response.schema, operation('submissions').response.schema);
   for (const { request, response } of operation('submissions').examples.filter(e => e.response.status === 200))
     assert.equal(submissionRecordProblem(response.body, { request: request.body }), null);
-  for (const { request, response } of lookup.examples)
+  for (const { request, response } of lookup.examples.filter(e => e.response.status === 200))
     assert.equal(submissionRecordProblem(response.body, { requestId: request.path.split('/').at(-1) }), null);
   for (const [group, sample] of [['done', first], ['continued', next], ['refused', post('首投停用')],
     ['refused', post('续投停用')], ['pending', lookup.examples[0]]]) {
@@ -335,4 +335,122 @@ test('trusted ownership is independent of shape, even with missing results, chan
     assert.ok(pushPayloadProblem({ ...payload, reply: { kind: 'run' } }, expected));
     assert.ok(pushPayloadProblem(payload, { ...expected, threadId: 'other' }));
   }
+});
+
+test('private operations are optional, local, closed and unique, with a maximum of 32', () => {
+  const check = allowedOperations => workEnvironmentCallProblem({
+    ...create.request.body, input: { spec: { ...spec, allowedOperations } },
+  });
+  assert.ok(!Object.hasOwn(spec, 'allowedOperations'));
+  assert.equal(workEnvironmentCallProblem(create.request.body), null);
+  const [grant] = vectors.allowedOperations;
+  const full = Array.from({ length: 32 }, (_, i) => ({ ...grant, operation: 'op-' + i }));
+  for (const valid of [[], vectors.allowedOperations, full]) assert.equal(check(valid), null);
+  for (const invalid of [...vectors.invalidOperations, [...full, grant], [{ ...grant, protocol: 'notes/notebook@0' }]])
+    assert.ok(check(invalid));
+  for (const field of Object.keys(grant)) {
+    const partial = { ...grant };
+    delete partial[field];
+    assert.ok(check([partial]));
+  }
+});
+
+test('catalog choices preserve probing, optional fields and per-model efforts', () => {
+  const list = example('work-environments', 'list-work-environments');
+  const [choice] = list.response.body.result.environments[0].runtimes;
+  const check = patch => workEnvironmentCallProblem(get.request.body,
+    { result: { ...environment, runtimes: [{ ...choice, ...patch }] } });
+  assert.equal(check({}), null);
+  assert.equal(check(vectors.probing), null);
+  assert.equal(check({ available: true, defaultModel: '' }), null);
+  assert.equal(check({ available: false, reason: '目录更新失败', defaultModel: 'stale' }), null);
+  assert.ok(check({ defaultModel: 'unknown' }));
+  assert.ok(check({ models: [{ id: choice.defaultModel, efforts: [{ id: '' }] }] }));
+  assert.ok(check({ efforts: [{ id: 'high', extra: true }] }));
+});
+
+function switched({ nextRuntime, agent }) {
+  const { request: { body: request }, response: { body: record } } = structuredClone(next);
+  request.requestId = record.id = record.status.results[0].requestId = 'switch-' + nextRuntime.id;
+  request.agent = agent;
+  record.spec.agent = structuredClone(agent);
+  for (const target of [request.defaultTarget, record.spec.defaultTarget, record.status.results[0].target])
+    target.nextRuntime = { ...nextRuntime };
+  return { request, record };
+}
+
+test('only sealed continuations can switch settings or providers, with an exact local selection and echo', () => {
+  const list = example('work-environments', 'list-work-environments');
+  const candidates = list.response.body.result.environments[0].runtimes;
+  for (const choice of vectors.switches) {
+    const candidate = candidates.find(c => c.title === choice.title);
+    assert.deepEqual(candidate.runtime, choice.nextRuntime);
+    assert.equal(candidate.agentRef, choice.agent.agent);
+    const { request, record } = switched(choice);
+    const context = { ...thread, nextRuntime: choice.nextRuntime, nextAgentRef: choice.agent.agent };
+    assert.equal(submissionRequestProblem(request, thread), null);
+    assert.equal(submissionRequestProblem(request, context), null);
+    assert.equal(submissionRecordProblem(record, { ...context, request }), null);
+    assert.equal(threadRowProblem({ ...detail.thread, runtime: choice.nextRuntime }, thread), null);
+    assert.ok(threadRowProblem({ id: 'directory', runtime: choice.nextRuntime }));
+    assert.ok(submissionRequestProblem(request, { holder, threadId: thread.threadId }));
+    assert.ok(submissionRequestProblem(next.request.body, context));
+    for (const patch of [{ nextRuntime: { ...runtime, id: holder } }, { nextAgentRef: 'coda://agents/' + holder }]) {
+      assert.ok(submissionRequestProblem(request, { ...context, ...patch }));
+      assert.ok(submissionRecordProblem(record, { ...context, ...patch }));
+    }
+    for (const patch of [{ trigger: 'a/b' }, { modes: [] }, { targets: [] }, { divert: false }, { checkout: null }, { projectId: 'p' }])
+      assert.ok(submissionRequestProblem({ ...request, ...patch }, context));
+    for (const patch of [{ run: false }, { checkout: null }, { projectId: 'p' }])
+      assert.ok(submissionRequestProblem({ ...request, defaultTarget: { ...request.defaultTarget, ...patch } }, context));
+    for (const select of [r => r, r => r.spec, r => r.spec.agent, r => r.status, r => r.status.results[0]]) {
+      const changed = structuredClone(record);
+      select(changed).nextRuntime = choice.nextRuntime;
+      assert.ok(!recordSchema(changed));
+    }
+    const directory = structuredClone(record);
+    delete directory.spec.workEnvironment;
+    directory.spec.projectId = 'p';
+    delete directory.status.results[0].workEnvironment;
+    directory.status.results[0].workspaceMounted = true;
+    delete directory.spec.defaultTarget.nextRuntime;
+    delete directory.status.results[0].target.nextRuntime;
+    assert.ok(recordSchema(directory));
+    for (const target of [directory.spec.defaultTarget, directory.status.results[0].target]) {
+      target.nextRuntime = choice.nextRuntime;
+      assert.ok(!recordSchema(directory));
+      delete target.nextRuntime;
+    }
+    assert.ok(submissionRecordProblem(directory, { request }));
+    record.status.results[0].target.nextRuntime.holder = workEnvironment.id;
+    assert.ok(submissionRecordProblem(record));
+    record.spec.defaultTarget.nextRuntime.holder = workEnvironment.id;
+    assert.ok(submissionRecordProblem(record));
+  }
+});
+
+test('a pending first receipt can be polled by request ID but has no thread yet', () => {
+  const pending = operation('submission-read').examples[0].response.body;
+  const context = { holder, workEnvironment, requestId: pending.id };
+  assert.deepEqual(pending.status.results, []);
+  assert.equal(submissionRecordProblem(pending, context), null);
+  assert.ok(submissionRecordProblem(pending, { ...context, threadId: thread.threadId }));
+});
+
+test('after A → B, GET and listings use each frozen agent and target, including the first receipt', () => {
+  const { record, request } = switched(vectors.switches[1]);
+  const history = { holder, workEnvironment, threadId: thread.threadId };
+  assert.equal(threadRowProblem({ ...detail.thread, runtime: request.defaultTarget.nextRuntime }, history), null);
+  const records = [first.response.body, next.response.body, record];
+  assert.equal(composerListingProblem({ 'coda/composer@1': [], 'coda/submission@1': records }, history), null);
+  for (const sample of [first, next]) {
+    const old = sample.response.body;
+    assert.equal(submissionRecordProblem(old, { ...history, requestId: old.id }), null);
+    assert.equal(submissionRecordProblem(old, { ...history, request: sample.request.body }), null);
+    assert.ok(submissionRecordProblem(old, { ...history, agentRef: request.agent.agent }));
+    assert.ok(submissionRecordProblem(old, { ...history, threadId: 'other' }));
+  }
+  assert.equal(submissionRecordProblem(record, { ...history, request }), null);
+  record.spec.agent.settings.effort = 'low';
+  assert.ok(submissionRecordProblem(record, { ...history, request }));
 });

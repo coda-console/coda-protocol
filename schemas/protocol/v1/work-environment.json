@@ -8,7 +8,23 @@
     "properties": {
       "name": {"type": "string", "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
       "minimumIsolation": {"enum": ["app-sealed", "os-sandbox"]},
-      "allowedCapabilities": {"const": ["coda"], "description": "仅本机编排裁剪后的 coda 工具，不含 workspace。"}
+      "allowedCapabilities": {"const": ["coda"], "description": "仅本机编排裁剪后的 coda 工具，不含 workspace。"},
+      "allowedOperations": {
+        "type": "array", "maxItems": 32, "uniqueItems": true,
+        "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["protocol", "operation", "recordId"],
+          "properties": {
+            "protocol": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$",
+              "not": {"anyOf": [{"pattern": "^coda/"}, {"pattern": "^remote-exec/machine@"}]}
+            },
+            "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+            "recordId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+          }
+        }
+      }
     },
     "additionalProperties": false
   },

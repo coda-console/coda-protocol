@@ -1,16 +1,47 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://coda.pub/vectors/work-environment.schema.json",
-  "title": "本机工作环境归属与状态反例",
+  "title": "本机工作环境归属、授权与运行时切换向量",
   "description": "每个 invalid 分组的键是相对于该组正例的 JSON Pointer。逐条独立添加或替换一个字段，必须拒绝。基准样例及上下文见 vectors/README.md。",
   "type": "object",
-  "required": ["composer", "binding", "runtime", "agent", "invalid", "invalidEdits"],
+  "required": ["composer", "binding", "runtime", "agent", "allowedOperations", "invalidOperations", "probing", "switches", "invalid", "invalidEdits"],
   "additionalProperties": false,
   "properties": {
     "composer": {"type":"object"},
     "binding": {"type":"object"},
     "runtime": {"type":"object"},
     "agent": {"type":"object"},
+    "allowedOperations": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/allowedOperations"},
+    "invalidOperations": {
+      "type": "array", "minItems": 1,
+      "items": {"not": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/allowedOperations"}}
+    },
+    "probing": {
+      "type": "object",
+      "required": ["available", "reason", "models", "defaultModel", "efforts"],
+      "properties": {
+        "available": {"const": false}, "reason": {"type": "string", "minLength": 1},
+        "models": {"const": []}, "defaultModel": {"const": ""}, "efforts": {"const": []}
+      },
+      "additionalProperties": false
+    },
+    "switches": {
+      "type": "array", "minItems": 2, "uniqueItems": true,
+      "items": {
+        "type": "object", "required": ["title", "nextRuntime", "agent"], "additionalProperties": false,
+        "properties": {
+          "title": {"type": "string", "minLength": 1},
+          "nextRuntime": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/runtimeRef"},
+          "agent": {
+            "type": "object", "required": ["agent", "settings"], "additionalProperties": false,
+            "properties": {
+              "agent": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/agentRef"},
+              "settings": {"type": "object"}
+            }
+          }
+        }
+      }
+    },
     "invalidEdits": {
       "description": "每条独立取 base 正例，先删除 remove 指定的全部字段，再同时写入 set 中的字段。带 set 的变体形状仍合法，结合原净室上下文必须拒绝。",
       "type": "array",
