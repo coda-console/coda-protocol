@@ -24,7 +24,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 **自检**：`test/client.test.mjs` 检查每份 schema 本身合法、`http.json` 与 `push.json` 符合各自的 schema；每个操作的 schema 都能编译，每个样例的方法与路径合乎操作，成功样例的查询参数、请求体与应答体符合操作的 schema，失败样例的应答体是共用错误体、且状态码与 `code` 列在该操作的 `errors` 里（操作声明了 `answered` 时，凭那个响应头而不凭状态码判断样例是操作自己的应答还是入口的拒绝），400 以外的失败样例的查询参数与请求体也符合操作的 schema（只有 400 说请求本身不合）；标了 `replays` 的重放样例与原样例请求相同、`operation` 里第一次写入定下的字段相同、整份应答不同；历史页里执行过程摘要的 `data` 正好构成展开它的请求；推送样例符合载荷 schema、编码后不超过 4096 字节，客户端能否认出目标、能否存成回复预览与样例所标相符，反例都不符合。
 
-## 本机无目录工作环境（净室 P2a 1A 与 1B 先行契约）
+## 本机无目录工作环境（净室 P2a 1A、1B 与 2A 先行契约）
 
 这是先行约定。上面的来源提交描述原有入口，未实现本节。读端先兼容，再启用生产端。仅当目标后端对当前机主原生客户端声明 `health.workEnvironments: true` 才展示管理和首投入口，换机或重连重新判断。缺省不支持，不靠 Level、路径或空 checkout 猜。首次连接、重新进入选择器、配置成功或提交被拒后刷新列表。
 
@@ -39,6 +39,10 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | `configure-work-environment` | 创建给 `{spec}`，更新给 `{workEnvironment,expectedRevision,spec,status}` | 保存后的 `environmentRow` |
 
 创建由持有机分配新 ID。更新用上次读到的完整 `revision`，不一致回 409 `revision_conflict`，重新读取后由用户决定。更新已退役的环境回 400 `invalid_state`。状态、授权和隔离规则见 [工作环境协议](../docs/protocol.md#codawork-environment1)。
+
+仅在 `health.workEnvironmentPlugins` 为 true 时使用 2A 字段。创建和更新均可附 `secrets` 写入、`clearSecrets` 清除，分别至多 64 项。两组共用唯一地址 `(plugin,key,row,column)`，plugin 必须在本次 spec 中绑定，表格行列同时给出。value 只在写入时传，禁止进入 spec、回包和日志。持有机须按设置定义区分密文与普通 JSON 值。
+
+`environmentRow.pluginConfigurations` 可省略。出现时按回包自身 spec.plugins 的顺序逐项核对 plugin 与完整 source。每项同时提供 properties、required、普通 settings 和 secretFields，密文仅回显 key、可选行列和 set。标准 Schema 的 uniqueItems 只比较完整绑定，收发双方还须按 plugin ID 判重。
 
 可选的 `spec.allowedOperations` 逐项指定本机记录和协议操作，缺省无额外授权。禁授 `coda/*` 和 `remote-exec/machine` 的所有版本。持有机须按 `(protocol, recordId)` 查本机记录（记录实际 `kind` 必须等于 `protocol`）并核对 `operation` 属于该协议已声明的 `operations`，不符则该条授权无效，不得仅凭裸 `recordId` 反查记录绕开禁授协议。
 
@@ -91,6 +95,7 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 | `workEnvironmentCallProblem(request, response, context)` | 列表和创建传 `{holder}`，单读和更新可再传所选 workEnvironment。核对原调用、回包类型、候选持有机和运行时 ID 唯一性。仅在候选可用、模型目录非空且默认模型非空时校验默认模型归属。只验请求可省略 response。首次保存传 fresh:true，重放可能读到后续修订。停用、退役候选不可用且需 reason |
 | `threadRowProblem(row, context)`、`threadDetailProblem(detail, context)` | 已知净室必须传 `{holder, workEnvironment, threadId}`。核对行内归属与挂载信号。净室行若有 runtime，须满足 `runtime.holder === workEnvironment.holder`。目录行禁带 runtime，旧目录行仍可缺挂载信号 |
 | `pushPayloadProblem(payload, context)` | 已知净室必须传实际目标会话的 `{holder, workEnvironment, threadId}`。核对 machineID 和目标会话（targetThreadID 为空时取 threadID），不使用转发方 serviceID。卡片内保留的 ID、会话和轮次也须一致 |
+| `workEnvironmentRequirementsProblem(spec, capabilities)` | 对已通过结构校验的环境和运行时能力判定隔离、MCP 重载、系统提示词和两种图片模态，不替代就绪检查 |
 | `localSealedExecutionProblem(binding, context)` | 必须传本机读取的 `{holder, environment, runtime, agent}`，缺项报错。环境行带 workEnvironment，原始环境记录带 kind、id。可另传会话保存的 workEnvironment 交叉核对。宿主还须验证来源、实际托管、实例身份和工具裁剪。历史与目录上报按原 schema 读取 |
 
 ## 连接与认证
@@ -141,7 +146,7 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 | 版本 | 在哪里 | 什么时候变 | 客户端怎么判断 |
 | --- | --- | --- | --- |
 | 插件 API Level | 快照的 `apiLevel`（整数，这个提交里是 61） | 后端给插件、页面或客户端加了按 Level 区分的能力时加一 | 读快照的 `apiLevel`；没有这个字段的后端低于任何有它的后端。例：会话 `file` 流的 `item` 参数要 Level ≥ 45 |
-| HTTP `/v1` | 路径前缀；门房另有 `porter.protocol`（现在是 1） | 不随功能变：`/v1` 之内只加路由、加可选参数和应答字段，不改已有的含义 | 新能力看 `health` 的字段（`immediateChanges`、`listing`、`ephemeralCompositions`、`workEnvironments`、`workEnvironmentSwitching`）或快照的 `apiLevel`；旧后端没有的路由回 404 `not_found`，客户端把它当作「不支持」，不当作断线 |
+| HTTP `/v1` | 路径前缀；门房另有 `porter.protocol`（现在是 1） | 不随功能变：`/v1` 之内只加路由、加可选参数和应答字段，不改已有的含义 | 新能力看 `health` 的字段（`immediateChanges`、`listing`、`ephemeralCompositions`、`workEnvironments`、`workEnvironmentPlugins`、`workEnvironmentSwitching`）或快照的 `apiLevel`；旧后端没有的路由回 404 `not_found`，客户端把它当作「不支持」，不当作断线 |
 | 列表版本 | `health.listing`；快照与变化应答的 `listing` | 列表的形状改了才加（第 2 版去掉厚字段、只列首屏的行） | `health.listing >= 2` 才请求 `listing=2`；手里列表带 `listing: 2` 时变化轮询也带 `listing=2`；应答的 `listing` 与手里的不同就整份重读 |
 
 三者各自独立：API Level 变了列表版本不一定变，列表版本只在 `/v1` 里协商。

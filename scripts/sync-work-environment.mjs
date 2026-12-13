@@ -8,12 +8,32 @@ import environment from '../schemas/protocol/v1/work-environment.json' with { ty
 
 const localId = binding.$defs.localId;
 const uuid = localId.pattern.slice(1, -1);
+const plugin = '#/$defs/environmentSpec/properties/plugins/items/properties/';
+function secretItem(extra, required) {
+  return {
+    type: 'object', additionalProperties: false, required: ['key', ...required],
+    properties: {
+      key: { $ref: plugin + 'settings/propertyNames' },
+      row: { type: 'string', minLength: 1, maxLength: 128 },
+      column: { type: 'string', pattern: '^[a-z][A-Za-z0-9]*$' },
+      ...extra,
+    },
+    dependentRequired: { row: ['column'], column: ['row'] },
+  };
+}
+const target = { plugin: { $ref: plugin + 'plugin' } };
 const fields = {
   localId,
   agentRef: binding.properties.agentRef,
   environmentComposer: { type: 'string', pattern: `^new-work:${uuid}:${uuid}$` },
   environmentSpec: environment.spec,
   environmentStatus: environment.status,
+  environmentSecrets: {
+    type: 'array', maxItems: 64,
+    items: secretItem({ ...target, value: { type: 'string', minLength: 1 } }, ['plugin', 'value']),
+  },
+  environmentClearSecrets: { type: 'array', maxItems: 64, items: secretItem(target, ['plugin']) },
+  environmentSecretField: secretItem({ set: { type: 'boolean' } }, ['set']),
 };
 
 const file = new URL('../client/common.schema.json', import.meta.url);

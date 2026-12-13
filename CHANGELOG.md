@@ -2,6 +2,11 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.59.0 — 2026-12-13
+
+- 净室 P2a 2A 先行契约。[工作环境](docs/protocol.md#codawork-environment1)增加可选私有插件绑定、运行时能力要求和候选偏好。兼容 1A、1B 记录。
+- [客户端](client/README.md#管理与选择)增加 `health.workEnvironmentPlugins`、只写密文和配置回读。导出 `workEnvironmentRequirementsProblem`，补充[共用向量](vectors/README.md#work-environment)。
+
 ## 6.58.0 — 2026-12-13
 
 - 净室 P2a 1B 先行契约。[工作环境](docs/protocol.md#codawork-environment1)可选 `allowedOperations`，按本机记录和协议操作授权。兼容 1A 记录。

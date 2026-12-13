@@ -43,6 +43,27 @@
       {"protocol": "notes/notebook@1", "operation": "append", "recordId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}
     ]
   ],
+  "requirements": [
+    {"requires": {"mcpReload": "session-locked"}, "capabilities": {"mcpReload": "session-locked"}, "ok": true},
+    {"requires": {"mcpReload": "session-locked"}, "capabilities": {"mcpReload": "cold-reload"}, "ok": true},
+    {"requires": {"mcpReload": "session-locked"}, "capabilities": {"mcpReload": "dynamic"}, "ok": true},
+    {"requires": {"mcpReload": "cold-reload"}, "capabilities": {"mcpReload": "session-locked"}, "ok": false},
+    {"requires": {"mcpReload": "cold-reload"}, "capabilities": {"mcpReload": "cold-reload"}, "ok": true},
+    {"requires": {"mcpReload": "cold-reload"}, "capabilities": {"mcpReload": "dynamic"}, "ok": true},
+    {"requires": {"mcpReload": "dynamic"}, "capabilities": {"mcpReload": "session-locked"}, "ok": false},
+    {"requires": {"mcpReload": "dynamic"}, "capabilities": {"mcpReload": "cold-reload"}, "ok": false},
+    {"requires": {"mcpReload": "dynamic"}, "capabilities": {"mcpReload": "dynamic"}, "ok": true},
+    {"minimumIsolation": "app-sealed", "requires": {"isolation": "os-sandbox"}, "capabilities": {"isolation": "app-sealed"}, "ok": false},
+    {"minimumIsolation": "app-sealed", "requires": {"isolation": "os-sandbox"}, "capabilities": {"isolation": "os-sandbox"}, "ok": true},
+    {"minimumIsolation": "os-sandbox", "requires": {"isolation": "app-sealed"}, "capabilities": {"isolation": "app-sealed"}, "ok": false},
+    {"minimumIsolation": "os-sandbox", "requires": {"isolation": "app-sealed"}, "capabilities": {"isolation": "os-sandbox"}, "ok": true},
+    {"requires": {"systemPrompt": true}, "capabilities": {"systemPrompt": false}, "ok": false},
+    {"requires": {"systemPrompt": false}, "capabilities": {"systemPrompt": false}, "ok": true},
+    {"requires": {"modalities": {"imageInput": true}}, "capabilities": {}, "ok": true},
+    {"requires": {"modalities": {"imageToolResult": true}}, "capabilities": {}, "ok": false},
+    {"requires": {"modalities": {"imageInput": true}}, "capabilities": {"modalities": {"imageInput": false, "imageToolResult": true}}, "ok": false},
+    {"requires": {"modalities": {"imageToolResult": true}}, "capabilities": {"modalities": {"imageInput": false, "imageToolResult": true}}, "ok": true}
+  ],
   "probing": {"available": false, "reason": "探测中", "models": [], "defaultModel": "", "efforts": []},
   "switches": [
     {
@@ -75,6 +96,49 @@
     {"base":"create","remove":["/response/body/result/status"]}
   ],
   "invalid": {
+    "plugins": {
+      "/request/body/input/spec/plugins/0/source/version": "latest",
+      "/request/body/input/spec/plugins/0/source/integrity": "sha512-invalid",
+      "/request/body/input/spec/plugins/1/source/path": "..",
+      "/request/body/input/spec/plugins/1/source/repo": "https://user:pass@example.org/plugins.git",
+      "/request/body/input/spec/plugins/1/source/commit": "main",
+      "/request/body/input/spec/plugins/1/plugin": "notes",
+      "/request/body/input/spec/plugins/0/grants/0/protocol": "coda/thread@1",
+      "/request/body/input/spec/plugins/1/grants/0/protocol": "remote-exec/machine@2",
+      "/request/body/input/spec/preferredAgents": ["codex", "codex"],
+      "/request/body/input/secrets/0/plugin": "absent",
+      "/request/body/input/clearSecrets/0/plugin": "absent",
+      "/request/body/input/secrets/1": {"plugin": "notes", "key": "notes.token", "value": "other"},
+      "/request/body/input/clearSecrets/1": {"plugin": "mail", "key": "mail.accounts", "row": "old", "column": "password"},
+      "/request/body/input/clearSecrets/0": {"plugin": "notes", "key": "notes.token"},
+      "/request/body/input/clearSecrets/0/row": "primary",
+      "/request/body/input/secrets/0/column": "password",
+      "/request/body/input/clearSecrets/0/value": "invalid",
+      "/response/body/result/pluginConfigurations": [
+        {
+          "plugin": "mail",
+          "source": {"kind": "git", "repo": "https://example.org/plugins.git", "path": "tools/mail", "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+          "properties": {"mail.accounts": {"type": "array"}},
+          "required": [],
+          "settings": {},
+          "secretFields": [
+            {"key": "mail.accounts", "row": "primary", "column": "password", "set": true},
+            {"key": "mail.accounts", "row": "old", "column": "password", "set": false}
+          ]
+        },
+        {
+          "plugin": "notes",
+          "source": {"kind": "npm", "package": "@example/notes", "version": "1.2.3", "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="},
+          "properties": {"notes.language": {"type": "string"}, "notes.token": {"type": "string"}},
+          "required": ["notes.token"],
+          "settings": {"notes.language": "zh"},
+          "secretFields": [{"key": "notes.token", "set": true}]
+        }
+      ],
+      "/response/body/result/pluginConfigurations/1/source/commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "/response/body/result/pluginConfigurations/0/secretFields/0/value": "invalid",
+      "/response/body/result/pluginConfigurations/1/secretFields/0/path": "invalid"
+    },
     "composer": {
       "/spec/thread": "t-sealed",
       "/spec/project": "p",

@@ -625,7 +625,7 @@ status：
 
 ## coda/work-environment@1
 
-[定义](../schemas/protocol/v1/work-environment.json)由 `@coda-console/protocol/protocol` 导出为 `WORK_ENVIRONMENT_PROTOCOL`。净室 P2a 第 1A 步引入，1B 扩展可选操作授权。本机编排持有，宿主登记时用 `{...definition, kind: definition.name, local: true, listed: false}`，不开 spaceProjection。协议定义本身只写通用键，两个新定义都由宿主登记一次，不进 CORE_PROTOCOLS。不要把本机记录、ID 或会话经通用列表区段、空间目录或访客投影泄出。没有 permissions、friendCapabilities、资源展示或记录操作。管理与选择走[原生客户端契约](../client/README.md)的本机 machine 操作。
+[定义](../schemas/protocol/v1/work-environment.json)由 `@coda-console/protocol/protocol` 导出为 `WORK_ENVIRONMENT_PROTOCOL`。净室 P2a 第 1A 步引入，1B 扩展可选操作授权，2A 增加环境私有插件和运行时要求。本机编排持有，宿主登记时用 `{...definition, kind: definition.name, local: true, listed: false}`，不开 spaceProjection。协议定义本身只写通用键，两个新定义都由宿主登记一次，不进 CORE_PROTOCOLS。不要把本机记录、ID 或会话经通用列表区段、空间目录或访客投影泄出。没有 permissions、friendCapabilities、资源展示或记录操作。管理与选择走[原生客户端契约](../client/README.md)的本机 machine 操作。
 
 | 字段 | 约束 |
 | --- | --- |
@@ -634,11 +634,16 @@ status：
 | spec.minimumIsolation | `app-sealed` 或更高的 `os-sandbox`。要求后者只能用后者 |
 | spec.allowedCapabilities | 固定为 `["coda"]`，仅允许编排裁剪后的工具。不得注册 workspace、开放原生路径或命令 |
 | spec.allowedOperations | 可选，缺省或空数组均不授予额外操作。最多 32 个不重复的 `{protocol, operation, recordId}`，仅限本机具体记录的小写 UUID。禁授 `coda/*` 和 `remote-exec/machine` 的所有版本。不能据此开放记录流、权限组或跨机调用 |
+| spec.plugins | 可选，最多 32 项，按 plugin ID 唯一。source 锁定 npm 包名、版本和 SHA-512 完整性，或无凭据 HTTPS Git 仓库、相对目录（根为 `""`）和完整提交。settings 仅存非敏感 JSON 设置 |
+| spec.requires | 可选。isolation 与 minimumIsolation 取高，mcpReload 按 session-locked < cold-reload < dynamic 判定。systemPrompt、modalities.imageInput、modalities.imageToolResult 各自为 true 时才要求支持 |
+| spec.preferredAgents | 可选，最多 32 个不重复的 Agent 实现 ID，仅对通过能力和就绪检查的候选稳定排序 |
 | status.state | 创建为 `active`。可停用为 `disabled`，停用可重新启用。退役 `retired` 为终态。只有 active 可新开、续投和恢复执行，其余仍可读历史 |
 
 持有机须按 `(protocol, recordId)` 查本机记录（记录实际 `kind` 必须等于 `protocol`）并核对 `operation` 属于该协议已声明的 `operations`，不符则该条授权无效，不得仅凭裸 `recordId` 反查记录绕开禁授协议。
 
-spec、status 都是封闭对象，除 allowedOperations 外表内字段必填，不保存裸凭据、目录、插件锁或配置。没有删除操作，已有会话引用时保留正本，ID 不再分配。身份是 `{kind:"coda/work-environment@1",holder,id}`，holder 是持有机 UUID。与外部会话的 `coda/environment@1` 无关。
+`plugins[].grants` 与 allowedOperations 同样禁授核心与远程执行机器协议，作用域限该环境的该插件私有实例。省略 recordId 可在首次启动前授权，覆盖此实例持有的同协议记录。指定 ID 只能进一步缩小范围。正式记录的 allowedOperations 仍必填 recordId。
+
+spec、status 都是封闭对象，仅表中标明可选的字段可省略，不保存凭据或本机目录。没有删除操作，已有会话引用时保留正本，ID 不再分配。身份是 `{kind:"coda/work-environment@1",holder,id}`，holder 是持有机 UUID。与外部会话的 `coda/environment@1` 无关。
 
 本机会话仍由宿主定义 `coda/thread@1`。spec 的 project 与 workEnvironment 恰一。opened、退出、额度及其恢复事件中的 projectId 与 workEnvironment 同样恰一，含嵌套的原事件。无目录时 worktree 和 onDisk 为 false，workspace 查询返回协议错误 `unsupported`，不返回 gone。旧目录会话、目录查询结果和外部会话不变。
 

@@ -4,7 +4,7 @@
   "title": "本机工作环境归属、授权与运行时切换向量",
   "description": "每个 invalid 分组的键是相对于该组正例的 JSON Pointer。逐条独立添加或替换一个字段，必须拒绝。基准样例及上下文见 vectors/README.md。",
   "type": "object",
-  "required": ["composer", "binding", "runtime", "agent", "allowedOperations", "invalidOperations", "probing", "switches", "invalid", "invalidEdits"],
+  "required": ["composer", "binding", "runtime", "agent", "allowedOperations", "invalidOperations", "requirements", "probing", "switches", "invalid", "invalidEdits"],
   "additionalProperties": false,
   "properties": {
     "composer": {"type":"object"},
@@ -15,6 +15,19 @@
     "invalidOperations": {
       "type": "array", "minItems": 1,
       "items": {"not": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/allowedOperations"}}
+    },
+    "requirements": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["requires", "capabilities", "ok"],
+        "properties": {
+          "minimumIsolation": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/minimumIsolation"},
+          "requires": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/requires"},
+          "capabilities": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/requires"},
+          "ok": {"type": "boolean"}
+        }
+      }
     },
     "probing": {
       "type": "object",
@@ -60,7 +73,7 @@
     "invalid": {
       "type": "object",
       "minProperties": 1,
-      "propertyNames": {"enum":["composer","list","get","create","update","first","next","done","continued","refused","pending","row","detail","message","card","binding","runtime","agent"]},
+      "propertyNames": {"enum":["plugins","composer","list","get","create","update","first","next","done","continued","refused","pending","row","detail","message","card","binding","runtime","agent"]},
       "additionalProperties": {"type":"object","minProperties":1,"propertyNames":{"type":"string","pattern":"^/.+"}}
     }
   }

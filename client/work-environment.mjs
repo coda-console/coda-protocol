@@ -135,6 +135,26 @@ export function composerListingProblem(listing, context = {}) {
   return null;
 }
 
+function pluginsProblem({ plugins = [] }, configurations) {
+  if (new Set(plugins.map(item => item.plugin)).size !== plugins.length) return '重复的环境插件 ID';
+  if (plugins.some(({ source }) => source.kind === 'git' && !URL.canParse(source.repo))) return 'Git 仓库地址无效';
+  if (configurations && (configurations.length !== plugins.length ||
+      configurations.some(({ plugin, source }, i) => plugin !== plugins[i].plugin || !equal(source, plugins[i].source))))
+    return '插件配置与环境绑定的顺序或来源不符';
+  return null;
+}
+
+function secretsProblem({ spec, secrets = [], clearSecrets = [] }) {
+  const addresses = new Set();
+  for (const { plugin, key, row = '', column = '' } of [...secrets, ...clearSecrets]) {
+    if (!spec.plugins?.some(item => item.plugin === plugin)) return '密文引用了未绑定的插件';
+    const address = JSON.stringify([plugin, key, row, column]);
+    if (addresses.has(address)) return '密文地址重复或写入与清除冲突';
+    addresses.add(address);
+  }
+  return null;
+}
+
 export function workEnvironmentCallProblem(request, response, context = {}) {
   const problem = shape('call', request);
   if (problem) return problem;
@@ -142,6 +162,10 @@ export function workEnvironmentCallProblem(request, response, context = {}) {
   const { holder, fresh = false } = context;
   if ((holder !== undefined && holder !== record.id) || ownerProblem(input.workEnvironment, { ...context, holder: record.id }))
     return '调用目标与持有机不符';
+  if (operation === 'configure-work-environment') {
+    const invalid = pluginsProblem(input.spec) || secretsProblem(input);
+    if (invalid) return invalid;
+  }
   if (response === undefined) return null;
   const invalid = shape('response', response);
   if (invalid) return invalid;
@@ -153,7 +177,8 @@ export function workEnvironmentCallProblem(request, response, context = {}) {
     return '首次保存的环境配置或状态不符';
   const ids = new Set();
   for (const row of result.environments ?? [result]) {
-    const mismatch = ownerProblem(row.workEnvironment, { holder: record.id });
+    const mismatch = ownerProblem(row.workEnvironment, { holder: record.id }) ||
+      pluginsProblem(row.spec, row.pluginConfigurations);
     if (mismatch) return mismatch;
     if (input.workEnvironment && !equal(row.workEnvironment, input.workEnvironment)) return '返回的环境与调用目标不符';
     if (ids.has(row.workEnvironment.id)) return '重复的环境 ID';
@@ -196,6 +221,20 @@ export function pushPayloadProblem(payload, context = {}) {
   return null;
 }
 
+export function workEnvironmentRequirementsProblem(spec, capabilities) {
+  const { minimumIsolation, requires = {} } = spec;
+  const isolation = ['app-sealed', 'os-sandbox'];
+  const reload = ['session-locked', 'cold-reload', 'dynamic'];
+  const floor = Math.max(isolation.indexOf(minimumIsolation), isolation.indexOf(requires.isolation));
+  if (isolation.indexOf(capabilities?.isolation) < floor) return '运行时隔离级别不足';
+  if (reload.indexOf(capabilities?.mcpReload) < reload.indexOf(requires.mcpReload)) return '运行时 MCP 重载能力不足';
+  if (requires.systemPrompt && capabilities.systemPrompt !== true) return '运行时不支持系统提示词';
+  for (const key of ['imageInput', 'imageToolResult']) {
+    if (requires.modalities?.[key] && capabilities.modalities?.[key] !== true) return '运行时不支持 ' + key;
+  }
+  return null;
+}
+
 // Check a proposed execution against holder-local records. Historical
 // bindings and catalog reports are independently readable while offline.
 export function localSealedExecutionProblem(binding, context = {}) {
@@ -212,9 +251,10 @@ export function localSealedExecutionProblem(binding, context = {}) {
       !spec.nativeAgent || binding.agentRef !== 'coda://agents/' + spec.nativeAgent || binding.agent !== spec.agent ||
       agent?.id !== spec.nativeAgent || agent.provider !== 'coda' || agent.spec?.plugin !== provider || agent.spec?.agent !== spec.agent)
     return '绑定与本机运行时、提供方或 Agent 实例不符';
-  if (environment?.status?.state !== 'active' || !spec.capabilities || !spec.readiness ||
-      (environment.spec.minimumIsolation === 'os-sandbox' && spec.capabilities.isolation !== 'os-sandbox'))
-    return '工作环境或运行时隔离条件不满足';
+  if (environment.status.state !== 'active' || !spec.capabilities || !spec.readiness)
+    return '工作环境未启用或运行时缺少能力或就绪状态';
+  const invalid = pluginsProblem(environment.spec) || workEnvironmentRequirementsProblem(environment.spec, spec.capabilities);
+  if (invalid) return invalid;
   const { installed, published, credentials, catalog } = spec.readiness;
   return installed && published && credentials.state === 'ready' && catalog.state === 'ready' ? null : '运行时尚未就绪';
 }
