@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import {
   submissionRequestProblem, submissionRecordProblem, composerListingProblem, workEnvironmentCallProblem,
-  threadRowProblem, threadDetailProblem, pushPayloadProblem, localSealedExecutionProblem,
+  threadRowProblem, threadDetailProblem, pushPayloadProblem, localSealedExecutionProblem, workEnvironmentRequirementsProblem,
 } from '@coda-console/protocol/validate';
 import common from '../client/common.schema.json' with { type: 'json' };
 import http from '../client/http.json' with { type: 'json' };
@@ -453,4 +453,68 @@ test('after A → B, GET and listings use each frozen agent and target, includin
   assert.equal(submissionRecordProblem(record, { ...history, request }), null);
   record.spec.agent.settings.effort = 'low';
   assert.ok(submissionRecordProblem(record, { ...history, request }));
+});
+
+const configured = example('work-environments', '配置环境私有插件');
+
+test('private plugins: validate request independently, then match configurations against the returned revision', () => {
+  const { request: { body: request }, response: { body: response } } = configured;
+  cases('plugins', configured, ({ request, response }) => workEnvironmentCallProblem(request.body, response.body));
+  assert.equal(workEnvironmentCallProblem(request, response, { fresh: true }), null);
+  const update = { ...request, input: { ...request.input, workEnvironment, expectedRevision: revision, status } };
+  assert.equal(workEnvironmentCallProblem(update, { result: { ...response.result, revision: '17:2' } }, { fresh: true }), null);
+  assert.equal(workEnvironmentCallProblem(get.request.body, response), null);
+  const later = structuredClone(response);
+  later.result.revision = '17:3';
+  later.result.spec.plugins.reverse();
+  later.result.pluginConfigurations.reverse();
+  assert.equal(workEnvironmentCallProblem(request, later), null);
+  assert.ok(workEnvironmentCallProblem(request, later, { fresh: true }));
+  later.result.pluginConfigurations.pop();
+  assert.ok(workEnvironmentCallProblem(get.request.body, later));
+  delete later.result.pluginConfigurations;
+  assert.equal(workEnvironmentCallProblem(get.request.body, later), null);
+  later.result.spec.plugins[1].plugin = later.result.spec.plugins[0].plugin;
+  assert.ok(workEnvironmentCallProblem(get.request.body, later));
+  assert.ok(localSealedExecutionProblem(binding, { ...execution, environment: later.result }));
+});
+
+test('private plugin locks, grant scope, ordinary settings and paired secret coordinates are closed', () => {
+  const { input } = configured.request.body;
+  const [npm, git] = input.spec.plugins;
+  const check = ajv.getSchema(common.$id + '#/$defs/environmentSpec');
+  const valid = (...plugins) => check({ ...spec, plugins });
+  assert.ok(valid(npm, git));
+  assert.ok(!valid(npm, npm));
+  assert.ok(!check({ ...spec, allowedOperations: npm.grants }));
+  for (const path of ['', 'one', '.hidden/a-b']) assert.ok(valid({ ...git, source: { ...git.source, path } }));
+  for (const path of ['.', '../a', './a', 'a/..', 'a/.', 'a/b/c', '/a', 'a/', 'a\\b'])
+    assert.ok(!valid({ ...git, source: { ...git.source, path } }), path);
+  for (const repo of ['http://host/x', 'https://user@host/x', 'https://host/x y', 'https://host/x?y', 'https://host/x#y', 'https://host/x\0'])
+    assert.ok(!valid({ ...git, source: { ...git.source, repo } }), repo);
+  for (const patch of [{ source: { ...npm.source, path: '' } }, { source: { ...npm.source, kind: 'local' } },
+    { grants: [...npm.grants, ...npm.grants] }, { settings: { bad: true } }, { secrets: [] }])
+    assert.ok(!valid({ ...npm, ...patch }));
+  const [top, cell] = input.secrets;
+  const checkInput = patch => workEnvironmentCallProblem({ ...configured.request.body, input: { ...input, ...patch } });
+  const invalidRepo = { ...git, source: { ...git.source, repo: 'https://host:99999/x' } };
+  assert.ok(checkInput({ spec: { ...spec, plugins: [npm, invalidRepo] } }));
+  assert.equal(checkInput({ secrets: [cell], clearSecrets: [{ plugin: top.plugin, key: top.key }] }), null);
+  for (const secret of [{ ...top, value: '' }, { ...cell, row: '' }, { ...cell, row: 'x'.repeat(129) },
+    { ...top, row: 'a' }, { ...cell, column: 'bad-name' }, { ...top, path: 'a' }])
+    assert.ok(checkInput({ secrets: [secret] }));
+  assert.ok(checkInput({ clearSecrets: [{ plugin: top.plugin, key: top.key, row: 'a' }] }));
+});
+
+test('preferred agents still need both isolation floors, reload, prompt, individual modalities and readiness', () => {
+  for (const { minimumIsolation = spec.minimumIsolation, requires, capabilities, ok } of vectors.requirements) {
+    const ctx = structuredClone(execution);
+    Object.assign(ctx.environment.spec, { minimumIsolation, requires, preferredAgents: [binding.agent] });
+    Object.assign(ctx.runtime.spec.capabilities, capabilities);
+    const label = JSON.stringify({ minimumIsolation, requires, capabilities });
+    assert.equal(workEnvironmentRequirementsProblem(ctx.environment.spec, ctx.runtime.spec.capabilities) === null, ok, label);
+    assert.equal(localSealedExecutionProblem(binding, ctx) === null, ok, label);
+    ctx.runtime.spec.readiness.catalog.state = 'probing';
+    assert.ok(localSealedExecutionProblem(binding, ctx), label);
+  }
 });

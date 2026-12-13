@@ -199,11 +199,13 @@ header 恰好是 11 个字段。
 
 `invalidEdits` 每条从原始 base 重新开始，依次删除 remove 列出的全部路径，再写入 set 的全部值。仅删除的反例应由 schema 拒绝。带 set 的反例整组替换为合法目录形状，须传修改前的可信环境检查，不能根据变体挑选上下文。首投请求省略 open 时仍须拒绝冻结目标、结果回显任一或两处缺少 open。续投的 POST 与 GET 均使用会话保存的 workEnvironment。
 
-**来源**　净室 P2a 1A、1B 先行契约。沿用同版 `client/http.json`、`client/push.json` 的样例及本文件配套的 `work-environment.json`，不修改后端逐项对照的旧 composer 清单。
+**来源**　净室 P2a 1A、1B、2A 先行契约。沿用同版 `client/http.json`、`client/push.json` 的样例及本文件配套的 `work-environment.json`，不修改后端逐项对照的旧 composer 清单。
 
 | 分组 | 起点 |
 | --- | --- |
 | composer | 本向量的 composer，放入 composer-protocol 清单，提交为工作环境首投记录 |
+| plugins | work-environments 的「配置环境私有插件」完整样例。按重放校验反例，避免首次保存的一致性检查掩盖请求错误。正例也须通过首次保存检查 |
+| requirements | 用 get 的 spec，preferredAgents 设为 [`"codex"`]，按项替换 requires 和给出的 minimumIsolation。将 capabilities 浅合并到本向量 runtime.spec.capabilities，能力判定和执行结果均应符合 ok。catalog 改为 probing 后均不得执行 |
 | list、get、create | work-environments 的 list、get、configure 三个完整 HTTP 样例 |
 | update | create 的 input 换成 get 结果的 workEnvironment、spec、status 及以 revision 为值的 expectedRevision，结果 revision 设为 17:2。两种写入都按首次保存检查 |
 | allowedOperations | 将数组写入 create 请求的 `input.spec.allowedOperations`，应通过。原样例覆盖缺省 |

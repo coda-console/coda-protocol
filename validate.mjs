@@ -432,5 +432,5 @@ export function resourceRecordsProblem(output) {
 
 export {
   submissionRequestProblem, submissionRecordProblem, composerListingProblem, workEnvironmentCallProblem,
-  threadRowProblem, threadDetailProblem, pushPayloadProblem, localSealedExecutionProblem,
+  threadRowProblem, threadDetailProblem, pushPayloadProblem, localSealedExecutionProblem, workEnvironmentRequirementsProblem,
 } from './client/work-environment.mjs';
