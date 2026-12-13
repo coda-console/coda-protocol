@@ -193,17 +193,23 @@ header 恰好是 11 个字段。
 
 ## work-environment
 
+1B 覆盖同一运行时换设置和跨厂商切换。切换后用原环境和会话 ID 校验含首投、普通续投和切换记录的清单，原请求仍应匹配各自回执。
+
 **用途**　检查环境引用、持有机和投递状态。每个 `invalid` 分组以正例为起点。对每个 JSON Pointer 独立添加或替换一个字段，其他值及可信上下文保持不变。每次必须拒绝。正例本身必须通过。
 
 `invalidEdits` 每条从原始 base 重新开始，依次删除 remove 列出的全部路径，再写入 set 的全部值。仅删除的反例应由 schema 拒绝。带 set 的反例整组替换为合法目录形状，须传修改前的可信环境检查，不能根据变体挑选上下文。首投请求省略 open 时仍须拒绝冻结目标、结果回显任一或两处缺少 open。续投的 POST 与 GET 均使用会话保存的 workEnvironment。
 
-**来源**　净室 P2a 1A 先行契约。沿用同版 `client/http.json`、`client/push.json` 的样例及本文件配套的 `work-environment.json`，不修改后端逐项对照的旧 composer 清单。
+**来源**　净室 P2a 1A、1B 先行契约。沿用同版 `client/http.json`、`client/push.json` 的样例及本文件配套的 `work-environment.json`，不修改后端逐项对照的旧 composer 清单。
 
 | 分组 | 起点 |
 | --- | --- |
 | composer | 本向量的 composer，放入 composer-protocol 清单，提交为工作环境首投记录 |
 | list、get、create | work-environments 的 list、get、configure 三个完整 HTTP 样例 |
 | update | create 的 input 换成 get 结果的 workEnvironment、spec、status 及以 revision 为值的 expectedRevision，结果 revision 设为 17:2。两种写入都按首次保存检查 |
+| allowedOperations | 将数组写入 create 请求的 `input.spec.allowedOperations`，应通过。原样例覆盖缺省 |
+| invalidOperations | 每组独立替换 create 请求的 `input.spec.allowedOperations`，均须拒绝 |
+| probing | 合并到 list 样例中带模型目录的候选，得到探测态。合并后 `available: false` 须带 `reason` |
+| switches | 每项从「工作环境续投」起步，换独立请求 ID，同步替换请求和 spec 的 agent，将 nextRuntime 写入两处 defaultTarget 和结果 target |
 | first、next | submissions 的工作环境首投、工作环境续投请求体。选项用 get 的首个候选，续投沿用详情会话 |
 | done、continued、refused、pending | 上述两条成功响应体、首投停用和续投停用两条拒绝响应体、submission-read 的进行中响应体。对 POST、GET、清单分别验同一记录 |
 | row、detail | thread-detail 的「明确无工作区」中 thread 和完整响应体，以原会话与环境为准 |

@@ -18,13 +18,13 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 - JS：`import http from '@coda-console/protocol/client/http.json' with { type: 'json' };`（导出 `./client/*`）。把四份 `*.schema.json` 加进同一个 Ajv 实例，就能编译 `http.json` 里任一操作的 schema。
 - Swift：直接读包里 `client/` 下的 JSON 文件。遇到 `https://coda.pub/client/<文件>#…` 的 `$ref`，读同目录的 `<文件>`。不生成代码。
 
-**共用 schema**　`common.schema.json` 的 `$defs/composerListing` 定义输入框与提交记录的清单。两个区段分别复用 `composerRecords`、`submissionRecords`，单条正本为 `composerRecord`、`submissionRecord`。普通写入回执仍用 `$defs/submission`。客户端可单独分发 `client/`，Swift 只在本目录解析引用。宿主的 work-environment.json 是协议定义，整个文件不能当作 JSON Schema 注册。改协议正本后运行 `node scripts/sync-work-environment.mjs`，从工作环境定义和本机净室绑定同步 `environmentSpec`、`environmentStatus`、`localId`、`agentRef`、`environmentComposer`。不要手改这五项。`test/work-environment.test.mjs` 对照正本检查一致性。
+**共用 schema**　`common.schema.json` 的 `$defs/composerListing` 定义输入框与提交记录的清单。两个区段分别复用 `composerRecords`、`submissionRecords`，单条正本为 `composerRecord`、`submissionRecord`。普通写入回执仍用 `$defs/submission`。客户端可单独分发 `client/`，Swift 只在本目录解析引用。宿主的 work-environment.json 是协议定义，整个文件不能当作 JSON Schema 注册。改协议正本后运行 `node scripts/sync-work-environment.mjs`，从工作环境定义和本机净室绑定同步 `environmentSpec`、`environmentStatus`、`localId`、`agentRef`、`environmentComposer`。同一脚本从 agent-runtime.json 同步 `runtimeChoice` 的 `models`、`defaultModel`、`efforts`。不要手改这些同步字段。`test/work-environment.test.mjs` 对照正本检查一致性。
 
 **来源**：主库 `coda-console/coda` 的提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`（当时 `main` 的最新提交）。`http.json` 每个操作的 `source` 列出它在这个提交里的实现与客户端调用点。主库以后改了这里写的行为，先改这里、发版，两端再升依赖。
 
 **自检**：`test/client.test.mjs` 检查每份 schema 本身合法、`http.json` 与 `push.json` 符合各自的 schema；每个操作的 schema 都能编译，每个样例的方法与路径合乎操作，成功样例的查询参数、请求体与应答体符合操作的 schema，失败样例的应答体是共用错误体、且状态码与 `code` 列在该操作的 `errors` 里（操作声明了 `answered` 时，凭那个响应头而不凭状态码判断样例是操作自己的应答还是入口的拒绝），400 以外的失败样例的查询参数与请求体也符合操作的 schema（只有 400 说请求本身不合）；标了 `replays` 的重放样例与原样例请求相同、`operation` 里第一次写入定下的字段相同、整份应答不同；历史页里执行过程摘要的 `data` 正好构成展开它的请求；推送样例符合载荷 schema、编码后不超过 4096 字节，客户端能否认出目标、能否存成回复预览与样例所标相符，反例都不符合。
 
-## 本机无目录工作环境（净室 P2a 1A）
+## 本机无目录工作环境（净室 P2a 1A 与 1B 先行契约）
 
 这是先行约定。上面的来源提交描述原有入口，未实现本节。读端先兼容，再启用生产端。仅当目标后端对当前机主原生客户端声明 `health.workEnvironments: true` 才展示管理和首投入口，换机或重连重新判断。缺省不支持，不靠 Level、路径或空 checkout 猜。首次连接、重新进入选择器、配置成功或提交被拒后刷新列表。
 
@@ -38,19 +38,22 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | `get-work-environment`（只读） | `{workEnvironment}` | `environmentRow` |
 | `configure-work-environment` | 创建给 `{spec}`，更新给 `{workEnvironment,expectedRevision,spec,status}` | 保存后的 `environmentRow` |
 
-创建由持有机分配新 ID。更新用上次读到的完整 `revision`，不一致回 409 `revision_conflict`，重新读取后由用户决定。状态和隔离规则见 [工作环境协议](../docs/protocol.md#codawork-environment1)。
+创建由持有机分配新 ID。更新用上次读到的完整 `revision`，不一致回 409 `revision_conflict`，重新读取后由用户决定。更新已退役的环境回 400 `invalid_state`。状态、授权和隔离规则见 [工作环境协议](../docs/protocol.md#codawork-environment1)。
+
+可选的 `spec.allowedOperations` 逐项指定本机记录和协议操作，缺省无额外授权。禁授 `coda/*` 和 `remote-exec/machine` 的所有版本。持有机须按 `(protocol, recordId)` 查本机记录（记录实际 `kind` 必须等于 `protocol`）并核对 `operation` 属于该协议已声明的 `operations`，不符则该条授权无效，不得仅凭裸 `recordId` 反查记录绕开禁授协议。
 
 - `workEnvironmentRef` 和 `runtimeRef` 都是 `{kind,holder,id}`，kind 分别固定为 `coda/work-environment@1` 和 `coda/agent-runtime@1`。两种 ID 和机器 ID 都用小写 UUID。持有机同时持有会话、环境、Agent 和运行时。后端逐一核对，客户端不得在别台机器上按裸 ID 找替代品。
-- `environmentRow` 带 `workEnvironment`、记录的 `spec/status/revision`、`workspaceMounted:false`、草稿的 `sideViews` 和 `runtimes`。每项候选给 `agentRef`（实例 URI）、`runtime`（运行时引用）、`title` 和 `available`，不可用时必须有脱敏的 `reason`。只允许选 active 环境中的可用项。候选是当时的投影，提交与恢复时由持有机重验。
+- `environmentRow` 带 `workEnvironment`、记录的 `spec/status/revision`、`workspaceMounted:false`、草稿的 `sideViews` 和 `runtimes`。每项候选给 `agentRef`（实例 URI）、`runtime`（运行时引用）、`title` 和 `available`，不可用时必须有脱敏的 `reason`。只允许选 active 环境中的可用项。候选可分别带 `models`、`defaultModel`、`efforts`，与运行时记录同形，模型可给自己的 efforts。仅当候选可用且 `models` 和 `defaultModel` 均非空时，默认模型必须命中目录中的 id。空串表示没有默认模型，不可用候选可保留与旧目录不匹配的默认值。探测等未就绪状态可给 `models: []` 和 `defaultModel: ""`。候选是当时的投影，提交与恢复时由持有机重验。
 - 侧栏以当前环境的 `sideViews`（草稿）或 `views`（会话）为准。条目沿用 `{plugin,id,title,icon?}`，1A 无视图给 `[]`。缺失或不可读不回退全局插件。换环境清掉原选择与视图。
 
 ### 首投、续投与读取
 
 1. 首投只走 `submissions`。输入框键为 `new-work:<holder>:<id>`，对应 `coda/composer@1.spec.workEnvironment`，与 `project`、`thread` 互斥。请求的 `agent.agent` 用所选 `coda://agents/<UUID>`，设置仍在 `agent.settings`。默认目标为 `{kind:"thread",workEnvironment,runtime,open?}`，仅请求可省略 open。持有机在冻结并持久化前将缺省值补为 true，保留显式 false。不得带 checkout（含 null）、members、handoffSource、封装、派生或目标级 Agent 覆盖字段，不带 trigger 和 draftRevision。旧 `new:<projectId>` 和 `thread-create` 保持目录语义。
-2. 持有机核对草稿键、环境引用、运行时和 Agent 的一致性，禁止命令执行、插件模式、改道及追加目标。身份去重包含环境与所选运行时。没有项目、checkout 或工作树，不创建占位物。续投沿用会话 ID 与 `{kind:"message",thread}`，只发给当前会话，沿用已绑定实例和运行时。拒绝隐式或显式切换。
-   - 目录会话的通用消息目标仍可携带 `run`。请求里的会话 ID 无法表明归属。持有机按既有去重顺序处理新请求，解析输入框与目标会话后，在受理和命令解析前，净室续投只接受 `environmentMessageTarget`。只要显式带 `run`（含 false），返回 HTTP 400、`error.code: "invalid_input"`、`error.effects: "none"`，不记提交、不清草稿、不执行命令。客户端须省略该键。净室续投的 `spec.defaultTarget` 和 `status.results[].target` 同样只含 kind 和 thread。
-3. POST 应答及 `GET /v1/submissions/<requestId>` 同形。`spec.projectId` 与 `spec.workEnvironment` 恰一，首投 `spec.thread:null`，续投为会话 ID。环境的 `status.results` 至多一项，target 回显冻结目标，每项带同一 `workEnvironment` 和 `workspaceMounted:false`。只有 done 才认 `thread` 和 `views`，用 `(workEnvironment.holder,thread)` 接续，首投成功时严格读取 `status.results[0].target.open`，true 打开，false 不打开。缺失、非布尔或与冻结值不同时拒绝该记录并重读，不能用布尔访问器的缺省值决定是否打开。refused 读 code/message，空结果表示尚未投递完成。重放不得新建第二个会话。首投、续投受理后到投递时环境已停用，均回 HTTP 200，结果为 `state:"refused"`、`code:"invalid_state"`、`message`、`inputId:null`，不带结果 thread。
-4. 快照、变化的 `threads[]`、归档、子会话分页、详情和普通写入回执的 `thread` 共用 `threadRow`。环境行必须带 `workEnvironment`、`workspaceMounted:false`、`views`，省略 projectId。详情和普通写入回执顶层 `checkout:null`。目录行可显式给 true。旧行缺信号沿用原目录加载逻辑，缺详情、路径或 checkout 都不能说明无工作区。无目录隐藏目录、文件、Git、工作树与依赖目录的操作。引用与信号矛盾时拒绝按目录处理并重读。
+2. 持有机核对草稿键、环境引用、运行时和 Agent 的一致性，禁止命令执行、插件模式、改道及追加目标。身份去重包含环境与所选运行时。没有项目、checkout 或工作树，不创建占位物。续投沿用会话 ID 与 `{kind:"message",thread}`，只发给当前会话，沿用已绑定实例和运行时。拒绝隐式切换。
+   - 仅当持有机向机主声明 `health.workEnvironmentSwitching: true` 时，才可在下一条消息的 `defaultTarget` 加 `nextRuntime: runtimeRef`。缺省不支持。用所选本机候选的 `agentRef` 填 `agent.agent`，模型与推理强度放在 `agent.settings`。跨厂商切换和沿用同一运行时换设置都用此形式。持有机核对候选、实例和设置，切换与该消息原子生效，拒绝不切换，重放不重复切换。目录会话和首投禁用 nextRuntime。
+   - 目录会话的通用消息目标仍可携带 `run`。请求里的会话 ID 无法表明归属。持有机按既有去重顺序处理新请求，解析输入框与目标会话后，在受理和命令解析前，净室续投只接受 `environmentMessageTarget`。只要显式带 `run`（含 false），返回 HTTP 400、`error.code: "invalid_input"`、`error.effects: "none"`，不记提交、不清草稿、不执行命令。客户端须省略该键。净室续投的 `spec.defaultTarget` 和 `status.results[].target` 同样只含 kind、thread 和请求显式给出的 nextRuntime。
+3. POST 应答及 `GET /v1/submissions/<requestId>` 同形。GET 时非机主普通配对设备读取净室提交回 404 `not_found`，受限访客读取他人或不存在的请求 ID 均回 403 `forbidden`。`spec.projectId` 与 `spec.workEnvironment` 恰一，首投 `spec.thread:null`，续投为会话 ID。环境的 `status.results` 至多一项，target 回显冻结目标，每项带同一 `workEnvironment` 和 `workspaceMounted:false`。只有 done 才认 `thread` 和 `views`，用 `(workEnvironment.holder,thread)` 接续，首投成功时严格读取 `status.results[0].target.open`，true 打开，false 不打开。缺失、非布尔或与冻结值不同时拒绝该记录并重读，不能用布尔访问器的缺省值决定是否打开。refused 读 code/message，空结果表示尚未投递完成。重放不得新建第二个会话。首投或续投受理后、投递前环境停用，或切换目标失效（如目标运行时不再就绪），均回 HTTP 200，`status.results[0]` 为 `state:"refused"`、`code:"invalid_state"`、`message`、`inputId:null`，不带结果 thread。
+4. 快照、变化的 `threads[]`、归档、子会话分页、详情和普通写入回执的 `thread` 共用 `threadRow`。环境行必须带 `workEnvironment`、`workspaceMounted:false`、`views`，省略 projectId。可选的 `runtime` 表示当前已生效的本机运行时，holder 必须与 workEnvironment 一致。目录行禁带 runtime。详情和普通写入回执顶层 `checkout:null`。目录行可显式给 true。旧行缺信号沿用原目录加载逻辑，缺详情、路径或 checkout 都不能说明无工作区。无目录隐藏目录、文件、Git、工作树与依赖目录的操作。引用与信号矛盾时拒绝按目录处理并重读。
 5. 推送回复和卡片的 `reply.projectId` 与 `reply.workEnvironment` 恰一。环境通知须有 `machineID` 且等于 holder，与转发方 serviceID 区分。通知扩展沿用原预览条件，持有机不符不缓存。其他推送不变。支持本节的通知扩展同时跑 `push.json` 的 `valid` 和 `workEnvironments` 两组正例。
 
 ### 工作环境的语义校验
@@ -59,12 +62,14 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 
 **先从原请求、持有机记录或已保存的会话确定归属，再选校验上下文。** 后端返回前、客户端缓存和接续前都要检查。不要根据待验报文是否含 `workEnvironment` 决定是否校验。同一持有机可同时有目录和净室会话，单给 holder 无法识别整组归属被替换。
 
-除执行校验外，省略可信上下文时只做形状检查（含报文内部一致性及已提供字段的对照）。通过不能证明归属。首次发现的行或通知若没有可信归属，先向持有机确认，不能据此把已知净室改为目录或直接接续。显式传入 `workEnvironment` 就要求完整匹配，传 null、undefined 或残缺引用均报错。
+除本机执行校验和显式切换请求外，省略可信上下文时只做形状检查（含报文内部一致性及已提供字段的对照）。通过不能证明归属。首次发现的行或通知若没有可信归属，先向持有机确认，不能据此把已知净室改为目录或直接接续。显式传入 `workEnvironment` 就要求完整匹配，传 null、undefined 或残缺引用均报错。
 
 **提交与查回**
 
-- `submissionRequestProblem(request, context)` 在身份去重和归属解析后使用。首投传选定的 `{holder, workEnvironment, threadId: null, agentRef, runtime}`，runtime 为运行时引用。续投必须传会话保存的 `{holder, workEnvironment, threadId, agentRef}`。消息请求本身不带环境，不能单独用来核准执行。
+- `submissionRequestProblem(request, context)` 在身份去重和归属解析后使用。首投传选定的 `{holder, workEnvironment, threadId: null, agentRef, runtime}`，runtime 为运行时引用。普通续投传会话保存的 `{holder, workEnvironment, threadId, agentRef}`。显式切换请求缺可信 workEnvironment 时拒绝。切换时还应传选定候选的 `nextRuntime` 和 `nextAgentRef`。给出 nextRuntime 就核对完整引用，目标缺失该字段也拒绝。目标带 nextRuntime 时用 nextAgentRef 核对新实例，忽略旧 agentRef。消息请求本身不带环境，不能单独用来核准执行。
 - `submissionRecordProblem(record, context)` 在 POST 应答传上述同一上下文加 `request`，GET 查回传上述上下文加 `requestId`，保留了原请求时一并传 `request`。按请求身份保存最初的选择或会话绑定，续投两种入口都必须传原会话的 `workEnvironment`。只传 `{request, holder}` 或 `{requestId, holder}` 不足以验证续投归属。即使 results 为空或已拒绝也执行相同检查。缺可信归属时先恢复上下文，校验失败时不接续，向原持有机重读。
+- 首投在 `status.results` 为空时尚无会话 ID。轮询或读取未完成首投时不传 `threadId`。按会话读取历史时，带 `threadId` 只接受已成功且 `status.results[0]?.thread === threadId` 的首投。
+- 切换 A → B 后，历史 GET 按受理时冻结的 `spec.agent` 和 `spec.defaultTarget` 校验。传 `{holder, workEnvironment, threadId, requestId}`，可附原 `request` 精确比对设置与目标。若指定 `agentRef`，只用于首投和未切换的续投，应取该次受理的实例。切换回执可指定该次的 `nextRuntime`、`nextAgentRef`。不要传当前会话绑定的 `agentRef` 或 `runtime`。同一会话的混合历史清单只传 `{holder, workEnvironment, threadId}`。
 - 首投草稿键和冻结目标应与同一环境、本机运行时匹配。续投的 composer、spec.thread、消息目标和成功会话 ID 相同。结果 requestId 等于记录 ID，workEnvironment 与 spec 一致，target 完整回显 defaultTarget。done 不带 code、message，refused 不带 thread、views。
 - `composerListingProblem(listing, context)` 接收从清单取出的 `{"coda/composer@1":[…],"coda/submission@1":[…]}`。两键必有，数组可各自为空。未首投时提交数组为空，只有历史提交时输入框数组为空，初始两者皆空也合法。对单一环境清单传 `{holder, workEnvironment}`，同时限定草稿和提交记录。混合清单只传 holder 做整体形状检查，再按各自可信归属分组检查草稿，逐条按上述 POST 或 GET 约定验证提交。不能以当前草稿替代历史会话的归属。
 
@@ -83,8 +88,8 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 
 | 函数 | 可信上下文与核对内容 |
 | --- | --- |
-| `workEnvironmentCallProblem(request, response, context)` | 列表和创建传 `{holder}`，单读和更新可再传所选 workEnvironment。核对原调用、回包类型及候选持有机。只验请求可省略 response。首次保存传 fresh:true，重放可能读到后续修订。停用、退役候选不可用且需 reason |
-| `threadRowProblem(row, context)`、`threadDetailProblem(detail, context)` | 已知净室必须传 `{holder, workEnvironment, threadId}`。以 thread 行内的归属和挂载信号为准，旧目录行仍可缺信号 |
+| `workEnvironmentCallProblem(request, response, context)` | 列表和创建传 `{holder}`，单读和更新可再传所选 workEnvironment。核对原调用、回包类型、候选持有机和运行时 ID 唯一性。仅在候选可用、模型目录非空且默认模型非空时校验默认模型归属。只验请求可省略 response。首次保存传 fresh:true，重放可能读到后续修订。停用、退役候选不可用且需 reason |
+| `threadRowProblem(row, context)`、`threadDetailProblem(detail, context)` | 已知净室必须传 `{holder, workEnvironment, threadId}`。核对行内归属与挂载信号。净室行若有 runtime，须满足 `runtime.holder === workEnvironment.holder`。目录行禁带 runtime，旧目录行仍可缺挂载信号 |
 | `pushPayloadProblem(payload, context)` | 已知净室必须传实际目标会话的 `{holder, workEnvironment, threadId}`。核对 machineID 和目标会话（targetThreadID 为空时取 threadID），不使用转发方 serviceID。卡片内保留的 ID、会话和轮次也须一致 |
 | `localSealedExecutionProblem(binding, context)` | 必须传本机读取的 `{holder, environment, runtime, agent}`，缺项报错。环境行带 workEnvironment，原始环境记录带 kind、id。可另传会话保存的 workEnvironment 交叉核对。宿主还须验证来源、实际托管、实例身份和工具裁剪。历史与目录上报按原 schema 读取 |
 
@@ -136,7 +141,7 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 | 版本 | 在哪里 | 什么时候变 | 客户端怎么判断 |
 | --- | --- | --- | --- |
 | 插件 API Level | 快照的 `apiLevel`（整数，这个提交里是 61） | 后端给插件、页面或客户端加了按 Level 区分的能力时加一 | 读快照的 `apiLevel`；没有这个字段的后端低于任何有它的后端。例：会话 `file` 流的 `item` 参数要 Level ≥ 45 |
-| HTTP `/v1` | 路径前缀；门房另有 `porter.protocol`（现在是 1） | 不随功能变：`/v1` 之内只加路由、加可选参数和应答字段，不改已有的含义 | 新能力看 `health` 的字段（`immediateChanges`、`listing`、`ephemeralCompositions`）或快照的 `apiLevel`；旧后端没有的路由回 404 `not_found`，客户端把它当作「不支持」，不当作断线 |
+| HTTP `/v1` | 路径前缀；门房另有 `porter.protocol`（现在是 1） | 不随功能变：`/v1` 之内只加路由、加可选参数和应答字段，不改已有的含义 | 新能力看 `health` 的字段（`immediateChanges`、`listing`、`ephemeralCompositions`、`workEnvironments`、`workEnvironmentSwitching`）或快照的 `apiLevel`；旧后端没有的路由回 404 `not_found`，客户端把它当作「不支持」，不当作断线 |
 | 列表版本 | `health.listing`；快照与变化应答的 `listing` | 列表的形状改了才加（第 2 版去掉厚字段、只列首屏的行） | `health.listing >= 2` 才请求 `listing=2`；手里列表带 `listing: 2` 时变化轮询也带 `listing=2`；应答的 `listing` 与手里的不同就整份重读 |
 
 三者各自独立：API Level 变了列表版本不一定变，列表版本只在 `/v1` 里协商。

@@ -2,6 +2,12 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.58.0 — 2026-12-13
+
+- 净室 P2a 1B 先行契约。[工作环境](docs/protocol.md#codawork-environment1)可选 `allowedOperations`，按本机记录和协议操作授权。兼容 1A 记录。
+- [客户端](client/README.md#工作环境的语义校验)新增可选候选模型与强度目录、会话行 `runtime` 和机主能力位 `health.workEnvironmentSwitching`。净室续投通过 `defaultTarget.nextRuntime` 原子切换，按冻结的实例与目标校验历史回执。同步脚本及[向量](vectors/README.md#work-environment)覆盖新增契约。
+- 对齐退役环境更新的 400 和读取提交的 403、404 错误及示例。
+
 ## 6.57.0 — 2026-12-13
 
 - 净室 P2a 第 1A 步先行契约。新增 [本机无目录工作环境](docs/protocol.md#codawork-environment1) `WORK_ENVIRONMENT_PROTOCOL` 与参与者绑定分支 `LOCAL_SEALED_BINDING`。宿主本机持有，按原生入口管理，无插件权限组或好友能力。修订号沿用记录信封。

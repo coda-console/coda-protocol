@@ -28,6 +28,34 @@
     }
   },
   "agent": {"id": "44444444-4444-4444-4444-444444444444", "provider": "coda", "spec": {"plugin": "codex", "agent": "codex"}},
+  "allowedOperations": [
+    {"protocol": "notes/notebook@1", "operation": "append", "recordId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}
+  ],
+  "invalidOperations": [
+    [{"protocol": "coda/thread@1", "operation": "append", "recordId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}],
+    [{"protocol": "remote-exec/machine@1", "operation": "exec", "recordId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}],
+    [{"protocol": "remote-exec/machine@2", "operation": "exec", "recordId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}],
+    [{"protocol": "notes/notebook@1", "operation": "append", "recordId": "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"}],
+    [{"protocol": "notes/notebook@1", "operation": "append", "recordId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "stream": "write"}],
+    [{"protocol": "notes/notebook@1", "operation": "streams/write", "recordId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}],
+    [
+      {"protocol": "notes/notebook@1", "operation": "append", "recordId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"},
+      {"protocol": "notes/notebook@1", "operation": "append", "recordId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}
+    ]
+  ],
+  "probing": {"available": false, "reason": "探测中", "models": [], "defaultModel": "", "efforts": []},
+  "switches": [
+    {
+      "title": "Codex",
+      "nextRuntime": {"kind": "coda/agent-runtime@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "33333333-3333-3333-3333-333333333333"},
+      "agent": {"agent": "coda://agents/44444444-4444-4444-4444-444444444444", "settings": {"model": "model-a", "effort": "high"}}
+    },
+    {
+      "title": "Claude",
+      "nextRuntime": {"kind": "coda/agent-runtime@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "66666666-6666-6666-6666-666666666666"},
+      "agent": {"agent": "coda://agents/77777777-7777-7777-7777-777777777777", "settings": {"model": "model-b", "effort": "medium"}}
+    }
+  ],
   "invalidEdits": [
     {"base":"done","remove":["/spec/defaultTarget/open"]},
     {"base":"done","remove":["/status/results/0/target/open"]},
@@ -93,6 +121,7 @@
       "/agent/agent": "coda://agents/99999999-9999-9999-9999-999999999999"
     },
     "next": {
+      "/defaultTarget/nextRuntime": {"kind": "coda/agent-runtime@1", "holder": "99999999-9999-9999-9999-999999999999", "id": "33333333-3333-3333-3333-333333333333"},
       "/defaultTarget/thread": "other",
       "/defaultTarget/run": false,
       "/defaultTarget/runtime": {},
@@ -142,6 +171,7 @@
       "/spec/projectId": "p"
     },
     "row": {
+      "/runtime": {"kind": "coda/agent-runtime@1", "holder": "99999999-9999-9999-9999-999999999999", "id": "33333333-3333-3333-3333-333333333333"},
       "/workspaceMounted": true,
       "/projectId": "p",
       "/checkoutId": "c",

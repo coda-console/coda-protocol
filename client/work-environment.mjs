@@ -47,17 +47,22 @@ function ownerProblem(ref, context) {
 }
 
 // A message alone cannot identify a sealed thread. Supply the resolved
-// workEnvironment, threadId and agentRef on continuation, after deduplication.
+// workEnvironment and threadId after deduplication. For receipts, selection
+// fields describe the original submission, never the latest thread binding.
 function targetProblem({ composer, defaultTarget: target, agent }, ref, context) {
   const problem = shape('agentRef', agent.agent);
   if (problem) return problem;
-  if (context.agentRef !== undefined && agent.agent !== context.agentRef) return 'agent.agent 与选定实例不符';
+  const expectedAgent = target.nextRuntime ? context.nextAgentRef : context.agentRef;
+  if (expectedAgent !== undefined && agent.agent !== expectedAgent) return 'agent.agent 与选定实例不符';
   if (target.workEnvironment) {
     if (context.threadId != null || composer !== draft(ref) || !equal(target.workEnvironment, ref))
       return '环境草稿键、目标或归属不符';
     if (target.runtime.holder !== ref.holder || (context.runtime && !equal(target.runtime, context.runtime)))
       return 'defaultTarget.runtime 与持有机或选定运行时不符';
   } else {
+    if (target.nextRuntime && target.nextRuntime.holder !== ref.holder) return 'nextRuntime 与环境持有机不符';
+    if (context.nextRuntime !== undefined && !equal(target.nextRuntime, context.nextRuntime))
+      return 'nextRuntime 与选定运行时不符';
     if (shape('message', target) || /^new(-work)?:/.test(composer) || target.thread !== composer ||
         (context.threadId !== undefined && context.threadId !== composer)) return '净室续投只能发给原会话';
   }
@@ -69,7 +74,8 @@ export function submissionRequestProblem(request, context = {}) {
   if (problem) return problem;
   const ref = request.defaultTarget.workEnvironment ?? context.workEnvironment;
   const mismatch = ownerProblem(ref, context);
-  if (mismatch || !ref) return mismatch;
+  if (mismatch) return mismatch;
+  if (!ref) return request.defaultTarget.nextRuntime ? '切换运行时需要已知的工作环境' : null;
   if (Object.hasOwn(request, 'trigger')) return '净室提交不能触发模式';
   return targetProblem(request, ref, context);
 }
@@ -85,13 +91,18 @@ export function submissionRecordProblem(record, context = {}) {
   const ref = spec.workEnvironment;
   const ownership = ownerProblem(ref, context);
   if (ownership) return ownership;
-  if (!ref) return request?.defaultTarget?.workEnvironment ? '缺少工作环境归属' : null;
+  if (!ref) return request?.defaultTarget?.workEnvironment || request?.defaultTarget?.nextRuntime ? '缺少工作环境归属' : null;
   const target = spec.defaultTarget;
-  const mismatch = targetProblem(spec, ref, context);
+  // A first submission has no thread at acceptance. On a thread-scoped
+  // history read, only its successful result can prove which thread it opened.
+  if (spec.thread === null && context.threadId != null && status.results[0]?.thread !== context.threadId)
+    return '首投结果与已知会话不符';
+  const accepted = spec.thread === null ? { ...context, threadId: null } : context;
+  const mismatch = targetProblem(spec, ref, accepted);
   if (mismatch) return mismatch;
   if (spec.thread !== null && spec.thread !== spec.composer) return 'spec.thread 与输入框不符';
   if (request) {
-    const invalid = submissionRequestProblem(request, { ...context, workEnvironment: ref });
+    const invalid = submissionRequestProblem(request, { ...accepted, workEnvironment: ref });
     if (invalid) return invalid;
     const expected = spec.thread === null ? { open: true, ...request.defaultTarget } : request.defaultTarget;
     if (spec.composer !== request.composer || !equal(target, expected) || !equal(spec.agent, request.agent))
@@ -148,8 +159,10 @@ export function workEnvironmentCallProblem(request, response, context = {}) {
     if (ids.has(row.workEnvironment.id)) return '重复的环境 ID';
     ids.add(row.workEnvironment.id);
     const runtimes = new Set();
-    for (const { runtime } of row.runtimes) {
+    for (const { runtime, available, models, defaultModel } of row.runtimes) {
       if (runtime.holder !== record.id || runtimes.has(runtime.id)) return '候选运行时跨机或重复';
+      if (available && models?.length && defaultModel && !models.some(model => model.id === defaultModel))
+        return '候选默认模型不在模型目录中';
       runtimes.add(runtime.id);
     }
   }
@@ -158,6 +171,7 @@ export function workEnvironmentCallProblem(request, response, context = {}) {
 
 export function threadRowProblem(row, context = {}) {
   return shape('threadRow', row) || ownerProblem(row.workEnvironment, context) ||
+    (row.runtime && row.runtime.holder !== row.workEnvironment.holder ? '会话运行时与环境持有机不符' : null) ||
     (context.threadId !== undefined && row.id !== context.threadId ? '会话 ID 不符' : null);
 }
 

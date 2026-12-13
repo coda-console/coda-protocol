@@ -169,6 +169,44 @@
             "coda"
           ],
           "description": "仅本机编排裁剪后的 coda 工具，不含 workspace。"
+        },
+        "allowedOperations": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "protocol",
+              "operation",
+              "recordId"
+            ],
+            "properties": {
+              "protocol": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$",
+                "not": {
+                  "anyOf": [
+                    {
+                      "pattern": "^coda/"
+                    },
+                    {
+                      "pattern": "^remote-exec/machine@"
+                    }
+                  ]
+                }
+              },
+              "operation": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,63}$"
+              },
+              "recordId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            }
+          }
         }
       },
       "additionalProperties": false
@@ -192,16 +230,118 @@
     "environmentRevision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
     "runtimeChoice": {
       "type": "object",
-      "required": ["agentRef", "runtime", "title", "available"],
+      "required": [
+        "agentRef",
+        "runtime",
+        "title",
+        "available"
+      ],
       "properties": {
-        "agentRef": {"$ref": "#/$defs/agentRef"},
-        "runtime": {"$ref": "#/$defs/runtimeRef"},
-        "title": {"type": "string", "minLength": 1},
-        "available": {"type": "boolean"},
-        "reason": {"type": "string", "minLength": 1}
+        "agentRef": {
+          "$ref": "#/$defs/agentRef"
+        },
+        "runtime": {
+          "$ref": "#/$defs/runtimeRef"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "efforts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "defaultModel": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "efforts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        }
       },
-      "if": {"type": "object", "properties": {"available": {"const": false}}},
-      "then": {"type": "object", "required": ["reason"], "properties": {"reason": true}}
+      "if": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "const": false
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": true
+        }
+      }
     },
     "environmentRow": {
       "type": "object",
@@ -244,10 +384,14 @@
     "environmentMessageTarget": {
       "type": "object",
       "required": ["kind", "thread"],
-      "properties": {"kind": {"const": "message"}, "thread": {"type": "string", "minLength": 1}},
+      "properties": {
+        "kind": {"const": "message"},
+        "thread": {"type": "string", "minLength": 1},
+        "nextRuntime": {"$ref": "#/$defs/runtimeRef"}
+      },
       "additionalProperties": false
     },
-    "nonEnvironmentTarget": {"type": "object", "properties": {"workEnvironment": false, "runtime": false}},
+    "nonEnvironmentTarget": {"type": "object", "properties": {"workEnvironment": false, "runtime": false, "nextRuntime": false}},
     "hasWorkEnvironment": {
       "type": "object",
       "required": ["workEnvironment"],
@@ -273,7 +417,7 @@
           "checkout": { "const": null }, "checkoutId": { "const": null }
         }
       },
-      "else": { "properties": { "workspaceMounted": { "const": true } } },
+      "else": { "properties": { "workspaceMounted": { "const": true }, "runtime": false } },
       "description": "列表里的一行会话。这里只列客户端依赖的字段；第 1 版另有只在打开会话时才用的厚字段，第 2 版去掉它们并可能带 childCount、agentTarget。",
       "type": "object",
       "required": ["id"],
@@ -282,6 +426,7 @@
         "title": { "type": "string" },
         "projectId": { "type": "string" },
         "workEnvironment": { "$ref": "#/$defs/workEnvironmentRef" },
+        "runtime": { "$ref": "#/$defs/runtimeRef" },
         "workspaceMounted": { "description": "无目录恒 false，目录为 true。旧数据缺省沿用原目录语义，不从 checkout 推断。", "type": "boolean" },
         "views": { "$ref": "#/$defs/sideViews" },
         "historyVersion": { "type": "integer" },
@@ -490,6 +635,7 @@
       "required": ["kind", "id", "revision", "spec", "status"],
       "properties": {
         "kind": {"const": "coda/submission@1"},
+        "nextRuntime": false,
         "id": {"description": "就是请求的 requestId。", "type": "string", "minLength": 1},
         "revision": {"description": "<instance>:<counter>", "type": "string", "pattern": "^[^:]+:[0-9]+$"},
         "labels": {"description": "受限访客提交的带 person。", "type": "object"},
@@ -570,6 +716,8 @@
             "type": "object",
             "properties": {
               "composer": {"not": {"type": "string", "pattern": "^new-work:"}},
+              "nextRuntime": false,
+              "agent": {"type": "object", "properties": {"nextRuntime": false}},
               "defaultTarget": {"$ref": "#/$defs/nonEnvironmentTarget"},
               "targets": {"type": "array", "items": {"$ref": "#/$defs/nonEnvironmentTarget"}}
             }
@@ -579,6 +727,7 @@
           "type": "object",
           "required": ["clearedDraftRevision", "results"],
           "properties": {
+            "nextRuntime": false,
             "clearedDraftRevision": {"type": ["integer", "null"], "minimum": 0},
             "results": {
               "description": "每个目标一条，按目标的顺序（没改道时 defaultTarget 在最前）；处理完才有，未处理完的重放会接着做。",
@@ -703,7 +852,7 @@
                 "items": {
                   "type": "object",
                   "properties": {
-                    "workEnvironment": false,
+                    "workEnvironment": false, "nextRuntime": false,
                     "workspaceMounted": {"const": true},
                     "target": {"$ref": "#/$defs/nonEnvironmentTarget"}
                   }

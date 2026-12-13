@@ -2,6 +2,7 @@
 // schemas in sync without reformatting unrelated parts of common.schema.json.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
+import runtime from '../schemas/protocol/v1/agent-runtime.json' with { type: 'json' };
 import binding from '../schemas/protocol/v1/local-sealed-binding.json' with { type: 'json' };
 import environment from '../schemas/protocol/v1/work-environment.json' with { type: 'json' };
 
@@ -17,6 +18,10 @@ const fields = {
 
 const file = new URL('../client/common.schema.json', import.meta.url);
 const source = readFileSync(file, 'utf8'), expected = JSON.parse(source);
+const choice = expected.$defs.runtimeChoice;
+const { models, defaultModel, efforts } = runtime.spec.properties;
+Object.assign(choice.properties, { models, defaultModel, efforts });
+fields.runtimeChoice = choice;
 let updated = source;
 for (const [key, schema] of Object.entries(fields)) {
   expected.$defs[key] = schema;
