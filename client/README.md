@@ -24,7 +24,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 **自检**：`test/client.test.mjs` 检查每份 schema 本身合法、`http.json` 与 `push.json` 符合各自的 schema；每个操作的 schema 都能编译，每个样例的方法与路径合乎操作，成功样例的查询参数、请求体与应答体符合操作的 schema，失败样例的应答体是共用错误体、且状态码与 `code` 列在该操作的 `errors` 里（操作声明了 `answered` 时，凭那个响应头而不凭状态码判断样例是操作自己的应答还是入口的拒绝），400 以外的失败样例的查询参数与请求体也符合操作的 schema（只有 400 说请求本身不合）；标了 `replays` 的重放样例与原样例请求相同、`operation` 里第一次写入定下的字段相同、整份应答不同；历史页里执行过程摘要的 `data` 正好构成展开它的请求；推送样例符合载荷 schema、编码后不超过 4096 字节，客户端能否认出目标、能否存成回复预览与样例所标相符，反例都不符合。
 
-## 本机无目录工作环境（净室 P2a 1A、1B 与 2A 先行契约）
+## 本机无目录工作环境（净室 P2a 1A、1B、2A 与配方一期先行契约）
 
 这是先行约定。上面的来源提交描述原有入口，未实现本节。读端先兼容，再启用生产端。仅当目标后端对当前机主原生客户端声明 `health.workEnvironments: true` 才展示管理和首投入口，换机或重连重新判断。缺省不支持，不靠 Level、路径或空 checkout 猜。首次连接、重新进入选择器、配置成功或提交被拒后刷新列表。
 
@@ -49,6 +49,25 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 - `workEnvironmentRef` 和 `runtimeRef` 都是 `{kind,holder,id}`，kind 分别固定为 `coda/work-environment@1` 和 `coda/agent-runtime@1`。两种 ID 和机器 ID 都用小写 UUID。持有机同时持有会话、环境、Agent 和运行时。后端逐一核对，客户端不得在别台机器上按裸 ID 找替代品。
 - `environmentRow` 带 `workEnvironment`、记录的 `spec/status/revision`、`workspaceMounted:false`、草稿的 `sideViews` 和 `runtimes`。每项候选给 `agentRef`（实例 URI）、`runtime`（运行时引用）、`title` 和 `available`，不可用时必须有脱敏的 `reason`。只允许选 active 环境中的可用项。候选可分别带 `models`、`defaultModel`、`efforts`，与运行时记录同形，模型可给自己的 efforts。仅当候选可用且 `models` 和 `defaultModel` 均非空时，默认模型必须命中目录中的 id。空串表示没有默认模型，不可用候选可保留与旧目录不匹配的默认值。探测等未就绪状态可给 `models: []` 和 `defaultModel: ""`。候选是当时的投影，提交与恢复时由持有机重验。
 - 侧栏以当前环境的 `sideViews`（草稿）或 `views`（会话）为准。条目沿用 `{plugin,id,title,icon?}`，1A 无视图给 `[]`。缺失或不可读不回退全局插件。换环境清掉原选择与视图。
+
+### 配方、同步与绑定
+
+仅当持有机声明 `health.workEnvironmentBlueprints: true` 时使用本节操作及记录字段 `role`、`selectionMode`、`origin`、`slots`、`presets`、`defaultPresetId`、`status.sync`，缺省不支持。记录与配方清单的正本见[工作环境协议](../docs/protocol.md#codawork-environment1)和[配方清单](../docs/protocol.md#工作环境配方清单)。
+
+**管理态与使用态**　本节四个操作与上表三个操作都是管理态：只给持有机机主原生入口，回包是记录真值，含席位执行绑定 `spec.presets[].binding`（agentRef、model、effort、options）、槽位绑定、来源与同步状态，密文只回 `set`。使用态（成品席位的黑盒列表、详情与草稿选项，以及对应的首投、续投、切换和旧客户端能力协商）由下一块契约另定操作或投影，不复用管理态回包。在那之前，客户端不得把管理态的席位绑定展示给会话使用者，也不得凭 `runtimes` 对 `selectionMode: "preset"` 的环境自由选型首投。`preset` 环境管理行的 `runtimes` 只是绑定席位时可选的本机候选。
+
+| operation | input | 成功时的 result |
+| --- | --- | --- |
+| `import-work-environment` | `{source}`，`source` 为 `{kind:"git",repo,path,ref}` 或 `{kind:"directory",path}` | 新环境的 `environmentRow`，初态 `disabled` |
+| `refresh-work-environment` | `{workEnvironment,expectedRevision}` | 刷新后的 `environmentRow` |
+| `approve-work-environment` | `{workEnvironment,expectedRevision,commit}` | 采用候选后的 `environmentRow` |
+| `bind-work-environment` | `{workEnvironment,expectedRevision}` 加 `slots`、`presets`、`secrets`、`clearSecrets` 至少一项 | 物化后的 `environmentRow` |
+
+- **导入**　Git 来源读 `repo` 在分支 `ref` 上 `path` 目录下的 `.coda/work-environment.json`，按配方清单校验，解析插件来源锁与角色文件后，再按各插件的设置定义校验（`workEnvironmentBlueprintSettingsProblem`）：配方写死的 settings 与槽位所指字段逐项对照定义，连同列表、表格与列里的字段一起看。凡含 `coda-record`、`coda-model-provider`、`coda-model-url`、`coda-directory`、`coda-agent` 的本机引用字段都不能写死，含 `writeOnly` 的密文字段只能声明为密文槽位，不认值长什么样，写死了一律拒绝导入；定义里没有的键也拒绝。首版设置槽位只能指向 `type: "string"` 且格式为 `coda-record`、`coda-model-provider`、`coda-model-url` 或 `coda-directory`（本机路径）的设置，绑定值是一段文本；指向列表、表格或对象（含 `coda-agent`）设置的槽位一律拒绝，后续再扩。整份配方全部绑定后须放得进一条记录（记录槽位的操作合计至多 32，每个插件固定设置与设置槽位合计至多 64），`workEnvironmentBlueprintProblem` 已检查。校验通过后物化：`origin` 写 `{kind:"git",repo,path,ref}`，`status.sync.commit` 为采用的提交，`approved` 等于这份快照的全部权限需求，即导入视为机主批准首份快照。`directory` 的 `path` 是持有机上的配方根目录绝对路径，只在导入时读一次，物化为 `origin:{kind:"local"}` 的快照，不记路径、不跟踪、不带 `status.sync`。初态都是 `disabled`，机主核对并绑定后用 `configure` 启用。配方无效回 400 `invalid_input`，配方仓不可达回 503 `service_unavailable`。
+- **刷新与批准**　refresh 带上次读到的 `expectedRevision`，在有界超时内拉取分支最新提交，提交结果时按这个修订原子比对：修订已变则丢弃结果、不覆盖，回 409 `revision_conflict`。新会话起前的自动拉取同样按读取时的修订比对，过期结果丢弃，会话用当时已采用的快照。权限需求按插件 `(plugin,protocol,operation)` 与记录槽位 `(slot,protocol,operation)` 逐项比对 `status.sync.approved`。不超出就直接采用并重算物化。超出时不采用，写 `candidate:{reason:"needs-approval",commit,checkedAt,requested}`。配方或锁无效写 `invalid`，不可达写 `unreachable`（没有 commit），都回 200。写候选的刷新保留已采用的提交与 spec。浮动更新不得自动扩权，未批准前新会话继续用已采用的快照。权限差异是 `candidate.requested` 减去 `approved`，客户端逐项展示后由机主 approve。approve 只认当前 `needs-approval` 候选的 `commit`，采用后 `approved` 整份替换为候选 `requested`，不与旧上限取并集，候选清除。批准上限只在两处变：导入时等于首份需求，批准时等于所批候选的需求；刷新、绑定、configure 等其余写入一律保留原上限，刷新拉到的需求是上限的子集时直接采用。上限总是一份配方的需求，所以不会超出配方容量能放下的范围。只有 Git 来源可以 refresh 和 approve。新配方按环境统一换代，不保留多代。
+- **绑定**　`slots` 每项 `{slot,record}` 绑定记录槽位，record 为 `{recordId,holder?}`，或 `{slot,value}` 给设置槽位填本机记录地址、模型服务或本机路径，null 解绑。holder 是记录的持有机，缺省为本机。首版只接受本机持有的记录，holder 与持有机不同一律拒绝，跨机绑定留待 P2b。`presets` 每项 `{presetId,binding}`，binding 为 `{agentRef,model?,effort?,options?}`，null 解绑。密文槽位与记录槽位是两类，不共用结构：密文槽位不能出现在 `slots` 里，只经 `secrets`、`clearSecrets` 写入，规则同 configure，只回 `set`。持有机物化：记录槽位按其 `operations` 逐项写进 `allowedOperations`，形状仍是 `{protocol,operation,recordId}`，设置槽位写进对应插件 `settings` 的同名键。私有插件授权只在 `plugins[].grants`，不转入 `allowedOperations`。bind 只改被点名的绑定，只重算记录槽位派生的授权：本机手写的 `allowedOperations`、未点名的槽位与席位绑定、`status`（含启停与同步状态）一律保留，只写密文时 spec 与 status 都不变。绑定记录槽位时，派生出的 `{protocol,operation,recordId}` 若已作为手写项存在于当前 `allowedOperations`，拒绝该绑定（400 `invalid_state`），派生项与手写项因此不会重合，解绑只删派生项。本机来源环境经 configure 新增或改绑记录槽位时同一规则：新派生的授权与当前记录的手写项相同也拒绝；要改由槽位管理，先用一次 configure 删掉手写项。Git 与本机来源都可用。
+- **Git 来源只读**　`configure-work-environment` 更新 Git 来源环境时 `spec` 必须与当前记录完全相同，只能改 `status.state` 与密文。改配方派生字段，包括经 configure 改槽位或席位绑定，回 400 `invalid_state`。`origin.kind: "git"` 只能由导入产生，configure 创建或改成 Git 来源都拒绝。`origin` 缺省或为 `local` 的环境照旧整份可改，仍须满足槽位物化一致。`status.sync` 由持有机写，configure 请求不收。
+- **修订**　configure 更新、refresh、approve、bind 带 `expectedRevision`，不一致回 409 `revision_conflict`。import 由持有机分配 ID。所有调用按 `requestId` 去重。
 
 ### 首投、续投与读取
 
@@ -92,7 +111,10 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 
 | 函数 | 可信上下文与核对内容 |
 | --- | --- |
-| `workEnvironmentCallProblem(request, response, context)` | 列表和创建传 `{holder}`，单读和更新可再传所选 workEnvironment。核对原调用、回包类型、候选持有机和运行时 ID 唯一性。仅在候选可用、模型目录非空且默认模型非空时校验默认模型归属。只验请求可省略 response。首次保存传 fresh:true，重放可能读到后续修订。停用、退役候选不可用且需 reason |
+| `workEnvironmentCallProblem(request, response, context)` | 列表、创建和导入传 `{holder}`，单读和更新可再传所选 workEnvironment。核对原调用、回包类型、候选持有机和运行时 ID 唯一性，每行另按 `workEnvironmentRecordProblem` 检查。仅在候选可用、模型目录非空且默认模型非空时校验默认模型归属。只验请求可省略 response。首次保存传 fresh:true，重放可能读到后续修订。停用、退役候选不可用且需 reason。configure 更新、bind、refresh、approve 应再传 `current`，即持有机读到或客户端正在编辑的当前行，据此判 Git 来源只读、绑定目标与类型、可批准的候选。fresh 时还核对：批准上限按操作变化（导入等于首份需求，批准等于候选需求，其余保留），写候选的刷新保留已采用的提交与 spec，绑定回包恰为 current 改点名绑定并重算槽位派生授权、status 不变。bind 与 configure 请求带 current 时，还用同一检查拒绝新派生授权与 current 手写授权重合的记录槽位绑定 |
+| `workEnvironmentBlueprintProblem(blueprint)` | 配方清单的形状与跨字段规则：插件、槽位、席位 ID 唯一，默认席位存在，free 不带席位、preset 至少一个，席位工具子集只引用已声明的插件与记录槽位，槽位引用的插件存在，同一设置只被一个槽位引用，设置槽位与密文槽位的键不在 settings 写值，settings 不含 UUID、Coda 地址、本机路径或回环地址，全部绑定后记录槽位操作合计不超过 32、每个插件设置键合计不超过 64 |
+| `workEnvironmentBlueprintSettingsProblem(blueprint, definitions)` | 先做上一行的检查，再按 definitions（插件 ID → 设置声明，同 `pluginConfigurations[].properties`）核对：写死的键须有定义，且所指字段及其列表、表格、列都不含本机引用格式或 writeOnly；设置槽位须指向本机引用格式的文本设置（列表、表格、对象不行），密文槽位须指向密文字段 |
+| `workEnvironmentRecordProblem({spec, status, workEnvironment?}, context)` | 物化记录：与配方共用的声明规则，已绑定记录槽位都物化进 allowedOperations。持有机取 `context.holder`，缺省取行的 `workEnvironment.holder`，已知时拒绝 `record.holder` 与之不同的绑定，两者都没有时不查 holder。Git 来源另要求 allowedOperations 只来自槽位、插件授权不带 recordId、有 status.sync、已采用需求在批准上限内、候选与采用提交不同、needs-approval 确实超出上限。非 Git 来源不能有 status.sync。status 可省略 |
 | `threadRowProblem(row, context)`、`threadDetailProblem(detail, context)` | 已知净室必须传 `{holder, workEnvironment, threadId}`。核对行内归属与挂载信号。净室行若有 runtime，须满足 `runtime.holder === workEnvironment.holder`。目录行禁带 runtime，旧目录行仍可缺挂载信号 |
 | `pushPayloadProblem(payload, context)` | 已知净室必须传实际目标会话的 `{holder, workEnvironment, threadId}`。核对 machineID 和目标会话（targetThreadID 为空时取 threadID），不使用转发方 serviceID。卡片内保留的 ID、会话和轮次也须一致 |
 | `workEnvironmentRequirementsProblem(spec, capabilities)` | 对已通过结构校验的环境和运行时能力判定隔离、MCP 重载、系统提示词和两种图片模态，不替代就绪检查 |

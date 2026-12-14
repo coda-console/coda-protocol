@@ -2,6 +2,17 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.60.0 — 2026-12-14
+
+- 工作环境配方一期（本机先行）先行契约。新增独立版本化的[配方清单](docs/protocol.md#工作环境配方清单) `WORK_ENVIRONMENT_BLUEPRINT`（`.coda/work-environment.json`，`schemaVersion: 1`），描述名称、角色文件、`selectionMode`、私有插件来源与权限需求、三类槽位和成品席位，配方内不得出现任何本机事实。
+- [工作环境](docs/protocol.md#codawork-environment1)增加可选的 `role`、`selectionMode`、`origin`、`slots`、`presets`（含机主私密 `binding`）、`defaultPresetId` 和持有机写的 `status.sync`。旧记录与旧 configure 请求不变。
+- [客户端](client/README.md#配方同步与绑定)增加 `health.workEnvironmentBlueprints` 与管理态操作 `import-work-environment`、`refresh-work-environment`、`approve-work-environment`、`bind-work-environment`。Git 来源环境经 configure 只能改启停与密文，configure 请求不收 `status.sync`。使用态投影留给下一块。
+- 记录槽位的绑定为 `record: {recordId, holder?}`，管理面绑定输入同形；首版只接受本机持有的记录，跨机留待 P2b。物化到 `allowedOperations` 的形状不变。密文槽位不走这条路。
+- 批准上限只在导入（等于首份需求）与批准（整份替换为所批候选需求，不取并集）时变化，其余写入保留，写候选的刷新保留已采用快照。手动刷新带 `expectedRevision`，与新会话前的自动拉取一样在提交结果时按读取修订原子比对，过期结果丢弃。绑定只重算槽位派生授权与点名绑定，保留手写授权、未点名绑定与 status；派生授权与已有手写项重合时拒绝该绑定，bind 与本机来源的 configure 同规则。
+- 导出 `workEnvironmentBlueprintSettingsProblem(blueprint, definitions)`：持有机解析插件锁后按插件设置定义（含列表、表格、列）拒绝写死的本机引用与密文字段，核对槽位类型；首版设置槽位只能指向本机引用格式的文本设置，列表、表格、对象（含 coda-agent）后续再扩。配方校验保证全部绑定后不超过记录容量（allowedOperations 32、每插件 settings 64）。
+- 新增文件（后端打包 `protocolFs` 时核对）：`schemas/protocol/v1/work-environment-blueprint.json`、`vectors/work-environment-blueprint.json`、`vectors/work-environment-blueprint.schema.json`。
+- `validate` 导出 `workEnvironmentBlueprintProblem`、`workEnvironmentRecordProblem`，`workEnvironmentCallProblem` 接受可信 `current` 并检查新操作。新增[向量](vectors/README.md#work-environment-blueprint) `work-environment-blueprint` 与 `test/work-environment-blueprint.test.mjs`。
+
 ## 6.59.0 — 2026-12-13
 
 - 净室 P2a 2A 先行契约。[工作环境](docs/protocol.md#codawork-environment1)增加可选私有插件绑定、运行时能力要求和候选偏好。兼容 1A、1B 记录。

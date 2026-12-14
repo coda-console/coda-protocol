@@ -219,3 +219,21 @@ header 恰好是 11 个字段。
 | binding、runtime、agent | 本向量三个本机样例，配 get 的环境执行。运行时探测中、缺凭据等可以上报，但不能执行 |
 
 **接入**　后端与客户端按[语义校验](../client/README.md#工作环境的语义校验)核对各自读写的分组。协议包的 `test/work-environment-vectors.test.mjs` 演示如何组装正例和替换字段。
+
+## work-environment-blueprint
+
+**用途**　判定工作环境配方清单、物化后的环境记录和配方一期的机主管理操作。`blueprint` 是 preset 配方正例，`free` 是 free 配方正例，`record` 是 Git 来源的 preset 记录（一个已绑定席位、一个未绑定席位、记录槽位与设置槽位已绑定、带待批准候选），`local` 是目录导入的 free 记录（槽位映射加手写授权）。`invalid` 的每组以同名正例为起点，对每个 JSON Pointer 独立添加或替换一个字段，必须拒绝；配方禁止项（记录 UUID、机器 ID、绝对路径、密文值、agentRef、运行时、model、effort、options、模型路由地址）与每条跨字段规则各有反例。`invalidEdits` 每条从原正例起，先删 remove 的全部路径，再写 set 的全部值，必须拒绝。
+
+| 分组 | 起点与检查 |
+| --- | --- |
+| blueprint、free | 对应正例，`workEnvironmentBlueprintProblem`。invalidEdits 另有两条容量边界：记录槽位操作合计 33、固定设置 64 键加一个设置槽位 |
+| settings | blueprint 正例，`workEnvironmentBlueprintSettingsProblem(value, settingDefinitions)`。反例的键都合法，值看不出类型，只能凭定义拒绝，含表格、列表与一列行；另有设置槽位指向列表与 coda-agent 对象的反例 |
+| secretBind | 本机来源环境只写密文的绑定 `{request: {body}, response: {body}}`，以 `secretBind.current` 为可信当前记录，`{holder, fresh: true}`。current 有一条与记录槽位同协议的手写授权。反例删手写授权、把 disabled 改成 active、改未点名的绑定，以及把记录槽位绑到与手写授权重合的记录 |
+| record、local | 对应正例 `{spec, status}`，`workEnvironmentRecordProblem(value, {holder})`，holder 为 `11111111-1111-1111-1111-111111111111`。`local` 的记录槽位显式写出本机 holder，跨机 holder 是反例 |
+| import、directory、bind、enable、refresh、approve、create | `calls` 指向 `client/http.json` 的 work-environments 样例 `{request, response}`。`current` 指向的样例的结果行作可信当前记录，连同 `{holder, fresh: true}` 交给 `workEnvironmentCallProblem(request.body, response.body, context)` |
+| calls.edit | 失败样例：不带 current 只验请求时通过，带 current 时必须拒绝（Git 来源改配方字段） |
+| swaps | 取 request 样例的请求配 response 样例的回包，以 current 样例结果行为可信当前记录，fresh 时必须拒绝，如拿批准回包冒充刷新回包 |
+
+**来源**　配方一期先行契约，依据 `self/docs/proposals/portable-work-environment-and-sealed-presets.md` 第一至三节。尚无主库实现。
+
+**接入**　后端导入、刷新、批准与绑定时用同组正反例核对校验与物化结果，客户端解码管理态回包与发起绑定前同样核对。协议包的 `test/work-environment-blueprint.test.mjs` 演示组装与替换。

@@ -25,6 +25,7 @@
             "workEnvironmentPlugins": { "description": "此持有机支持环境私有插件、只写密文和运行时能力要求。缺省不支持。", "type": "boolean" },
             "workEnvironmentSwitching": { "description": "此持有机支持在已有无目录工作环境会话中随下一条消息携带 defaultTarget.nextRuntime 切换本机净室运行时与模型设置。缺省不支持。", "const": true },
             "workEnvironments": { "description": "此持有机向机主原生客户端开放本机无目录环境与首投。缺省不支持。", "const": true },
+            "workEnvironmentBlueprints": { "description": "此持有机支持从 Git 或本机目录导入工作环境配方、刷新与批准候选、绑定槽位与成品席位（import、refresh、approve、bind-work-environment）及其记录字段。缺省不支持。", "const": true },
             "ephemeralCompositions": { "description": "有这个字段（true）才允许在 POST /v1/submissions 的新建会话默认目标里带 members 现场合成匿名临时组合；没有的旧后端不展示多选组合入口。", "const": true },
             "listing": { "description": "给得出的最高列表版本；没有这个字段只有第 1 版。", "type": "integer", "minimum": 1 },
             "serviceID": { "description": "这台后端的身份，用来认出几个入口是不是同一台。", "type": "string", "minLength": 1 },
@@ -54,7 +55,7 @@
             "status": 200,
             "headers": { "Server-Timing": "app;dur=0.4", "Cache-Control": "no-store" },
             "body": {
-              "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "workEnvironments": true, "workEnvironmentPlugins": true, "workEnvironmentSwitching": true, "listing": 2,
+              "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "workEnvironments": true, "workEnvironmentPlugins": true, "workEnvironmentBlueprints": true, "workEnvironmentSwitching": true, "listing": 2,
               "serviceID": "11111111-2222-4333-8444-555555555555", "name": "example", "platform": "darwin", "arch": "arm64",
               "release": "0.0.0", "commit": "0000000000000000000000000000000000000000", "schema": 254, "conditions": []
             }
@@ -810,8 +811,8 @@
       "method": "POST",
       "path": "/v1/calls",
       "auth": "bearer",
-      "description": "机主原生客户端调用本机 coda/machine@1，三个操作均不进入权限组。list-work-environments 返回 environments 全表，get-work-environment 与 configure-work-environment 返回一行。创建由持有机分配 ID，初态 active。更新提交完整 spec、status 和原修订号，retired 为终态。按 requestId 去重。",
-      "requires": "health.workEnvironments 为 true。私有插件、密文、requires 与 preferredAgents 另需 health.workEnvironmentPlugins 为 true。拒绝跨机、访客、插件、会话及好友。",
+      "description": "机主原生客户端调用本机 coda/machine@1 的管理态操作，均不进入权限组。list-work-environments 返回 environments 全表，其余操作返回一行。configure 创建由持有机分配 ID，初态 active；更新提交完整 spec、status 和原修订号，retired 为终态；Git 来源环境的 spec 须与当前记录完全相同，只改启停与密文，status.sync 由持有机写。import 从配方建环境，初态 disabled。refresh 拉取配方，未扩权的提交直接采用，扩权的记为待批准候选，提交结果时按 expectedRevision 原子比对，过期结果丢弃。approve 采用待批准候选，批准上限并入候选需求；其余写入保留批准上限。bind 绑定槽位与席位、写入密文，由持有机物化。按 requestId 去重。",
+      "requires": "health.workEnvironments 为 true。私有插件、密文、requires 与 preferredAgents 另需 health.workEnvironmentPlugins 为 true。import、refresh、approve、bind-work-environment 与 role、selectionMode、origin、slots、presets、defaultPresetId、status.sync 另需 health.workEnvironmentBlueprints 为 true。拒绝跨机、访客、插件、会话及好友。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -881,11 +882,148 @@
                         "secrets": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSecrets"},
                         "clearSecrets": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentClearSecrets"},
                         "spec": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec"},
-                        "status": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentStatus"}
+                        "status": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentStatus", "type": "object", "properties": {"sync": false}}
                       },
                       "additionalProperties": false
                     }
                   ]
+                }
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "operation": {"const": "import-work-environment"},
+                "input": {
+                  "type": "object",
+                  "required": ["source"],
+                  "properties": {
+                    "source": {
+                      "oneOf": [
+                        {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/origin/oneOf/0"},
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["kind", "path"],
+                          "properties": {
+                            "kind": {"const": "directory"},
+                            "path": {"description": "持有机上的配方根目录绝对路径，导入时读一次，不进记录。", "type": "string", "maxLength": 1024, "pattern": "^/[^\\u0000]*$"}
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "operation": {"const": "refresh-work-environment"},
+                "input": {
+                  "type": "object",
+                  "required": ["workEnvironment", "expectedRevision"],
+                  "properties": {
+                    "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"},
+                    "expectedRevision": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRevision"}
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "operation": {"const": "approve-work-environment"},
+                "input": {
+                  "type": "object",
+                  "required": ["workEnvironment", "expectedRevision", "commit"],
+                  "properties": {
+                    "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"},
+                    "expectedRevision": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRevision"},
+                    "commit": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentStatus/properties/sync/properties/commit"}
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "operation": {"const": "bind-work-environment"},
+                "input": {
+                  "type": "object",
+                  "required": ["workEnvironment", "expectedRevision"],
+                  "properties": {
+                    "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"},
+                    "expectedRevision": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRevision"},
+                    "slots": {
+                      "description": "记录槽位给 record {recordId, holder?}，首版只收本机持有的记录，派生授权不得与手写授权重合；设置槽位给一段文本 value；null 解绑。密文槽位不走这里。",
+                      "type": "array",
+                      "maxItems": 64,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "required": ["slot", "record"],
+                            "properties": {
+                              "slot": {
+                                "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/slots/items/oneOf/0/properties/id"
+                              },
+                              "record": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/slots/items/oneOf/0/properties/record"
+                                  },
+                                  {"type": "null"}
+                                ]
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["slot", "value"],
+                            "properties": {
+                              "slot": {
+                                "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/slots/items/oneOf/0/properties/id"
+                              },
+                              "value": {"type": ["string", "null"], "minLength": 1, "maxLength": 2048}
+                            },
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "presets": {
+                      "description": "null 解绑。",
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "type": "object",
+                        "required": ["presetId", "binding"],
+                        "properties": {
+                          "presetId": {
+                            "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/presets/items/properties/presetId"
+                          },
+                          "binding": {
+                            "anyOf": [
+                              {
+                                "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/presets/items/properties/binding"
+                              },
+                              {"type": "null"}
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "secrets": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSecrets"},
+                    "clearSecrets": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentClearSecrets"}
+                  },
+                  "additionalProperties": false,
+                  "minProperties": 3
                 }
               }
             }
@@ -918,7 +1056,8 @@
       },
       "errors": [
         {"status": 400, "code": "invalid_input", "when": "信封或输入有误。"},
-        {"status": 400, "code": "invalid_state", "when": "configure-work-environment 更新已退役的环境。"},
+        {"status": 400, "code": "invalid_state", "when": "configure-work-environment 更新已退役的环境或改动 Git 来源环境的 spec；refresh、approve 用于非 Git 来源，或批准的提交不是当前待批准候选；bind 引用不存在的槽位、席位，槽位类型不符，或 bind、configure 让记录槽位派生的授权与已有手写授权重合。"},
+        {"status": 503, "code": "service_unavailable", "when": "import-work-environment 时配方仓不可达。刷新不可达不报错，记入 status.sync.candidate。"},
         {"status": 401, "code": "unauthorized", "when": "令牌无效。"},
         {"status": 403, "code": "forbidden", "when": "入口拒绝。"},
         {"status": 404, "code": "not_found", "when": "环境不存在。"},
@@ -1203,6 +1342,921 @@
             }
           },
           "response": {"status": 400, "body": {"error": {"code": "invalid_state", "message": "环境已退役。"}}}
+        },
+        {
+          "name": "从 Git 配方导入",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/machine@1", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "import-work-environment",
+              "input": {"source": {"kind": "git", "repo": "https://example.org/blueprints.git", "path": "review", "ref": "main"}},
+              "requestId": "call-import-git",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "revision": "21:1",
+                "spec": {
+                  "name": "评审台",
+                  "minimumIsolation": "app-sealed",
+                  "allowedCapabilities": ["coda"],
+                  "plugins": [
+                    {
+                      "plugin": "notes",
+                      "source": {
+                        "kind": "npm",
+                        "package": "@example/notes",
+                        "version": "1.2.3",
+                        "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+                      },
+                      "grants": [{"protocol": "notes/notebook@1", "operation": "append"}],
+                      "settings": {"notes.language": "zh"}
+                    },
+                    {
+                      "plugin": "mail",
+                      "source": {
+                        "kind": "git",
+                        "repo": "https://example.org/plugins.git",
+                        "path": "tools/mail",
+                        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                      },
+                      "grants": [{"protocol": "mail/box@1", "operation": "read"}]
+                    }
+                  ],
+                  "requires": {"mcpReload": "cold-reload"},
+                  "preferredAgents": ["codex"],
+                  "role": "你是团队的评审台，只处理交给你的稿件。",
+                  "selectionMode": "preset",
+                  "origin": {"kind": "git", "repo": "https://example.org/blueprints.git", "path": "review", "ref": "main"},
+                  "slots": [
+                    {"id": "tracker", "kind": "issues/tracker@1", "operations": ["read", "comment"]},
+                    {"id": "notes-account", "plugin": "notes", "setting": "notes.account"},
+                    {"id": "notes-token", "plugin": "notes", "field": "notes.token", "purpose": "笔记服务访问令牌"}
+                  ],
+                  "presets": [
+                    {
+                      "presetId": "reviewer",
+                      "title": "评审员",
+                      "icon": "checkmark.seal",
+                      "summary": "按团队规范评审稿件",
+                      "role": "逐条核对规范，再给结论。",
+                      "requires": {"modalities": {"imageInput": true}},
+                      "tools": {"plugins": ["notes"], "slots": ["tracker"]}
+                    },
+                    {"presetId": "labeler", "title": "标注员", "tools": {"plugins": ["mail"]}}
+                  ],
+                  "defaultPresetId": "reviewer"
+                },
+                "status": {
+                  "state": "disabled",
+                  "sync": {
+                    "commit": "cccccccccccccccccccccccccccccccccccccccc",
+                    "fetchedAt": 1797240000000,
+                    "approved": {
+                      "grants": [
+                        {"plugin": "notes", "protocol": "notes/notebook@1", "operation": "append"},
+                        {"plugin": "mail", "protocol": "mail/box@1", "operation": "read"}
+                      ],
+                      "slots": [
+                        {"slot": "tracker", "protocol": "issues/tracker@1", "operation": "read"},
+                        {"slot": "tracker", "protocol": "issues/tracker@1", "operation": "comment"}
+                      ]
+                    }
+                  }
+                },
+                "workspaceMounted": false,
+                "sideViews": [],
+                "runtimes": [
+                  {
+                    "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                    "runtime": {
+                      "kind": "coda/agent-runtime@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "33333333-3333-3333-3333-333333333333"
+                    },
+                    "title": "Codex",
+                    "available": false,
+                    "reason": "环境已停用"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "从本机目录导入",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/machine@1", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "import-work-environment",
+              "input": {"source": {"kind": "directory", "path": "/srv/blueprints/writing"}},
+              "requestId": "call-import-directory",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "99999999-9999-9999-9999-999999999999"
+                },
+                "revision": "22:1",
+                "spec": {
+                  "name": "写作",
+                  "minimumIsolation": "app-sealed",
+                  "allowedCapabilities": ["coda"],
+                  "role": "你是写作助手。",
+                  "selectionMode": "free",
+                  "origin": {"kind": "local"}
+                },
+                "status": {"state": "disabled"},
+                "workspaceMounted": false,
+                "sideViews": [],
+                "runtimes": [
+                  {
+                    "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                    "runtime": {
+                      "kind": "coda/agent-runtime@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "33333333-3333-3333-3333-333333333333"
+                    },
+                    "title": "Codex",
+                    "available": false,
+                    "reason": "环境已停用"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "绑定槽位、席位与密文",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/machine@1", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "bind-work-environment",
+              "input": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "expectedRevision": "21:1",
+                "slots": [
+                  {"slot": "tracker", "record": {"recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}},
+                  {"slot": "notes-account", "value": "coda://notes-1account-21/cccccccc-cccc-cccc-cccc-cccccccccccc"}
+                ],
+                "presets": [
+                  {
+                    "presetId": "reviewer",
+                    "binding": {
+                      "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                      "model": "model-a",
+                      "effort": "high",
+                      "options": {"verbosity": "low"}
+                    }
+                  }
+                ],
+                "secrets": [{"plugin": "notes", "key": "notes.token", "value": "example-token"}]
+              },
+              "requestId": "call-bind",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "revision": "21:2",
+                "spec": {
+                  "name": "评审台",
+                  "minimumIsolation": "app-sealed",
+                  "allowedCapabilities": ["coda"],
+                  "allowedOperations": [
+                    {"protocol": "issues/tracker@1", "operation": "read", "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"},
+                    {"protocol": "issues/tracker@1", "operation": "comment", "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}
+                  ],
+                  "plugins": [
+                    {
+                      "plugin": "notes",
+                      "source": {
+                        "kind": "npm",
+                        "package": "@example/notes",
+                        "version": "1.2.3",
+                        "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+                      },
+                      "grants": [{"protocol": "notes/notebook@1", "operation": "append"}],
+                      "settings": {"notes.language": "zh", "notes.account": "coda://notes-1account-21/cccccccc-cccc-cccc-cccc-cccccccccccc"}
+                    },
+                    {
+                      "plugin": "mail",
+                      "source": {
+                        "kind": "git",
+                        "repo": "https://example.org/plugins.git",
+                        "path": "tools/mail",
+                        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                      },
+                      "grants": [{"protocol": "mail/box@1", "operation": "read"}]
+                    }
+                  ],
+                  "requires": {"mcpReload": "cold-reload"},
+                  "preferredAgents": ["codex"],
+                  "role": "你是团队的评审台，只处理交给你的稿件。",
+                  "selectionMode": "preset",
+                  "origin": {"kind": "git", "repo": "https://example.org/blueprints.git", "path": "review", "ref": "main"},
+                  "slots": [
+                    {
+                      "id": "tracker",
+                      "kind": "issues/tracker@1",
+                      "operations": ["read", "comment"],
+                      "record": {"recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}
+                    },
+                    {"id": "notes-account", "plugin": "notes", "setting": "notes.account"},
+                    {"id": "notes-token", "plugin": "notes", "field": "notes.token", "purpose": "笔记服务访问令牌"}
+                  ],
+                  "presets": [
+                    {
+                      "presetId": "reviewer",
+                      "title": "评审员",
+                      "icon": "checkmark.seal",
+                      "summary": "按团队规范评审稿件",
+                      "role": "逐条核对规范，再给结论。",
+                      "requires": {"modalities": {"imageInput": true}},
+                      "tools": {"plugins": ["notes"], "slots": ["tracker"]},
+                      "binding": {
+                        "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                        "model": "model-a",
+                        "effort": "high",
+                        "options": {"verbosity": "low"}
+                      }
+                    },
+                    {"presetId": "labeler", "title": "标注员", "tools": {"plugins": ["mail"]}}
+                  ],
+                  "defaultPresetId": "reviewer"
+                },
+                "status": {
+                  "state": "disabled",
+                  "sync": {
+                    "commit": "cccccccccccccccccccccccccccccccccccccccc",
+                    "fetchedAt": 1797240000000,
+                    "approved": {
+                      "grants": [
+                        {"plugin": "notes", "protocol": "notes/notebook@1", "operation": "append"},
+                        {"plugin": "mail", "protocol": "mail/box@1", "operation": "read"}
+                      ],
+                      "slots": [
+                        {"slot": "tracker", "protocol": "issues/tracker@1", "operation": "read"},
+                        {"slot": "tracker", "protocol": "issues/tracker@1", "operation": "comment"}
+                      ]
+                    }
+                  }
+                },
+                "workspaceMounted": false,
+                "sideViews": [],
+                "runtimes": [
+                  {
+                    "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                    "runtime": {
+                      "kind": "coda/agent-runtime@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "33333333-3333-3333-3333-333333333333"
+                    },
+                    "title": "Codex",
+                    "available": false,
+                    "reason": "环境已停用"
+                  }
+                ],
+                "pluginConfigurations": [
+                  {
+                    "plugin": "notes",
+                    "source": {
+                      "kind": "npm",
+                      "package": "@example/notes",
+                      "version": "1.2.3",
+                      "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+                    },
+                    "properties": {
+                      "notes.language": {"type": "string"},
+                      "notes.account": {"type": "string", "format": "coda-record"},
+                      "notes.token": {"type": "string"}
+                    },
+                    "required": ["notes.token"],
+                    "settings": {"notes.language": "zh", "notes.account": "coda://notes-1account-21/cccccccc-cccc-cccc-cccc-cccccccccccc"},
+                    "secretFields": [{"key": "notes.token", "set": true}]
+                  },
+                  {
+                    "plugin": "mail",
+                    "source": {
+                      "kind": "git",
+                      "repo": "https://example.org/plugins.git",
+                      "path": "tools/mail",
+                      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                    },
+                    "properties": {},
+                    "required": [],
+                    "settings": {},
+                    "secretFields": []
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "启用 Git 来源环境",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/machine@1", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "configure-work-environment",
+              "input": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "expectedRevision": "21:2",
+                "spec": {
+                  "name": "评审台",
+                  "minimumIsolation": "app-sealed",
+                  "allowedCapabilities": ["coda"],
+                  "allowedOperations": [
+                    {"protocol": "issues/tracker@1", "operation": "read", "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"},
+                    {"protocol": "issues/tracker@1", "operation": "comment", "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}
+                  ],
+                  "plugins": [
+                    {
+                      "plugin": "notes",
+                      "source": {
+                        "kind": "npm",
+                        "package": "@example/notes",
+                        "version": "1.2.3",
+                        "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+                      },
+                      "grants": [{"protocol": "notes/notebook@1", "operation": "append"}],
+                      "settings": {"notes.language": "zh", "notes.account": "coda://notes-1account-21/cccccccc-cccc-cccc-cccc-cccccccccccc"}
+                    },
+                    {
+                      "plugin": "mail",
+                      "source": {
+                        "kind": "git",
+                        "repo": "https://example.org/plugins.git",
+                        "path": "tools/mail",
+                        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                      },
+                      "grants": [{"protocol": "mail/box@1", "operation": "read"}]
+                    }
+                  ],
+                  "requires": {"mcpReload": "cold-reload"},
+                  "preferredAgents": ["codex"],
+                  "role": "你是团队的评审台，只处理交给你的稿件。",
+                  "selectionMode": "preset",
+                  "origin": {"kind": "git", "repo": "https://example.org/blueprints.git", "path": "review", "ref": "main"},
+                  "slots": [
+                    {
+                      "id": "tracker",
+                      "kind": "issues/tracker@1",
+                      "operations": ["read", "comment"],
+                      "record": {"recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}
+                    },
+                    {"id": "notes-account", "plugin": "notes", "setting": "notes.account"},
+                    {"id": "notes-token", "plugin": "notes", "field": "notes.token", "purpose": "笔记服务访问令牌"}
+                  ],
+                  "presets": [
+                    {
+                      "presetId": "reviewer",
+                      "title": "评审员",
+                      "icon": "checkmark.seal",
+                      "summary": "按团队规范评审稿件",
+                      "role": "逐条核对规范，再给结论。",
+                      "requires": {"modalities": {"imageInput": true}},
+                      "tools": {"plugins": ["notes"], "slots": ["tracker"]},
+                      "binding": {
+                        "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                        "model": "model-a",
+                        "effort": "high",
+                        "options": {"verbosity": "low"}
+                      }
+                    },
+                    {"presetId": "labeler", "title": "标注员", "tools": {"plugins": ["mail"]}}
+                  ],
+                  "defaultPresetId": "reviewer"
+                },
+                "status": {"state": "active"}
+              },
+              "requestId": "call-enable",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "revision": "21:3",
+                "spec": {
+                  "name": "评审台",
+                  "minimumIsolation": "app-sealed",
+                  "allowedCapabilities": ["coda"],
+                  "allowedOperations": [
+                    {"protocol": "issues/tracker@1", "operation": "read", "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"},
+                    {"protocol": "issues/tracker@1", "operation": "comment", "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}
+                  ],
+                  "plugins": [
+                    {
+                      "plugin": "notes",
+                      "source": {
+                        "kind": "npm",
+                        "package": "@example/notes",
+                        "version": "1.2.3",
+                        "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+                      },
+                      "grants": [{"protocol": "notes/notebook@1", "operation": "append"}],
+                      "settings": {"notes.language": "zh", "notes.account": "coda://notes-1account-21/cccccccc-cccc-cccc-cccc-cccccccccccc"}
+                    },
+                    {
+                      "plugin": "mail",
+                      "source": {
+                        "kind": "git",
+                        "repo": "https://example.org/plugins.git",
+                        "path": "tools/mail",
+                        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                      },
+                      "grants": [{"protocol": "mail/box@1", "operation": "read"}]
+                    }
+                  ],
+                  "requires": {"mcpReload": "cold-reload"},
+                  "preferredAgents": ["codex"],
+                  "role": "你是团队的评审台，只处理交给你的稿件。",
+                  "selectionMode": "preset",
+                  "origin": {"kind": "git", "repo": "https://example.org/blueprints.git", "path": "review", "ref": "main"},
+                  "slots": [
+                    {
+                      "id": "tracker",
+                      "kind": "issues/tracker@1",
+                      "operations": ["read", "comment"],
+                      "record": {"recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}
+                    },
+                    {"id": "notes-account", "plugin": "notes", "setting": "notes.account"},
+                    {"id": "notes-token", "plugin": "notes", "field": "notes.token", "purpose": "笔记服务访问令牌"}
+                  ],
+                  "presets": [
+                    {
+                      "presetId": "reviewer",
+                      "title": "评审员",
+                      "icon": "checkmark.seal",
+                      "summary": "按团队规范评审稿件",
+                      "role": "逐条核对规范，再给结论。",
+                      "requires": {"modalities": {"imageInput": true}},
+                      "tools": {"plugins": ["notes"], "slots": ["tracker"]},
+                      "binding": {
+                        "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                        "model": "model-a",
+                        "effort": "high",
+                        "options": {"verbosity": "low"}
+                      }
+                    },
+                    {"presetId": "labeler", "title": "标注员", "tools": {"plugins": ["mail"]}}
+                  ],
+                  "defaultPresetId": "reviewer"
+                },
+                "status": {
+                  "state": "active",
+                  "sync": {
+                    "commit": "cccccccccccccccccccccccccccccccccccccccc",
+                    "fetchedAt": 1797240000000,
+                    "approved": {
+                      "grants": [
+                        {"plugin": "notes", "protocol": "notes/notebook@1", "operation": "append"},
+                        {"plugin": "mail", "protocol": "mail/box@1", "operation": "read"}
+                      ],
+                      "slots": [
+                        {"slot": "tracker", "protocol": "issues/tracker@1", "operation": "read"},
+                        {"slot": "tracker", "protocol": "issues/tracker@1", "operation": "comment"}
+                      ]
+                    }
+                  }
+                },
+                "workspaceMounted": false,
+                "sideViews": [],
+                "runtimes": [
+                  {
+                    "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                    "runtime": {
+                      "kind": "coda/agent-runtime@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "33333333-3333-3333-3333-333333333333"
+                    },
+                    "title": "Codex",
+                    "available": true
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "刷新得到待批准候选",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/machine@1", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "refresh-work-environment",
+              "input": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "expectedRevision": "21:3"
+              },
+              "requestId": "call-refresh",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "revision": "21:4",
+                "spec": {
+                  "name": "评审台",
+                  "minimumIsolation": "app-sealed",
+                  "allowedCapabilities": ["coda"],
+                  "allowedOperations": [
+                    {"protocol": "issues/tracker@1", "operation": "read", "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"},
+                    {"protocol": "issues/tracker@1", "operation": "comment", "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}
+                  ],
+                  "plugins": [
+                    {
+                      "plugin": "notes",
+                      "source": {
+                        "kind": "npm",
+                        "package": "@example/notes",
+                        "version": "1.2.3",
+                        "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+                      },
+                      "grants": [{"protocol": "notes/notebook@1", "operation": "append"}],
+                      "settings": {"notes.language": "zh", "notes.account": "coda://notes-1account-21/cccccccc-cccc-cccc-cccc-cccccccccccc"}
+                    },
+                    {
+                      "plugin": "mail",
+                      "source": {
+                        "kind": "git",
+                        "repo": "https://example.org/plugins.git",
+                        "path": "tools/mail",
+                        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                      },
+                      "grants": [{"protocol": "mail/box@1", "operation": "read"}]
+                    }
+                  ],
+                  "requires": {"mcpReload": "cold-reload"},
+                  "preferredAgents": ["codex"],
+                  "role": "你是团队的评审台，只处理交给你的稿件。",
+                  "selectionMode": "preset",
+                  "origin": {"kind": "git", "repo": "https://example.org/blueprints.git", "path": "review", "ref": "main"},
+                  "slots": [
+                    {
+                      "id": "tracker",
+                      "kind": "issues/tracker@1",
+                      "operations": ["read", "comment"],
+                      "record": {"recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}
+                    },
+                    {"id": "notes-account", "plugin": "notes", "setting": "notes.account"},
+                    {"id": "notes-token", "plugin": "notes", "field": "notes.token", "purpose": "笔记服务访问令牌"}
+                  ],
+                  "presets": [
+                    {
+                      "presetId": "reviewer",
+                      "title": "评审员",
+                      "icon": "checkmark.seal",
+                      "summary": "按团队规范评审稿件",
+                      "role": "逐条核对规范，再给结论。",
+                      "requires": {"modalities": {"imageInput": true}},
+                      "tools": {"plugins": ["notes"], "slots": ["tracker"]},
+                      "binding": {
+                        "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                        "model": "model-a",
+                        "effort": "high",
+                        "options": {"verbosity": "low"}
+                      }
+                    },
+                    {"presetId": "labeler", "title": "标注员", "tools": {"plugins": ["mail"]}}
+                  ],
+                  "defaultPresetId": "reviewer"
+                },
+                "status": {
+                  "state": "active",
+                  "sync": {
+                    "commit": "cccccccccccccccccccccccccccccccccccccccc",
+                    "fetchedAt": 1797243600000,
+                    "approved": {
+                      "grants": [
+                        {"plugin": "notes", "protocol": "notes/notebook@1", "operation": "append"},
+                        {"plugin": "mail", "protocol": "mail/box@1", "operation": "read"}
+                      ],
+                      "slots": [
+                        {"slot": "tracker", "protocol": "issues/tracker@1", "operation": "read"},
+                        {"slot": "tracker", "protocol": "issues/tracker@1", "operation": "comment"}
+                      ]
+                    },
+                    "candidate": {
+                      "reason": "needs-approval",
+                      "commit": "dddddddddddddddddddddddddddddddddddddddd",
+                      "checkedAt": 1797243600000,
+                      "requested": {
+                        "grants": [
+                          {"plugin": "notes", "protocol": "notes/notebook@1", "operation": "append"},
+                          {"plugin": "mail", "protocol": "mail/box@1", "operation": "read"},
+                          {"plugin": "mail", "protocol": "mail/box@1", "operation": "send"}
+                        ],
+                        "slots": [
+                          {"slot": "tracker", "protocol": "issues/tracker@1", "operation": "read"},
+                          {"slot": "tracker", "protocol": "issues/tracker@1", "operation": "comment"}
+                        ]
+                      }
+                    }
+                  }
+                },
+                "workspaceMounted": false,
+                "sideViews": [],
+                "runtimes": [
+                  {
+                    "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                    "runtime": {
+                      "kind": "coda/agent-runtime@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "33333333-3333-3333-3333-333333333333"
+                    },
+                    "title": "Codex",
+                    "available": true
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "批准候选",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/machine@1", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "approve-work-environment",
+              "input": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "expectedRevision": "21:4",
+                "commit": "dddddddddddddddddddddddddddddddddddddddd"
+              },
+              "requestId": "call-approve",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "revision": "21:5",
+                "spec": {
+                  "name": "评审台",
+                  "minimumIsolation": "app-sealed",
+                  "allowedCapabilities": ["coda"],
+                  "allowedOperations": [
+                    {"protocol": "issues/tracker@1", "operation": "read", "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"},
+                    {"protocol": "issues/tracker@1", "operation": "comment", "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}
+                  ],
+                  "plugins": [
+                    {
+                      "plugin": "notes",
+                      "source": {
+                        "kind": "npm",
+                        "package": "@example/notes",
+                        "version": "1.2.3",
+                        "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+                      },
+                      "grants": [{"protocol": "notes/notebook@1", "operation": "append"}],
+                      "settings": {"notes.language": "zh", "notes.account": "coda://notes-1account-21/cccccccc-cccc-cccc-cccc-cccccccccccc"}
+                    },
+                    {
+                      "plugin": "mail",
+                      "source": {
+                        "kind": "git",
+                        "repo": "https://example.org/plugins.git",
+                        "path": "tools/mail",
+                        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                      },
+                      "grants": [{"protocol": "mail/box@1", "operation": "read"}, {"protocol": "mail/box@1", "operation": "send"}]
+                    }
+                  ],
+                  "requires": {"mcpReload": "cold-reload"},
+                  "preferredAgents": ["codex"],
+                  "role": "你是团队的评审台，只处理交给你的稿件。",
+                  "selectionMode": "preset",
+                  "origin": {"kind": "git", "repo": "https://example.org/blueprints.git", "path": "review", "ref": "main"},
+                  "slots": [
+                    {
+                      "id": "tracker",
+                      "kind": "issues/tracker@1",
+                      "operations": ["read", "comment"],
+                      "record": {"recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}
+                    },
+                    {"id": "notes-account", "plugin": "notes", "setting": "notes.account"},
+                    {"id": "notes-token", "plugin": "notes", "field": "notes.token", "purpose": "笔记服务访问令牌"}
+                  ],
+                  "presets": [
+                    {
+                      "presetId": "reviewer",
+                      "title": "评审员",
+                      "icon": "checkmark.seal",
+                      "summary": "按团队规范评审稿件",
+                      "role": "逐条核对规范，再给结论。",
+                      "requires": {"modalities": {"imageInput": true}},
+                      "tools": {"plugins": ["notes"], "slots": ["tracker"]},
+                      "binding": {
+                        "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                        "model": "model-a",
+                        "effort": "high",
+                        "options": {"verbosity": "low"}
+                      }
+                    },
+                    {"presetId": "labeler", "title": "标注员", "tools": {"plugins": ["mail"]}}
+                  ],
+                  "defaultPresetId": "reviewer"
+                },
+                "status": {
+                  "state": "active",
+                  "sync": {
+                    "commit": "dddddddddddddddddddddddddddddddddddddddd",
+                    "fetchedAt": 1797243600000,
+                    "approved": {
+                      "grants": [
+                        {"plugin": "notes", "protocol": "notes/notebook@1", "operation": "append"},
+                        {"plugin": "mail", "protocol": "mail/box@1", "operation": "read"},
+                        {"plugin": "mail", "protocol": "mail/box@1", "operation": "send"}
+                      ],
+                      "slots": [
+                        {"slot": "tracker", "protocol": "issues/tracker@1", "operation": "read"},
+                        {"slot": "tracker", "protocol": "issues/tracker@1", "operation": "comment"}
+                      ]
+                    }
+                  }
+                },
+                "workspaceMounted": false,
+                "sideViews": [],
+                "runtimes": [
+                  {
+                    "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                    "runtime": {
+                      "kind": "coda/agent-runtime@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "33333333-3333-3333-3333-333333333333"
+                    },
+                    "title": "Codex",
+                    "available": true
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "直接修改 Git 来源环境的配方字段",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/machine@1", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "configure-work-environment",
+              "input": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "expectedRevision": "21:3",
+                "spec": {
+                  "name": "改过的评审台",
+                  "minimumIsolation": "app-sealed",
+                  "allowedCapabilities": ["coda"],
+                  "allowedOperations": [
+                    {"protocol": "issues/tracker@1", "operation": "read", "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"},
+                    {"protocol": "issues/tracker@1", "operation": "comment", "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}
+                  ],
+                  "plugins": [
+                    {
+                      "plugin": "notes",
+                      "source": {
+                        "kind": "npm",
+                        "package": "@example/notes",
+                        "version": "1.2.3",
+                        "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+                      },
+                      "grants": [{"protocol": "notes/notebook@1", "operation": "append"}],
+                      "settings": {"notes.language": "zh", "notes.account": "coda://notes-1account-21/cccccccc-cccc-cccc-cccc-cccccccccccc"}
+                    },
+                    {
+                      "plugin": "mail",
+                      "source": {
+                        "kind": "git",
+                        "repo": "https://example.org/plugins.git",
+                        "path": "tools/mail",
+                        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                      },
+                      "grants": [{"protocol": "mail/box@1", "operation": "read"}]
+                    }
+                  ],
+                  "requires": {"mcpReload": "cold-reload"},
+                  "preferredAgents": ["codex"],
+                  "role": "你是团队的评审台，只处理交给你的稿件。",
+                  "selectionMode": "preset",
+                  "origin": {"kind": "git", "repo": "https://example.org/blueprints.git", "path": "review", "ref": "main"},
+                  "slots": [
+                    {
+                      "id": "tracker",
+                      "kind": "issues/tracker@1",
+                      "operations": ["read", "comment"],
+                      "record": {"recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}
+                    },
+                    {"id": "notes-account", "plugin": "notes", "setting": "notes.account"},
+                    {"id": "notes-token", "plugin": "notes", "field": "notes.token", "purpose": "笔记服务访问令牌"}
+                  ],
+                  "presets": [
+                    {
+                      "presetId": "reviewer",
+                      "title": "评审员",
+                      "icon": "checkmark.seal",
+                      "summary": "按团队规范评审稿件",
+                      "role": "逐条核对规范，再给结论。",
+                      "requires": {"modalities": {"imageInput": true}},
+                      "tools": {"plugins": ["notes"], "slots": ["tracker"]},
+                      "binding": {
+                        "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                        "model": "model-a",
+                        "effort": "high",
+                        "options": {"verbosity": "low"}
+                      }
+                    },
+                    {"presetId": "labeler", "title": "标注员", "tools": {"plugins": ["mail"]}}
+                  ],
+                  "defaultPresetId": "reviewer"
+                },
+                "status": {"state": "active"}
+              },
+              "requestId": "call-edit-git",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {"status": 400, "body": {"error": {"code": "invalid_state", "message": "Git 来源环境的配方字段只读。"}}}
         }
       ]
     },
