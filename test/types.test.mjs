@@ -165,9 +165,10 @@ test('DelegatedFriend is a read-only friend the host verified, on Caller and Str
   for (const member of ['machine', 'bindingAuthor', 'rootAuthor']) assert.match(binding, new RegExp(`^    readonly ${member}\\?: string;$`, 'm'));
   assert.doesNotMatch(binding, /^    (?:readonly )?author\?/m);
 
-  // CallerPrincipal, CallerOrigin, ServiceCaller and the contexts are as they were: none of them names it.
+  // CallerPrincipal, CallerOrigin, ServiceCaller and the contexts never name DelegatedFriend.
   const principal = /export interface CallerPrincipal \{([\s\S]*?)\n\}/.exec(source)?.[1];
-  assert.deepEqual([...principal.matchAll(/^  readonly (\w+\??):/gm)].map(([, name]) => name), ['subject', 'owner', 'grant?', 'project?', 'scopes?']);
+  assert.deepEqual([...principal.matchAll(/^  readonly (\w+\??):/gm)].map(([, name]) => name), ['subject', 'owner', 'hosted?', 'grant?', 'project?', 'scopes?']);
+  assert.match(principal, /^  readonly hosted\?: true;$/m);
   assert.match(source, /^export type ServiceCaller = \(\{ local: true \} \| \{ device: string; role: 'client' \| 'backend'; name\?: string \} \| \{ plugin: string \}\) & CallerOrigin;$/m);
   const bodyOf = head => {
     const at = source.indexOf(`export interface ${head} {`);
