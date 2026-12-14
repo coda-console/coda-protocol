@@ -37,6 +37,7 @@ test('use fits the unchanged grant envelope and tightening seats in the same mil
     assert.ok(ajv.compile(grants.operations[operation].input)(input));
     assert.ok(ajv.compile(grants.operations[operation].result)(grant));
     assert.ok(check(input.conditions));
+    assert.equal(hostedProjectionProblem('Rights', input.conditions), null);
     assert.equal(hostedInputProblem(operation, input), null);
     assert.equal(hostedProjectionProblem('Grant', grant), null);
     const { state, ...body } = grant;
@@ -50,6 +51,11 @@ test('use fits the unchanged grant envelope and tightening seats in the same mil
   assert.equal(issue.grant.updatedAt, update.grant.updatedAt);
   assert.notEqual(issue.windowId, update.windowId);
   const { conditions, grantId } = issue.grant;
+  const { input: { value: presetIds } } = vectors.denials.find(c => c.name === 'grant-order');
+  const unordered = { ...conditions, presetIds };
+  assert.ok(check(unordered)); // JSON Schema checks uniqueness but cannot enforce ordering.
+  assert.equal(hostedProjectionProblem('Rights', unordered), 'invalid_input');
+  assert.equal(hostedProjectionProblem('Grant', { ...issue.grant, conditions: unordered }), 'invalid_input');
   for (const diff of [{ ownerRoot: 'node:a' }, { roundId: 'A'.repeat(32) }, { extra: 1 },
     ...[[], ['x', 'x'], ['X'], ['x'.repeat(41)], Array.from({ length: 17 }, (_, i) => 's' + i)].map(presetIds => ({ presetIds }))])
     assert.equal(check({ ...conditions, ...diff }), false);

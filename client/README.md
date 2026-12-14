@@ -43,6 +43,8 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 `@coda-console/protocol/validate` 的 `hostedInputProblem(operation, input)` 按表中名称校验，也接受 `hosted-side/1` 描述和机主的 issue、update-scope、revoke、lookup-request 输入。`hostedProjectionProblem(name, value)` 按具名投影校验。两者收已解码的 JSON，返回 null、`preset_sealed` 或 `invalid_input`。答复按紧凑 JSON 的 UTF-8 字节计，calls 计入 result 外层，最多 1 MiB。原始编码、签名、请求与结果配对、授权期限、当前轮次和席位归属由收发端另核。Grant 和 Rights 仅供机主，好友只看 Summary 中的 Scope。
 
+`Rights.presetIds`（即授权中的 `conditions.presetIds`）必须按 ASCII 严格升序，否则返回 `invalid_input`。签发前先去重、排序，接收时不得重排。持有机通过 `compileFriendConditions` 生成的校验器检查后，还须调用 `hostedProjectionProblem('Rights', conditions)`，仅返回 null 时通过。
+
 ## 本机无目录工作环境（净室 P2a 1A、1B、2A 与配方一期先行契约）
 
 这是先行约定。上面的来源提交描述原有入口，未实现本节。读端先兼容，再启用生产端。仅当目标后端对当前机主原生客户端声明 `health.workEnvironments: true` 才展示管理和首投入口，换机或重连重新判断。缺省不支持，不靠 Level、路径或空 checkout 猜。首次连接、重新进入选择器、配置成功或提交被拒后刷新列表。

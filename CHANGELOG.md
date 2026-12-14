@@ -5,7 +5,7 @@
 ## 6.63.0 — 2026-12-15
 
 - 纯客户端直连持有机的[好友同步与寄宿认证 v1](docs/hosted-auth.md) 先导契约。新增 [好友事实与同步 schema](schemas/accord/friend-graph-v1.json)（声明、关闭、预留与分页同步）和 [直连认证 schema](client/hosted-auth.schema.json)（邀请、首握、配对、续握与请求证明）。随包提供 [friend-graph-v1](vectors/friend-graph-v1.json) 和 [hosted-workbench-v1](vectors/hosted-workbench-v1.json) 两组向量，覆盖签名、授权窗口、工作台读写、流与拒绝情形。Accord 保持不变。
-- `coda/work-environment@1` 新增 `hosted-summary`、`hosted-draft`、`hosted-read`、`hosted-submit` 四个操作和 `hosted-changes`、`hosted-side` 两条流，由 `friendCapabilities.use` 映射并限定机主根、好友轮次和席位。[客户端线级 schema](client/hosted-workbench.schema.json) 定义发现、授权、工作台输入、结果、流帧与拒绝体。`validate` 新增 `hostedInputProblem` 和 `hostedProjectionProblem`，用法见[直连寄宿工作台](client/README.md#直连寄宿工作台-v1先导契约)。
+- `coda/work-environment@1` 新增 `hosted-summary`、`hosted-draft`、`hosted-read`、`hosted-submit` 四个操作和 `hosted-changes`、`hosted-side` 两条流，由 `friendCapabilities.use` 映射并限定机主根、好友轮次和席位。`conditions.presetIds` 必须按 ASCII 严格升序，否则持有机和客户端均返回 `invalid_input`。[客户端线级 schema](client/hosted-workbench.schema.json) 定义发现、授权、工作台输入、结果、流帧与拒绝体。`validate` 新增 `hostedInputProblem` 和 `hostedProjectionProblem`，用法见[直连寄宿工作台](client/README.md#直连寄宿工作台-v1先导契约)。
 - 插件清单可用 `coda.hosting` 声明只共享指定数据集（`shared-v1`）或按人隔离（`isolated-v1`）。旧清单仍有效，未声明的插件没有寄宿资格。`CallerPrincipal` 新增 `readonly hosted?: true`，仅寄宿者携带，机主和原访客不带。
 
 ## 6.62.0 — 2026-12-14

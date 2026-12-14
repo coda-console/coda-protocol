@@ -286,7 +286,7 @@ header 恰好是 11 个字段。
 
 工作台各例独立，按 operation 校验 input，按[客户端映射表](../client/README.md#直连寄宿工作台-v1先导契约)核对 expected。见 `test/hosted-workbench.test.mjs`。
 
-- grant 校验机主签发及同毫秒减席位。将 expected.grant 去掉 state、revokedAt 后按 JCS 编码，与 canonicalUtf8 比对。对 domain 拼接规范文本的 UTF-8 字节取 SHA-256，小写 hex 即 windowId。auth 的窗口仅作签名测试占位。
+- grant 校验机主签发及同毫秒减席位。`conditions.presetIds` 必须按 ASCII 严格升序，否则持有机和客户端均返回 `invalid_input`（见 `grant-order`）。将 expected.grant 去掉 state、revokedAt 后按 JCS 编码，与 canonicalUtf8 比对。对 domain 拼接规范文本的 UTF-8 字节取 SHA-256，小写 hex 即 windowId。auth 的窗口仅作签名测试占位。
 - environment 覆盖发现和授权内索引。exchange 覆盖草稿、单读、首投、续投和变更帧。expected 直接给出结果或单帧，已去掉 calls 的 result 外层。
 - side 的 input 是流参数，expected 是从已验上下文解析的子协议描述。
 - denials 中其余例子按 input.base 找正例，input.field 从正例顶层的 input 或 expected 起算，数字表示数组下标。仅替换该处为 input.value，校验对应方向并核对 error。嵌套执行字段优先返回 preset_sealed。

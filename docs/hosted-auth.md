@@ -24,6 +24,10 @@
 
 每个 `(author,kind,id)` 以 version 再以 sig 取最大。任一方 close 永久关闭该轮。双方当前非空 claim 同轮、角色互补、均未关闭才 active。剩余 init 先按 version 再按 author 取大，仅为 pending。交接按采纳顺序逐项处理，各批至多 32 项。同步确认和通道认证均不产生工作台授权。
 
+## 寄宿工作台授权
+
+机主签发或更新 `use` 授权时，`conditions.presetIds` 必须按 ASCII 严格升序，否则返回 `invalid_input`。持有机用 `compileFriendConditions` 生成的校验器检查通过后，须再调用 `@coda-console/protocol/validate` 的 `hostedProjectionProblem('Rights', conditions)`。只有返回 null 才能存储授权和计算 `windowId`，不得重排收到的数组。
+
 ## 扫码与证明
 
 [hosted-auth.schema.json](../client/hosted-auth.schema.json) 的入口如下。码和 HTTP 头使用无填充 base64url 编码 JCS，解码后还要验证对应对象和规范字节。

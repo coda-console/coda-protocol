@@ -71,6 +71,7 @@
         "ownerRoot": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$"},
         "roundId": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
         "presetIds": {
+          "description": "席位 ID 必须按 ASCII 严格升序，否则返回 invalid_input。持有机通过 schema 校验后还须调用 hostedProjectionProblem('Rights', conditions) 校验顺序。",
           "type": "array",
           "minItems": 1,
           "maxItems": 16,
