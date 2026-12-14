@@ -2,7 +2,7 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
-## 6.61.0 — 2026-12-14
+## 6.62.0 — 2026-12-14
 
 - 修正 6.60.0 [成品席位会话的写入口](client/README.md#成品席位会话的写入口)：原规定除 `/v1/submissions` 成品分支与 `thread-draft-save` 外一律 400 `invalid_state`，用户无法停止跑偏的成品助手，也无法回答它弹出的审批卡片。黑盒只保证执行配置不暴露、不被覆盖，不禁止会话控制。放宽限制，旧客户端不受影响：未声明 `listing=3` 仍一律 404 `not_found`。
   - **允许**（带 `listing=3`）：`thread-stop`、`thread-cancel-preview`、`thread-cancel`、`thread-retry`、`read-marks`，以及未写进 `http.json` 的卡片读、答与忽略，待发送消息改写、撤回，等待项释放，循环、后台任务与停止目标的停止，交互草图状态，输入框的 `enter`、`exit` 进出标记，回答卡片的推送回复，置顶、隐藏、折叠、归档、改名、已打开。`read-marks` 按整批判断：批次里有成品席位会话而没带 `listing=3` 整批 404，夹带执行字段整批硬拒，都什么也不推进。请求体任何深度夹带执行字段，与存草稿相同硬拒：400 `invalid_input`、`presetRefusal`、`effects: "none"`、固定文案「该助手不接受运行配置参数」。成功应答与其他错误同样不含执行字段。`thread-retry` 按会话当前席位重新解析并重验绑定，不退回自由选型、不换席位、不静默换绑。`thread-stop` 的成功应答必带会话 ID 与席位。
@@ -10,6 +10,12 @@
 - `client/http.json`：上述四个入口去掉 `invalid_state` 错误，补 `invalid_input` 硬拒说明，「成品席位会话：此入口不收」样例换成席位会话正例与夹带执行字段的硬拒样例（`thread-cancel-preview` 是 GET，只有正例）。`read-marks` 加 `listing` 查询参数、404 与硬拒的契约和样例。操作新增可选的 `preset`（`http.schema.json`）：成品席位会话按已解析的会话与请求选用的 `refusal` 与成功应答 `response` schema，七个会话写入口都写上；`common.schema.json` 新增 `presetInputRefusal`、`presetStateRefusal`。自由会话与普通参数错误照旧。
 - `validate` 导出 `threadWriteProblem(id, {query, body}, {status, body}, context)`：先判 listing 门禁（没带 `listing=3` 只接受 404），再按 `operation.preset` 与请求选应答约束；不合形状的应答（含 null）返回问题而不抛异常。`threadDraftSaveProblem` 保留 6.60 的写法，等于已带 `listing=3` 的存草稿。
 - [向量](vectors/README.md#work-environment) `presets.writeRoutes` 改为 `refused`（thread-message）与 `allowed`，每项写入口、404 样例、正例与硬拒样例；新增 `invalidWrites` 整份应答反例（`bySchema` 标出只凭发布的 schema 即应拒绝的）；`test/work-environment-presets.test.mjs` 同步。无新文件。
+
+## 6.61.0 — 2026-12-14
+
+- BPMN 的静态 `coda:field type="secret"` 可声明 `capture="loopbackCallback"`，接收从卡片链接打开的页面跳转到的回环地址。每张声明了 `capture` 的任务卡须恰有一个这样的字段、一个 HTTPS `link` 和一个顶层主按钮（`primary="true"`），主按钮的 `fields` 须显式且只列出该字段的 id。动态 `coda:fields` 不能声明 `capture`。
+- `@coda-console/protocol/workflow` 导出 `captureProblem(fields, choices)`，开卡时用展开后的字段和顶层答复重验配对，返回 `null` 或问题文案。定义中用表达式或模板写的 `href` 在此时检查 HTTPS。`fieldProblem` 和 `fieldsProblem` 默认拒绝 `capture`，校验含静态声明的字段时第三参传 `{ captureId }`，取自该静态声明的 id。
+- 旧客户端忽略 `capture`，用户仍可手动粘贴。旧后端解析 BPMN 时会拒绝未知属性，使用该属性的插件须提升 `engines.coda` 至支持它的后端版本。
 
 ## 6.60.0 — 2026-12-14
 

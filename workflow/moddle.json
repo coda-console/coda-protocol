@@ -244,6 +244,7 @@
         {"name": "options", "isAttr": true, "type": "String"},
         {"name": "default", "isAttr": true, "type": "String"},
         {"name": "autofill", "isAttr": true, "type": "String"},
+        {"name": "capture", "isAttr": true, "type": "String"},
         {"name": "keep", "isAttr": true, "type": "String"},
         {"name": "host", "isAttr": true, "type": "String"},
         {"name": "dir", "isAttr": true, "type": "String"},
