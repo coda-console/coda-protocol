@@ -2,6 +2,12 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.61.0 — 2026-12-14
+
+- BPMN 的静态 `coda:field type="secret"` 可声明 `capture="loopbackCallback"`，接收从卡片链接打开的页面跳转到的回环地址。每张声明了 `capture` 的任务卡须恰有一个这样的字段、一个 HTTPS `link` 和一个顶层主按钮（`primary="true"`），主按钮的 `fields` 须显式且只列出该字段的 id。动态 `coda:fields` 不能声明 `capture`。
+- `@coda-console/protocol/workflow` 导出 `captureProblem(fields, choices)`，开卡时用展开后的字段和顶层答复重验配对，返回 `null` 或问题文案。定义中用表达式或模板写的 `href` 在此时检查 HTTPS。`fieldProblem` 和 `fieldsProblem` 默认拒绝 `capture`，校验含静态声明的字段时第三参传 `{ captureId }`，取自该静态声明的 id。
+- 旧客户端忽略 `capture`，用户仍可手动粘贴。旧后端解析 BPMN 时会拒绝未知属性，使用该属性的插件须提升 `engines.coda` 至支持它的后端版本。
+
 ## 6.60.0 — 2026-12-14
 
 - 工作环境配方一期（本机先行）先行契约。新增独立版本化的[配方清单](docs/protocol.md#工作环境配方清单) `WORK_ENVIRONMENT_BLUEPRINT`（`.coda/work-environment.json`，`schemaVersion: 1`），描述名称、角色文件、`selectionMode`、私有插件来源与权限需求、三类槽位和成品席位，配方内不得出现任何本机事实。

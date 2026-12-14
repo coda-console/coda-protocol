@@ -2,7 +2,7 @@
 // said, one at a time.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CANCEL_EVENT, CODA_ACTIONS, CODA_EVENTS, CODA_MODDLE, CODA_VALUES, DISPATCH_EVENT, feelProblem, INPUT_SOURCES, INPUT_TYPES, isDuration,
+import { CANCEL_EVENT, captureProblem, CODA_ACTIONS, CODA_EVENTS, CODA_MODDLE, CODA_VALUES, DISPATCH_EVENT, feelProblem, INPUT_SOURCES, INPUT_TYPES, isDuration,
   readWorkflow, SESSION_FACTS, SESSION_OPENED, workflowProblem } from '../workflow.mjs';
 
 // A workflow of one process holding `body`, `process` the process element's own attributes.
@@ -145,6 +145,48 @@ test('check-setting and apply-setting take a plugin setting\'s change; check-set
   // Where apply-setting writes is what the user ticked on the approving card, not a parameter.
   assert.equal(await workflowProblem(task('apply-setting', `${change}<coda:param name="approval" value="ask" /><coda:param name="machines" value="rig" />`), 'w'),
     'step：coda:action apply-setting 只接受参数 plugin、setting、value、project、approval');
+});
+
+test('loopback capture pairs one secret with one HTTPS link and the explicit primary answer', async () => {
+  const task = body => workflow(`<startEvent id="start"/><sequenceFlow id="go" sourceRef="start" targetRef="login"/>
+    <userTask id="login" coda:assignee="user"><extensionElements>${body}</extensionElements></userTask>`);
+  const link = '<coda:field type="link" label="GitHub 授权" href="https://github.com/login/oauth/authorize"/>';
+  const callback = '<coda:field id="callbackUrl" type="secret" label="回调地址" capture="loopbackCallback"/>';
+  const submit = '<coda:choice id="submit" name="提交" primary="true" fields="callbackUrl"/>';
+  const extra = '<coda:field id="note" type="text" label="备注"/>';
+  const { root, problem } = await readWorkflow(task(link + callback + submit));
+  assert.equal(problem, undefined);
+  const login = root.rootElements[0].flowElements.find(e => e.id === 'login');
+  assert.equal(login.extensionElements.values[1].capture, 'loopbackCallback');
+  assert.equal(await workflowProblem(task(link + callback.replace(' capture="loopbackCallback"', '') + submit)), null);
+  for (const href of ['=inputs.url', '{{ inputs.url }}'])
+    assert.equal(await workflowProblem(task(link.replace(/href="[^"]+"/, `href="${href}"`) + callback + submit)), null);
+  for (const [body, pattern] of [
+    [link + callback + callback.replace('callbackUrl', 'other') + submit, /只能有一个字段声明 capture/],
+    [callback + submit, /恰有一个 link/],
+    [link + link + callback + submit, /恰有一个 link/],
+    [link.replace('https:', 'http:') + callback + submit, /href 须为 https/],
+    [link.replace(/https:[^"]+/, 'itms-services://?action=download-manifest&amp;url=https://example.com/app') + callback + submit, /capture.*href 须为 https/],
+    [link + callback, /恰有一个顶层主按钮/],
+    [link + callback + submit.replace('true', 'false'), /恰有一个顶层主按钮/],
+    [link + callback + submit + submit.replace('submit', 'other'), /最多一个主按钮/],
+    [link + callback + submit.replace(' fields="callbackUrl"', ''), /主按钮 submit 的 fields.*callbackUrl/],
+    ...['', 'note', 'callbackUrl,note', 'callbackUrl callbackUrl'].map(ids =>
+      [link + callback + extra + submit.replace('callbackUrl', ids), /主按钮 submit 的 fields.*callbackUrl/]),
+  ]) assert.match(await workflowProblem(task(body)), pattern, body);
+});
+
+test('captureProblem rechecks resolved links and projected choices at task opening', () => {
+  const callback = { type: 'secret', id: 'callbackUrl', capture: 'loopbackCallback' };
+  const link = { type: 'link', href: 'https://github.com/login/oauth/authorize' };
+  const submit = { id: 'submit', primary: true, fields: ['callbackUrl'] };
+  assert.equal(captureProblem([], []), null);
+  assert.equal(captureProblem([link, callback], [submit]), null);
+  for (const href of ['http://example.com', '=inputs.url', '{{ inputs.url }}', 'itms-services://?action=download-manifest&url=https://example.com/app'])
+    assert.match(captureProblem([{ ...link, href }, callback], [submit]), /href 须为 https/);
+  assert.match(captureProblem([link, callback, link], [submit]), /恰有一个 link/);
+  assert.match(captureProblem([link, callback], [submit, { ...submit, id: 'other' }]), /恰有一个顶层主按钮/);
+  assert.match(captureProblem([link, callback], [{ ...submit, fields: [] }]), /fields.*callbackUrl/);
 });
 
 test('a card approving a setting on several machines: check-setting\'s machines and selected feed a choices field the primary answer sends', async () => {
