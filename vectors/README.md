@@ -1,6 +1,6 @@
 # 共用测试向量
 
-后端和各客户端各自拿同一版本的向量核对自己的实现，不再互相读对方的源码。每个向量是一份 JSON 正本 `<名字>.json`，配一份 JSON Schema `<名字>.schema.json`（draft 2020-12）。schema 写明文件的形状和怎么用，正本必须符合它。`test/vectors.test.mjs` 检查每份 schema 本身合法、正本符合 schema，再按下面各节的规则自检。
+后端和各客户端各自拿同一版本的向量核对自己的实现，不再互相读对方的源码。除下文单独说明的向量外，每个向量是一份 JSON 正本 `<名字>.json`，配一份 JSON Schema `<名字>.schema.json`（draft 2020-12）。schema 写明文件的形状和怎么用，正本必须符合它。`test/vectors.test.mjs` 检查每份 schema 本身合法、正本符合 schema，再按下面各节的规则自检。
 
 用法：
 
@@ -265,3 +265,21 @@ header 恰好是 11 个字段。
 **来源**　配方一期先行契约，依据 `self/docs/proposals/portable-work-environment-and-sealed-presets.md` 第一至三节。尚无主库实现。
 
 **接入**　后端导入、刷新、批准与绑定时用同组正反例核对校验与物化结果，客户端解码管理态回包与发起绑定前同样核对。协议包的 `test/work-environment-blueprint.test.mjs` 演示组装与替换。
+
+## friend-graph-v1
+
+**用途**为核对好友记录的原始签名、折叠、配额和分区合并。此文件保留两端现有 fixture 的全部字节，包括负例。SHA-256 为 `7bc7511a51650b4b6111d11eb608969ff832defa49a474d2512e362f08f16625`。不要重新排版。
+
+**来源**为 coda-plugins 的 friends 0.35.1（`8e634cb5`）下 `test/plugins/friends/fixtures/friend-graph-v1.json` 和 coda-client 的 `Tests/CodaCoreTests/Fixtures/friend-graph-v1.json`。
+
+**接入**时按 `seeds` 与 `authors` 复算 [Record](../schemas/accord/friend-graph-v1.json) 的个人根签名。`hSigningBytesSha256` 覆盖记录 h 含域的签名字节。按 `cases` 查表展开记录、作者与轮次。steps 和 extra 的四列依次为记录、来源、逐项结果、已用槽数。见 `test/friend-graph.test.mjs`。
+
+## hosted-workbench-v1
+
+**用途**为核对原生端与持有机的[直连证明](../docs/hosted-auth.md)。**来源**为直连契约 v1 和现行 Accord 证书、人证签名格式。两份 v1 向量均用专门测试与随包线级 schema 检查，线级 schema 校验消息本身，向量外层另含测试元数据和故意不合规的输入。
+
+**接入**时按 name 索引数组。auth 依次为 invite、open、pair、resume、changes、instance。后两项只测签名头绑定。grant、environment、exchange、side 预留给工作台用例。见 `test/hosted-auth.test.mjs`。
+
+- invite.input.keys 是公开的 32 字节 Ed25519 测试种子（hex），只供本组复算。expected.binding 表示首握成功后保留的绑定。各例 input.now 为验证时间，rawBody 取原样 UTF-8。首握通道用于 pair，续握通道用于 changes 和 instance。
+- expected 中每份签名材料给出 signer、domain、canonicalUtf8 和 sha256。拼接域与规范文本后取 UTF-8，核对 SHA-256，再直接签这些字节。签名见对应 input 对象的 sig。bind 只做摘要。headers 给出实际头值。proofReplay 与 channelReplay 给出消费键。
+- denials 中 `auth-` 开头的例子用 input.base 选择正例，按 input.field 点路径把正例输入改为 value，重新编码，保留原签名，预期 error。duplicateHeader 表示把指定头重复发送。replay 的 proof 表示重送已通过的人证，nonce 表示通道内已占用该 nonce，restart 表示丢失通道，full 表示重放库已满。每个负例独立重置其余状态。
