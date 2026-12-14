@@ -24,9 +24,9 @@
       "minimum": 0
     },
     "listingVersion": {
-      "description": "列表版本。第 1 版的应答不带这个字段；第 2 版的快照与变化应答带 2。",
+      "description": "列表版本。第 1 版的应答不带这个字段；第 2 版的快照与变化应答带 2；第 3 版是第 2 版加成品席位会话的脱敏投影，只在 health.workEnvironmentPresets 为 true 时请求，应答带 3。",
       "type": "integer",
-      "enum": [1, 2]
+      "enum": [1, 2, 3]
     },
     "error": {
       "description": "失败的说法。code 是稳定的机器可读代码，message 是给人看的一句话（至多 4096 个字符），不要按 message 分支。",
@@ -46,7 +46,7 @@
           "minimum": 0
         },
         "reason": {
-          "description": "只出现在门房代答的 503 里：backend_starting、backend_restarting、backend_unavailable、forwards_full。",
+          "description": "门房代答的 503 里是 backend_starting、backend_restarting、backend_unavailable、forwards_full；成品席位请求夹带执行字段被硬拒的 400 invalid_input 里是 preset_sealed。",
           "type": "string"
         }
       }
@@ -1201,6 +1201,179 @@
       "if": {"properties": {"status": {"type": "object", "properties": {"state": {"const": "active"}}}}},
       "else": {"properties": {"runtimes": {"type": "array", "items": {"type": "object", "properties": {"available": {"const": false}}}}}}
     },
+    "presetSealedKeys": {
+      "description": "成品席位使用态在任何深度都不出现的键：底层实例与厂商、运行时引用、真实模型与推理强度、模式、运行时选项、设置和机主私密绑定。请求体出现任一键即按 preset_sealed 硬拒，回包出现任一键即判泄漏。",
+      "enum": ["agent", "agentRef", "agentImpl", "agentTarget", "runtime", "runtimes", "nextRuntime", "model", "models", "defaultModel", "effort", "efforts", "mode", "options", "settings", "binding"]
+    },
+    "presetSealed": {
+      "description": "成品席位使用态的值：任何深度的对象都没有 presetSealedKeys 里的键，也不是运行时引用（kind 为 coda/agent-runtime@1 的对象）。",
+      "if": {"type": "object"},
+      "then": {
+        "type": "object",
+        "not": {"type": "object", "required": ["kind"], "properties": {"kind": {"const": "coda/agent-runtime@1"}}},
+        "propertyNames": {"not": {"$ref": "#/$defs/presetSealedKeys"}},
+        "additionalProperties": {"$ref": "#/$defs/presetSealed"}
+      },
+      "else": {"if": {"type": "array"}, "then": {"type": "array", "items": {"$ref": "#/$defs/presetSealed"}}}
+    },
+    "presetId": {"$ref": "#/$defs/environmentSpec/properties/presets/items/properties/presetId"},
+    "presetRef": {
+      "description": "成品席位会话与提交对外的席位：只有 presetId 与 title，替代 agent、runtime 等执行字段。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["presetId", "title"],
+      "properties": {
+        "presetId": {"$ref": "#/$defs/presetId"},
+        "title": {"$ref": "#/$defs/environmentSpec/properties/presets/items/properties/title"}
+      }
+    },
+    "presetReason": {
+      "description": "席位不可用的脱敏原因，只两类：setup-incomplete 为环境尚未完成本机配置（槽位或席位未绑定），unavailable 为助手当前暂不可用（环境未启用、所绑运行时未就绪或不满足要求）。不说明缺的是哪个厂商、模型或路由。",
+      "enum": ["setup-incomplete", "unavailable"]
+    },
+    "presetResultMessage": {
+      "description": "成品席位提交受理后某个目标被拒时 status.results[].message 只能取的通用文案，与 presetReason 两类一一对应，不含厂商、模型或路由。",
+      "enum": ["环境尚未完成本机配置", "助手当前暂不可用"]
+    },
+    "presetRefusal": {
+      "description": "成品席位入口的硬拒应答体：请求夹带执行字段（invalid_input）或走了成品席位会话不收的写入口（invalid_state）。文案固定，不回显请求值或锁定值，什么也没做。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message", "effects", "reason"],
+          "properties": {
+            "code": {"enum": ["invalid_input", "invalid_state"]},
+            "message": {"type": "string"},
+            "effects": {"const": "none"},
+            "reason": {"const": "preset_sealed"}
+          },
+          "description": "错误码与文案一一对应：invalid_input 只配「该助手不接受运行配置参数」，invalid_state 只配「成品席位会话只接受输入框提交」。",
+          "oneOf": [
+            {"properties": {"code": {"const": "invalid_input"}, "message": {"const": "该助手不接受运行配置参数"}}},
+            {"properties": {"code": {"const": "invalid_state"}, "message": {"const": "成品席位会话只接受输入框提交"}}}
+          ]
+        }
+      }
+    },
+    "presetDraftSaved": {
+      "description": "成品席位会话存草稿的成功应答：调用方按已解析的会话（是成品席位会话）选用这个约束，不看应答自己带不带 preset。必带会话当前席位，整份任何深度都没有执行字段。",
+      "allOf": [{"$ref": "#/$defs/presetSealed"}],
+      "type": "object",
+      "required": ["preset", "draft", "writeVersion"],
+      "properties": {
+        "preset": {"$ref": "#/$defs/presetRef"},
+        "draft": {"$ref": "#/$defs/draft"},
+        "conflict": {"const": true},
+        "writeVersion": {"$ref": "#/$defs/writeVersion"}
+      }
+    },
+    "presetThreadRead": {
+      "description": "按会话读的应答（详情之外的历史分页、过程展开、单条记录）：带 listing=3 读成品席位会话时带会话当前席位 preset，整份应答任何深度都没有执行字段。",
+      "if": {"type": "object", "required": ["preset"], "properties": {"preset": true}},
+      "then": {"$ref": "#/$defs/presetSealed"}
+    },
+    "presetFreeRows": {
+      "description": "第 1、2 版列表与没有回显 listing: 3 的分页：不含成品席位会话行。",
+      "type": "array",
+      "items": {"type": "object", "properties": {"preset": false}}
+    },
+    "presetFreeSubmissions": {
+      "description": "第 1、2 版列表的提交区段：不含成品席位提交。",
+      "type": "array",
+      "items": {"type": "object", "properties": {"spec": {"type": "object", "properties": {"preset": false}}}}
+    },
+    "presetChoice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["presetId", "title", "available"],
+      "properties": {
+        "presetId": {"$ref": "#/$defs/presetId"},
+        "title": {"$ref": "#/$defs/environmentSpec/properties/presets/items/properties/title"},
+        "icon": {"$ref": "#/$defs/environmentSpec/properties/presets/items/properties/icon"},
+        "summary": {"$ref": "#/$defs/environmentSpec/properties/presets/items/properties/summary"},
+        "available": {"type": "boolean"},
+        "reason": {"$ref": "#/$defs/presetReason"}
+      },
+      "if": {"properties": {"available": {"const": true}}},
+      "then": {"properties": {"reason": false}},
+      "else": {"required": ["reason"]}
+    },
+    "presetEnvironmentRow": {
+      "description": "成品席位环境的使用态行，只在 list、get-work-environment 带 projection: use 时出现。闭合：没有 spec、绑定、插件配置、runtimes；整行（含 sideViews 条目）任何深度都没有执行字段。",
+      "allOf": [{"$ref": "#/$defs/presetSealed"}],
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workEnvironment", "revision", "name", "status", "sideViews", "selectionMode", "presets", "defaultPresetId"],
+      "properties": {
+        "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
+        "revision": {"$ref": "#/$defs/environmentRevision"},
+        "name": {"$ref": "#/$defs/environmentSpec/properties/name"},
+        "status": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state"],
+          "properties": {"state": {"$ref": "#/$defs/environmentStatus/properties/state"}}
+        },
+        "sideViews": {"$ref": "#/$defs/sideViews"},
+        "selectionMode": {"const": "preset"},
+        "presets": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"$ref": "#/$defs/presetChoice"}},
+        "defaultPresetId": {"$ref": "#/$defs/presetId"}
+      },
+      "if": {"properties": {"status": {"type": "object", "properties": {"state": {"const": "active"}}}}},
+      "else": {"properties": {"presets": {"type": "array", "items": {"type": "object", "properties": {"available": {"const": false}}}}}}
+    },
+    "presetEnvironmentTarget": {
+      "description": "成品席位首投的默认目标：只有环境引用与可选 presetId。环境只有一个席位时可省略 presetId，多席位须显式给出。请求可省略 open。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "workEnvironment"],
+      "properties": {
+        "kind": {"const": "thread"},
+        "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
+        "presetId": {"$ref": "#/$defs/presetId"},
+        "open": {"type": "boolean"}
+      }
+    },
+    "frozenPresetEnvironmentTarget": {
+      "description": "成品席位首投冻结目标与结果回显：持有机补出解析到的 presetId 与 open。",
+      "allOf": [{"$ref": "#/$defs/presetEnvironmentTarget"}],
+      "type": "object",
+      "required": ["presetId", "open"],
+      "properties": {"presetId": true, "open": true}
+    },
+    "presetMessageTarget": {
+      "description": "成品席位续投：只有会话。同会话切换席位显式带 presetId，与本条消息原子生效；不用 nextRuntime。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "thread"],
+      "properties": {
+        "kind": {"const": "message"},
+        "thread": {"type": "string", "minLength": 1},
+        "presetId": {"$ref": "#/$defs/presetId"}
+      }
+    },
+    "presetSubmissionRequest": {
+      "description": "成品席位环境或会话的 POST /v1/submissions 请求：没有 agent，执行对象由持有机按席位解析。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestId", "composer", "text", "defaultTarget"],
+      "properties": {
+        "requestId": {"$ref": "#/$defs/requestId"},
+        "composer": {"type": "string", "minLength": 1},
+        "text": {"type": "string", "maxLength": 100000},
+        "attachments": {"type": "array", "maxItems": 20, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "quotes": {"type": "array", "maxItems": 20, "items": {"type": "string", "maxLength": 20000}},
+        "defaultTarget": {"oneOf": [{"$ref": "#/$defs/presetEnvironmentTarget"}, {"$ref": "#/$defs/presetMessageTarget"}]},
+        "draftRevision": {"type": "integer", "minimum": 0}
+      },
+      "if": {"properties": {"defaultTarget": {"type": "object", "properties": {"kind": {"const": "thread"}}}}},
+      "then": {"properties": {"composer": {"$ref": "#/$defs/environmentComposer"}, "draftRevision": false}},
+      "else": {"properties": {"composer": {"not": {"type": "string", "pattern": "^new(-work)?:"}}}}
+    },
     "environmentComposer": {
       "type": "string",
       "pattern": "^new-work:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
@@ -1251,6 +1424,10 @@
       }
     },
     "threadRow": {
+      "allOf": [{
+        "if": { "type": "object", "required": ["preset"], "properties": { "preset": true } },
+        "then": { "$ref": "#/$defs/presetSealed", "type": "object", "required": ["workEnvironment"], "properties": { "workEnvironment": true, "runtime": false } }
+      }],
       "if": { "$ref": "#/$defs/hasWorkEnvironment" },
       "then": {
         "required": ["workspaceMounted", "views"],
@@ -1269,6 +1446,7 @@
         "projectId": { "type": "string" },
         "workEnvironment": { "$ref": "#/$defs/workEnvironmentRef" },
         "runtime": { "$ref": "#/$defs/runtimeRef" },
+        "preset": { "description": "成品席位会话当前的席位（只在第 3 版与带 listing=3 的读取里出现）。带它的行在任何深度都没有执行字段。", "$ref": "#/$defs/presetRef" },
         "workspaceMounted": { "description": "无目录恒 false，目录为 true。旧数据缺省沿用原目录语义，不从 checkout 推断。", "type": "boolean" },
         "views": { "$ref": "#/$defs/sideViews" },
         "historyVersion": { "type": "integer" },
@@ -1469,7 +1647,7 @@
           {"$ref": "#/$defs/hasWorkEnvironment"}
         ]
       },
-      "then": {"$ref": "#/$defs/frozenEnvironmentTarget"}
+      "then": {"anyOf": [{"$ref": "#/$defs/frozenEnvironmentTarget"}, {"$ref": "#/$defs/frozenPresetEnvironmentTarget"}]}
     },
     "submissionRecord": {
       "description": "coda/submission@1 记录：一次提交的内容与每个目标的结果。注意它不是 common.schema.json 的 submission（写入回执）：没有 operation、thread、input、writeVersion。",
@@ -1483,7 +1661,7 @@
         "labels": {"description": "受限访客提交的带 person。", "type": "object"},
         "spec": {
           "type": "object",
-          "required": ["composer", "thread", "text", "attachments", "quotes", "agent", "modes", "defaultTarget"],
+          "required": ["composer", "thread", "text", "attachments", "quotes", "modes", "defaultTarget"],
           "properties": {
             "composer": {"type": "string", "minLength": 1},
             "thread": {"description": "新建会话为 null，已有会话为会话 ID。", "type": ["string", "null"]},
@@ -1518,8 +1696,14 @@
             "tell": {"description": "模式给这次提交追加的对 Agent 的话。", "type": "array", "items": {"type": "string", "minLength": 1}},
             "targets": {"description": "模式追加的目标。", "type": "array", "items": {"$ref": "#/$defs/submissionTarget"}},
             "divert": {"description": "true：默认目标被改道，不再发往 defaultTarget。", "type": "boolean"},
-            "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"}
+            "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
+            "preset": {"description": "成品席位提交冻结的席位（受理时解析出的席位与标题），替代 agent。", "$ref": "#/$defs/presetRef"}
           },
+          "allOf": [{
+            "if": {"type": "object", "required": ["preset"], "properties": {"preset": true}},
+            "then": {"type": "object", "required": ["workEnvironment"], "properties": {"agent": false}},
+            "else": {"type": "object", "required": ["agent"], "properties": {"agent": true}}
+          }],
           "oneOf": [
             {"type": "object", "required": ["projectId"], "properties": {"projectId": true}},
             {"$ref": "#/$defs/hasWorkEnvironment"}
@@ -1543,14 +1727,14 @@
               "type": "object",
               "properties": {
                 "composer": {"$ref": "#/$defs/environmentComposer"},
-                "defaultTarget": {"$ref": "#/$defs/frozenEnvironmentTarget"}
+                "defaultTarget": {"anyOf": [{"$ref": "#/$defs/frozenEnvironmentTarget"}, {"$ref": "#/$defs/frozenPresetEnvironmentTarget"}]}
               }
             },
             "else": {
               "type": "object",
               "properties": {
                 "composer": {"not": {"type": "string", "pattern": "^new(-work)?:"}},
-                "defaultTarget": {"$ref": "#/$defs/environmentMessageTarget"}
+                "defaultTarget": {"anyOf": [{"$ref": "#/$defs/environmentMessageTarget"}, {"$ref": "#/$defs/presetMessageTarget"}]}
               }
             }
           },
@@ -1611,6 +1795,29 @@
           }
         }
       },
+      "allOf": [{
+        "if": {"type": "object", "properties": {"spec": {"type": "object", "required": ["preset"], "properties": {"preset": true}}}},
+        "then": {
+          "$ref": "#/$defs/presetSealed",
+          "type": "object",
+          "properties": {
+            "spec": {"type": "object", "properties": {"defaultTarget": {"oneOf": [{"$ref": "#/$defs/frozenPresetEnvironmentTarget"}, {"$ref": "#/$defs/presetMessageTarget"}]}}},
+            "status": {"type": "object", "properties": {"results": {"type": "array", "items": {"type": "object", "properties": {
+              "target": {"oneOf": [{"$ref": "#/$defs/frozenPresetEnvironmentTarget"}, {"$ref": "#/$defs/presetMessageTarget"}]},
+              "message": {"$ref": "#/$defs/presetResultMessage"}
+            }}}}}
+          }
+        },
+        "else": {
+          "type": "object",
+          "properties": {
+            "spec": {"type": "object", "properties": {"defaultTarget": {"type": "object", "properties": {"presetId": false}}}},
+            "status": {"type": "object", "properties": {"results": {"type": "array", "items": {"type": "object", "properties": {
+              "target": {"type": "object", "properties": {"presetId": false}}
+            }}}}}
+          }
+        }
+      }],
       "if": {
         "type": "object",
         "properties": {"spec": {"$ref": "#/$defs/hasWorkEnvironment"}}
@@ -1662,7 +1869,7 @@
                 "clearedDraftRevision": {"const": null},
                 "results": {
                   "type": "array",
-                  "items": {"type": "object", "properties": {"target": {"$ref": "#/$defs/frozenEnvironmentTarget"}}}
+                  "items": {"type": "object", "properties": {"target": {"anyOf": [{"$ref": "#/$defs/frozenEnvironmentTarget"}, {"$ref": "#/$defs/frozenPresetEnvironmentTarget"}]}}}
                 }
               }
             }
@@ -1676,7 +1883,7 @@
               "properties": {
                 "results": {
                   "type": "array",
-                  "items": {"type": "object", "properties": {"target": {"$ref": "#/$defs/environmentMessageTarget"}}}
+                  "items": {"type": "object", "properties": {"target": {"anyOf": [{"$ref": "#/$defs/environmentMessageTarget"}, {"$ref": "#/$defs/presetMessageTarget"}]}}}
                 }
               }
             }

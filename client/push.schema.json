@@ -18,6 +18,7 @@
       }
     },
     "workEnvironments": { "$ref": "#/properties/valid" },
+    "presets": { "description": "成品席位会话的通知（推送注册声明 listing: 3 的设备才收到）：reply 带 preset、不带 agent，整份载荷没有执行字段。", "$ref": "#/properties/valid" },
     "valid": {
       "type": "array",
       "minItems": 1,

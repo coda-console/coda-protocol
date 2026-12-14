@@ -4,9 +4,90 @@
   "title": "本机工作环境归属、授权与运行时切换向量",
   "description": "每个 invalid 分组的键是相对于该组正例的 JSON Pointer。逐条独立添加或替换一个字段，必须拒绝。基准样例及上下文见 vectors/README.md。",
   "type": "object",
-  "required": ["composer", "binding", "runtime", "agent", "allowedOperations", "invalidOperations", "requirements", "probing", "switches", "invalid", "invalidEdits"],
+  "required": ["composer", "binding", "runtime", "agent", "allowedOperations", "invalidOperations", "requirements", "probing", "switches", "invalid", "invalidEdits", "presets"],
   "additionalProperties": false,
+  "$defs": {
+    "pointers": {"type": "object", "minProperties": 1, "propertyNames": {"type": "string", "pattern": "^/.+"}},
+    "context": {
+      "type": "object", "additionalProperties": false, "required": ["holder", "workEnvironment", "presets"],
+      "properties": {
+        "holder": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/localId"},
+        "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"},
+        "presets": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetId"}},
+        "threadId": {"type": "string", "minLength": 1},
+        "single": {"$ref": "#/$defs/context"}
+      }
+    }
+  },
   "properties": {
+    "presets": {
+      "description": "成品席位使用态。context 是可信上下文（席位来自使用态行），single 是单席位环境。refusal 是硬拒应答。requests 指向 client/http.json submissions 的四个正例。injections 每条独立写进每个 requests 请求体，必须得到 refusal。invalidRequests、leaks 每组的键是相对该组正例的 JSON Pointer，逐条独立添加或替换，必须拒绝；leaks 的正例与检查见 vectors/README.md。acceptance 是后端重试、冷恢复与硬拒的验收向量。",
+      "type": "object", "additionalProperties": false,
+      "required": ["context", "refusal", "requests", "injections", "invalidRequests", "composer", "sessionComposer", "invalidComposers", "leaks", "writeRoutes", "invalidDraftSaves", "acceptance"],
+      "properties": {
+        "context": {"$ref": "#/$defs/context"},
+        "refusal": {
+          "type": "object", "additionalProperties": false, "required": ["status", "code", "reason", "effects", "message"],
+          "properties": {"status": {"const": 400}, "code": {"const": "invalid_input"}, "reason": {"const": "preset_sealed"}, "effects": {"const": "none"}, "message": {"type": "string", "minLength": 1}}
+        },
+        "requests": {
+          "type": "object", "additionalProperties": false, "required": ["first", "single", "next", "switch"],
+          "properties": {"first": {"type": "string"}, "single": {"type": "string"}, "next": {"type": "string"}, "switch": {"type": "string"}}
+        },
+        "injections": {
+          "type": "array", "minItems": 1,
+          "items": {"type": "object", "additionalProperties": false, "required": ["pointer", "value"], "properties": {"pointer": {"type": "string", "pattern": "^/.+"}, "value": true}}
+        },
+        "invalidRequests": {"type": "object", "propertyNames": {"enum": ["first", "single", "next", "switch"]}, "additionalProperties": {"$ref": "#/$defs/pointers"}},
+        "composer": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/composerRecord"},
+        "sessionComposer": {"description": "成品席位会话 t-preset 的会话输入框。", "$ref": "https://coda.pub/client/common.schema.json#/$defs/composerRecord"},
+        "invalidComposers": {"type": "object", "additionalProperties": false, "required": ["session", "draft"], "properties": {"session": {"$ref": "#/$defs/pointers"}, "draft": {"$ref": "#/$defs/pointers"}}},
+        "invalidDraftSaves": {
+          "description": "成品席位会话的存草稿应答反例：example 是 client/http.json thread-draft-save 的样例名，取它的请求，配 response；threadDraftSaveProblem 带成品席位上下文须拒绝，即使应答省略了 preset 或 reason。",
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "example", "response"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1}, "example": {"type": "string", "minLength": 1},
+              "response": {"type": "object", "additionalProperties": false, "required": ["status", "body"], "properties": {"status": {"type": "integer"}, "body": {"type": "object"}}}
+            }
+          }
+        },
+        "writeRoutes": {
+          "description": "client/http.json 里以成品席位会话为目标的写入口：refused 一律拒绝（未声明 listing=3 为 404，声明了为 presetRefusal），sealed 只收席位形态。",
+          "type": "object", "additionalProperties": false, "required": ["refused", "sealed"],
+          "properties": {"refused": {"type": "array", "minItems": 1, "items": {"type": "string"}}, "sealed": {"type": "array", "minItems": 1, "items": {"type": "string"}}}
+        },
+        "leaks": {
+          "type": "object", "additionalProperties": {"$ref": "#/$defs/pointers"},
+          "propertyNames": {"enum": ["post", "get", "refused", "list", "useGet", "legacyList", "snapshot", "changes", "legacySnapshot", "legacyChanges", "legacyChildren", "legacyArchives", "children", "archives", "detail", "composer", "push", "history", "process", "item", "draft", "refusal", "refusalInput", "changesKey"]}
+        },
+        "acceptance": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "expect"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "example": {"description": "client/http.json submissions 的样例名。", "type": "string"},
+              "replay": {"description": "同 requestId 原样重发该样例。", "const": true},
+              "given": {"type": "string", "minLength": 1},
+              "expect": {
+                "type": "object", "additionalProperties": false, "required": ["status", "recorded", "sessions"],
+                "properties": {
+                  "status": {"enum": [200, 400, 409]},
+                  "code": {"type": "string"}, "reason": {"type": "string"}, "effects": {"const": "none"}, "message": {"type": "string"},
+                  "result": {"enum": ["done", "refused"]},
+                  "recorded": {"description": "是否有这条提交记录（受理或已有）。", "type": "boolean"},
+                  "draftCleared": {"type": "boolean"},
+                  "sessions": {"description": "这一次新建的会话数。", "type": "integer", "minimum": 0}
+                }
+              }
+            },
+            "anyOf": [{"required": ["example"], "properties": {"example": true}}, {"required": ["given"], "properties": {"given": true}}]
+          }
+        }
+      }
+    },
     "composer": {"type":"object"},
     "binding": {"type":"object"},
     "runtime": {"type":"object"},

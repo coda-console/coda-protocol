@@ -12,6 +12,100 @@
       "iOS/CodaNotificationService/NotificationService.swift"
     ]
   },
+  "presets": [
+    {
+      "name": "成品席位回复",
+      "target": true,
+      "preview": true,
+      "payload": {
+        "serviceID": "11111111-1111-1111-1111-111111111111",
+        "machineID": "11111111-1111-1111-1111-111111111111",
+        "threadID": "t-preset",
+        "settledAt": 1765000005000,
+        "reply": {
+          "id": "i-9",
+          "seq": 41,
+          "turnId": "u-3",
+          "truncated": false,
+          "state": "completed",
+          "stopReason": "end_turn",
+          "historyVersion": 3,
+          "createdAt": 1765000004000,
+          "workEnvironment": {
+            "kind": "coda/work-environment@1",
+            "holder": "11111111-1111-1111-1111-111111111111",
+            "id": "88888888-8888-8888-8888-888888888888"
+          },
+          "preset": {
+            "presetId": "reviewer",
+            "title": "评审员"
+          }
+        },
+        "aps": {
+          "alert": {
+            "title": "评审员",
+            "body": "第二节有两处与规范不符。"
+          },
+          "sound": "default",
+          "mutable-content": 1,
+          "thread-id": "11111111-1111-1111-1111-111111111111:t-preset"
+        }
+      }
+    },
+    {
+      "name": "成品席位卡片",
+      "target": true,
+      "preview": true,
+      "payload": {
+        "serviceID": "11111111-1111-1111-1111-111111111111",
+        "machineID": "11111111-1111-1111-1111-111111111111",
+        "threadID": "t-preset",
+        "settledAt": 1765000006000,
+        "reply": {
+          "id": "q-1",
+          "kind": "request",
+          "seq": 0,
+          "turnId": "u-7",
+          "historyVersion": 1,
+          "createdAt": 1765000006000,
+          "truncated": false,
+          "request": {
+            "id": "q-1",
+            "threadId": "t-preset",
+            "turnId": "u-7",
+            "kind": "permission",
+            "state": "pending",
+            "createdAt": 1765000006000,
+            "updatedAt": 1765000006000,
+            "payload": {
+              "toolCall": {
+                "title": "npm test"
+              }
+            },
+            "holdsTurn": true
+          },
+          "workEnvironment": {
+            "kind": "coda/work-environment@1",
+            "holder": "11111111-1111-1111-1111-111111111111",
+            "id": "88888888-8888-8888-8888-888888888888"
+          },
+          "preset": {
+            "presetId": "reviewer",
+            "title": "评审员"
+          }
+        },
+        "aps": {
+          "alert": {
+            "title": "评审员",
+            "body": "npm test"
+          },
+          "sound": "default",
+          "mutable-content": 1,
+          "thread-id": "11111111-1111-1111-1111-111111111111:t-preset"
+        }
+      }
+    }
+  ],
   "workEnvironments": [
     {
       "name": "工作环境回复",
@@ -272,6 +366,211 @@
     {
       "name": "正文不在 aps.alert 里",
       "payload": { "serviceID": "s", "threadID": "t-1", "settledAt": 1, "aps": { "alert": { "title": "t" } } }
+    },
+    {
+      "name": "成品席位回复带 agent",
+      "payload": {
+        "serviceID": "11111111-1111-1111-1111-111111111111",
+        "machineID": "11111111-1111-1111-1111-111111111111",
+        "threadID": "t-preset",
+        "settledAt": 1765000005000,
+        "reply": {
+          "id": "i-9",
+          "seq": 41,
+          "turnId": "u-3",
+          "truncated": false,
+          "state": "completed",
+          "stopReason": "end_turn",
+          "historyVersion": 3,
+          "createdAt": 1765000004000,
+          "workEnvironment": {
+            "kind": "coda/work-environment@1",
+            "holder": "11111111-1111-1111-1111-111111111111",
+            "id": "88888888-8888-8888-8888-888888888888"
+          },
+          "preset": {
+            "presetId": "reviewer",
+            "title": "评审员"
+          },
+          "agent": "codex"
+        },
+        "aps": {
+          "alert": {
+            "title": "评审员",
+            "body": "第二节有两处与规范不符。"
+          },
+          "sound": "default",
+          "mutable-content": 1,
+          "thread-id": "11111111-1111-1111-1111-111111111111:t-preset"
+        }
+      }
+    },
+    {
+      "name": "成品席位回复带运行时引用",
+      "payload": {
+        "serviceID": "11111111-1111-1111-1111-111111111111",
+        "machineID": "11111111-1111-1111-1111-111111111111",
+        "threadID": "t-preset",
+        "settledAt": 1765000005000,
+        "reply": {
+          "id": "i-9",
+          "seq": 41,
+          "turnId": "u-3",
+          "truncated": false,
+          "state": "completed",
+          "stopReason": "end_turn",
+          "historyVersion": 3,
+          "createdAt": 1765000004000,
+          "workEnvironment": {
+            "kind": "coda/work-environment@1",
+            "holder": "11111111-1111-1111-1111-111111111111",
+            "id": "88888888-8888-8888-8888-888888888888"
+          },
+          "preset": {
+            "presetId": "reviewer",
+            "title": "评审员"
+          },
+          "runtime": {
+            "kind": "coda/agent-runtime@1",
+            "holder": "11111111-1111-1111-1111-111111111111",
+            "id": "33333333-3333-3333-3333-333333333333"
+          }
+        },
+        "aps": {
+          "alert": {
+            "title": "评审员",
+            "body": "第二节有两处与规范不符。"
+          },
+          "sound": "default",
+          "mutable-content": 1,
+          "thread-id": "11111111-1111-1111-1111-111111111111:t-preset"
+        }
+      }
+    },
+    {
+      "name": "成品席位回复的席位带 model",
+      "payload": {
+        "serviceID": "11111111-1111-1111-1111-111111111111",
+        "machineID": "11111111-1111-1111-1111-111111111111",
+        "threadID": "t-preset",
+        "settledAt": 1765000005000,
+        "reply": {
+          "id": "i-9",
+          "seq": 41,
+          "turnId": "u-3",
+          "truncated": false,
+          "state": "completed",
+          "stopReason": "end_turn",
+          "historyVersion": 3,
+          "createdAt": 1765000004000,
+          "workEnvironment": {
+            "kind": "coda/work-environment@1",
+            "holder": "11111111-1111-1111-1111-111111111111",
+            "id": "88888888-8888-8888-8888-888888888888"
+          },
+          "preset": {
+            "presetId": "reviewer",
+            "title": "评审员",
+            "model": "model-a"
+          }
+        },
+        "aps": {
+          "alert": {
+            "title": "评审员",
+            "body": "第二节有两处与规范不符。"
+          },
+          "sound": "default",
+          "mutable-content": 1,
+          "thread-id": "11111111-1111-1111-1111-111111111111:t-preset"
+        }
+      }
+    },
+    {
+      "name": "成品席位卡片内容带 settings",
+      "payload": {
+        "serviceID": "11111111-1111-1111-1111-111111111111",
+        "machineID": "11111111-1111-1111-1111-111111111111",
+        "threadID": "t-preset",
+        "settledAt": 1765000006000,
+        "reply": {
+          "id": "q-1",
+          "kind": "request",
+          "seq": 0,
+          "turnId": "u-7",
+          "historyVersion": 1,
+          "createdAt": 1765000006000,
+          "truncated": false,
+          "request": {
+            "id": "q-1",
+            "threadId": "t-preset",
+            "turnId": "u-7",
+            "kind": "permission",
+            "state": "pending",
+            "createdAt": 1765000006000,
+            "updatedAt": 1765000006000,
+            "payload": {
+              "toolCall": {
+                "title": "npm test"
+              },
+              "settings": {
+                "effort": "high"
+              }
+            },
+            "holdsTurn": true
+          },
+          "workEnvironment": {
+            "kind": "coda/work-environment@1",
+            "holder": "11111111-1111-1111-1111-111111111111",
+            "id": "88888888-8888-8888-8888-888888888888"
+          },
+          "preset": {
+            "presetId": "reviewer",
+            "title": "评审员"
+          }
+        },
+        "aps": {
+          "alert": {
+            "title": "评审员",
+            "body": "npm test"
+          },
+          "sound": "default",
+          "mutable-content": 1,
+          "thread-id": "11111111-1111-1111-1111-111111111111:t-preset"
+        }
+      }
+    },
+    {
+      "name": "成品席位回复缺少环境引用",
+      "payload": {
+        "serviceID": "11111111-1111-1111-1111-111111111111",
+        "machineID": "11111111-1111-1111-1111-111111111111",
+        "threadID": "t-preset",
+        "settledAt": 1765000005000,
+        "reply": {
+          "id": "i-9",
+          "seq": 41,
+          "turnId": "u-3",
+          "truncated": false,
+          "state": "completed",
+          "stopReason": "end_turn",
+          "historyVersion": 3,
+          "createdAt": 1765000004000,
+          "preset": {
+            "presetId": "reviewer",
+            "title": "评审员"
+          },
+          "projectId": "p-1"
+        },
+        "aps": {
+          "alert": {
+            "title": "评审员",
+            "body": "第二节有两处与规范不符。"
+          },
+          "sound": "default",
+          "mutable-content": 1,
+          "thread-id": "11111111-1111-1111-1111-111111111111:t-preset"
+        }
+      }
     }
   ]
 }

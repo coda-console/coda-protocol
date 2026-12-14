@@ -286,5 +286,804 @@
       "/spec/agent": "other",
       "/provider": "other"
     }
+  },
+  "presets": {
+    "context": {
+      "holder": "11111111-1111-1111-1111-111111111111",
+      "workEnvironment": {
+        "kind": "coda/work-environment@1",
+        "holder": "11111111-1111-1111-1111-111111111111",
+        "id": "88888888-8888-8888-8888-888888888888"
+      },
+      "presets": [
+        "reviewer",
+        "editor",
+        "labeler"
+      ],
+      "threadId": "t-preset",
+      "single": {
+        "holder": "11111111-1111-1111-1111-111111111111",
+        "workEnvironment": {
+          "kind": "coda/work-environment@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
+        },
+        "presets": [
+          "assistant"
+        ]
+      }
+    },
+    "refusal": {
+      "status": 400,
+      "code": "invalid_input",
+      "reason": "preset_sealed",
+      "effects": "none",
+      "message": "该助手不接受运行配置参数"
+    },
+    "requests": {
+      "first": "成品席位首投：多席位显式选择",
+      "single": "成品席位首投：单席位省略 presetId",
+      "next": "成品席位续投",
+      "switch": "成品席位同会话切换席位"
+    },
+    "injections": [
+      {
+        "pointer": "/agent",
+        "value": {
+          "agent": "coda://agents/44444444-4444-4444-4444-444444444444",
+          "settings": {}
+        }
+      },
+      {
+        "pointer": "/agent",
+        "value": {}
+      },
+      {
+        "pointer": "/agent",
+        "value": null
+      },
+      {
+        "pointer": "/agent",
+        "value": "coda://agents/44444444-4444-4444-4444-444444444444?model=model-a&effort=high"
+      },
+      {
+        "pointer": "/agent",
+        "value": {
+          "settings": {}
+        }
+      },
+      {
+        "pointer": "/agent",
+        "value": {
+          "settings": {
+            "model": "model-a"
+          }
+        }
+      },
+      {
+        "pointer": "/runtime",
+        "value": {
+          "kind": "coda/agent-runtime@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "33333333-3333-3333-3333-333333333333"
+        }
+      },
+      {
+        "pointer": "/defaultTarget/runtime",
+        "value": {
+          "kind": "coda/agent-runtime@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "33333333-3333-3333-3333-333333333333"
+        }
+      },
+      {
+        "pointer": "/defaultTarget/nextRuntime",
+        "value": {
+          "kind": "coda/agent-runtime@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "33333333-3333-3333-3333-333333333333"
+        }
+      },
+      {
+        "pointer": "/defaultTarget/agent",
+        "value": {
+          "agent": "coda://agents/44444444-4444-4444-4444-444444444444"
+        }
+      },
+      {
+        "pointer": "/model",
+        "value": "model-a"
+      },
+      {
+        "pointer": "/defaultTarget/model",
+        "value": "model-a"
+      },
+      {
+        "pointer": "/effort",
+        "value": "high"
+      },
+      {
+        "pointer": "/mode",
+        "value": "plan"
+      },
+      {
+        "pointer": "/options",
+        "value": {
+          "verbosity": "low"
+        }
+      },
+      {
+        "pointer": "/settings",
+        "value": {
+          "model": "model-a"
+        }
+      },
+      {
+        "pointer": "/attachments",
+        "value": [
+          {
+            "model": "model-a"
+          }
+        ]
+      }
+    ],
+    "invalidRequests": {
+      "first": {
+        "/defaultTarget/presetId": "auditor",
+        "/composer": "new-work:11111111-1111-1111-1111-111111111111:cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd",
+        "/defaultTarget/open": "yes",
+        "/trigger": "notes/review",
+        "/draftRevision": 1
+      },
+      "single": {
+        "/defaultTarget/presetId": "reviewer",
+        "/defaultTarget/workEnvironment/id": "88888888-8888-8888-8888-888888888888"
+      },
+      "next": {
+        "/defaultTarget/thread": "t-other",
+        "/defaultTarget/run": false,
+        "/defaultTarget/presetId": "auditor",
+        "/composer": "new-work:11111111-1111-1111-1111-111111111111:88888888-8888-8888-8888-888888888888"
+      },
+      "switch": {
+        "/defaultTarget/presetId": "auditor",
+        "/defaultTarget/kind": "thread"
+      }
+    },
+    "composer": {
+      "kind": "coda/composer@1",
+      "id": "new-work:11111111-1111-1111-1111-111111111111:88888888-8888-8888-8888-888888888888",
+      "revision": "21:3",
+      "spec": {
+        "workEnvironment": {
+          "kind": "coda/work-environment@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "88888888-8888-8888-8888-888888888888"
+        },
+        "modes": []
+      },
+      "status": {
+        "compactions": 0,
+        "modes": []
+      }
+    },
+    "leaks": {
+      "post": {
+        "/spec/agent": {
+          "agent": "coda://agents/44444444-4444-4444-4444-444444444444",
+          "settings": {}
+        },
+        "/spec/preset/model": "model-a",
+        "/spec/defaultTarget/runtime": {
+          "kind": "coda/agent-runtime@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "33333333-3333-3333-3333-333333333333"
+        },
+        "/status/results/0/target/nextRuntime": {
+          "kind": "coda/agent-runtime@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "33333333-3333-3333-3333-333333333333"
+        },
+        "/spec/settings": {
+          "effort": "high"
+        },
+        "/status/results/0/agentImpl": "codex"
+      },
+      "get": {
+        "/spec/agent": {
+          "agent": "coda://agents/44444444-4444-4444-4444-444444444444",
+          "settings": {
+            "model": "model-a"
+          }
+        },
+        "/spec/preset/effort": "high",
+        "/status/results/0/runtime": {
+          "kind": "coda/agent-runtime@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "33333333-3333-3333-3333-333333333333"
+        },
+        "/spec/options": {
+          "verbosity": "low"
+        }
+      },
+      "list": {
+        "/result/environments/1/runtimes": [],
+        "/result/environments/1/spec": {
+          "name": "评审台"
+        },
+        "/result/environments/1/presets/0/binding": {
+          "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444"
+        },
+        "/result/environments/1/presets/0/model": "model-a",
+        "/result/environments/2/presets/0/agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+        "/result/environments/1/status/sync": {
+          "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "/result/environments/1/sideViews/0": {
+          "plugin": "notes",
+          "id": "board",
+          "title": "看板",
+          "settings": {
+            "model": "model-a"
+          }
+        }
+      },
+      "legacyList": {
+        "/result/environments/1": {
+          "workEnvironment": {
+            "kind": "coda/work-environment@1",
+            "holder": "11111111-1111-1111-1111-111111111111",
+            "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
+          },
+          "revision": "23:2",
+          "name": "客服台",
+          "status": {
+            "state": "active"
+          },
+          "sideViews": [],
+          "selectionMode": "preset",
+          "presets": [
+            {
+              "presetId": "assistant",
+              "title": "客服助手",
+              "available": true
+            }
+          ],
+          "defaultPresetId": "assistant"
+        },
+        "/result/environments/0/selectionMode": "preset"
+      },
+      "snapshot": {
+        "/threads/1/agent": "codex",
+        "/threads/1/agentImpl": "claude",
+        "/threads/1/runtime": {
+          "kind": "coda/agent-runtime@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "33333333-3333-3333-3333-333333333333"
+        },
+        "/threads/1/settings": {
+          "model": "model-a"
+        },
+        "/threads/1/preset/model": "model-a",
+        "/threads/1/agentTarget": "codex",
+        "/threads/1/workflow": {
+          "runId": "r-1",
+          "agent": "codex"
+        },
+        "/listing": 2
+      },
+      "changes": {
+        "/threads/0/effort": "high",
+        "/threads/0/nextRuntime": {
+          "kind": "coda/agent-runtime@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "33333333-3333-3333-3333-333333333333"
+        },
+        "/items/0/agent": "codex",
+        "/items/0/model": "model-b",
+        "/items/0/data": {
+          "options": {}
+        },
+        "/listing": 2,
+        "/threads/1": {
+          "id": "t-preset-child",
+          "title": "第二节",
+          "workEnvironment": {
+            "kind": "coda/work-environment@1",
+            "holder": "11111111-1111-1111-1111-111111111111",
+            "id": "88888888-8888-8888-8888-888888888888"
+          },
+          "workspaceMounted": false,
+          "views": [],
+          "preset": {
+            "presetId": "editor",
+            "title": "润色员"
+          },
+          "parentThreadId": "t-preset",
+          "agentImpl": "claude"
+        },
+        "/sectionEntries": {
+          "coda/composer@1": {
+            "entries": [
+              {
+                "kind": "coda/composer@1",
+                "id": "t-preset",
+                "revision": "21:4",
+                "spec": {
+                  "thread": "t-preset",
+                  "modes": [
+                    {
+                      "mode": "composer/ultra",
+                      "values": {
+                        "model": "model-a"
+                      }
+                    }
+                  ]
+                },
+                "status": {
+                  "compactions": 0,
+                  "modes": [
+                    {
+                      "mode": "composer/ultra",
+                      "sent": 0,
+                      "changedSinceSent": true,
+                      "presets": {}
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "detail": {
+        "/thread/settings": {
+          "model": "model-a"
+        },
+        "/thread/runtime": {
+          "kind": "coda/agent-runtime@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "33333333-3333-3333-3333-333333333333"
+        },
+        "/thread/mode": "plan",
+        "/requests/0": {
+          "id": "q-1",
+          "options": {}
+        },
+        "/loops/0": {
+          "id": "l-1",
+          "agent": "codex"
+        },
+        "/workflow": {
+          "runtimes": []
+        }
+      },
+      "composer": {
+        "/spec/agent": {
+          "agent": "coda://agents/44444444-4444-4444-4444-444444444444",
+          "settings": {}
+        },
+        "/spec/settings": {
+          "model": "model-a"
+        },
+        "/status/model": "model-a",
+        "/spec/options": {}
+      },
+      "push": {
+        "/reply/agent": "codex",
+        "/reply/agentImpl": "claude",
+        "/reply/preset/effort": "high",
+        "/reply/runtime": {
+          "kind": "coda/agent-runtime@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "33333333-3333-3333-3333-333333333333"
+        },
+        "/aps/alert/model": "model-a"
+      },
+      "history": {
+        "/items/2/agent": "codex",
+        "/turns/0/model": "model-a",
+        "/items/1/data/runtime": {
+          "kind": "coda/agent-runtime@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "33333333-3333-3333-3333-333333333333"
+        },
+        "/preset/agentRef": "coda://agents/44444444-4444-4444-4444-444444444444"
+      },
+      "useGet": {
+        "/result/sideViews/0": {
+          "plugin": "notes",
+          "id": "board",
+          "title": "看板",
+          "meta": {
+            "agent": "codex"
+          }
+        },
+        "/result/presets/0/runtime": {
+          "kind": "coda/agent-runtime@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "33333333-3333-3333-3333-333333333333"
+        }
+      },
+      "refused": {
+        "/status/results/0/message": "启动 model-a 失败"
+      },
+      "legacySnapshot": {
+        "/threads/1": {
+          "id": "t-preset-child",
+          "title": "第二节",
+          "workEnvironment": {
+            "kind": "coda/work-environment@1",
+            "holder": "11111111-1111-1111-1111-111111111111",
+            "id": "88888888-8888-8888-8888-888888888888"
+          },
+          "workspaceMounted": false,
+          "views": [],
+          "preset": {
+            "presetId": "editor",
+            "title": "润色员"
+          },
+          "parentThreadId": "t-preset"
+        }
+      },
+      "legacyChanges": {
+        "/threads/1": {
+          "id": "t-preset-child",
+          "title": "第二节",
+          "workEnvironment": {
+            "kind": "coda/work-environment@1",
+            "holder": "11111111-1111-1111-1111-111111111111",
+            "id": "88888888-8888-8888-8888-888888888888"
+          },
+          "workspaceMounted": false,
+          "views": [],
+          "preset": {
+            "presetId": "editor",
+            "title": "润色员"
+          },
+          "parentThreadId": "t-preset"
+        }
+      },
+      "legacyChildren": {
+        "/threads/0": {
+          "id": "t-preset-child",
+          "title": "第二节",
+          "workEnvironment": {
+            "kind": "coda/work-environment@1",
+            "holder": "11111111-1111-1111-1111-111111111111",
+            "id": "88888888-8888-8888-8888-888888888888"
+          },
+          "workspaceMounted": false,
+          "views": [],
+          "preset": {
+            "presetId": "editor",
+            "title": "润色员"
+          },
+          "parentThreadId": "t-preset"
+        }
+      },
+      "legacyArchives": {
+        "/threads/0": {
+          "id": "t-preset-old",
+          "title": "第二节",
+          "workEnvironment": {
+            "kind": "coda/work-environment@1",
+            "holder": "11111111-1111-1111-1111-111111111111",
+            "id": "88888888-8888-8888-8888-888888888888"
+          },
+          "workspaceMounted": false,
+          "views": [],
+          "preset": {
+            "presetId": "editor",
+            "title": "润色员"
+          },
+          "parentThreadId": null,
+          "archived": true
+        }
+      },
+      "children": {
+        "/threads/0/agent": "codex",
+        "/threads/0/runtime": {
+          "kind": "coda/agent-runtime@1",
+          "holder": "11111111-1111-1111-1111-111111111111",
+          "id": "33333333-3333-3333-3333-333333333333"
+        }
+      },
+      "archives": {
+        "/threads/0/settings": {
+          "model": "model-a"
+        }
+      },
+      "process": {
+        "/items/0/data/settings": {
+          "effort": "high"
+        },
+        "/items/1/agentImpl": "claude"
+      },
+      "item": {
+        "/data/rawInput/model": "model-a",
+        "/data/options": {
+          "verbosity": "low"
+        }
+      },
+      "draft": {
+        "/draft/settings": {
+          "model": "model-a"
+        },
+        "/model": "model-a",
+        "/preset/agentRef": "coda://agents/44444444-4444-4444-4444-444444444444"
+      },
+      "refusal": {
+        "/error/message": "该助手不接受运行配置参数",
+        "/internal": {
+          "model": "private-model"
+        }
+      },
+      "refusalInput": {
+        "/error/message": "成品席位会话只接受输入框提交",
+        "/error/code": "invalid_state",
+        "/model": "model-a"
+      },
+      "changesKey": {
+        "/sectionEntries": {
+          "coda/composer@1": {
+            "entries": [
+              {
+                "kind": "coda/composer@1",
+                "id": "t-preset",
+                "revision": "21:4",
+                "spec": {
+                  "thread": "t-other",
+                  "modes": [
+                    {
+                      "mode": "composer/ultra",
+                      "values": {
+                        "model": "model-a"
+                      }
+                    }
+                  ]
+                },
+                "status": {
+                  "compactions": 0,
+                  "modes": [
+                    {
+                      "mode": "composer/ultra",
+                      "sent": 0,
+                      "changedSinceSent": true,
+                      "presets": {}
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "acceptance": [
+      {
+        "name": "首投受理",
+        "example": "成品席位首投：多席位显式选择",
+        "expect": {
+          "status": 200,
+          "result": "done",
+          "recorded": true,
+          "sessions": 1
+        }
+      },
+      {
+        "name": "同 requestId 同内容重放首投",
+        "example": "成品席位首投：多席位显式选择",
+        "replay": true,
+        "given": "首投已受理并建出 t-preset 后原样重发。",
+        "expect": {
+          "status": 200,
+          "result": "done",
+          "recorded": true,
+          "sessions": 0
+        }
+      },
+      {
+        "name": "同 requestId 换内容",
+        "given": "首投 r-preset 已受理后，同 requestId 改 text 重发，不带执行字段。",
+        "expect": {
+          "status": 409,
+          "code": "idempotency_conflict",
+          "recorded": false,
+          "sessions": 0
+        }
+      },
+      {
+        "name": "已受理的 requestId 夹带执行字段",
+        "example": "已受理的 requestId 夹带执行字段重发：仍是硬拒，不是 409 或重放",
+        "given": "首投 r-preset 已受理后，同 requestId 加 agent: null 重发。",
+        "expect": {
+          "status": 400,
+          "code": "invalid_input",
+          "reason": "preset_sealed",
+          "effects": "none",
+          "message": "该助手不接受运行配置参数",
+          "recorded": false,
+          "sessions": 0
+        }
+      },
+      {
+        "name": "首投夹带 agent",
+        "example": "成品席位首投夹带 agent：硬拒",
+        "expect": {
+          "status": 400,
+          "code": "invalid_input",
+          "reason": "preset_sealed",
+          "effects": "none",
+          "message": "该助手不接受运行配置参数",
+          "recorded": false,
+          "sessions": 0
+        }
+      },
+      {
+        "name": "续投夹带空 agent.settings",
+        "example": "成品席位续投夹带空 agent.settings：硬拒",
+        "given": "草稿版本 4 与正文相同。",
+        "expect": {
+          "status": 400,
+          "code": "invalid_input",
+          "reason": "preset_sealed",
+          "effects": "none",
+          "message": "该助手不接受运行配置参数",
+          "recorded": false,
+          "draftCleared": false,
+          "sessions": 0
+        }
+      },
+      {
+        "name": "切换夹带 nextRuntime",
+        "example": "成品席位切换夹带 nextRuntime：硬拒",
+        "expect": {
+          "status": 400,
+          "code": "invalid_input",
+          "reason": "preset_sealed",
+          "effects": "none",
+          "message": "该助手不接受运行配置参数",
+          "recorded": false,
+          "sessions": 0
+        }
+      },
+      {
+        "name": "旧客户端按旧形态首投",
+        "example": "旧客户端按旧形态首投成品席位环境：硬拒",
+        "expect": {
+          "status": 400,
+          "code": "invalid_input",
+          "reason": "preset_sealed",
+          "effects": "none",
+          "message": "该助手不接受运行配置参数",
+          "recorded": false,
+          "sessions": 0
+        }
+      },
+      {
+        "name": "受理后投递前助手不可用",
+        "example": "成品席位续投受理后助手不可用",
+        "given": "受理时冻结的席位绑定在投递时重验失败（运行时未就绪）。",
+        "expect": {
+          "status": 200,
+          "result": "refused",
+          "code": "invalid_state",
+          "message": "助手当前暂不可用",
+          "recorded": true,
+          "draftCleared": false,
+          "sessions": 0
+        }
+      },
+      {
+        "name": "冷恢复：受理后投递前持有机重启",
+        "example": "成品席位续投",
+        "given": "r-preset-next 受理后、投递前持有机重启。重启后按受理时冻结的席位绑定重验并接着投递，重放与查回都是同一条席位形态记录。",
+        "expect": {
+          "status": 200,
+          "result": "done",
+          "recorded": true,
+          "draftCleared": true,
+          "sessions": 0
+        }
+      },
+      {
+        "name": "冷恢复：重启期间席位被解绑",
+        "given": "同上，重启后冻结的席位绑定已被机主解绑：不改用其他席位或自由选型，不降级为普通启动。",
+        "expect": {
+          "status": 200,
+          "result": "refused",
+          "code": "invalid_state",
+          "message": "环境尚未完成本机配置",
+          "recorded": true,
+          "sessions": 0
+        }
+      },
+      {
+        "name": "冷恢复：重启期间席位改绑",
+        "given": "同上，重启后席位已改绑到另一运行时：冻结绑定与当前绑定不同，拒绝而不静默换绑。",
+        "expect": {
+          "status": 200,
+          "result": "refused",
+          "code": "invalid_state",
+          "message": "助手当前暂不可用",
+          "recorded": true,
+          "sessions": 0
+        }
+      }
+    ],
+    "sessionComposer": {
+      "kind": "coda/composer@1",
+      "id": "t-preset",
+      "revision": "21:4",
+      "spec": {
+        "thread": "t-preset",
+        "modes": []
+      },
+      "status": {
+        "compactions": 0,
+        "modes": []
+      }
+    },
+    "invalidComposers": {
+      "session": {
+        "/spec/thread": "t-other",
+        "/id": "t-other"
+      },
+      "draft": {
+        "/spec/workEnvironment/id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd",
+        "/id": "new-work:11111111-1111-1111-1111-111111111111:cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
+      }
+    },
+    "writeRoutes": {
+      "refused": [
+        "thread-message",
+        "thread-retry",
+        "thread-cancel-preview",
+        "thread-cancel",
+        "thread-stop"
+      ],
+      "sealed": [
+        "thread-draft-save"
+      ]
+    },
+    "invalidDraftSaves": [
+      {
+        "name": "成功回包省略 preset 并带模型",
+        "example": "保存成品席位会话的草稿",
+        "response": {
+          "status": 200,
+          "body": {
+            "draft": {
+              "threadId": "t-preset",
+              "text": "再看第三节",
+              "attachments": [],
+              "revision": 5,
+              "settings": {
+                "model": "model-a"
+              }
+            },
+            "writeVersion": {
+              "epoch": "e",
+              "revision": 5
+            }
+          }
+        }
+      },
+      {
+        "name": "硬拒回包省略 reason",
+        "example": "成品席位会话的草稿夹带执行字段：硬拒",
+        "response": {
+          "status": 400,
+          "body": {
+            "error": {
+              "code": "invalid_input",
+              "message": "不接受 model-a",
+              "effects": "none"
+            }
+          }
+        }
+      }
+    ]
   }
 }

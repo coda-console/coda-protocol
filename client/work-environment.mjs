@@ -18,7 +18,12 @@ function compile() {
     workEnvironmentRef: def('workEnvironmentRef'),
     environmentSpec: def('environmentSpec'), environmentStatus: def('environmentStatus'),
     threadRow: def('threadRow'), threadDetail: ajv.compile(operation('thread-detail').response.schema),
-    request: ajv.compile(operation('submissions').request.schema),
+    changes: ajv.compile(operation('changes').response.schema),
+    ...Object.fromEntries(['thread-children', 'thread-archives', 'thread-history', 'thread-history-process', 'thread-item', 'thread-draft-save']
+      .map(id => [id, ajv.compile(operation(id).response.schema)])),
+    request: ajv.compile(operation('submissions').request.schema), presetRequest: def('presetSubmissionRequest'),
+    presetDraftSaved: def('presetDraftSaved'), presetRefusal: def('presetRefusal'),
+    sealedKeys: new Set(common.$defs.presetSealedKeys.enum),
     call: ajv.compile(calls.request.schema), response: ajv.compile(calls.response.schema),
     push: ajv.compile(read('push-payload.schema.json')),
     listing: def('composerListing'),
@@ -52,6 +57,64 @@ function ownerProblem(ref, context) {
   return null;
 }
 
+// The one text a preset environment or session answers a request carrying
+// execution fields with, whatever they hold: it echoes no value.
+const PRESET_REFUSAL = '该助手不接受运行配置参数';
+// Execution fields a preset projection never shows and a preset request never
+// carries, at any depth: the keys of presetSealedKeys and runtime references.
+function exposed(value) {
+  if (Array.isArray(value)) return value.some(exposed);
+  if (value === null || typeof value !== 'object') return false;
+  const { sealedKeys } = validators ??= compile();
+  return value.kind === 'coda/agent-runtime@1' || Object.keys(value).some(key => sealedKeys.has(key)) || Object.values(value).some(exposed);
+}
+
+export function presetProjectionProblem(value) {
+  return exposed(value) ? '成品席位投影含执行字段' : null;
+}
+
+// context.presets: the seat IDs of the environment's use row. A receipt read
+// without it checks no seat. The execution fields are refused before anything.
+function presetRequestProblem(request, context) {
+  if (exposed(request)) return PRESET_REFUSAL;
+  const problem = shape('presetRequest', request);
+  if (problem) return problem;
+  const target = request.defaultTarget, ref = target.workEnvironment ?? context.workEnvironment, { presets } = context;
+  const mismatch = ownerProblem(ref, context);
+  if (mismatch) return mismatch;
+  if (target.workEnvironment) {
+    if (context.threadId != null || request.composer !== draft(ref)) return '环境草稿键、目标或归属不符';
+    if (presets && (target.presetId === undefined ? presets.length !== 1 : !presets.includes(target.presetId)))
+      return '多席位环境须选择已有席位';
+  } else {
+    if (/^new(-work)?:/.test(request.composer) || target.thread !== request.composer ||
+        (context.threadId !== undefined && context.threadId !== request.composer)) return '净室续投只能发给原会话';
+    if (presets && target.presetId !== undefined && !presets.includes(target.presetId)) return '切换的席位不存在';
+  }
+  return null;
+}
+
+// The frozen seat is the one the target names or, for a first submission and
+// a continuation that does not switch, the seat chosen then (context.presetId).
+function presetRecordProblem({ spec }, ref, context) {
+  const target = spec.defaultTarget, { presetId } = spec.preset;
+  if (context.presets && !context.presets.includes(presetId)) return '冻结的席位不在环境席位中';
+  if (target.workEnvironment) {
+    if (context.threadId != null || spec.composer !== draft(ref) || !equal(target.workEnvironment, ref)) return '环境草稿键、目标或归属不符';
+  } else if (target.thread !== spec.composer || (context.threadId !== undefined && context.threadId !== spec.composer))
+    return '净室续投只能发给原会话';
+  if ((target.presetId !== undefined && target.presetId !== presetId) ||
+      (context.presetId !== undefined && (target.kind === 'thread' || target.presetId === undefined) && context.presetId !== presetId))
+    return '冻结的席位与目标或选定席位不符';
+  return null;
+}
+
+// context.presets marks a known preset session, agentRef a known free one.
+function presetSessionProblem(preset, context) {
+  if (context.presets) return !preset ? '成品席位会话缺少席位投影' : context.presets.includes(preset.presetId) ? null : '会话席位不在环境席位中';
+  return preset && context.agentRef !== undefined ? '已知的自由选型会话不能是成品席位投影' : null;
+}
+
 // A message alone cannot identify a sealed thread. Supply the resolved
 // workEnvironment and threadId after deduplication. For receipts, selection
 // fields describe the original submission, never the latest thread binding.
@@ -76,8 +139,13 @@ function targetProblem({ composer, defaultTarget: target, agent }, ref, context)
 }
 
 export function submissionRequestProblem(request, context = {}) {
+  if (context.presets) return presetRequestProblem(request, context);
   const problem = shape('request', request);
   if (problem) return problem;
+  // Without agent, only a preset environment or session takes it.
+  if (!Object.hasOwn(request, 'agent'))
+    return context.agentRef !== undefined || context.runtime !== undefined || context.nextAgentRef !== undefined
+      ? '只有成品席位环境收不带执行对象的提交' : presetRequestProblem(request, context);
   const ref = request.defaultTarget.workEnvironment ?? context.workEnvironment;
   const mismatch = ownerProblem(ref, context);
   if (mismatch) return mismatch;
@@ -98,19 +166,21 @@ export function submissionRecordProblem(record, context = {}) {
   const ownership = ownerProblem(ref, context);
   if (ownership) return ownership;
   if (!ref) return request?.defaultTarget?.workEnvironment || request?.defaultTarget?.nextRuntime ? '缺少工作环境归属' : null;
-  const target = spec.defaultTarget;
+  const target = spec.defaultTarget, sealed = Object.hasOwn(spec, 'preset');
+  if (sealed ? context.agentRef !== undefined || context.runtime !== undefined : context.presets) return '提交的选型方式与已知环境不符';
   // A first submission has no thread at acceptance. On a thread-scoped
   // history read, only its successful result can prove which thread it opened.
   if (spec.thread === null && context.threadId != null && status.results[0]?.thread !== context.threadId)
     return '首投结果与已知会话不符';
   const accepted = spec.thread === null ? { ...context, threadId: null } : context;
-  const mismatch = targetProblem(spec, ref, accepted);
+  const mismatch = sealed ? presetRecordProblem(record, ref, accepted) : targetProblem(spec, ref, accepted);
   if (mismatch) return mismatch;
   if (spec.thread !== null && spec.thread !== spec.composer) return 'spec.thread 与输入框不符';
   if (request) {
     const invalid = submissionRequestProblem(request, { ...accepted, workEnvironment: ref });
     if (invalid) return invalid;
-    const expected = spec.thread === null ? { open: true, ...request.defaultTarget } : request.defaultTarget;
+    // A preset first submission may leave its only seat to the holder.
+    const expected = spec.thread === null ? { open: true, ...(sealed && { presetId: target.presetId }), ...request.defaultTarget } : request.defaultTarget;
     if (spec.composer !== request.composer || !equal(target, expected) || !equal(spec.agent, request.agent))
       return '冻结的输入框、目标或实例与原请求不符';
     if (spec.text !== request.text || !equal(spec.attachments, request.attachments ?? []) || !equal(spec.quotes, request.quotes ?? []))
@@ -129,10 +199,12 @@ export function submissionRecordProblem(record, context = {}) {
 }
 
 export function composerListingProblem(listing, context = {}) {
-  const problem = shape('listing', listing);
+  const problem = shape('listing', listing) || (context.presets ? presetProjectionProblem(listing) : null);
   if (problem) return problem;
-  for (const { id, spec: { workEnvironment: ref } } of listing['coda/composer@1']) {
-    if (ownerProblem(ref, context) || (ref && id !== draft(ref))) return '环境输入框 ID 与归属不符';
+  // A session's composer belongs to its thread, a first-submission draft to its environment.
+  for (const { id, spec: { thread, workEnvironment: ref } } of listing['coda/composer@1']) {
+    if (thread !== undefined && context.threadId !== undefined ? thread !== context.threadId || id !== thread
+      : ownerProblem(ref, context) || (ref && id !== draft(ref))) return '环境输入框 ID 与归属不符';
   }
   for (const record of listing['coda/submission@1']) {
     const invalid = submissionRecordProblem(record, context);
@@ -366,6 +438,11 @@ function boundProblem({ slots = [], presets = [] }, spec) {
 
 const SOURCE = ['refresh-work-environment', 'approve-work-environment'];
 
+function presetRowProblem({ presets, defaultPresetId }) {
+  const ids = new Set(presets.map(preset => preset.presetId));
+  return ids.size !== presets.length ? '重复的席位 ID' : ids.has(defaultPresetId) ? null : '默认席位不存在';
+}
+
 export function workEnvironmentCallProblem(request, response, context = {}) {
   const problem = shape('call', request);
   if (problem) return problem;
@@ -382,7 +459,8 @@ export function workEnvironmentCallProblem(request, response, context = {}) {
     if (invalid) return invalid;
     if (input.spec.origin?.kind === 'git' && (!input.workEnvironment || (current && !git))) return '只能经导入建立 Git 来源环境';
     if (git && !equal(input.spec, current.spec)) return 'Git 来源环境的配方字段只读';
-    const overlap = current && overlapProblem(current.spec, input.spec);
+    // A replay may be checked against a later row; only the revision it was made against decides.
+    const overlap = current && current.revision === input.expectedRevision && overlapProblem(current.spec, input.spec);
     if (overlap) return overlap;
   }
   if (operation === 'bind-work-environment') {
@@ -431,14 +509,21 @@ export function workEnvironmentCallProblem(request, response, context = {}) {
       if (!equal(result.status, current.status)) return '绑定不能改状态';
     }
   }
+  // list and get project a preset environment by input.projection: a use row
+  // for use, the record for manage, nothing for a client that declared neither.
+  const reads = operation === 'list-work-environments' || operation === 'get-work-environment';
   const ids = new Set();
   for (const row of result.environments ?? [result]) {
-    const mismatch = ownerProblem(row.workEnvironment, { holder: record.id }) ||
-      pluginsProblem(row.spec, row.pluginConfigurations) || recordProblem(row.spec, row.status, row.workEnvironment.holder);
+    const use = row.selectionMode === 'preset';
+    if (use ? !reads || input.projection !== 'use' : reads && input.projection !== 'manage' && row.spec.selectionMode === 'preset')
+      return '成品席位环境的投影与请求不符';
+    const mismatch = ownerProblem(row.workEnvironment, { holder: record.id }) || (use ? presetRowProblem(row)
+      : pluginsProblem(row.spec, row.pluginConfigurations) || recordProblem(row.spec, row.status, row.workEnvironment.holder));
     if (mismatch) return mismatch;
     if (input.workEnvironment && !equal(row.workEnvironment, input.workEnvironment)) return '返回的环境与调用目标不符';
     if (ids.has(row.workEnvironment.id)) return '重复的环境 ID';
     ids.add(row.workEnvironment.id);
+    if (use) continue;
     const runtimes = new Set();
     for (const { runtime, available, models, defaultModel } of row.runtimes) {
       if (runtime.holder !== record.id || runtimes.has(runtime.id)) return '候选运行时跨机或重复';
@@ -453,11 +538,52 @@ export function workEnvironmentCallProblem(request, response, context = {}) {
 export function threadRowProblem(row, context = {}) {
   return shape('threadRow', row) || ownerProblem(row.workEnvironment, context) ||
     (row.runtime && row.runtime.holder !== row.workEnvironment.holder ? '会话运行时与环境持有机不符' : null) ||
-    (context.threadId !== undefined && row.id !== context.threadId ? '会话 ID 不符' : null);
+    (context.threadId !== undefined && row.id !== context.threadId ? '会话 ID 不符' : null) ||
+    presetSessionProblem(row.preset, context);
 }
 
 export function threadDetailProblem(detail, context = {}) {
   return shape('threadDetail', detail) || threadRowProblem(detail.thread, context);
+}
+
+// The entries of a change are sealed by the session they belong to: a preset
+// one known before (context.presetThreads) or shown with its seat here.
+export function threadChangesProblem(changes, context = {}) {
+  const problem = shape('changes', changes);
+  if (problem) return problem;
+  const sealed = new Set(context.presetThreads);
+  for (const row of changes.threads ?? []) {
+    if (row.preset) sealed.add(row.id);
+    else if (sealed.has(row.id)) return '成品席位会话缺少席位投影';
+  }
+  // Section entries belong to the session in spec.thread. A session composer is
+  // merged by its id, so the id must name that session too.
+  const sections = changes.sectionEntries ?? {}, composers = sections['coda/composer@1']?.entries ?? [];
+  if (composers.some(({ id, spec }) => spec.thread !== undefined && id !== spec.thread)) return '会话输入框的记录键与会话不符';
+  const entries = Object.values(sections).flatMap(section => section.entries);
+  return [...(changes.items ?? []).map(item => [item.threadId, item]), ...entries.map(entry => [entry.spec?.thread, entry])]
+    .some(([thread, value]) => sealed.has(thread) && exposed(value)) ? '成品席位会话的条目含执行字段' : null;
+}
+
+// Children and archive pages answer the listing version they were asked for.
+export function threadPageProblem(id, page, query = {}) {
+  return shape(id, page) || (page.listing !== (query.listing === '3' ? 3 : undefined) ? '分页的列表版本与请求不符' : null);
+}
+
+// A history page, an expanded process and a single item of a known preset
+// session carry its seat, and with it nothing that runs it.
+export function threadHistoryProblem(id, response, context = {}) {
+  return shape(id, response) || presetSessionProblem(response.preset, context);
+}
+
+// Saving a draft: which answer is due follows the resolved session (context.presets
+// for a preset one) and the request, never what the answer says of itself.
+export function threadDraftSaveProblem(request, { status, body }, context = {}) {
+  if (!context.presets) return status === 200 ? shape('thread-draft-save', body) : null;
+  if (exposed(request)) return status === 400 && !shape('presetRefusal', body) && body.error.code === 'invalid_input' ? null : '夹带执行字段的存草稿须硬拒';
+  if (status !== 200) return presetProjectionProblem(body);
+  return shape('presetDraftSaved', body) || presetSessionProblem(body.preset, context) ||
+    (context.threadId !== undefined && body.draft.threadId !== context.threadId ? '草稿的会话不符' : null);
 }
 
 export function pushPayloadProblem(payload, context = {}) {
@@ -474,7 +600,7 @@ export function pushPayloadProblem(payload, context = {}) {
     if (id !== reply.id || (threadId !== undefined && threadId !== targetThreadId) ||
         (turnId !== undefined && (turnId ?? '') !== reply.turnId)) return '推送卡片 ID、会话或轮次不符';
   }
-  return null;
+  return presetSessionProblem(reply.preset, context);
 }
 
 export function workEnvironmentRequirementsProblem(spec, capabilities) {

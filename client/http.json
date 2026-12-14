@@ -26,6 +26,7 @@
             "workEnvironmentSwitching": { "description": "此持有机支持在已有无目录工作环境会话中随下一条消息携带 defaultTarget.nextRuntime 切换本机净室运行时与模型设置。缺省不支持。", "const": true },
             "workEnvironments": { "description": "此持有机向机主原生客户端开放本机无目录环境与首投。缺省不支持。", "const": true },
             "workEnvironmentBlueprints": { "description": "此持有机支持从 Git 或本机目录导入工作环境配方、刷新与批准候选、绑定槽位与成品席位（import、refresh、approve、bind-work-environment）及其记录字段。缺省不支持。", "const": true },
+            "workEnvironmentPresets": { "description": "此持有机对当前机主原生客户端开放成品席位使用态，且本机开关已开启：list、get-work-environment 可带 projection: use，会话读面可请求 listing=3，推送注册可声明 listing: 3，成品席位环境与会话经 /v1/submissions 只收席位形态。缺省不支持：旧客户端看不到成品席位环境与会话。", "const": true },
             "ephemeralCompositions": { "description": "有这个字段（true）才允许在 POST /v1/submissions 的新建会话默认目标里带 members 现场合成匿名临时组合；没有的旧后端不展示多选组合入口。", "const": true },
             "listing": { "description": "给得出的最高列表版本；没有这个字段只有第 1 版。", "type": "integer", "minimum": 1 },
             "serviceID": { "description": "这台后端的身份，用来认出几个入口是不是同一台。", "type": "string", "minLength": 1 },
@@ -55,7 +56,7 @@
             "status": 200,
             "headers": { "Server-Timing": "app;dur=0.4", "Cache-Control": "no-store" },
             "body": {
-              "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "workEnvironments": true, "workEnvironmentPlugins": true, "workEnvironmentBlueprints": true, "workEnvironmentSwitching": true, "listing": 2,
+              "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "workEnvironments": true, "workEnvironmentPlugins": true, "workEnvironmentBlueprints": true, "workEnvironmentPresets": true, "workEnvironmentSwitching": true, "listing": 2,
               "serviceID": "11111111-2222-4333-8444-555555555555", "name": "example", "platform": "darwin", "arch": "arm64",
               "release": "0.0.0", "commit": "0000000000000000000000000000000000000000", "schema": 254, "conditions": []
             }
@@ -90,19 +91,20 @@
       "method": "GET",
       "path": "/v1/snapshot",
       "auth": "bearer",
-      "description": "整份读会话列表与旁边的区段。不带 listing 是第 1 版（列出所有还在的会话）；带 listing=2 是第 2 版（只列首屏要的行，行去掉厚字段，应答带 listing: 2）。两版的 revision、itemCursor 相同。冷启动、epoch 变了、变化应答要求 reread 或 reset 时读它。",
-      "requires": "listing=2 只在 health.listing >= 2 时请求。",
+      "description": "整份读会话列表与旁边的区段。不带 listing 是第 1 版（列出所有还在的会话）；带 listing=2 是第 2 版（只列首屏要的行，行去掉厚字段，应答带 listing: 2）。两版的 revision、itemCursor 相同。冷启动、epoch 变了、变化应答要求 reread 或 reset 时读它。 第 3 版（listing=3）是第 2 版加成品席位会话：成品席位会话（及其子会话）的行带 preset {presetId, title}，行、条目与区段在任何深度都没有执行字段（common.schema.json#/$defs/presetSealedKeys）。第 1、2 版对成品席位会话一律不提：不在 threads、order、removedThreads、unlistedThreads、details、items、removedItems、sections、sectionEntries、records 里；会话变成成品席位时第 1、2 版以 removedThreads 报出。",
+      "requires": "listing=2 只在 health.listing >= 2 时请求。 listing=3 不由 health.listing 宣告，只在 health.workEnvironmentPresets 为 true 时请求。",
       "query": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "listing": { "description": "只认 1 或 2，别的值回 400。", "type": "string", "enum": ["1", "2"] }
+          "listing": { "description": "只认 1、2 或 3，别的值回 400。3 只在 health.workEnvironmentPresets 为 true 时可用，否则也回 400。", "type": "string", "enum": ["1", "2", "3"] }
         }
       },
       "response": {
         "status": [200],
         "contentType": "application/json",
-        "schema": {
+        "schema": { "if": {"type": "object", "required": ["listing"], "properties": {"listing": {"const": 3}}},
+          "else": {"type": "object", "properties": {"threads": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetFreeRows"}, "coda/submission@1": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetFreeSubmissions"}}},
           "type": "object",
           "required": ["epoch", "revision", "itemCursor", "threads"],
           "properties": {
@@ -124,7 +126,7 @@
         }
       },
       "errors": [
-        { "status": 400, "code": "invalid_input", "when": "listing 不是 1 或 2。" }
+        { "status": 400, "code": "invalid_input", "when": "listing 不是 1、2 或 3；或调用方没有 health.workEnvironmentPresets 却请求 3。" }
       ],
       "source": ["backend/src/transport/http.mjs", "backend/src/kernel/listing.mjs", "Sources/CodaCore/ChangeStream.swift"],
       "examples": [
@@ -182,8 +184,99 @@
         },
         {
           "name": "不认识的列表版本",
-          "request": { "method": "GET", "path": "/v1/snapshot", "query": { "listing": "3" } },
-          "response": { "status": 400, "body": { "error": { "code": "invalid_input", "message": "列表版本只认 1 或 2" } } }
+          "request": { "method": "GET", "path": "/v1/snapshot", "query": { "listing": "4" } },
+          "response": { "status": 400, "body": { "error": { "code": "invalid_input", "message": "列表版本只认 1、2 或 3" } } }
+        },
+        {
+          "name": "第 3 版列表：成品席位会话",
+          "request": {
+            "method": "GET",
+            "path": "/v1/snapshot",
+            "query": {
+              "listing": "3"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "listing": 3,
+              "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90",
+              "revision": 120,
+              "itemCursor": 3400,
+              "optionsRevision": 7,
+              "apiLevel": 61,
+              "projects": [
+                {
+                  "id": "p-1",
+                  "name": "example"
+                },
+                {
+                  "id": "p-eph-1",
+                  "name": "example + other",
+                  "ephemeral": true
+                }
+              ],
+              "threads": [
+                {
+                  "id": "t-1",
+                  "title": "修复登录",
+                  "projectId": "p-1",
+                  "parentThreadId": null,
+                  "archived": false,
+                  "pinned": false,
+                  "updatedAt": 1765000000000,
+                  "settledAt": 1765000000000,
+                  "readSettledAt": 1764999990000,
+                  "activity": "idle",
+                  "workflow": null,
+                  "childCount": 2
+                },
+                {
+                  "id": "t-preset",
+                  "title": "评审这份稿件",
+                  "workEnvironment": {
+                    "kind": "coda/work-environment@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "88888888-8888-8888-8888-888888888888"
+                  },
+                  "workspaceMounted": false,
+                  "views": [],
+                  "preset": {
+                    "presetId": "reviewer",
+                    "title": "评审员"
+                  },
+                  "parentThreadId": null,
+                  "archived": false,
+                  "pinned": false,
+                  "updatedAt": 1765000000000,
+                  "settledAt": 1765000000000,
+                  "readSettledAt": 1765000000000,
+                  "activity": "idle",
+                  "workflow": null
+                }
+              ],
+              "workflowRuns": []
+            }
+          }
+        },
+        {
+          "name": "没有 workEnvironmentPresets 时请求第 3 版",
+          "request": {
+            "method": "GET",
+            "path": "/v1/snapshot",
+            "query": {
+              "listing": "3"
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_input",
+                "message": "第 3 版列表只对开放成品席位的机主客户端提供"
+              }
+            }
+          }
         }
       ]
     },
@@ -193,8 +286,8 @@
       "method": "GET",
       "path": "/v1/changes",
       "auth": "bearer",
-      "description": "长轮询：后端最多等 20 秒，有客户端能拿到的变化就提前回答。带 stream=1 时应答直接带上变化（列表行、区段、各会话新写的记录），客户端套到手里的列表上，不必重读。带 wait=0 立即回答（断线回来时的追赶）。客户端应把 30 秒没有回答视为连接坏了。完整的语义见 client/README.md「变化流」。",
-      "requires": "wait=0 只在 health.immediateChanges 为 true 时使用；listing=2 跟着手里列表的版本走（列表带 listing: 2 才带）。",
+      "description": "长轮询：后端最多等 20 秒，有客户端能拿到的变化就提前回答。带 stream=1 时应答直接带上变化（列表行、区段、各会话新写的记录），客户端套到手里的列表上，不必重读。带 wait=0 立即回答（断线回来时的追赶）。客户端应把 30 秒没有回答视为连接坏了。完整的语义见 client/README.md「变化流」。 第 3 版（listing=3）是第 2 版加成品席位会话：成品席位会话（及其子会话）的行带 preset {presetId, title}，行、条目与区段在任何深度都没有执行字段（common.schema.json#/$defs/presetSealedKeys）。第 1、2 版对成品席位会话一律不提：不在 threads、order、removedThreads、unlistedThreads、details、items、removedItems、sections、sectionEntries、records 里；会话变成成品席位时第 1、2 版以 removedThreads 报出。",
+      "requires": "wait=0 只在 health.immediateChanges 为 true 时使用；listing=2 跟着手里列表的版本走（列表带 listing: 2 才带）。 listing=3 不由 health.listing 宣告，只在 health.workEnvironmentPresets 为 true 时请求。",
       "query": {
         "type": "object",
         "additionalProperties": false,
@@ -203,7 +296,7 @@
           "epoch": { "description": "手里列表的 epoch。与后端当前的不同：不等待，立即回答；带 stream=1 时回 reset。", "type": "string" },
           "after": { "description": "手里列表的 revision。", "type": "string", "pattern": "^[0-9]+$" },
           "items": { "description": "手里的条目游标；还没有时写 -1，后端回答从哪里开始（itemsReset 与 itemCursor）。", "type": "string", "pattern": "^-?[0-9]+$" },
-          "listing": { "type": "string", "enum": ["1", "2"] },
+          "listing": { "description": "跟着手里列表的版本：列表带 listing: 3 时带 3。", "type": "string", "enum": ["1", "2", "3"] },
           "wait": { "description": "0：不论有没有变化都立即回答。", "type": "string", "enum": ["0"] },
           "draftThread": { "description": "顺带订阅这个会话的草稿：它的草稿版本不等于 draftAfter 时也叫醒，应答带 draftRevision。草稿变化不推进 revision。", "type": "string" },
           "draftAfter": { "type": "string", "pattern": "^[0-9]+$" }
@@ -212,7 +305,11 @@
       "response": {
         "status": [200],
         "contentType": "application/json",
-        "schema": {
+        "schema": { "if": {"type": "object", "required": ["listing"], "properties": {"listing": {"const": 3}}},
+          "else": {"type": "object", "properties": {
+            "threads": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetFreeRows"},
+            "sectionEntries": {"type": "object", "properties": {"coda/submission@1": {"type": "object", "properties": {"entries": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetFreeSubmissions"}}}}}
+          }},
           "type": "object",
           "required": ["epoch", "revision"],
           "properties": {
@@ -261,7 +358,7 @@
         }
       },
       "errors": [
-        { "status": 400, "code": "invalid_input", "when": "listing 不是 1 或 2。" }
+        { "status": 400, "code": "invalid_input", "when": "listing 不是 1、2 或 3；或调用方没有 health.workEnvironmentPresets 却请求 3。" }
       ],
       "source": ["backend/src/transport/http.mjs", "backend/src/kernel/change-feed.mjs", "backend/src/kernel/listing.mjs", "Sources/CodaCore/ChangeStream.swift"],
       "examples": [
@@ -329,6 +426,149 @@
               "items": [], "removedItems": [], "itemCursor": 3402, "records": {}, "runDetails": [], "details": [],
               "pendingUsageReceipts": [{ "author": "ed25519:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c", "kind": "coda/resource-usage", "id": "src-1/2026-12-10", "version": 3, "audience": ["public"], "body": { "v": 1, "provider": "src-1", "day": "2026-12-10", "unit": "token", "items": [{ "app": "", "model": { "i": "anthropic-messages", "a": "claude-sonnet-5-5", "u": "claude-sonnet-5-5" }, "slots": [[1796860800000, 1200, 340, 5000, 800], [1796862600000, 90, 30, 0, 0]] }] } }] }
           }
+        },
+        {
+          "name": "第 3 版：成品席位会话切换席位",
+          "request": {
+            "method": "GET",
+            "path": "/v1/changes",
+            "query": {
+              "stream": "1",
+              "epoch": "e",
+              "after": "2",
+              "items": "1",
+              "listing": "3"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "listing": 3,
+              "epoch": "e",
+              "revision": 3,
+              "itemCursor": 2,
+              "threads": [
+                {
+                  "id": "t-preset",
+                  "title": "评审这份稿件",
+                  "workEnvironment": {
+                    "kind": "coda/work-environment@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "88888888-8888-8888-8888-888888888888"
+                  },
+                  "workspaceMounted": false,
+                  "views": [],
+                  "preset": {
+                    "presetId": "editor",
+                    "title": "润色员"
+                  },
+                  "parentThreadId": null,
+                  "archived": false,
+                  "pinned": false,
+                  "updatedAt": 1765000000000,
+                  "settledAt": 1765000000000,
+                  "readSettledAt": 1765000000000,
+                  "activity": "idle",
+                  "workflow": null
+                }
+              ],
+              "items": [
+                {
+                  "id": "i-preset-1",
+                  "threadId": "t-preset",
+                  "turnId": "u-preset-2",
+                  "kind": "agent_message",
+                  "seq": 9,
+                  "text": "结论已润色。",
+                  "createdAt": 1765000004000,
+                  "updatedAt": 1765000004000
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "第 3 版：增量接不上，回 reset 后按第 3 版重读快照",
+          "request": {
+            "method": "GET",
+            "path": "/v1/changes",
+            "query": {
+              "stream": "1",
+              "epoch": "old",
+              "after": "2",
+              "items": "1",
+              "listing": "3"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "listing": 3,
+              "epoch": "e",
+              "revision": 3,
+              "reset": true
+            }
+          }
+        },
+        {
+          "name": "第 3 版：成品席位子会话变化",
+          "request": {
+            "method": "GET",
+            "path": "/v1/changes",
+            "query": {
+              "stream": "1",
+              "epoch": "e",
+              "after": "3",
+              "items": "2",
+              "listing": "3"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "listing": 3,
+              "epoch": "e",
+              "revision": 4,
+              "itemCursor": 3,
+              "threads": [
+                {
+                  "id": "t-preset-child",
+                  "title": "第二节",
+                  "workEnvironment": {
+                    "kind": "coda/work-environment@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "88888888-8888-8888-8888-888888888888"
+                  },
+                  "workspaceMounted": false,
+                  "views": [],
+                  "preset": {
+                    "presetId": "editor",
+                    "title": "润色员"
+                  },
+                  "parentThreadId": "t-preset",
+                  "archived": false,
+                  "pinned": false,
+                  "updatedAt": 1765000000000,
+                  "settledAt": 1765000000000,
+                  "readSettledAt": 1765000000000,
+                  "activity": "idle",
+                  "workflow": null
+                }
+              ],
+              "items": [
+                {
+                  "id": "i-preset-child-1",
+                  "threadId": "t-preset-child",
+                  "turnId": "u-preset-c1",
+                  "kind": "agent_message",
+                  "seq": 3,
+                  "text": "第二节已润色。",
+                  "createdAt": 1765000005000,
+                  "updatedAt": 1765000005000
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -388,14 +628,19 @@
       "method": "GET",
       "path": "/v1/threads/{thread}",
       "auth": "bearer",
-      "description": "打开一个会话时读：thread（含列表行去掉的 settings 等，另带 settledAt）、checkout、待处理的 requests、委派与等待等。第 2 版列表不列的会话照样读得到。回 404 not_found 说明会话已删除。",
+      "query": { "type": "object", "additionalProperties": false, "properties": { "listing": { "description": "3：调用方持有第 3 版列表，读成品席位会话（或其提交）时须带，回包按脱敏形状给出；不带时成品席位会话回 404 not_found。只在 health.workEnvironmentPresets 为 true 时使用。", "type": "string", "enum": ["3"] } } },
+      "description": "打开一个会话时读：thread（含列表行去掉的 settings 等，另带 settledAt）、checkout、待处理的 requests、委派与等待等。第 2 版列表不列的会话照样读得到。回 404 not_found 说明会话已删除。 成品席位会话只对带 listing=3 的读取给出：thread 带 preset，整份应答（含 requests、loops）没有执行字段；不带 listing=3 回 404 not_found。",
       "response": {
         "status": [200],
         "contentType": "application/json",
         "schema": {
           "type": "object",
           "required": ["thread", "readVersion"],
-          "allOf": [{ "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadCheckout" }],
+          "allOf": [
+            {
+              "if": {"type": "object", "properties": {"thread": {"type": "object", "required": ["preset"], "properties": {"preset": true}}}},
+              "then": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetSealed"}
+            },{ "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadCheckout" }],
           "properties": {
             "thread": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" },
             "checkout": { "type": ["object", "null"] },
@@ -407,7 +652,7 @@
         }
       },
       "errors": [
-        { "status": 404, "code": "not_found", "when": "会话已删除（随目录删掉）或从来没有。" }
+        { "status": 404, "code": "not_found", "when": "会话已删除（随目录删掉）或从来没有；或成品席位会话而请求没带 listing=3。" }
       ],
       "source": ["backend/src/transport/http.mjs", "backend/src/application/service.mjs", "Sources/CodaCore/ChangeStream.swift"],
       "examples": [
@@ -449,6 +694,70 @@
           "name": "会话已删除",
           "request": { "method": "GET", "path": "/v1/threads/t-gone" },
           "response": { "status": 404, "body": { "error": { "code": "not_found", "message": "会话不存在" } } }
+        },
+        {
+          "name": "成品席位会话详情",
+          "request": {
+            "method": "GET",
+            "path": "/v1/threads/t-preset",
+            "query": {
+              "listing": "3"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "thread": {
+                "id": "t-preset",
+                "title": "评审这份稿件",
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "workspaceMounted": false,
+                "views": [],
+                "preset": {
+                  "presetId": "reviewer",
+                  "title": "评审员"
+                },
+                "parentThreadId": null,
+                "archived": false,
+                "pinned": false,
+                "updatedAt": 1765000000000,
+                "settledAt": 1765000000000,
+                "readSettledAt": 1765000000000,
+                "activity": "idle",
+                "workflow": null,
+                "historyVersion": 2
+              },
+              "checkout": null,
+              "requests": [],
+              "workflow": null,
+              "loops": [],
+              "readVersion": {
+                "epoch": "e",
+                "revision": 2,
+                "itemCursor": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "未声明投影读成品席位会话",
+          "request": {
+            "method": "GET",
+            "path": "/v1/threads/t-preset"
+          },
+          "response": {
+            "status": 404,
+            "body": {
+              "error": {
+                "code": "not_found",
+                "message": "会话不存在"
+              }
+            }
+          }
         }
       ]
     },
@@ -458,11 +767,12 @@
       "method": "GET",
       "path": "/v1/threads/{thread}/history",
       "auth": "bearer",
-      "description": "三种读法：view=conversation（会话视图，按可见条目分页，完整的执行过程折成一条 process_summary，带 historyVersion）；不带 view 的原始历史（按 seq 只能往更早翻）；task=<任务记录 ID> 只读这个原生子 Agent 的过程（原始历史）。会话视图里 before、after、around 三选一：before 往更早翻（游标是条目的起始 seq），after 往更新翻（游标是条目覆盖的最后 seq，摘要取 lastSeq），around 读目标 seq 所在条目及前后各约半页并同时给 nextBefore 与 nextAfter。读到最新一条的页 nextAfter 为 null。续页带上第一页的 historyVersion，历史被改写后回 409 history_changed，应从最新页重读。",
+      "description": "三种读法：view=conversation（会话视图，按可见条目分页，完整的执行过程折成一条 process_summary，带 historyVersion）；不带 view 的原始历史（按 seq 只能往更早翻）；task=<任务记录 ID> 只读这个原生子 Agent 的过程（原始历史）。会话视图里 before、after、around 三选一：before 往更早翻（游标是条目的起始 seq），after 往更新翻（游标是条目覆盖的最后 seq，摘要取 lastSeq），around 读目标 seq 所在条目及前后各约半页并同时给 nextBefore 与 nextAfter。读到最新一条的页 nextAfter 为 null。续页带上第一页的 historyVersion，历史被改写后回 409 history_changed，应从最新页重读。 带 listing=3 读成品席位会话时应答带 preset，整份应答（含条目 data、turns）任何深度都没有执行字段（presetThreadRead）。",
       "query": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "listing": { "description": "3：调用方持有第 3 版列表，读成品席位会话（或其提交）时须带，回包按脱敏形状给出；不带时成品席位会话回 404 not_found。只在 health.workEnvironmentPresets 为 true 时使用。", "type": "string", "enum": ["3"] },
           "view": { "type": "string", "enum": ["conversation"] },
           "before": { "type": "string", "pattern": "^[0-9]+$" },
           "after": { "type": "string", "pattern": "^[0-9]+$" },
@@ -475,10 +785,10 @@
       "response": {
         "status": [200],
         "contentType": "application/json",
-        "schema": {
+        "schema": { "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetThreadRead"}],
           "type": "object",
           "required": ["items", "turns", "readVersion"],
-          "properties": {
+          "properties": { "preset": {"description": "带 listing=3 读成品席位会话时为会话当前的席位；有它时整份应答没有执行字段。", "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRef"},
             "view": { "const": "conversation" },
             "historyVersion": { "type": "integer", "minimum": 0 },
             "items": {
@@ -550,6 +860,107 @@
           "name": "续页时历史已被改写",
           "request": { "method": "GET", "path": "/v1/threads/t-1/history", "query": { "view": "conversation", "before": "30", "limit": "50", "historyVersion": "2" } },
           "response": { "status": 409, "body": { "error": { "code": "history_changed", "message": "历史已更新，请重新读取会话" } } }
+        },
+        {
+          "name": "成品席位会话视图",
+          "request": {
+            "method": "GET",
+            "path": "/v1/threads/t-preset/history",
+            "query": {
+              "listing": "3",
+              "view": "conversation",
+              "limit": "50"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "view": "conversation",
+              "historyVersion": 2,
+              "preset": {
+                "presetId": "reviewer",
+                "title": "评审员"
+              },
+              "items": [
+                {
+                  "id": "i-preset-0",
+                  "threadId": "t-preset",
+                  "turnId": "u-preset-1",
+                  "kind": "user_message",
+                  "seq": 1,
+                  "text": "评审这份稿件",
+                  "requestId": "r-preset",
+                  "createdAt": 1765000000000,
+                  "updatedAt": 1765000000000
+                },
+                {
+                  "id": "process:i-preset-1",
+                  "threadId": "t-preset",
+                  "turnId": "u-preset-1",
+                  "kind": "process_summary",
+                  "seq": 2,
+                  "text": "",
+                  "createdAt": 1765000001000,
+                  "updatedAt": 1765000002000,
+                  "data": {
+                    "startItemId": "i-preset-1",
+                    "firstSeq": 2,
+                    "lastSeq": 3,
+                    "itemCount": 2,
+                    "toolCount": 2,
+                    "failedCount": 0,
+                    "activeCount": 0,
+                    "historyVersion": 2,
+                    "revision": "5d1c3b7a9e2f4061b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d8e0f2a4"
+                  }
+                },
+                {
+                  "id": "i-preset-4",
+                  "threadId": "t-preset",
+                  "turnId": "u-preset-1",
+                  "kind": "agent_message",
+                  "seq": 4,
+                  "text": "第二节有两处与规范不符。",
+                  "createdAt": 1765000003000,
+                  "updatedAt": 1765000003000
+                }
+              ],
+              "turns": [
+                {
+                  "id": "u-preset-1",
+                  "endedAt": 1765000003500,
+                  "stopRequestedAt": null
+                }
+              ],
+              "nextBefore": null,
+              "nextAfter": null,
+              "readVersion": {
+                "epoch": "e",
+                "revision": 3,
+                "itemCursor": 2
+              }
+            }
+          }
+        },
+        {
+          "name": "未声明投影读成品席位会话的历史",
+          "request": {
+            "method": "GET",
+            "path": "/v1/threads/t-preset/history",
+            "query": {
+              "view": "conversation",
+              "limit": "50"
+            }
+          },
+          "response": {
+            "status": 404,
+            "body": {
+              "error": {
+                "code": "not_found",
+                "message": "会话不存在"
+              }
+            }
+          }
         }
       ]
     },
@@ -559,12 +970,13 @@
       "method": "GET",
       "path": "/v1/threads/{thread}/history/process/{startItem}",
       "auth": "bearer",
-      "description": "点开一条 process_summary 才读它覆盖的原始记录。路径里的 startItem 与查询的 historyVersion、lastSeq、revision 都取自这条摘要的 data（startItemId、historyVersion、lastSeq、revision），原样带上；默认 after=0 按 seq 正序往后翻，也可以 before 往前翻（这时 after 须为 0）。摘要或历史已变时回 409 history_changed，重新展开。",
+      "description": "点开一条 process_summary 才读它覆盖的原始记录。路径里的 startItem 与查询的 historyVersion、lastSeq、revision 都取自这条摘要的 data（startItemId、historyVersion、lastSeq、revision），原样带上；默认 after=0 按 seq 正序往后翻，也可以 before 往前翻（这时 after 须为 0）。摘要或历史已变时回 409 history_changed，重新展开。 带 listing=3 读成品席位会话时应答带 preset，整份应答（含条目 data、turns）任何深度都没有执行字段（presetThreadRead）。",
       "query": {
         "type": "object",
         "additionalProperties": false,
         "required": ["historyVersion", "lastSeq", "revision"],
         "properties": {
+          "listing": { "description": "3：调用方持有第 3 版列表，读成品席位会话（或其提交）时须带，回包按脱敏形状给出；不带时成品席位会话回 404 not_found。只在 health.workEnvironmentPresets 为 true 时使用。", "type": "string", "enum": ["3"] },
           "historyVersion": { "type": "string", "pattern": "^[0-9]+$" },
           "lastSeq": { "type": "string", "pattern": "^[0-9]+$" },
           "revision": { "description": "摘要 data.revision，64 位小写十六进制。", "type": "string", "pattern": "^[0-9a-f]{64}$" },
@@ -576,10 +988,10 @@
       "response": {
         "status": [200],
         "contentType": "application/json",
-        "schema": {
+        "schema": { "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetThreadRead"}],
           "type": "object",
           "required": ["items", "historyVersion", "revision"],
-          "properties": {
+          "properties": { "preset": {"description": "带 listing=3 读成品席位会话时为会话当前的席位；有它时整份应答没有执行字段。", "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRef"},
             "items": { "type": "array", "items": { "type": "object" } },
             "historyVersion": { "type": "integer" },
             "revision": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
@@ -598,6 +1010,55 @@
           "name": "展开一条摘要",
           "request": { "method": "GET", "path": "/v1/threads/t-1/history/process/i-2", "query": { "historyVersion": "3", "lastSeq": "40", "revision": "7f3a9c1e5b2d4086a1c3e5f7092b4d6f8a0c2e4f6081a3c5e7f9b1d3f5a7c9e1", "after": "0", "limit": "50" } },
           "response": { "status": 200, "body": { "items": [{ "id": "i-2", "kind": "tool", "seq": 31 }], "historyVersion": 3, "revision": "7f3a9c1e5b2d4086a1c3e5f7092b4d6f8a0c2e4f6081a3c5e7f9b1d3f5a7c9e1", "nextAfter": null } }
+        },
+        {
+          "name": "展开成品席位会话的一条摘要",
+          "request": {
+            "method": "GET",
+            "path": "/v1/threads/t-preset/history/process/i-preset-1",
+            "query": {
+              "listing": "3",
+              "historyVersion": "2",
+              "lastSeq": "3",
+              "revision": "5d1c3b7a9e2f4061b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d8e0f2a4",
+              "after": "0",
+              "limit": "50"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "preset": {
+                "presetId": "reviewer",
+                "title": "评审员"
+              },
+              "items": [
+                {
+                  "id": "i-preset-1",
+                  "threadId": "t-preset",
+                  "kind": "tool",
+                  "seq": 2,
+                  "data": {
+                    "status": "completed",
+                    "title": "读取规范"
+                  }
+                },
+                {
+                  "id": "i-preset-2",
+                  "threadId": "t-preset",
+                  "kind": "tool",
+                  "seq": 3,
+                  "data": {
+                    "status": "completed",
+                    "title": "读取稿件"
+                  }
+                }
+              ],
+              "historyVersion": 2,
+              "revision": "5d1c3b7a9e2f4061b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2b4c6d8e0f2a4",
+              "nextAfter": null
+            }
+          }
         }
       ]
     },
@@ -607,8 +1068,9 @@
       "method": "GET",
       "path": "/v1/threads/{thread}/items/{item}",
       "auth": "bearer",
-      "description": "变化流与历史里的工具卡片只带卡片字段，展开时用它读完整的参数、输出与 diff。",
-      "response": { "status": [200], "contentType": "application/json", "schema": { "type": "object", "required": ["id", "kind"], "properties": { "id": { "type": "string" }, "kind": { "type": "string" } } } },
+      "query": { "type": "object", "additionalProperties": false, "properties": { "listing": { "description": "3：调用方持有第 3 版列表，读成品席位会话（或其提交）时须带，回包按脱敏形状给出；不带时成品席位会话回 404 not_found。只在 health.workEnvironmentPresets 为 true 时使用。", "type": "string", "enum": ["3"] } } },
+      "description": "变化流与历史里的工具卡片只带卡片字段，展开时用它读完整的参数、输出与 diff。 带 listing=3 读成品席位会话时应答带 preset，整份应答（含条目 data、turns）任何深度都没有执行字段（presetThreadRead）。",
+      "response": { "status": [200], "contentType": "application/json", "schema": { "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetThreadRead"}], "type": "object", "required": ["id", "kind"], "properties": { "preset": {"description": "带 listing=3 读成品席位会话时为会话当前的席位；有它时整份应答没有执行字段。", "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRef"}, "id": { "type": "string" }, "kind": { "type": "string" } } } },
       "errors": [{ "status": 404, "code": "not_found", "when": "记录不在这个会话里。" }],
       "source": ["backend/src/components/history/conversation-history.mjs"],
       "examples": [
@@ -616,6 +1078,36 @@
           "name": "读一条工具调用",
           "request": { "method": "GET", "path": "/v1/threads/t-1/items/i-10" },
           "response": { "status": 200, "body": { "id": "i-10", "threadId": "t-1", "kind": "tool", "seq": 42, "data": { "status": "completed", "rawInput": { "path": "src/login.ts" } } } }
+        },
+        {
+          "name": "读成品席位会话的一条工具调用",
+          "request": {
+            "method": "GET",
+            "path": "/v1/threads/t-preset/items/i-preset-1",
+            "query": {
+              "listing": "3"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "preset": {
+                "presetId": "reviewer",
+                "title": "评审员"
+              },
+              "id": "i-preset-1",
+              "threadId": "t-preset",
+              "kind": "tool",
+              "seq": 2,
+              "data": {
+                "status": "completed",
+                "title": "读取规范",
+                "rawInput": {
+                  "path": "notes/规范.md"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -625,11 +1117,12 @@
       "method": "GET",
       "path": "/v1/threads/{thread}/children",
       "auth": "bearer",
-      "description": "按页读列表分在这个会话下面的直接子项（第 2 版的行），顺序同列表。limit=0 是计数。cursor 只有 {} 与 {pinned, at, id} 两种（base64url 编码的 JSON），由上一页的 next 给出。",
+      "description": "按页读列表分在这个会话下面的直接子项（第 2 版的行），顺序同列表。limit=0 是计数。cursor 只有 {} 与 {pinned, at, id} 两种（base64url 编码的 JSON），由上一页的 next 给出。 带 listing=3 时页里可有成品席位会话行（带 preset、无执行字段），应答带 listing: 3；不带时成品席位会话一律不列（列表行受第 1、2 版同样的剔除），应答不带 listing。",
       "query": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "listing": { "description": "3：调用方持有第 3 版列表，读成品席位会话（或其提交）时须带，回包按脱敏形状给出；不带时成品席位会话回 404 not_found。只在 health.workEnvironmentPresets 为 true 时使用。", "type": "string", "enum": ["3"] },
           "limit": { "description": "非负整数，默认 50。", "type": "string", "pattern": "^[0-9]+$" },
           "cursor": { "type": "string" }
         }
@@ -637,11 +1130,13 @@
       "response": {
         "status": [200],
         "contentType": "application/json",
-        "schema": {
+        "schema": { "if": {"type": "object", "required": ["listing"], "properties": {"listing": {"const": 3}}},
+          "else": {"type": "object", "properties": {"threads": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetFreeRows"}}},
           "type": "object",
           "required": ["threads", "next", "remaining"],
           "properties": {
             "threads": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" } },
+            "listing": {"description": "带 listing=3 请求时为 3，否则不带。客户端核对它与请求的版本相同；不带时页里不能有成品席位会话行。", "const": 3},
             "next": { "type": ["string", "null"] },
             "remaining": { "type": "integer", "minimum": 0 }
           }
@@ -657,6 +1152,50 @@
           "name": "计数",
           "request": { "method": "GET", "path": "/v1/threads/t-1/children", "query": { "limit": "0" } },
           "response": { "status": 200, "body": { "threads": [], "next": "e30", "remaining": 2 } }
+        },
+        {
+          "name": "第 3 版：成品席位会话的子会话",
+          "request": {
+            "method": "GET",
+            "path": "/v1/threads/t-preset/children",
+            "query": {
+              "listing": "3",
+              "limit": "50"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "listing": 3,
+              "threads": [
+                {
+                  "id": "t-preset-child",
+                  "title": "第二节",
+                  "workEnvironment": {
+                    "kind": "coda/work-environment@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "88888888-8888-8888-8888-888888888888"
+                  },
+                  "workspaceMounted": false,
+                  "views": [],
+                  "preset": {
+                    "presetId": "editor",
+                    "title": "润色员"
+                  },
+                  "parentThreadId": "t-preset",
+                  "archived": false,
+                  "pinned": false,
+                  "updatedAt": 1765000000000,
+                  "settledAt": 1765000000000,
+                  "readSettledAt": 1765000000000,
+                  "activity": "idle",
+                  "workflow": null
+                }
+              ],
+              "next": null,
+              "remaining": 0
+            }
+          }
         }
       ]
     },
@@ -666,11 +1205,12 @@
       "method": "GET",
       "path": "/v1/threads/archives",
       "auth": "bearer",
-      "description": "按页读活动时间早于 boundary 的归档组（第 2 版的行投影，组首行在前）。不带 cursor 时 boundary 取服务端当前时间减 24 小时；cursor 记着 boundary 与读到的位置，翻页期间界线不动。limit 按组计数，默认 20；limit=0 是计数。应答带这次用的 boundary，另带 readVersion。",
+      "description": "按页读活动时间早于 boundary 的归档组（第 2 版的行投影，组首行在前）。不带 cursor 时 boundary 取服务端当前时间减 24 小时；cursor 记着 boundary 与读到的位置，翻页期间界线不动。limit 按组计数，默认 20；limit=0 是计数。应答带这次用的 boundary，另带 readVersion。 带 listing=3 时页里可有成品席位会话行（带 preset、无执行字段），应答带 listing: 3；不带时成品席位会话一律不列（列表行受第 1、2 版同样的剔除），应答不带 listing。",
       "query": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "listing": { "description": "3：调用方持有第 3 版列表，读成品席位会话（或其提交）时须带，回包按脱敏形状给出；不带时成品席位会话回 404 not_found。只在 health.workEnvironmentPresets 为 true 时使用。", "type": "string", "enum": ["3"] },
           "limit": { "type": "string", "pattern": "^[0-9]+$" },
           "project": { "type": "string" },
           "cursor": { "type": "string" }
@@ -679,11 +1219,13 @@
       "response": {
         "status": [200],
         "contentType": "application/json",
-        "schema": {
+        "schema": { "if": {"type": "object", "required": ["listing"], "properties": {"listing": {"const": 3}}},
+          "else": {"type": "object", "properties": {"threads": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetFreeRows"}}},
           "type": "object",
           "required": ["threads", "next", "remaining", "boundary"],
           "properties": {
             "threads": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" } },
+            "listing": {"description": "带 listing=3 请求时为 3，否则不带。客户端核对它与请求的版本相同；不带时页里不能有成品席位会话行。", "const": 3},
             "next": { "type": ["string", "null"] },
             "remaining": { "type": "integer", "minimum": 0 },
             "boundary": { "type": "number" },
@@ -698,6 +1240,56 @@
           "name": "进入归档时先计数",
           "request": { "method": "GET", "path": "/v1/threads/archives", "query": { "limit": "0" } },
           "response": { "status": 200, "body": { "threads": [], "next": "eyJib3VuZGFyeSI6MTc2NDkxMzYwMDAwMH0", "remaining": 5, "boundary": 1764913600000, "readVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 121, "itemCursor": 3402 } } }
+        },
+        {
+          "name": "第 3 版：成品席位归档组",
+          "request": {
+            "method": "GET",
+            "path": "/v1/threads/archives",
+            "query": {
+              "listing": "3",
+              "limit": "20"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "listing": 3,
+              "threads": [
+                {
+                  "id": "t-preset-old",
+                  "title": "评审这份稿件",
+                  "workEnvironment": {
+                    "kind": "coda/work-environment@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "88888888-8888-8888-8888-888888888888"
+                  },
+                  "workspaceMounted": false,
+                  "views": [],
+                  "preset": {
+                    "presetId": "reviewer",
+                    "title": "评审员"
+                  },
+                  "parentThreadId": null,
+                  "archived": true,
+                  "pinned": false,
+                  "updatedAt": 1764000000000,
+                  "settledAt": 1765000000000,
+                  "readSettledAt": 1765000000000,
+                  "activity": "idle",
+                  "workflow": null
+                }
+              ],
+              "next": null,
+              "remaining": 0,
+              "boundary": 1764913600000,
+              "readVersion": {
+                "epoch": "e",
+                "revision": 3,
+                "itemCursor": 2
+              }
+            }
+          }
         }
       ]
     },
@@ -811,11 +1403,17 @@
       "method": "POST",
       "path": "/v1/calls",
       "auth": "bearer",
-      "description": "机主原生客户端调用本机 coda/machine@1 的管理态操作，均不进入权限组。list-work-environments 返回 environments 全表，其余操作返回一行。configure 创建由持有机分配 ID，初态 active；更新提交完整 spec、status 和原修订号，retired 为终态；Git 来源环境的 spec 须与当前记录完全相同，只改启停与密文，status.sync 由持有机写。import 从配方建环境，初态 disabled。refresh 拉取配方，未扩权的提交直接采用，扩权的记为待批准候选，提交结果时按 expectedRevision 原子比对，过期结果丢弃。approve 采用待批准候选，批准上限并入候选需求；其余写入保留批准上限。bind 绑定槽位与席位、写入密文，由持有机物化。按 requestId 去重。",
-      "requires": "health.workEnvironments 为 true。私有插件、密文、requires 与 preferredAgents 另需 health.workEnvironmentPlugins 为 true。import、refresh、approve、bind-work-environment 与 role、selectionMode、origin、slots、presets、defaultPresetId、status.sync 另需 health.workEnvironmentBlueprints 为 true。拒绝跨机、访客、插件、会话及好友。",
+      "description": "机主原生客户端调用本机 coda/machine@1 的管理态操作，均不进入权限组。list-work-environments 返回 environments 全表，其余操作返回一行。configure 创建由持有机分配 ID，初态 active；更新提交完整 spec、status 和原修订号，retired 为终态；Git 来源环境的 spec 须与当前记录完全相同，只改启停与密文，status.sync 由持有机写。import 从配方建环境，初态 disabled。refresh 拉取配方，未扩权的提交直接采用，扩权的记为待批准候选，提交结果时按 expectedRevision 原子比对，过期结果丢弃。approve 采用待批准候选，批准上限并入候选需求；其余写入保留批准上限。bind 绑定槽位与席位、写入密文，由持有机物化。按 requestId 去重。 list、get 按 input.projection 投影：缺省只给自由选型环境（成品席位环境不在列表里，单读回 404），use 给使用态（成品席位环境为 presetEnvironmentRow），manage 给记录真值。其余管理操作的回包仍是记录真值。",
+      "requires": "health.workEnvironments 为 true。私有插件、密文、requires 与 preferredAgents 另需 health.workEnvironmentPlugins 为 true。import、refresh、approve、bind-work-environment 与 role、selectionMode、origin、slots、presets、defaultPresetId、status.sync 另需 health.workEnvironmentBlueprints 为 true。projection: use 另需 health.workEnvironmentPresets 为 true，projection: manage 另需 health.workEnvironmentBlueprints 为 true。拒绝跨机、访客、插件、会话及好友。",
       "request": {
         "contentType": "application/json",
         "schema": {
+          "$defs": {
+            "projection": {
+              "description": "list、get-work-environment 的投影。缺省（旧客户端）：只给自由选型环境，list 剔除 selectionMode 为 preset 的环境，get 单读它回 404 not_found（effects none）。use：自由选型行照旧，成品席位环境给 presetEnvironmentRow，需 health.workEnvironmentPresets。manage：全部环境给记录真值（含席位 binding），需 health.workEnvironmentBlueprints，只供管理界面。",
+              "enum": ["use", "manage"]
+            }
+          },
           "type": "object",
           "required": ["record", "operation", "input", "requestId", "parent", "awaited"],
           "properties": {
@@ -842,7 +1440,7 @@
               "type": "object",
               "properties": {
                 "operation": {"const": "list-work-environments"},
-                "input": {"type": "object", "required": [], "properties": {}, "additionalProperties": false}
+                "input": {"type": "object", "required": [], "properties": {"projection": {"$ref": "#/$defs/projection"}}, "additionalProperties": false}
               }
             },
             {
@@ -852,7 +1450,7 @@
                 "input": {
                   "type": "object",
                   "required": ["workEnvironment"],
-                  "properties": {"workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"}},
+                  "properties": {"workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"}, "projection": {"$ref": "#/$defs/projection"}},
                   "additionalProperties": false
                 }
               }
@@ -1043,11 +1641,12 @@
                   "type": "object",
                   "required": ["environments"],
                   "properties": {
-                    "environments": {"type": "array", "items": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRow"}}
+                    "environments": {"type": "array", "items": {"anyOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRow"}, {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetEnvironmentRow"}]}}
                   },
                   "additionalProperties": false
                 },
-                {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRow"}
+                {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRow"},
+                {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetEnvironmentRow"}
               ]
             }
           },
@@ -1060,7 +1659,7 @@
         {"status": 503, "code": "service_unavailable", "when": "import-work-environment 时配方仓不可达。刷新不可达不报错，记入 status.sync.candidate。"},
         {"status": 401, "code": "unauthorized", "when": "令牌无效。"},
         {"status": 403, "code": "forbidden", "when": "入口拒绝。"},
-        {"status": 404, "code": "not_found", "when": "环境不存在。"},
+        {"status": 404, "code": "not_found", "when": "环境不存在；或不带 projection 单读成品席位环境（error.effects 为 none）。"},
         {"status": 409, "code": "forbidden", "when": "当前身份或持有机不允许。"},
         {"status": 409, "code": "revision_conflict", "when": "修订号已变，重读。"},
         {"status": 409, "code": "idempotency_conflict", "when": "同一身份换了内容。"}
@@ -2257,6 +2856,629 @@
             }
           },
           "response": {"status": 400, "body": {"error": {"code": "invalid_state", "message": "Git 来源环境的配方字段只读。"}}}
+        },
+        {
+          "name": "未声明投影：混合环境只列自由选型行",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {
+                "kind": "coda/machine@1",
+                "id": "11111111-1111-1111-1111-111111111111"
+              },
+              "operation": "list-work-environments",
+              "input": {},
+              "requestId": "call-legacy",
+              "parent": {
+                "kind": "devices",
+                "id": "macos:55555555-5555-5555-5555-555555555555"
+              },
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "environments": [
+                  {
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "22222222-2222-2222-2222-222222222222"
+                    },
+                    "revision": "17:1",
+                    "spec": {
+                      "name": "写作",
+                      "minimumIsolation": "app-sealed",
+                      "allowedCapabilities": [
+                        "coda"
+                      ]
+                    },
+                    "status": {
+                      "state": "active"
+                    },
+                    "workspaceMounted": false,
+                    "sideViews": [],
+                    "runtimes": [
+                      {
+                        "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                        "runtime": {
+                          "kind": "coda/agent-runtime@1",
+                          "holder": "11111111-1111-1111-1111-111111111111",
+                          "id": "33333333-3333-3333-3333-333333333333"
+                        },
+                        "title": "Codex",
+                        "models": [
+                          {
+                            "id": "model-a",
+                            "efforts": [
+                              {
+                                "id": "high",
+                                "name": "高"
+                              }
+                            ]
+                          }
+                        ],
+                        "defaultModel": "model-a",
+                        "efforts": [
+                          {
+                            "id": "high"
+                          }
+                        ],
+                        "available": true
+                      },
+                      {
+                        "agentRef": "coda://agents/77777777-7777-7777-7777-777777777777",
+                        "runtime": {
+                          "kind": "coda/agent-runtime@1",
+                          "holder": "11111111-1111-1111-1111-111111111111",
+                          "id": "66666666-6666-6666-6666-666666666666"
+                        },
+                        "title": "Claude",
+                        "models": [
+                          {
+                            "id": "model-b"
+                          }
+                        ],
+                        "defaultModel": "model-b",
+                        "efforts": [
+                          {
+                            "id": "medium"
+                          }
+                        ],
+                        "available": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "使用态列表：自由选型行与成品席位行",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {
+                "kind": "coda/machine@1",
+                "id": "11111111-1111-1111-1111-111111111111"
+              },
+              "operation": "list-work-environments",
+              "input": {
+                "projection": "use"
+              },
+              "requestId": "call-use",
+              "parent": {
+                "kind": "devices",
+                "id": "macos:55555555-5555-5555-5555-555555555555"
+              },
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "environments": [
+                  {
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "22222222-2222-2222-2222-222222222222"
+                    },
+                    "revision": "17:1",
+                    "spec": {
+                      "name": "写作",
+                      "minimumIsolation": "app-sealed",
+                      "allowedCapabilities": [
+                        "coda"
+                      ]
+                    },
+                    "status": {
+                      "state": "active"
+                    },
+                    "workspaceMounted": false,
+                    "sideViews": [],
+                    "runtimes": [
+                      {
+                        "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                        "runtime": {
+                          "kind": "coda/agent-runtime@1",
+                          "holder": "11111111-1111-1111-1111-111111111111",
+                          "id": "33333333-3333-3333-3333-333333333333"
+                        },
+                        "title": "Codex",
+                        "models": [
+                          {
+                            "id": "model-a",
+                            "efforts": [
+                              {
+                                "id": "high",
+                                "name": "高"
+                              }
+                            ]
+                          }
+                        ],
+                        "defaultModel": "model-a",
+                        "efforts": [
+                          {
+                            "id": "high"
+                          }
+                        ],
+                        "available": true
+                      },
+                      {
+                        "agentRef": "coda://agents/77777777-7777-7777-7777-777777777777",
+                        "runtime": {
+                          "kind": "coda/agent-runtime@1",
+                          "holder": "11111111-1111-1111-1111-111111111111",
+                          "id": "66666666-6666-6666-6666-666666666666"
+                        },
+                        "title": "Claude",
+                        "models": [
+                          {
+                            "id": "model-b"
+                          }
+                        ],
+                        "defaultModel": "model-b",
+                        "efforts": [
+                          {
+                            "id": "medium"
+                          }
+                        ],
+                        "available": true
+                      }
+                    ]
+                  },
+                  {
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "88888888-8888-8888-8888-888888888888"
+                    },
+                    "revision": "21:5",
+                    "name": "评审台",
+                    "status": {
+                      "state": "active"
+                    },
+                    "sideViews": [],
+                    "selectionMode": "preset",
+                    "presets": [
+                      {
+                        "presetId": "reviewer",
+                        "title": "评审员",
+                        "icon": "checkmark.seal",
+                        "summary": "按团队规范评审稿件",
+                        "available": true
+                      },
+                      {
+                        "presetId": "editor",
+                        "title": "润色员",
+                        "available": true
+                      },
+                      {
+                        "presetId": "labeler",
+                        "title": "标注员",
+                        "available": false,
+                        "reason": "setup-incomplete"
+                      }
+                    ],
+                    "defaultPresetId": "reviewer"
+                  },
+                  {
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
+                    },
+                    "revision": "23:2",
+                    "name": "客服台",
+                    "status": {
+                      "state": "active"
+                    },
+                    "sideViews": [],
+                    "selectionMode": "preset",
+                    "presets": [
+                      {
+                        "presetId": "assistant",
+                        "title": "客服助手",
+                        "available": true
+                      }
+                    ],
+                    "defaultPresetId": "assistant"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "未声明投影单读成品席位环境",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {
+                "kind": "coda/machine@1",
+                "id": "11111111-1111-1111-1111-111111111111"
+              },
+              "operation": "get-work-environment",
+              "input": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                }
+              },
+              "requestId": "call-old-get",
+              "parent": {
+                "kind": "devices",
+                "id": "macos:55555555-5555-5555-5555-555555555555"
+              },
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 404,
+            "body": {
+              "error": {
+                "code": "not_found",
+                "message": "工作环境不存在",
+                "effects": "none"
+              }
+            }
+          }
+        },
+        {
+          "name": "使用态单读：助手暂不可用",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {
+                "kind": "coda/machine@1",
+                "id": "11111111-1111-1111-1111-111111111111"
+              },
+              "operation": "get-work-environment",
+              "input": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
+                },
+                "projection": "use"
+              },
+              "requestId": "call-use-get",
+              "parent": {
+                "kind": "devices",
+                "id": "macos:55555555-5555-5555-5555-555555555555"
+              },
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
+                },
+                "revision": "23:3",
+                "name": "客服台",
+                "status": {
+                  "state": "active"
+                },
+                "sideViews": [],
+                "selectionMode": "preset",
+                "presets": [
+                  {
+                    "presetId": "assistant",
+                    "title": "客服助手",
+                    "available": false,
+                    "reason": "unavailable"
+                  }
+                ],
+                "defaultPresetId": "assistant"
+              }
+            }
+          }
+        },
+        {
+          "name": "管理态单读成品席位环境",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {
+                "kind": "coda/machine@1",
+                "id": "11111111-1111-1111-1111-111111111111"
+              },
+              "operation": "get-work-environment",
+              "input": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "projection": "manage"
+              },
+              "requestId": "call-manage-get",
+              "parent": {
+                "kind": "devices",
+                "id": "macos:55555555-5555-5555-5555-555555555555"
+              },
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "revision": "21:2",
+                "spec": {
+                  "name": "评审台",
+                  "minimumIsolation": "app-sealed",
+                  "allowedCapabilities": [
+                    "coda"
+                  ],
+                  "allowedOperations": [
+                    {
+                      "protocol": "issues/tracker@1",
+                      "operation": "read",
+                      "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+                    },
+                    {
+                      "protocol": "issues/tracker@1",
+                      "operation": "comment",
+                      "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+                    }
+                  ],
+                  "plugins": [
+                    {
+                      "plugin": "notes",
+                      "source": {
+                        "kind": "npm",
+                        "package": "@example/notes",
+                        "version": "1.2.3",
+                        "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+                      },
+                      "grants": [
+                        {
+                          "protocol": "notes/notebook@1",
+                          "operation": "append"
+                        }
+                      ],
+                      "settings": {
+                        "notes.language": "zh",
+                        "notes.account": "coda://notes-1account-21/cccccccc-cccc-cccc-cccc-cccccccccccc"
+                      }
+                    },
+                    {
+                      "plugin": "mail",
+                      "source": {
+                        "kind": "git",
+                        "repo": "https://example.org/plugins.git",
+                        "path": "tools/mail",
+                        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                      },
+                      "grants": [
+                        {
+                          "protocol": "mail/box@1",
+                          "operation": "read"
+                        }
+                      ]
+                    }
+                  ],
+                  "requires": {
+                    "mcpReload": "cold-reload"
+                  },
+                  "preferredAgents": [
+                    "codex"
+                  ],
+                  "role": "你是团队的评审台，只处理交给你的稿件。",
+                  "selectionMode": "preset",
+                  "origin": {
+                    "kind": "git",
+                    "repo": "https://example.org/blueprints.git",
+                    "path": "review",
+                    "ref": "main"
+                  },
+                  "slots": [
+                    {
+                      "id": "tracker",
+                      "kind": "issues/tracker@1",
+                      "operations": [
+                        "read",
+                        "comment"
+                      ],
+                      "record": {
+                        "recordId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+                      }
+                    },
+                    {
+                      "id": "notes-account",
+                      "plugin": "notes",
+                      "setting": "notes.account"
+                    },
+                    {
+                      "id": "notes-token",
+                      "plugin": "notes",
+                      "field": "notes.token",
+                      "purpose": "笔记服务访问令牌"
+                    }
+                  ],
+                  "presets": [
+                    {
+                      "presetId": "reviewer",
+                      "title": "评审员",
+                      "icon": "checkmark.seal",
+                      "summary": "按团队规范评审稿件",
+                      "role": "逐条核对规范，再给结论。",
+                      "requires": {
+                        "modalities": {
+                          "imageInput": true
+                        }
+                      },
+                      "tools": {
+                        "plugins": [
+                          "notes"
+                        ],
+                        "slots": [
+                          "tracker"
+                        ]
+                      },
+                      "binding": {
+                        "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                        "model": "model-a",
+                        "effort": "high",
+                        "options": {
+                          "verbosity": "low"
+                        }
+                      }
+                    },
+                    {
+                      "presetId": "labeler",
+                      "title": "标注员",
+                      "tools": {
+                        "plugins": [
+                          "mail"
+                        ]
+                      }
+                    }
+                  ],
+                  "defaultPresetId": "reviewer"
+                },
+                "status": {
+                  "state": "disabled",
+                  "sync": {
+                    "commit": "cccccccccccccccccccccccccccccccccccccccc",
+                    "fetchedAt": 1797240000000,
+                    "approved": {
+                      "grants": [
+                        {
+                          "plugin": "notes",
+                          "protocol": "notes/notebook@1",
+                          "operation": "append"
+                        },
+                        {
+                          "plugin": "mail",
+                          "protocol": "mail/box@1",
+                          "operation": "read"
+                        }
+                      ],
+                      "slots": [
+                        {
+                          "slot": "tracker",
+                          "protocol": "issues/tracker@1",
+                          "operation": "read"
+                        },
+                        {
+                          "slot": "tracker",
+                          "protocol": "issues/tracker@1",
+                          "operation": "comment"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "workspaceMounted": false,
+                "sideViews": [],
+                "runtimes": [
+                  {
+                    "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+                    "runtime": {
+                      "kind": "coda/agent-runtime@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "33333333-3333-3333-3333-333333333333"
+                    },
+                    "title": "Codex",
+                    "available": false,
+                    "reason": "环境已停用"
+                  }
+                ],
+                "pluginConfigurations": [
+                  {
+                    "plugin": "notes",
+                    "source": {
+                      "kind": "npm",
+                      "package": "@example/notes",
+                      "version": "1.2.3",
+                      "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+                    },
+                    "properties": {
+                      "notes.language": {
+                        "type": "string"
+                      },
+                      "notes.account": {
+                        "type": "string",
+                        "format": "coda-record"
+                      },
+                      "notes.token": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "notes.token"
+                    ],
+                    "settings": {
+                      "notes.language": "zh",
+                      "notes.account": "coda://notes-1account-21/cccccccc-cccc-cccc-cccc-cccccccccccc"
+                    },
+                    "secretFields": [
+                      {
+                        "key": "notes.token",
+                        "set": true
+                      }
+                    ]
+                  },
+                  {
+                    "plugin": "mail",
+                    "source": {
+                      "kind": "git",
+                      "repo": "https://example.org/plugins.git",
+                      "path": "tools/mail",
+                      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                    },
+                    "properties": {},
+                    "required": [],
+                    "settings": {},
+                    "secretFields": []
+                  }
+                ]
+              }
+            }
+          }
         }
       ]
     },
@@ -2266,11 +3488,12 @@
       "method": "POST",
       "path": "/v1/submissions",
       "auth": "bearer",
-      "description": "输入框的提交：一次提交里的消息发往一个或几个目标，默认目标 kind 为 thread 的就是新建会话。请求体不是 POST /v1/threads 的：身份是 requestId，输入框是 composer，Agent 与新会话的设置在 agent 与 defaultTarget 里。模式的快照、改道与追加的目标由服务端按输入框里的模式决定，客户端不写。检查的顺序（与 POST /v1/threads 的「先形状、再身份」不同）：1) 顶层先看：多出不认识的字段（如 modes）、requestId 不是至多 100 个字符的非空文字，回 400 invalid_input；2) 再按 requestId 查身份：已经用于不同的内容（或别的操作）回 409 idempotency_conflict，此时 defaultTarget 里的东西一概不看，kind 改成不认识的值也先回 409；同一身份同一内容重发，不再做一遍，回此刻读出的记录；3) 身份没用过才往下：agent 的组合、composer 对应的项目、工作环境或会话（404 not_found）、draftRevision、trigger、整份提交的形状（含 defaultTarget，不合回 400 invalid_input）、消息是否为空，都在受理前，任何一条不合都不受理、不记下身份；4) 受理（记下身份）之后逐个目标投递，每个目标各自的成败写在 status.results 里：某个目标被拒时整个应答仍是 200，那一条 state 为 refused，带 code 与 message，其余目标照做。因为受理已经记下身份，被拒的目标原样重发还是同一条记录，改了内容再发要换新的 requestId。新建会话的结果 target.kind 为 thread，thread 是新会话的 ID；target.open 是客户端是否打开它的依据。受限访客（有项目授权的访客）也可以提交，但在检查之前先受 403 forbidden 的限制（所以访客的请求先是 403、后才是 409）：composer 须是被授权项目的 new:<projectId> 或自己的会话；不能带 trigger 与非空的 attachments（不能用插件的模式或附带文件）；defaultTarget.run 不能写，连 false 也不行（访客的发送不能作为命令执行）；会话的输入框只能发到这个会话；agent 须是对该项目授权的（目标自己写了 agent 也一样），封装 Agent 须与授权一致；目标只能是新会话（thread）或发给自己会话的消息（message），不能是 loop 或别人的会话。访客的提交不动输入框里的模式。应答是 coda/submission@1 记录，没有 writeVersion，也不是 common.schema.json 的 submission；也可用 GET /v1/submissions/<requestId> 再读一次它（受限访客只能读自己发出的）。defaultTarget.members：新建会话时现场合成匿名临时组合，见该字段的说明与 health.ephemeralCompositions；没有这个字段的旧后端不会认它，回 400 invalid_input，客户端不要展示多选组合入口；声明 ephemeralCompositions: true 的后端不接受访客带 members（403 forbidden）。",
-      "requires": "defaultTarget.members 只在 health.ephemeralCompositions 为 true 时使用。工作环境仅限 health.workEnvironments 为 true 的机主原生入口。仅当 health.workEnvironmentSwitching 为 true 时，净室续投可带 defaultTarget.nextRuntime，见 client/README.md。",
+      "description": "输入框的提交：一次提交里的消息发往一个或几个目标，默认目标 kind 为 thread 的就是新建会话。请求体不是 POST /v1/threads 的：身份是 requestId，输入框是 composer，Agent 与新会话的设置在 agent 与 defaultTarget 里。模式的快照、改道与追加的目标由服务端按输入框里的模式决定，客户端不写。检查的顺序（与 POST /v1/threads 的「先形状、再身份」不同）：1) 顶层先看：多出不认识的字段（如 modes）、requestId 不是至多 100 个字符的非空文字，回 400 invalid_input；2) 再按 requestId 查身份：已经用于不同的内容（或别的操作）回 409 idempotency_conflict，此时 defaultTarget 里的东西一概不看，kind 改成不认识的值也先回 409；同一身份同一内容重发，不再做一遍，回此刻读出的记录；3) 身份没用过才往下：agent 的组合、composer 对应的项目、工作环境或会话（404 not_found）、draftRevision、trigger、整份提交的形状（含 defaultTarget，不合回 400 invalid_input）、消息是否为空，都在受理前，任何一条不合都不受理、不记下身份；4) 受理（记下身份）之后逐个目标投递，每个目标各自的成败写在 status.results 里：某个目标被拒时整个应答仍是 200，那一条 state 为 refused，带 code 与 message，其余目标照做。因为受理已经记下身份，被拒的目标原样重发还是同一条记录，改了内容再发要换新的 requestId。新建会话的结果 target.kind 为 thread，thread 是新会话的 ID；target.open 是客户端是否打开它的依据。受限访客（有项目授权的访客）也可以提交，但在检查之前先受 403 forbidden 的限制（所以访客的请求先是 403、后才是 409）：composer 须是被授权项目的 new:<projectId> 或自己的会话；不能带 trigger 与非空的 attachments（不能用插件的模式或附带文件）；defaultTarget.run 不能写，连 false 也不行（访客的发送不能作为命令执行）；会话的输入框只能发到这个会话；agent 须是对该项目授权的（目标自己写了 agent 也一样），封装 Agent 须与授权一致；目标只能是新会话（thread）或发给自己会话的消息（message），不能是 loop 或别人的会话。访客的提交不动输入框里的模式。应答是 coda/submission@1 记录，没有 writeVersion，也不是 common.schema.json 的 submission；也可用 GET /v1/submissions/<requestId> 再读一次它（受限访客只能读自己发出的）。defaultTarget.members：新建会话时现场合成匿名临时组合，见该字段的说明与 health.ephemeralCompositions；没有这个字段的旧后端不会认它，回 400 invalid_input，客户端不要展示多选组合入口；声明 ephemeralCompositions: true 的后端不接受访客带 members（403 forbidden）。 成品席位分支（presetSubmissionRequest，需 health.workEnvironmentPresets）：首投 defaultTarget 只有环境引用与可选 presetId（只有一个席位时可省略，多席位须给），续投只有 kind 与 thread，同会话切换席位显式带 presetId，都不带 agent。持有机在请求体是 JSON 对象之后、上面第 1 步之前解析 composer（与 defaultTarget 的 workEnvironment、thread）：指向成品席位环境或会话时，请求体任意深度出现 presetSealedKeys 的键（含 agent 为空对象、null、带 ?model= 的 URI，agent.settings、runtime、nextRuntime、model、effort、mode、options）或运行时引用，即回 400 invalid_input、error.reason preset_sealed、error.effects none，message 固定为「该助手不接受运行配置参数」，不记提交、不查也不占用 requestId、不清草稿；所以无论 requestId 用没用过，夹带执行字段都只得到这一个应答。之后照第 1 至 4 步；成品分支的其余拒绝文案同样不回显请求值与锁定值。应答与 GET 查回都是 spec.preset 替代 spec.agent 的席位形态。",
+      "requires": "defaultTarget.members 只在 health.ephemeralCompositions 为 true 时使用。工作环境仅限 health.workEnvironments 为 true 的机主原生入口。仅当 health.workEnvironmentSwitching 为 true 时，净室续投可带 defaultTarget.nextRuntime，见 client/README.md。 成品席位分支仅在 health.workEnvironmentPresets 为 true 时使用。",
       "request": {
         "contentType": "application/json",
         "schema": {
+          "oneOf": [{
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -2534,6 +3757,7 @@
             },
             "else": {"properties": {"defaultTarget": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/nonEnvironmentTarget"}}}
           }
+          }, {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetSubmissionRequest"}]
         }
       },
       "response": {
@@ -2547,7 +3771,7 @@
         {
           "status": 400,
           "code": "invalid_input",
-          "when": "请求没有被受理：顶层多出不认识的字段、requestId 不对（这两类先于身份检查，不论身份用没用过）；身份没用过时，agent 的组合不对、defaultTarget 或整份提交的形状不合（kind 不认识、members 少于 2 项、有重复、不是项目 ID 的字符串数组，或与 checkout、handoffSource 同时出现，或放在 message、loop 的目标里）、draftRevision 用在新会话的输入框里、trigger 的模式没有声明 trigger、消息为空、附件超过 20 个。checkout 里 worktree 缺 baseRef 一类各 kind 的要求不在这里，是 200 应答里那一条 refused 结果。 工作环境草稿与首投目标不匹配、夹带目录字段、隐式切换或目录目标携带 nextRuntime 也拒绝。持有机解析出净室会话归属后，在受理前拒绝任何显式 run（含 false），回 400 invalid_input，error.effects 为 none，不清草稿、不执行命令。"
+          "when": "请求没有被受理：顶层多出不认识的字段、requestId 不对（这两类先于身份检查，不论身份用没用过）；身份没用过时，agent 的组合不对、defaultTarget 或整份提交的形状不合（kind 不认识、members 少于 2 项、有重复、不是项目 ID 的字符串数组，或与 checkout、handoffSource 同时出现，或放在 message、loop 的目标里）、draftRevision 用在新会话的输入框里、trigger 的模式没有声明 trigger、消息为空、附件超过 20 个。checkout 里 worktree 缺 baseRef 一类各 kind 的要求不在这里，是 200 应答里那一条 refused 结果。 工作环境草稿与首投目标不匹配、夹带目录字段、隐式切换或目录目标携带 nextRuntime 也拒绝。持有机解析出净室会话归属后，在受理前拒绝任何显式 run（含 false），回 400 invalid_input，error.effects 为 none，不清草稿、不执行命令。 成品席位环境或会话的请求夹带执行字段（含旧形态的 agent、runtime、nextRuntime）：先于以上一切检查硬拒，error.reason 为 preset_sealed、effects 为 none、message 固定。席位不存在、多席位首投未选席位、续投夹带切换以外的字段也是 400，文案不回显请求值。"
         },
         {
           "status": 400,
@@ -3794,6 +5018,569 @@
             }
           },
           "response": {"status": 400, "body": {"error": {"code": "invalid_input", "message": "工作环境续投不接受 run", "effects": "none"}}}
+        },
+        {
+          "name": "成品席位首投：多席位显式选择",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "r-preset",
+              "composer": "new-work:11111111-1111-1111-1111-111111111111:88888888-8888-8888-8888-888888888888",
+              "text": "评审这份稿件",
+              "defaultTarget": {
+                "kind": "thread",
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "presetId": "reviewer"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-preset",
+              "revision": "21:6",
+              "spec": {
+                "attachments": [],
+                "quotes": [],
+                "modes": [],
+                "tell": [],
+                "targets": [],
+                "divert": false,
+                "composer": "new-work:11111111-1111-1111-1111-111111111111:88888888-8888-8888-8888-888888888888",
+                "text": "评审这份稿件",
+                "defaultTarget": {
+                  "kind": "thread",
+                  "workEnvironment": {
+                    "kind": "coda/work-environment@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "88888888-8888-8888-8888-888888888888"
+                  },
+                  "presetId": "reviewer",
+                  "open": true
+                },
+                "thread": null,
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "preset": {
+                  "presetId": "reviewer",
+                  "title": "评审员"
+                }
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "thread",
+                      "workEnvironment": {
+                        "kind": "coda/work-environment@1",
+                        "holder": "11111111-1111-1111-1111-111111111111",
+                        "id": "88888888-8888-8888-8888-888888888888"
+                      },
+                      "presetId": "reviewer",
+                      "open": true
+                    },
+                    "requestId": "r-preset",
+                    "inputId": "in-r-preset",
+                    "state": "done",
+                    "thread": "t-preset",
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "88888888-8888-8888-8888-888888888888"
+                    },
+                    "workspaceMounted": false,
+                    "views": []
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位首投：单席位省略 presetId",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "r-preset-single",
+              "composer": "new-work:11111111-1111-1111-1111-111111111111:cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd",
+              "text": "客户问退款流程",
+              "defaultTarget": {
+                "kind": "thread",
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
+                }
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-preset-single",
+              "revision": "23:4",
+              "spec": {
+                "attachments": [],
+                "quotes": [],
+                "modes": [],
+                "tell": [],
+                "targets": [],
+                "divert": false,
+                "composer": "new-work:11111111-1111-1111-1111-111111111111:cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd",
+                "text": "客户问退款流程",
+                "defaultTarget": {
+                  "kind": "thread",
+                  "workEnvironment": {
+                    "kind": "coda/work-environment@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
+                  },
+                  "presetId": "assistant",
+                  "open": true
+                },
+                "thread": null,
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
+                },
+                "preset": {
+                  "presetId": "assistant",
+                  "title": "客服助手"
+                }
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "thread",
+                      "workEnvironment": {
+                        "kind": "coda/work-environment@1",
+                        "holder": "11111111-1111-1111-1111-111111111111",
+                        "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
+                      },
+                      "presetId": "assistant",
+                      "open": true
+                    },
+                    "requestId": "r-preset-single",
+                    "inputId": "in-r-preset-single",
+                    "state": "done",
+                    "thread": "t-preset-single",
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
+                    },
+                    "workspaceMounted": false,
+                    "views": []
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位续投",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "r-preset-next",
+              "composer": "t-preset",
+              "text": "再看第二节",
+              "draftRevision": 4,
+              "defaultTarget": {
+                "kind": "message",
+                "thread": "t-preset"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-preset-next",
+              "revision": "21:7",
+              "spec": {
+                "attachments": [],
+                "quotes": [],
+                "modes": [],
+                "tell": [],
+                "targets": [],
+                "divert": false,
+                "composer": "t-preset",
+                "text": "再看第二节",
+                "defaultTarget": {
+                  "kind": "message",
+                  "thread": "t-preset"
+                },
+                "thread": "t-preset",
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "preset": {
+                  "presetId": "reviewer",
+                  "title": "评审员"
+                }
+              },
+              "status": {
+                "clearedDraftRevision": 5,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "message",
+                      "thread": "t-preset"
+                    },
+                    "requestId": "r-preset-next",
+                    "inputId": "in-r-preset-next",
+                    "state": "done",
+                    "thread": "t-preset",
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "88888888-8888-8888-8888-888888888888"
+                    },
+                    "workspaceMounted": false,
+                    "views": []
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位同会话切换席位",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "r-preset-switch",
+              "composer": "t-preset",
+              "text": "把结论润色一下",
+              "defaultTarget": {
+                "kind": "message",
+                "thread": "t-preset",
+                "presetId": "editor"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-preset-switch",
+              "revision": "21:8",
+              "spec": {
+                "attachments": [],
+                "quotes": [],
+                "modes": [],
+                "tell": [],
+                "targets": [],
+                "divert": false,
+                "composer": "t-preset",
+                "text": "把结论润色一下",
+                "defaultTarget": {
+                  "kind": "message",
+                  "thread": "t-preset",
+                  "presetId": "editor"
+                },
+                "thread": "t-preset",
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "preset": {
+                  "presetId": "editor",
+                  "title": "润色员"
+                }
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "message",
+                      "thread": "t-preset",
+                      "presetId": "editor"
+                    },
+                    "requestId": "r-preset-switch",
+                    "inputId": "in-r-preset-switch",
+                    "state": "done",
+                    "thread": "t-preset",
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "88888888-8888-8888-8888-888888888888"
+                    },
+                    "workspaceMounted": false,
+                    "views": []
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位续投受理后助手不可用",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "r-preset-late",
+              "composer": "t-preset",
+              "text": "继续",
+              "defaultTarget": {
+                "kind": "message",
+                "thread": "t-preset"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-preset-late",
+              "revision": "21:9",
+              "spec": {
+                "attachments": [],
+                "quotes": [],
+                "modes": [],
+                "tell": [],
+                "targets": [],
+                "divert": false,
+                "composer": "t-preset",
+                "text": "继续",
+                "defaultTarget": {
+                  "kind": "message",
+                  "thread": "t-preset"
+                },
+                "thread": "t-preset",
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "preset": {
+                  "presetId": "editor",
+                  "title": "润色员"
+                }
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "message",
+                      "thread": "t-preset"
+                    },
+                    "requestId": "r-preset-late",
+                    "inputId": null,
+                    "state": "refused",
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "88888888-8888-8888-8888-888888888888"
+                    },
+                    "workspaceMounted": false,
+                    "code": "invalid_state",
+                    "message": "助手当前暂不可用"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位首投夹带 agent：硬拒",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "r-preset-agent",
+              "composer": "new-work:11111111-1111-1111-1111-111111111111:88888888-8888-8888-8888-888888888888",
+              "text": "评审这份稿件",
+              "defaultTarget": {
+                "kind": "thread",
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "presetId": "reviewer"
+              },
+              "agent": {
+                "agent": "coda://agents/44444444-4444-4444-4444-444444444444?model=model-a",
+                "settings": {}
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_input",
+                "message": "该助手不接受运行配置参数",
+                "effects": "none",
+                "reason": "preset_sealed"
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位续投夹带空 agent.settings：硬拒",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "r-preset-settings",
+              "composer": "t-preset",
+              "text": "再看第二节",
+              "draftRevision": 4,
+              "defaultTarget": {
+                "kind": "message",
+                "thread": "t-preset"
+              },
+              "agent": {
+                "settings": {}
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_input",
+                "message": "该助手不接受运行配置参数",
+                "effects": "none",
+                "reason": "preset_sealed"
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位切换夹带 nextRuntime：硬拒",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "r-preset-next-runtime",
+              "composer": "t-preset",
+              "text": "把结论润色一下",
+              "defaultTarget": {
+                "kind": "message",
+                "thread": "t-preset",
+                "presetId": "editor",
+                "nextRuntime": {
+                  "kind": "coda/agent-runtime@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "33333333-3333-3333-3333-333333333333"
+                }
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_input",
+                "message": "该助手不接受运行配置参数",
+                "effects": "none",
+                "reason": "preset_sealed"
+              }
+            }
+          }
+        },
+        {
+          "name": "旧客户端按旧形态首投成品席位环境：硬拒",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "r-preset-legacy",
+              "composer": "new-work:11111111-1111-1111-1111-111111111111:88888888-8888-8888-8888-888888888888",
+              "text": "评审这份稿件",
+              "agent": {
+                "agent": "coda://agents/44444444-4444-4444-4444-444444444444",
+                "settings": {
+                  "model": "model-a",
+                  "effort": "high"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "runtime": {
+                  "kind": "coda/agent-runtime@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "33333333-3333-3333-3333-333333333333"
+                }
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_input",
+                "message": "该助手不接受运行配置参数",
+                "effects": "none",
+                "reason": "preset_sealed"
+              }
+            }
+          }
+        },
+        {
+          "name": "已受理的 requestId 夹带执行字段重发：仍是硬拒，不是 409 或重放",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "r-preset",
+              "composer": "new-work:11111111-1111-1111-1111-111111111111:88888888-8888-8888-8888-888888888888",
+              "text": "评审这份稿件",
+              "defaultTarget": {
+                "kind": "thread",
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "presetId": "reviewer"
+              },
+              "agent": null
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_input",
+                "message": "该助手不接受运行配置参数",
+                "effects": "none",
+                "reason": "preset_sealed"
+              }
+            }
+          }
         }
       ]
     },
@@ -3803,7 +5590,8 @@
       "method": "GET",
       "path": "/v1/submissions/{requestId}",
       "auth": "bearer",
-      "description": "按原请求身份读取当前记录。净室与 POST 共用 submissionRecordProblem，须传原请求选定或会话保存的 workEnvironment，核对归属与冻结目标。results 为空表示尚未投递完成。",
+      "query": { "type": "object", "additionalProperties": false, "properties": { "listing": { "description": "3：调用方持有第 3 版列表，读成品席位会话（或其提交）时须带，回包按脱敏形状给出；不带时成品席位会话回 404 not_found。只在 health.workEnvironmentPresets 为 true 时使用。", "type": "string", "enum": ["3"] } } },
+      "description": "按原请求身份读取当前记录。净室与 POST 共用 submissionRecordProblem，须传原请求选定或会话保存的 workEnvironment，核对归属与冻结目标。results 为空表示尚未投递完成。 成品席位提交只对带 listing=3 的读取给出，形状同 POST 应答（spec.preset，没有 agent 与执行字段）；不带回 404 not_found。",
       "response": {
         "status": [
           200
@@ -3902,6 +5690,98 @@
           "name": "受限访客读取不存在的请求 ID",
           "request": {"method": "GET", "path": "/v1/submissions/r-missing"},
           "response": {"status": 403, "body": {"error": {"code": "forbidden", "message": "无权读取提交。"}}}
+        },
+        {
+          "name": "成品席位提交查回",
+          "request": {
+            "method": "GET",
+            "path": "/v1/submissions/r-preset",
+            "query": {
+              "listing": "3"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-preset",
+              "revision": "21:6",
+              "spec": {
+                "attachments": [],
+                "quotes": [],
+                "modes": [],
+                "tell": [],
+                "targets": [],
+                "divert": false,
+                "composer": "new-work:11111111-1111-1111-1111-111111111111:88888888-8888-8888-8888-888888888888",
+                "text": "评审这份稿件",
+                "defaultTarget": {
+                  "kind": "thread",
+                  "workEnvironment": {
+                    "kind": "coda/work-environment@1",
+                    "holder": "11111111-1111-1111-1111-111111111111",
+                    "id": "88888888-8888-8888-8888-888888888888"
+                  },
+                  "presetId": "reviewer",
+                  "open": true
+                },
+                "thread": null,
+                "workEnvironment": {
+                  "kind": "coda/work-environment@1",
+                  "holder": "11111111-1111-1111-1111-111111111111",
+                  "id": "88888888-8888-8888-8888-888888888888"
+                },
+                "preset": {
+                  "presetId": "reviewer",
+                  "title": "评审员"
+                }
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "thread",
+                      "workEnvironment": {
+                        "kind": "coda/work-environment@1",
+                        "holder": "11111111-1111-1111-1111-111111111111",
+                        "id": "88888888-8888-8888-8888-888888888888"
+                      },
+                      "presetId": "reviewer",
+                      "open": true
+                    },
+                    "requestId": "r-preset",
+                    "inputId": "in-r-preset",
+                    "state": "done",
+                    "thread": "t-preset",
+                    "workEnvironment": {
+                      "kind": "coda/work-environment@1",
+                      "holder": "11111111-1111-1111-1111-111111111111",
+                      "id": "88888888-8888-8888-8888-888888888888"
+                    },
+                    "workspaceMounted": false,
+                    "views": []
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "未声明投影查回成品席位提交",
+          "request": {
+            "method": "GET",
+            "path": "/v1/submissions/r-preset"
+          },
+          "response": {
+            "status": 404,
+            "body": {
+              "error": {
+                "code": "not_found",
+                "message": "提交不存在"
+              }
+            }
+          }
         }
       ]
     },
@@ -3911,7 +5791,8 @@
       "method": "POST",
       "path": "/v1/threads/{thread}/messages",
       "auth": "bearer",
-      "description": "会话空闲时立即发送，忙碌时保存为待发送并合并到已排着的消息。带 draftRevision 时，四个条件都满足才在同一事务里清掉草稿：服务端草稿的当前版本正好等于 draftRevision；草稿文字去掉首尾空白后与消息文字去掉首尾空白后相同；草稿附件的 ID 与消息的 attachments 相同且顺序一致；消息照常被接收。清掉时草稿变为空、版本加一，operation.clearedDraftRevision 是清除后的版本（draftRevision + 1）。任一条件不满足时消息照样发送成功，只是草稿不动、clearedDraftRevision 为 null：比如另一台设备把草稿改掉又改回同样的内容，版本已经前进，用旧的 draftRevision 发出的消息不清草稿。回执的 draft 是应答时的草稿。同一 requestId 同一内容重发不再发送，回此刻重新读出的回执：clearedDraftRevision 仍是第一次的结果，stage 与 draft 是此刻的（期间别处存了新草稿就是新草稿），见 common.schema.json 的 submission。",
+      "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；只在 health.workEnvironmentPresets 为 true 时使用。","type":"string","enum":["3"]}}},
+      "description": "会话空闲时立即发送，忙碌时保存为待发送并合并到已排着的消息。带 draftRevision 时，四个条件都满足才在同一事务里清掉草稿：服务端草稿的当前版本正好等于 draftRevision；草稿文字去掉首尾空白后与消息文字去掉首尾空白后相同；草稿附件的 ID 与消息的 attachments 相同且顺序一致；消息照常被接收。清掉时草稿变为空、版本加一，operation.clearedDraftRevision 是清除后的版本（draftRevision + 1）。任一条件不满足时消息照样发送成功，只是草稿不动、clearedDraftRevision 为 null：比如另一台设备把草稿改掉又改回同样的内容，版本已经前进，用旧的 draftRevision 发出的消息不清草稿。回执的 draft 是应答时的草稿。同一 requestId 同一内容重发不再发送，回此刻重新读出的回执：clearedDraftRevision 仍是第一次的结果，stage 与 draft 是此刻的（期间别处存了新草稿就是新草稿），见 common.schema.json 的 submission。 成品席位会话不收这个入口：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，带了回 400 invalid_state（presetRefusal：reason preset_sealed、effects none、message 固定为「成品席位会话只接受输入框提交」）。成品席位会话的写入只走 POST /v1/submissions 的成品分支与 thread-draft-save。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -3929,9 +5810,17 @@
       "response": { "status": [200], "contentType": "application/json", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/submission" } },
       "errors": [
         { "status": 400, "code": "invalid_input", "when": "参数不合法、附件不存在或已过期、合并后附件超过 20 个。" },
-        { "status": 404, "code": "not_found", "when": "会话不存在。" },
+        { "status": 404, "code": "not_found", "when": "会话不存在；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" },
         { "status": 409, "code": "idempotency_conflict", "when": "requestId 已经用于不同的内容。" },
-        { "status": 409, "code": "operation_busy", "when": "服务正在退出，或 Agent 正在自主继续处理。" }
+        { "status": 409, "code": "operation_busy", "when": "服务正在退出，或 Agent 正在自主继续处理。" },
+        {
+          "status": 400,
+          "code": "invalid_state",
+          "when": "目标是成品席位会话：旧式发消息不收，只走 POST /v1/submissions。不读请求体、不查身份，什么也不做。",
+          "schema": {
+            "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRefusal"
+          }
+        }
       ],
       "source": ["backend/src/application/service.mjs", "backend/src/storage/product-store.mjs", "backend/src/kernel/records/inputs.mjs"],
       "examples": [
@@ -3974,6 +5863,51 @@
               "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 128 }
             }
           }
+        },
+        {
+          "name": "成品席位会话：未声明 listing=3",
+          "request": {
+            "method": "POST",
+            "path": "/v1/threads/t-preset/messages",
+            "body": {
+              "requestId": "r-preset-old",
+              "text": "再看第二节"
+            }
+          },
+          "response": {
+            "status": 404,
+            "body": {
+              "error": {
+                "code": "not_found",
+                "message": "会话不存在"
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位会话：此入口不收",
+          "request": {
+            "method": "POST",
+            "path": "/v1/threads/t-preset/messages",
+            "query": {
+              "listing": "3"
+            },
+            "body": {
+              "requestId": "r-preset-old",
+              "text": "再看第二节"
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_state",
+                "message": "成品席位会话只接受输入框提交",
+                "effects": "none",
+                "reason": "preset_sealed"
+              }
+            }
+          }
         }
       ]
     },
@@ -3983,6 +5917,7 @@
       "method": "GET",
       "path": "/v1/threads/{thread}/draft",
       "auth": "bearer",
+      "query": { "type": "object", "additionalProperties": false, "properties": { "listing": { "description": "3：调用方持有第 3 版列表，读成品席位会话（或其提交）时须带，回包按脱敏形状给出；不带时成品席位会话回 404 not_found。只在 health.workEnvironmentPresets 为 true 时使用。", "type": "string", "enum": ["3"] } } },
       "description": "会话的共享草稿。变化流带 draftThread 时 draftRevision 比手里的新才读。",
       "response": { "status": [200], "contentType": "application/json", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/draft" } },
       "errors": [{ "status": 404, "code": "not_found", "when": "会话不存在。" }],
@@ -4001,7 +5936,8 @@
       "method": "POST",
       "path": "/v1/threads/{thread}/draft",
       "auth": "bearer",
-      "description": "revision 是客户端改动所基于的版本。内容与服务端相同就当作成功（回当前草稿，不加版本）；版本不对且内容不同时不覆盖，回当前草稿与 conflict: true（仍是 200）。",
+      "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；只在 health.workEnvironmentPresets 为 true 时使用。","type":"string","enum":["3"]}}},
+      "description": "revision 是客户端改动所基于的版本。内容与服务端相同就当作成功（回当前草稿，不加版本）；版本不对且内容不同时不覆盖，回当前草稿与 conflict: true（仍是 200）。 成品席位会话须带 listing=3（否则 404 not_found），并且只收席位形态：持有机解析出会话后、检查请求体形状之前，请求体任何深度出现执行字段（presetSealedKeys）即回 400 invalid_input（presetRefusal：reason preset_sealed、effects none、message 固定为「该助手不接受运行配置参数」），不改草稿。应答的约束按已解析的会话与请求分支选，不看应答自己的 preset 或 reason：目标是成品席位会话时，请求体夹带执行字段的应答必须是 400 presetRefusal，其余成功应答必须是 presetDraftSaved（带会话当前席位，整份没有执行字段），见 threadDraftSaveProblem。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -4022,6 +5958,7 @@
           "type": "object",
           "required": ["draft", "writeVersion"],
           "properties": {
+            "preset": { "description": "成品席位会话存草稿时为会话当前席位。成品席位会话的成功应答整份按 presetDraftSaved 校验，由已解析的会话决定，不由这个字段决定。", "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRef" },
             "draft": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/draft" },
             "conflict": { "const": true },
             "writeVersion": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/writeVersion" }
@@ -4029,8 +5966,8 @@
         }
       },
       "errors": [
-        { "status": 400, "code": "invalid_input", "when": "带了不支持的字段、文字含 NUL 或过长、版本不是非负整数、附件不存在。" },
-        { "status": 404, "code": "not_found", "when": "会话不存在。" }
+        { "status": 400, "code": "invalid_input", "when": "带了不支持的字段、文字含 NUL 或过长、版本不是非负整数、附件不存在。 成品席位会话的请求体夹带执行字段时先于这些检查硬拒，应答必须是 presetRefusal（由已解析的会话与请求决定，不看应答是否带 reason）。" },
+        { "status": 404, "code": "not_found", "when": "会话不存在；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" }
       ],
       "source": ["backend/src/components/session-input/records.mjs"],
       "examples": [
@@ -4041,6 +5978,87 @@
             "status": 200,
             "body": { "draft": { "threadId": "t-1", "text": "别处写的", "attachments": [], "revision": 3 }, "conflict": true, "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 123 } }
           }
+        },
+        {
+          "name": "保存成品席位会话的草稿",
+          "request": {
+            "method": "POST",
+            "path": "/v1/threads/t-preset/draft",
+            "query": {
+              "listing": "3"
+            },
+            "body": {
+              "text": "再看第三节",
+              "revision": 4
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "preset": {
+                "presetId": "reviewer",
+                "title": "评审员"
+              },
+              "draft": {
+                "threadId": "t-preset",
+                "text": "再看第三节",
+                "attachments": [],
+                "revision": 5
+              },
+              "writeVersion": {
+                "epoch": "e",
+                "revision": 5
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位会话：未声明 listing=3",
+          "request": {
+            "method": "POST",
+            "path": "/v1/threads/t-preset/draft",
+            "body": {
+              "text": "再看第三节",
+              "revision": 4
+            }
+          },
+          "response": {
+            "status": 404,
+            "body": {
+              "error": {
+                "code": "not_found",
+                "message": "会话不存在"
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位会话的草稿夹带执行字段：硬拒",
+          "request": {
+            "method": "POST",
+            "path": "/v1/threads/t-preset/draft",
+            "query": {
+              "listing": "3"
+            },
+            "body": {
+              "text": "再看第三节",
+              "revision": 4,
+              "settings": {
+                "model": "model-a"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_input",
+                "message": "该助手不接受运行配置参数",
+                "effects": "none",
+                "reason": "preset_sealed"
+              }
+            }
+          }
         }
       ]
     },
@@ -4050,7 +6068,8 @@
       "method": "POST",
       "path": "/v1/threads/{thread}/retry",
       "auth": "bearer",
-      "description": "只重试确认还没投递给 Agent 的准备失败（操作 stage 为 failed、输入还没投递）。请求里有两个身份，各管一件事：requestId 选中要重试的那次失败的写入（发消息或新建会话时的 requestId），不是这次重试的身份；commandId 是这一次重试的身份，由客户端在用户决定重试时生成一次并存下，这次重试的每一次投递（超时、断线后的重发）都带同一个 commandId 原样重发。同一 commandId、同一会话、同一 requestId 再到达时，不再重试，回此刻重新读出的回执（stage 可能已推进或又失败）；同一 commandId 用在别的会话或别的 requestId 上回 409 idempotency_conflict。用户之后再决定重试一次（比如这次准备又失败了），生成新的 commandId。不带 commandId（旧客户端）时每次到达都当作新的重试：第一次重试已执行、回执丢了再重发，可能回 409 unsafe_retry，若准备又失败了还会再重试一遍，所以客户端总要带 commandId。",
+      "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；只在 health.workEnvironmentPresets 为 true 时使用。","type":"string","enum":["3"]}}},
+      "description": "只重试确认还没投递给 Agent 的准备失败（操作 stage 为 failed、输入还没投递）。请求里有两个身份，各管一件事：requestId 选中要重试的那次失败的写入（发消息或新建会话时的 requestId），不是这次重试的身份；commandId 是这一次重试的身份，由客户端在用户决定重试时生成一次并存下，这次重试的每一次投递（超时、断线后的重发）都带同一个 commandId 原样重发。同一 commandId、同一会话、同一 requestId 再到达时，不再重试，回此刻重新读出的回执（stage 可能已推进或又失败）；同一 commandId 用在别的会话或别的 requestId 上回 409 idempotency_conflict。用户之后再决定重试一次（比如这次准备又失败了），生成新的 commandId。不带 commandId（旧客户端）时每次到达都当作新的重试：第一次重试已执行、回执丢了再重发，可能回 409 unsafe_retry，若准备又失败了还会再重试一遍，所以客户端总要带 commandId。 成品席位会话不收这个入口：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，带了回 400 invalid_state（presetRefusal：reason preset_sealed、effects none、message 固定为「成品席位会话只接受输入框提交」）。成品席位会话的写入只走 POST /v1/submissions 的成品分支与 thread-draft-save。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -4065,9 +6084,17 @@
       "response": { "status": [200], "contentType": "application/json", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/submission" } },
       "errors": [
         { "status": 400, "code": "invalid_input", "when": "commandId 为空、全是空白或超过 100 个字符。" },
-        { "status": 404, "code": "not_found", "when": "没有这个 requestId 的操作，或它不属于这个会话。" },
+        { "status": 404, "code": "not_found", "when": "没有这个 requestId 的操作，或它不属于这个会话；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" },
         { "status": 409, "code": "unsafe_retry", "when": "这个操作此刻不是可以重试的准备失败（已在准备、已投递，或已经重试过而这次没带同一个 commandId）。" },
-        { "status": 409, "code": "idempotency_conflict", "when": "commandId 已经用于别的会话或别的 requestId。" }
+        { "status": 409, "code": "idempotency_conflict", "when": "commandId 已经用于别的会话或别的 requestId。" },
+        {
+          "status": 400,
+          "code": "invalid_state",
+          "when": "目标是成品席位会话：重试不收，只走 POST /v1/submissions。不读请求体、不查身份，什么也不做。",
+          "schema": {
+            "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRefusal"
+          }
+        }
       ],
       "source": ["backend/src/application/service.mjs", "backend/src/kernel/records/sessions.mjs", "backend/src/kernel/records/inputs.mjs", "Sources/CodaCore/Outbox.swift"],
       "examples": [
@@ -4092,6 +6119,51 @@
           "name": "同一 commandId 用在另一次写入上",
           "request": { "method": "POST", "path": "/v1/threads/t-1/retry", "body": { "requestId": "r-3", "commandId": "c-1" } },
           "response": { "status": 409, "body": { "error": { "code": "idempotency_conflict", "message": "命令标识已经用于不同的内容" } } }
+        },
+        {
+          "name": "成品席位会话：未声明 listing=3",
+          "request": {
+            "method": "POST",
+            "path": "/v1/threads/t-preset/retry",
+            "body": {
+              "requestId": "r-preset-next",
+              "commandId": "c-preset-1"
+            }
+          },
+          "response": {
+            "status": 404,
+            "body": {
+              "error": {
+                "code": "not_found",
+                "message": "会话不存在"
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位会话：此入口不收",
+          "request": {
+            "method": "POST",
+            "path": "/v1/threads/t-preset/retry",
+            "query": {
+              "listing": "3"
+            },
+            "body": {
+              "requestId": "r-preset-next",
+              "commandId": "c-preset-1"
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_state",
+                "message": "成品席位会话只接受输入框提交",
+                "effects": "none",
+                "reason": "preset_sealed"
+              }
+            }
+          }
         }
       ]
     },
@@ -4101,7 +6173,8 @@
       "method": "GET",
       "path": "/v1/threads/{thread}/cancel",
       "auth": "bearer",
-      "description": "用户「取消…」之前读：会取消什么（target 为 call、session，没有可取消的为 null）、哪些等待项，以及执行时要核对的 fingerprint。只读。",
+      "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；只在 health.workEnvironmentPresets 为 true 时使用。","type":"string","enum":["3"]}}},
+      "description": "用户「取消…」之前读：会取消什么（target 为 call、session，没有可取消的为 null）、哪些等待项，以及执行时要核对的 fingerprint。只读。 成品席位会话不收这个入口：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，带了回 400 invalid_state（presetRefusal：reason preset_sealed、effects none、message 固定为「成品席位会话只接受输入框提交」）。成品席位会话的写入只走 POST /v1/submissions 的成品分支与 thread-draft-save。",
       "response": {
         "status": [200],
         "contentType": "application/json",
@@ -4116,7 +6189,15 @@
           }
         }
       },
-      "errors": [{ "status": 404, "code": "not_found", "when": "会话不存在。" }],
+      "errors": [{ "status": 404, "code": "not_found", "when": "会话不存在；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" },
+        {
+          "status": 400,
+          "code": "invalid_state",
+          "when": "目标是成品席位会话：取消预览不收，只走 POST /v1/submissions。不读请求体、不查身份，什么也不做。",
+          "schema": {
+            "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRefusal"
+          }
+        }],
       "source": ["backend/src/application/service.mjs"],
       "examples": [
         {
@@ -4128,6 +6209,43 @@
           "name": "没有可取消的",
           "request": { "method": "GET", "path": "/v1/threads/t-1/cancel" },
           "response": { "status": 200, "body": { "target": null, "turn": false, "items": [], "fingerprint": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2" } }
+        },
+        {
+          "name": "成品席位会话：未声明 listing=3",
+          "request": {
+            "method": "GET",
+            "path": "/v1/threads/t-preset/cancel"
+          },
+          "response": {
+            "status": 404,
+            "body": {
+              "error": {
+                "code": "not_found",
+                "message": "会话不存在"
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位会话：此入口不收",
+          "request": {
+            "method": "GET",
+            "path": "/v1/threads/t-preset/cancel",
+            "query": {
+              "listing": "3"
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_state",
+                "message": "成品席位会话只接受输入框提交",
+                "effects": "none",
+                "reason": "preset_sealed"
+              }
+            }
+          }
         }
       ]
     },
@@ -4137,12 +6255,21 @@
       "method": "POST",
       "path": "/v1/threads/{thread}/cancel",
       "auth": "bearer",
-      "description": "带预览里的 fingerprint。后端按现在的计划重算，相同就在后台执行并立即回 {}（另带 writeVersion）；没有可取消的也回 {}；计划变了回 409 plan_changed，什么也不做。",
+      "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；只在 health.workEnvironmentPresets 为 true 时使用。","type":"string","enum":["3"]}}},
+      "description": "带预览里的 fingerprint。后端按现在的计划重算，相同就在后台执行并立即回 {}（另带 writeVersion）；没有可取消的也回 {}；计划变了回 409 plan_changed，什么也不做。 成品席位会话不收这个入口：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，带了回 400 invalid_state（presetRefusal：reason preset_sealed、effects none、message 固定为「成品席位会话只接受输入框提交」）。成品席位会话的写入只走 POST /v1/submissions 的成品分支与 thread-draft-save。",
       "request": { "contentType": "application/json", "schema": { "type": "object", "properties": { "fingerprint": { "type": "string" } } } },
       "response": { "status": [200], "contentType": "application/json", "schema": { "type": "object", "required": ["writeVersion"], "properties": { "writeVersion": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/writeVersion" } } } },
       "errors": [
-        { "status": 404, "code": "not_found", "when": "会话不存在。" },
-        { "status": 409, "code": "plan_changed", "when": "预览之后计划变了。" }
+        { "status": 404, "code": "not_found", "when": "会话不存在；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" },
+        { "status": 409, "code": "plan_changed", "when": "预览之后计划变了。" },
+        {
+          "status": 400,
+          "code": "invalid_state",
+          "when": "目标是成品席位会话：取消不收，只走 POST /v1/submissions。不读请求体、不查身份，什么也不做。",
+          "schema": {
+            "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRefusal"
+          }
+        }
       ],
       "source": ["backend/src/application/service.mjs"],
       "examples": [
@@ -4155,6 +6282,49 @@
           "name": "已开始取消",
           "request": { "method": "POST", "path": "/v1/threads/t-1/cancel", "body": { "fingerprint": "3b8e6f0a2c4d4e1f9a7b5c3d1e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f" } },
           "response": { "status": 200, "body": { "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 125 } } }
+        },
+        {
+          "name": "成品席位会话：未声明 listing=3",
+          "request": {
+            "method": "POST",
+            "path": "/v1/threads/t-preset/cancel",
+            "body": {
+              "fingerprint": "3b8e6f0a2c4d4e1f9a7b5c3d1e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f"
+            }
+          },
+          "response": {
+            "status": 404,
+            "body": {
+              "error": {
+                "code": "not_found",
+                "message": "会话不存在"
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位会话：此入口不收",
+          "request": {
+            "method": "POST",
+            "path": "/v1/threads/t-preset/cancel",
+            "query": {
+              "listing": "3"
+            },
+            "body": {
+              "fingerprint": "3b8e6f0a2c4d4e1f9a7b5c3d1e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f"
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_state",
+                "message": "成品席位会话只接受输入框提交",
+                "effects": "none",
+                "reason": "preset_sealed"
+              }
+            }
+          }
         }
       ]
     },
@@ -4164,16 +6334,64 @@
       "method": "POST",
       "path": "/v1/threads/{thread}/stop",
       "auth": "bearer",
-      "description": "用户的停止：停整个会话，等 Agent 确认后回会话详情。用户排着、随这次停止取消的消息回到草稿。",
+      "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；只在 health.workEnvironmentPresets 为 true 时使用。","type":"string","enum":["3"]}}},
+      "description": "用户的停止：停整个会话，等 Agent 确认后回会话详情。用户排着、随这次停止取消的消息回到草稿。 成品席位会话不收这个入口：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，带了回 400 invalid_state（presetRefusal：reason preset_sealed、effects none、message 固定为「成品席位会话只接受输入框提交」）。成品席位会话的写入只走 POST /v1/submissions 的成品分支与 thread-draft-save。",
       "request": { "contentType": "application/json", "schema": { "type": "object" } },
       "response": { "status": [200], "contentType": "application/json", "schema": { "type": "object", "required": ["writeVersion"], "properties": { "writeVersion": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/writeVersion" } } } },
-      "errors": [{ "status": 404, "code": "not_found", "when": "会话不存在。" }],
+      "errors": [{ "status": 404, "code": "not_found", "when": "会话不存在；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" },
+        {
+          "status": 400,
+          "code": "invalid_state",
+          "when": "目标是成品席位会话：停止不收，只走 POST /v1/submissions。不读请求体、不查身份，什么也不做。",
+          "schema": {
+            "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRefusal"
+          }
+        }],
       "source": ["backend/src/application/service.mjs"],
       "examples": [
         {
           "name": "停止",
           "request": { "method": "POST", "path": "/v1/threads/t-1/stop", "body": {} },
           "response": { "status": 200, "body": { "thread": { "id": "t-1" }, "writeVersion": { "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 126 } } }
+        },
+        {
+          "name": "成品席位会话：未声明 listing=3",
+          "request": {
+            "method": "POST",
+            "path": "/v1/threads/t-preset/stop",
+            "body": {}
+          },
+          "response": {
+            "status": 404,
+            "body": {
+              "error": {
+                "code": "not_found",
+                "message": "会话不存在"
+              }
+            }
+          }
+        },
+        {
+          "name": "成品席位会话：此入口不收",
+          "request": {
+            "method": "POST",
+            "path": "/v1/threads/t-preset/stop",
+            "query": {
+              "listing": "3"
+            },
+            "body": {}
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_state",
+                "message": "成品席位会话只接受输入框提交",
+                "effects": "none",
+                "reason": "preset_sealed"
+              }
+            }
+          }
         }
       ]
     },

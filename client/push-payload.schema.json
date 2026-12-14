@@ -52,6 +52,11 @@
       }
     }
   },
+  "allOf": [{
+    "description": "成品席位会话的通知：整份载荷在任何深度都没有执行字段（common.schema.json#/$defs/presetSealedKeys）。只发给推送注册声明了 listing: 3 的设备。",
+    "if": { "required": ["reply"], "properties": { "reply": { "type": "object", "required": ["preset"], "properties": { "preset": true } } } },
+    "then": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetSealed" }
+  }],
   "if": { "required": ["reply"], "properties": { "reply": { "type": "object", "required": ["workEnvironment"], "properties": { "workEnvironment": true } } } },
   "then": {
     "required": ["machineID"],
@@ -79,14 +84,19 @@
         "projectId": { "type": "string" },
         "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"},
         "targetThreadID": { "description": "消息或卡片实际所在的会话（可能是子会话或流程步骤的会话）；没有或为空时就是 threadID。", "type": "string" },
-        "truncated": { "type": "boolean" }
-      }
+        "truncated": { "type": "boolean" },
+        "preset": { "description": "成品席位会话的席位，替代 agent。", "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRef" },
+        "agent": { "type": "string" }
+      },
+      "if": { "required": ["preset"], "properties": { "preset": true } },
+      "then": { "required": ["workEnvironment"], "properties": { "workEnvironment": true, "agent": false } },
+      "else": { "required": ["agent"], "properties": { "agent": true } }
     },
     "message": {
       "description": "一轮结束时的最后一条回复。",
       "allOf": [{ "$ref": "#/$defs/common" }],
       "type": "object",
-      "required": ["seq", "turnId", "historyVersion", "agent", "createdAt"],
+      "required": ["seq", "turnId", "historyVersion", "createdAt"],
       "properties": {
         "kind": false,
         "seq": { "type": "integer", "minimum": 1 },
@@ -102,7 +112,7 @@
       "description": "等用户处理的一张卡片：request 是卡片的显示字段（截短时可能缺项，只读，等详情到了再替换），request.id 等于 id。",
       "allOf": [{ "$ref": "#/$defs/common" }],
       "type": "object",
-      "required": ["kind", "seq", "turnId", "historyVersion", "agent", "createdAt", "request"],
+      "required": ["kind", "seq", "turnId", "historyVersion", "createdAt", "request"],
       "properties": {
         "kind": { "const": "request" },
         "seq": { "const": 0 },

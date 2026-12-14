@@ -34,8 +34,8 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 | operation | input | 成功时的 result |
 | --- | --- | --- |
-| `list-work-environments`（只读） | `{}` | `{environments: environmentRow[]}`，含停用和退役记录 |
-| `get-work-environment`（只读） | `{workEnvironment}` | `environmentRow` |
+| `list-work-environments`（只读） | `{projection?}` | `{environments: environmentRow[]}`，含停用和退役记录。缺省不含成品席位环境，`projection: "use"` 时它们是 `presetEnvironmentRow`，`"manage"` 时是记录真值，见[成品席位使用态](#成品席位使用态) |
+| `get-work-environment`（只读） | `{workEnvironment, projection?}` | `environmentRow`；投影同上，缺省单读成品席位环境回 404 |
 | `configure-work-environment` | 创建给 `{spec}`，更新给 `{workEnvironment,expectedRevision,spec,status}` | 保存后的 `environmentRow` |
 
 创建由持有机分配新 ID。更新用上次读到的完整 `revision`，不一致回 409 `revision_conflict`，重新读取后由用户决定。更新已退役的环境回 400 `invalid_state`。状态、授权和隔离规则见 [工作环境协议](../docs/protocol.md#codawork-environment1)。
@@ -54,7 +54,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 仅当持有机声明 `health.workEnvironmentBlueprints: true` 时使用本节操作及记录字段 `role`、`selectionMode`、`origin`、`slots`、`presets`、`defaultPresetId`、`status.sync`，缺省不支持。记录与配方清单的正本见[工作环境协议](../docs/protocol.md#codawork-environment1)和[配方清单](../docs/protocol.md#工作环境配方清单)。
 
-**管理态与使用态**　本节四个操作与上表三个操作都是管理态：只给持有机机主原生入口，回包是记录真值，含席位执行绑定 `spec.presets[].binding`（agentRef、model、effort、options）、槽位绑定、来源与同步状态，密文只回 `set`。使用态（成品席位的黑盒列表、详情与草稿选项，以及对应的首投、续投、切换和旧客户端能力协商）由下一块契约另定操作或投影，不复用管理态回包。在那之前，客户端不得把管理态的席位绑定展示给会话使用者，也不得凭 `runtimes` 对 `selectionMode: "preset"` 的环境自由选型首投。`preset` 环境管理行的 `runtimes` 只是绑定席位时可选的本机候选。
+**管理态与使用态**　本节四个操作的回包，以及 list、get 带 `projection: "manage"` 的回包，都是管理态：只给持有机机主原生入口，回包是记录真值，含席位执行绑定 `spec.presets[].binding`（agentRef、model、effort、options）、槽位绑定、来源与同步状态，密文只回 `set`。使用态见下一节[成品席位使用态](#成品席位使用态)，不复用管理态回包。客户端不得把管理态的席位绑定展示给会话使用者，也不得凭 `runtimes` 对 `selectionMode: "preset"` 的环境自由选型首投。`preset` 环境管理行的 `runtimes` 只是绑定席位时可选的本机候选。
 
 | operation | input | 成功时的 result |
 | --- | --- | --- |
@@ -69,6 +69,73 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 - **Git 来源只读**　`configure-work-environment` 更新 Git 来源环境时 `spec` 必须与当前记录完全相同，只能改 `status.state` 与密文。改配方派生字段，包括经 configure 改槽位或席位绑定，回 400 `invalid_state`。`origin.kind: "git"` 只能由导入产生，configure 创建或改成 Git 来源都拒绝。`origin` 缺省或为 `local` 的环境照旧整份可改，仍须满足槽位物化一致。`status.sync` 由持有机写，configure 请求不收。
 - **修订**　configure 更新、refresh、approve、bind 带 `expectedRevision`，不一致回 409 `revision_conflict`。import 由持有机分配 ID。所有调用按 `requestId` 去重。
 
+### 成品席位使用态
+
+仅当持有机向当前机主原生客户端声明 `health.workEnvironmentPresets: true`（本机开关已开）时使用本节，缺省不支持。**不变量**：成品席位（`selectionMode: "preset"`）环境及其会话（含子会话），在下表任何出口、任何客户端版本下，都不出现底层厂商名、`agent`、`agentRef`、`agentImpl`、`agentTarget`、运行时引用（kind 为 `coda/agent-runtime@1` 的对象）、`runtime`、`runtimes`、`nextRuntime`、真实 `model`、`effort`、`mode`、`options`、`settings` 与席位 `binding`（全表 `common.schema.json#/$defs/presetSealedKeys`，任意深度），错误文案也不回显请求值或锁定值。机主看真值只走上一节的管理态。会话一旦按成品席位投影（所属环境为 preset，或曾以席位投递）就不再回到自由选型投影。
+
+**能力协商**
+
+| 读面 | 客户端怎样声明 | 未声明时 |
+| --- | --- | --- |
+| `list-work-environments`、`get-work-environment` | `input.projection: "use"`；机主管理界面用 `"manage"`（需 `health.workEnvironmentBlueprints`） | list 不含成品席位环境行，自由选型行照现行契约完整返回；get 成品席位环境回 404 `not_found`、`effects: "none"` |
+| `snapshot`、`changes` | `listing=3`：第 2 版加成品席位会话的脱敏投影，应答带 `listing: 3` | 第 1、2 版对成品席位会话一律不提：不在 threads、order、removedThreads、unlistedThreads、details、items、removedItems、sections、sectionEntries、records 里；会话转为成品席位时第 1、2 版以 removedThreads 报出 |
+| 按会话 ID、输入框或提交身份寻址的其余读取：`thread-detail`、`thread-history`、`thread-history-process`、`thread-item`、`thread-draft-read`、`submission-read`，以及 `/v1/composers/…` 的读取 | 查询参数 `listing=3` | 目标是成品席位会话、它的输入框或提交时回 404 `not_found` |
+| 分页：`thread-children`、`thread-archives` | 查询参数 `listing=3`，应答回显 `listing: 3`；客户端核对回显与请求相同（`threadPageProblem`） | 页里不列成品席位会话，应答不带 listing |
+| 会话写入口 | 见下文[写入口](#成品席位会话的写入口) | 目标是成品席位会话时回 404 `not_found`，什么也不做 |
+| 推送 | `POST /v1/push` 的注册体加 `listing: 3`。注册整份替换，重新注册不带即撤销 | 成品席位会话的通知不发给该设备 |
+| `POST /v1/submissions` | 请求本身是席位形态 | 旧形态（带 agent、runtime、nextRuntime 等）一律硬拒，见下文 |
+
+`listing=3` 不由 `health.listing` 宣告，只凭 `health.workEnvironmentPresets`；没有它请求 3 回 400 `invalid_input`。列表版本的其余规则不变：手里列表带 `listing: 3` 时变化轮询与按会话读取都带 `listing=3`，应答的 listing 与手里不同就整份重读，reset 后按第 3 版重读快照。换机、重连或开关关闭后 health 不再声明时，回到第 2 版整份重读。
+
+**旧客户端为何「不出现」而不是中性形态**　① 旧 `environmentRow` 必填 `runtimes`，客户端逐行校验、一行不合格整表拒收；给成品席位环境造一份 runtimes 即泄漏或伪造执行对象，省略则整表同步失败并连累同机自由选型环境。剔除后旧端收到的列表与没有成品席位环境的持有机同形。② 旧 `submissionRecord` 必填 `spec.agent`，旧推送载荷必填 `reply.agent`，成品席位会话没有可放进去的非真值，伪造值还会被旧端当作续投依据。所以会话读面同样剔除。③ 第 1 版「列表里没有就是删了」：旧端从未见过这些会话，剔除不会误删；会话转为成品席位时按删除报给旧端，符合它此后看不到的事实。单读 404 与列表一致，不触发重试。
+
+**使用态行**　`list`、`get` 带 `projection: "use"` 时，自由选型环境照旧给 `environmentRow`，成品席位环境给闭合的 `presetEnvironmentRow`：`workEnvironment`、`revision`、`name`、`status: {state}`、`sideViews`、`selectionMode: "preset"`、`presets[]`、`defaultPresetId`，没有 spec、绑定、插件配置、runtimes 与同步状态。每个席位 `{presetId, title, icon?, summary?, available, reason?}`，不可用时 `reason` 只取两类：`setup-incomplete`（环境尚未完成本机配置：必填槽位或席位未绑定）、`unavailable`（助手当前暂不可用：环境未启用、所绑运行时未就绪或不满足 requires）。环境非 active 时全部席位不可用。具体缺项只在管理态展示。
+
+**提交**　`presetSubmissionRequest`，都不带 `agent`：
+
+- 首投：`composer` 为 `new-work:<holder>:<id>`，`defaultTarget: {kind:"thread", workEnvironment, presetId?, open?}`。环境只有一个席位时可省略 presetId，多席位须显式给出，否则 400。持有机冻结时补出解析到的 presetId 和 open（`frozenPresetEnvironmentTarget`）。
+- 续投：`defaultTarget: {kind:"message", thread}`，由会话当前席位解析执行对象。同会话切换显式带 `presetId`，与本条消息原子生效，拒绝不切换，重放不重复切换；不用 `nextRuntime`。
+- 记录：`spec.preset: {presetId, title}`（受理时解析的席位与标题）替代 `spec.agent`，`spec.defaultTarget` 与 `status.results[].target` 回显冻结目标，整份没有执行字段。POST 应答、同 requestId 重放与 `GET /v1/submissions/<requestId>?listing=3` 都只返回这个形状。
+
+**硬拒的位置与顺序**　持有机按下面顺序处理 `POST /v1/submissions`：
+
+1. 请求体是不超过 1 MiB 的 JSON 对象（否则照旧 400）。
+2. 解析寻址：`composer` 是 `new-work:` 键时取该环境，否则按会话 ID 取会话；`defaultTarget.workEnvironment`、`defaultTarget.thread` 若有也解析。任一指向成品席位环境或会话即进入成品分支。这一步只判断分支，不报错、不回显。
+3. 成品分支先扫描整份请求体：任意深度出现 presetSealedKeys 的键（`agent` 为空对象、`null`、带 `?model=` 查询串的 URI 都算），或运行时引用，即回 400，`error: {code:"invalid_input", reason:"preset_sealed", effects:"none", message:"该助手不接受运行配置参数"}`。不记提交、不查也不占用 requestId、不清草稿、不投递。它早于顶层形状检查和 requestId 冲突检查：同一 requestId 不论此前是否受理过，夹带执行字段都只得到这一个应答，不会变成 409 或重放，也不会经形状错误文案带出字段名或值。
+4. 之后照现行第 1 至 4 步：顶层形状、requestId 去重（同内容重放回此刻读出的席位形态记录，换内容回 409 `idempotency_conflict`，文案固定不回显内容）、成品分支的整份形状与语义（席位存在、多席位首投须选席位、续投只发给原会话、环境 active），再受理冻结与投递。成品分支的所有拒绝文案都不含请求值与锁定值。
+5. 受理时持有机把席位当时的私密执行绑定冻结在本机私有状态里，不进记录。投递与冷恢复（受理后、投递前重启，或重启后恢复会话执行）都按冻结绑定重验现行准入，且冻结绑定须仍等于席位当前绑定。不满足时该目标 `refused`、`code: "invalid_state"`，message 只用「环境尚未完成本机配置」或「助手当前暂不可用」，不降级为普通启动、不退回自由选型、不改用其他席位、不静默换绑。重放与查回仍是同一条席位形态记录，不新建第二个会话。
+
+### 成品席位会话的写入口
+
+成品席位会话只经两个入口写：`POST /v1/submissions` 的成品分支（续投与切换），以及 `thread-draft-save` 存草稿。其余以会话为目标的写入口一律不收。
+
+`POST /v1/submissions` 不按 listing 协商，也不收 `listing` 参数：持有机按[硬拒的位置与顺序](#成品席位使用态)解析出目标（输入框、环境或会话）是成品席位后，只看请求体是不是席位形态。请求体任何深度夹带执行字段一律硬拒（400 `invalid_input`、`presetRefusal`），这一步早于顶层形状与 requestId 身份检查；席位形态的首投、续投与切换照常受理（见 `http.json` 的「成品席位续投」「成品席位同会话切换席位」样例，都不带 listing）。
+
+下表其余入口在解析出目标会话之后、读请求体与身份（requestId、commandId、fingerprint）之前按 `listing=3` 判断：
+
+| 入口 | 没带 `listing=3` | 带 `listing=3` |
+| --- | --- | --- |
+| `thread-draft-save` | 404 `not_found` | 请求体任何深度出现执行字段先硬拒：400 `invalid_input`、`presetRefusal`、文案「该助手不接受运行配置参数」，不改草稿；否则照常保存，应答必须是 `presetDraftSaved`（带 `preset`、无执行字段）。两种应答的约束都按已解析的会话与请求选，不看应答自己的 `preset` 或 `reason`（`threadDraftSaveProblem`） |
+| `thread-message`（旧式发消息）、`thread-retry`、`thread-cancel-preview`、`thread-cancel`、`thread-stop` | 404 `not_found` | 400 `invalid_state`，应答为 `presetRefusal`：`reason: "preset_sealed"`、`effects: "none"`、文案固定为「成品席位会话只接受输入框提交」 |
+| 未写进 `http.json` 的会话写入口（「还没写进来的调用点」所列消息改写、撤回、插话，卡片作答，设置、唤醒、停止目标、等待项、循环、后台任务、流程，`/v1/composers/<id>` 的 enter、exit、values） | 404 `not_found` | 与上一行相同 |
+
+两种拒绝都不读不记请求体，不占用身份，不清草稿，不回显请求值或锁定值。
+
+**出口与脱敏形状**
+
+| 出口 | 成品席位形状 | 防泄漏检查 | 共用反例 |
+| --- | --- | --- | --- |
+| list、get（use） | `presetEnvironmentRow`，整行（含 sideViews 条目）`presetSealed` | schema 闭合、`workEnvironmentCallProblem` | `presets.leaks.list`、`useGet`、`legacyList` |
+| `POST /v1/submissions` 应答、重放 | `spec.preset` 替代 `spec.agent`，目标为 `frozenPresetEnvironmentTarget` 或 `presetMessageTarget`，整份 `presetSealed`；refused 结果的 message 只取 `presetResultMessage` 两条文案 | schema、`submissionRecordProblem` | `leaks.post`、`refused` |
+| `submission-read`（listing=3） | 同上 | 同上 | `leaks.get` |
+| `snapshot`（含 reset 后重读） | 会话行带 `preset: {presetId, title}`，无 runtime，整行 `presetSealed`；只在 `listing: 3` 的应答里出现，第 1、2 版的 threads 与提交区段不含成品席位行与记录 | schema、`threadRowProblem` | `leaks.snapshot`、`legacySnapshot` |
+| `changes`（含子会话） | threads 同上，同样只在 `listing: 3`；items 与 sectionEntries 的条目（会话输入框、提交，按 `spec.thread`；会话输入框的记录键 id 须等于 spec.thread）按所属会话（已知的或本次带 preset 的行）检查，无执行字段 | schema、`threadChangesProblem` | `leaks.changes`、`legacyChanges` |
+| `thread-children`、`thread-archives` | 行同上，只在回显 `listing: 3` 的页里 | schema、`threadPageProblem` | `leaks.children`、`archives`、`legacyChildren`、`legacyArchives` |
+| `thread-detail` | thread 同上；thread 带 preset 时整份（requests、loops、workflow）无执行字段，由 HTTP schema 直接约束 | schema、`threadDetailProblem` | `leaks.detail` |
+| composer 读面 | 环境草稿按环境引用、会话输入框按会话 ID 归属，`modes: []`，无执行字段 | `composerListingProblem`（带 presets 与 threadId） | `leaks.composer`、`invalidComposers` |
+| 历史分页、过程展开、单条记录 | 应答带 `preset`，整份（items、data、turns）无执行字段（`presetThreadRead`） | schema、`threadHistoryProblem` | `leaks.history`、`process`、`item` |
+| 推送 | `reply.preset` 替代 `reply.agent`，必带 workEnvironment，标题用会话或席位标题，整份 `presetSealed` | schema、`pushPayloadProblem` | `push.json` invalid、`leaks.push` |
+
 ### 首投、续投与读取
 
 1. 首投只走 `submissions`。输入框键为 `new-work:<holder>:<id>`，对应 `coda/composer@1.spec.workEnvironment`，与 `project`、`thread` 互斥。请求的 `agent.agent` 用所选 `coda://agents/<UUID>`，设置仍在 `agent.settings`。默认目标为 `{kind:"thread",workEnvironment,runtime,open?}`，仅请求可省略 open。持有机在冻结并持久化前将缺省值补为 true，保留显式 false。不得带 checkout（含 null）、members、handoffSource、封装、派生或目标级 Agent 覆盖字段，不带 trigger 和 draftRevision。旧 `new:<projectId>` 和 `thread-create` 保持目录语义。
@@ -77,7 +144,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
    - 目录会话的通用消息目标仍可携带 `run`。请求里的会话 ID 无法表明归属。持有机按既有去重顺序处理新请求，解析输入框与目标会话后，在受理和命令解析前，净室续投只接受 `environmentMessageTarget`。只要显式带 `run`（含 false），返回 HTTP 400、`error.code: "invalid_input"`、`error.effects: "none"`，不记提交、不清草稿、不执行命令。客户端须省略该键。净室续投的 `spec.defaultTarget` 和 `status.results[].target` 同样只含 kind、thread 和请求显式给出的 nextRuntime。
 3. POST 应答及 `GET /v1/submissions/<requestId>` 同形。GET 时非机主普通配对设备读取净室提交回 404 `not_found`，受限访客读取他人或不存在的请求 ID 均回 403 `forbidden`。`spec.projectId` 与 `spec.workEnvironment` 恰一，首投 `spec.thread:null`，续投为会话 ID。环境的 `status.results` 至多一项，target 回显冻结目标，每项带同一 `workEnvironment` 和 `workspaceMounted:false`。只有 done 才认 `thread` 和 `views`，用 `(workEnvironment.holder,thread)` 接续，首投成功时严格读取 `status.results[0].target.open`，true 打开，false 不打开。缺失、非布尔或与冻结值不同时拒绝该记录并重读，不能用布尔访问器的缺省值决定是否打开。refused 读 code/message，空结果表示尚未投递完成。重放不得新建第二个会话。首投或续投受理后、投递前环境停用，或切换目标失效（如目标运行时不再就绪），均回 HTTP 200，`status.results[0]` 为 `state:"refused"`、`code:"invalid_state"`、`message`、`inputId:null`，不带结果 thread。
 4. 快照、变化的 `threads[]`、归档、子会话分页、详情和普通写入回执的 `thread` 共用 `threadRow`。环境行必须带 `workEnvironment`、`workspaceMounted:false`、`views`，省略 projectId。可选的 `runtime` 表示当前已生效的本机运行时，holder 必须与 workEnvironment 一致。目录行禁带 runtime。详情和普通写入回执顶层 `checkout:null`。目录行可显式给 true。旧行缺信号沿用原目录加载逻辑，缺详情、路径或 checkout 都不能说明无工作区。无目录隐藏目录、文件、Git、工作树与依赖目录的操作。引用与信号矛盾时拒绝按目录处理并重读。
-5. 推送回复和卡片的 `reply.projectId` 与 `reply.workEnvironment` 恰一。环境通知须有 `machineID` 且等于 holder，与转发方 serviceID 区分。通知扩展沿用原预览条件，持有机不符不缓存。其他推送不变。支持本节的通知扩展同时跑 `push.json` 的 `valid` 和 `workEnvironments` 两组正例。
+5. 推送回复和卡片的 `reply.projectId` 与 `reply.workEnvironment` 恰一。环境通知须有 `machineID` 且等于 holder，与转发方 serviceID 区分。通知扩展沿用原预览条件，持有机不符不缓存。其他推送不变。支持本节的通知扩展同时跑 `push.json` 的 `valid` 和 `workEnvironments` 两组正例。声明了 `listing: 3` 推送注册的设备另跑 `presets` 组：成品席位会话的回复与卡片带 `reply.preset`、不带 `reply.agent`，回复预览以席位标题代替 Agent。
 
 ### 工作环境的语义校验
 
@@ -117,6 +184,13 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 | `workEnvironmentRecordProblem({spec, status, workEnvironment?}, context)` | 物化记录：与配方共用的声明规则，已绑定记录槽位都物化进 allowedOperations。持有机取 `context.holder`，缺省取行的 `workEnvironment.holder`，已知时拒绝 `record.holder` 与之不同的绑定，两者都没有时不查 holder。Git 来源另要求 allowedOperations 只来自槽位、插件授权不带 recordId、有 status.sync、已采用需求在批准上限内、候选与采用提交不同、needs-approval 确实超出上限。非 Git 来源不能有 status.sync。status 可省略 |
 | `threadRowProblem(row, context)`、`threadDetailProblem(detail, context)` | 已知净室必须传 `{holder, workEnvironment, threadId}`。核对行内归属与挂载信号。净室行若有 runtime，须满足 `runtime.holder === workEnvironment.holder`。目录行禁带 runtime，旧目录行仍可缺挂载信号 |
 | `pushPayloadProblem(payload, context)` | 已知净室必须传实际目标会话的 `{holder, workEnvironment, threadId}`。核对 machineID 和目标会话（targetThreadID 为空时取 threadID），不使用转发方 serviceID。卡片内保留的 ID、会话和轮次也须一致 |
+| 成品席位（以上各函数） | 已知成品席位环境或会话时在上下文加 `presets`（使用态行的全部席位 ID），首投可加选定的 `presetId`。有 `presets` 时：请求先查执行字段，命中即返回固定文案「该助手不接受运行配置参数」，再按席位形态核对（多席位首投须选席位、切换的席位须存在）；提交记录须是 `spec.preset` 形态且席位在其中，`presetId` 只用于首投和未切换的续投；会话行、详情、推送须带 `preset`；清单内任何执行字段都拒绝。上下文带 `agentRef` 的已知自由选型会话遇到席位形态同样拒绝。list、get 按请求的 `projection` 核对回包里成品席位环境的形态 |
+| `presetProjectionProblem(value)` | 任意深度出现 presetSealedKeys 的键或运行时引用即返回问题。用于没有行内标记的使用态值，只要已知归属是成品席位会话就检查 |
+| `threadChangesProblem(changes, context)` | 变化应答：形状（含第 1、2 版不得有成品席位行），再按条目归属检查（items 按 threadId，sectionEntries 条目按 spec.thread，会话输入框的 id 与 spec.thread 不同即拒绝）。`context.presetThreads` 是已知成品席位会话 ID，本次带 preset 的行一并计入；已知成品席位会话的行缺 preset、或其条目含执行字段都拒绝 |
+| `threadDraftSaveProblem(request, {status, body}, context)` | 存草稿应答。上下文带 `presets`（已解析为成品席位会话）时：请求体含执行字段，应答必须是 400 `presetRefusal`（invalid_input）；否则 200 必须是 `presetDraftSaved` 且席位在其中、草稿属于 `threadId`，其他错误不得含执行字段。没有 presets 时按原路由 schema |
+| `threadPageProblem(id, page, query)` | `thread-children`、`thread-archives` 的一页：形状，且应答的 listing 回显与请求的 `query.listing` 相同 |
+| `threadHistoryProblem(id, response, context)` | `thread-history`、`thread-history-process`、`thread-item` 共用：形状（带 preset 时整份无执行字段），已知成品席位会话（上下文带 presets）时必须带 preset |
+| `composerListingProblem` 的会话输入框 | 带 `spec.thread` 的会话输入框在上下文给出 `threadId` 时按它核对（`spec.thread` 与 ID 都须等于 threadId），不再按环境引用；首投草稿照旧按环境引用与 `new-work:` 键核对 |
 | `workEnvironmentRequirementsProblem(spec, capabilities)` | 对已通过结构校验的环境和运行时能力判定隔离、MCP 重载、系统提示词和两种图片模态，不替代就绪检查 |
 | `localSealedExecutionProblem(binding, context)` | 必须传本机读取的 `{holder, environment, runtime, agent}`，缺项报错。环境行带 workEnvironment，原始环境记录带 kind、id。可另传会话保存的 workEnvironment 交叉核对。宿主还须验证来源、实际托管、实例身份和工具裁剪。历史与目录上报按原 schema 读取 |
 
@@ -168,8 +242,8 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 | 版本 | 在哪里 | 什么时候变 | 客户端怎么判断 |
 | --- | --- | --- | --- |
 | 插件 API Level | 快照的 `apiLevel`（整数，这个提交里是 61） | 后端给插件、页面或客户端加了按 Level 区分的能力时加一 | 读快照的 `apiLevel`；没有这个字段的后端低于任何有它的后端。例：会话 `file` 流的 `item` 参数要 Level ≥ 45 |
-| HTTP `/v1` | 路径前缀；门房另有 `porter.protocol`（现在是 1） | 不随功能变：`/v1` 之内只加路由、加可选参数和应答字段，不改已有的含义 | 新能力看 `health` 的字段（`immediateChanges`、`listing`、`ephemeralCompositions`、`workEnvironments`、`workEnvironmentPlugins`、`workEnvironmentSwitching`）或快照的 `apiLevel`；旧后端没有的路由回 404 `not_found`，客户端把它当作「不支持」，不当作断线 |
-| 列表版本 | `health.listing`；快照与变化应答的 `listing` | 列表的形状改了才加（第 2 版去掉厚字段、只列首屏的行） | `health.listing >= 2` 才请求 `listing=2`；手里列表带 `listing: 2` 时变化轮询也带 `listing=2`；应答的 `listing` 与手里的不同就整份重读 |
+| HTTP `/v1` | 路径前缀；门房另有 `porter.protocol`（现在是 1） | 不随功能变：`/v1` 之内只加路由、加可选参数和应答字段，不改已有的含义 | 新能力看 `health` 的字段（`immediateChanges`、`listing`、`ephemeralCompositions`、`workEnvironments`、`workEnvironmentPlugins`、`workEnvironmentSwitching`、`workEnvironmentBlueprints`、`workEnvironmentPresets`）或快照的 `apiLevel`；旧后端没有的路由回 404 `not_found`，客户端把它当作「不支持」，不当作断线 |
+| 列表版本 | `health.listing`；快照与变化应答的 `listing` | 列表的形状改了才加（第 2 版去掉厚字段、只列首屏的行；第 3 版另加成品席位会话的脱敏投影） | `health.listing >= 2` 才请求 `listing=2`；`health.workEnvironmentPresets` 为 true 才请求 `listing=3`；手里列表带 `listing: 2` 或 `3` 时变化轮询也带同一版本；应答的 `listing` 与手里的不同就整份重读 |
 
 三者各自独立：API Level 变了列表版本不一定变，列表版本只在 `/v1` 里协商。
 
@@ -179,7 +253,7 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 - `revision`：列表的版本号，同一 `epoch` 内只增不减；第 1 版和第 2 版用同一个数。
 - `itemCursor`：会话记录写入日志的游标，同一 `epoch` 内只增不减；变化流从它之后补发各会话新写的记录。
 
-**列表版本协商**（`snapshot`）：不带参数是第 1 版，列出所有还在的会话，「列表里没有」就是删了。带 `listing=2` 是第 2 版：行的顺序同第 1 版，但只列首屏要的行（未归档的会话；进行中或待用户处理的流程步骤会话；活动时间在最近 24 小时内的归档组；以及这些行一路向上的上级会话），每行去掉只在打开会话时才用的厚字段，可能多 `childCount`；列表旁的区段去掉声明为不进列表的 kind（如 `coda/composer@1`、`coda/submission@1`）。`listing` 不是 1 或 2 回 400。
+**列表版本协商**（`snapshot`）：不带参数是第 1 版，列出所有还在的会话，「列表里没有」就是删了。带 `listing=2` 是第 2 版：行的顺序同第 1 版，但只列首屏要的行（未归档的会话；进行中或待用户处理的流程步骤会话；活动时间在最近 24 小时内的归档组；以及这些行一路向上的上级会话），每行去掉只在打开会话时才用的厚字段，可能多 `childCount`；列表旁的区段去掉声明为不进列表的 kind（如 `coda/composer@1`、`coda/submission@1`）。带 `listing=3` 是第 3 版：第 2 版加上成品席位会话的脱敏投影（见[成品席位使用态](#成品席位使用态)），第 1、2 版不提成品席位会话。`listing` 不是 1、2、3，或没有 `health.workEnvironmentPresets` 却请求 3，回 400。
 
 第 2 版里「列表里没有」不等于删了。删除只认两种信号：变化应答的 `removedThreads`，或按 ID 读详情（`thread-detail`）得到 404、`not_found`。
 

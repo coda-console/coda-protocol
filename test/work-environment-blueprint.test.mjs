@@ -111,7 +111,9 @@ test('materialized records: free or preset, unbound presets, the slot mapping an
   assert.equal(check({ spec: local.spec }), null);
   for (const { response } of calls.examples) {
     if (response.status !== 200) continue;
-    for (const row of response.body.result.environments ?? [response.body.result]) assert.equal(workEnvironmentRecordProblem(row), null, row.revision);
+    // A use row (presetEnvironmentRow) projects a record and is no record itself.
+    for (const row of (response.body.result.environments ?? [response.body.result]).filter(row => row.spec))
+      assert.equal(workEnvironmentRecordProblem(row), null, row.revision);
   }
   for (const { base, remove = [], set = {} } of vectors.invalidEdits) {
     const [original, problem] = groups[base], value = structuredClone(original), label = base + JSON.stringify({ remove, set });
@@ -287,4 +289,21 @@ test('configure on a local environment shares the overlap rule, and a later unbi
   assert.equal(workEnvironmentCallProblem(unbind, { result: after }, { holder, fresh: true, current: saved }), null, 'the hand-written grant stays');
   after.spec.allowedOperations = [];
   assert.ok(workEnvironmentCallProblem(unbind, { result: after }, { holder, fresh: true, current: saved }));
+});
+
+test('a replayed configure is checked against a later row without the overlap rule of a newer revision', () => {
+  const { current } = vectors.secretBind, [bound, manual] = current.spec.allowedOperations;
+  const other = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', grant = { ...bound, recordId: other };
+  const moved = structuredClone(current.spec);
+  moved.slots[0].record = { recordId: other };
+  moved.allowedOperations = [grant, manual];
+  const configure = { ...example('启用 Git 来源环境').request.body,
+    input: { workEnvironment: current.workEnvironment, expectedRevision: current.revision, spec: moved, status: current.status } };
+  assert.equal(workEnvironmentCallProblem(configure, undefined, { holder, current }), null, 'the first write');
+  // A later write unbinds the slot and keeps its grant by hand; the replay reads that row back.
+  const later = structuredClone({ ...current, revision: '22:4', spec: moved });
+  delete later.spec.slots[0].record;
+  assert.equal(workEnvironmentCallProblem(configure, { result: later }, { holder, current: later }), null);
+  // At the revision it was made against, the same overlap is still refused.
+  assert.ok(workEnvironmentCallProblem(configure, undefined, { holder, current: { ...later, revision: current.revision } }));
 });
