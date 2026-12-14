@@ -66,21 +66,47 @@ function ownerProblem(ref, context) {
 const PRESET_REFUSAL = '该助手不接受运行配置参数';
 // Execution fields a preset projection never shows and a preset request never
 // carries, at any depth: the keys of presetSealedKeys and runtime references.
-function exposed(value) {
-  if (Array.isArray(value)) return value.some(exposed);
-  if (value === null || typeof value !== 'object') return false;
+// Subtrees at the JSON Pointers in `skipped` are not looked into; `/*` skips
+// every top-level member, so only the top-level keys are looked at.
+function exposed(value, skipped = [], pointer = '') {
+  if (value === null || typeof value !== 'object' || skipped.includes(pointer) ||
+      (skipped.includes('/*') && pointer.lastIndexOf('/') === 0)) return false;
   const { sealedKeys } = validators ??= compile();
-  return value.kind === 'coda/agent-runtime@1' || Object.keys(value).some(key => sealedKeys.has(key)) || Object.values(value).some(exposed);
+  return (!Array.isArray(value) && (value.kind === 'coda/agent-runtime@1' || Object.keys(value).some(key => sealedKeys.has(key)))) ||
+    Object.entries(value).some(([key, item]) => exposed(item, skipped, pointer + '/' + key.replaceAll('~', '~0').replaceAll('/', '~1')));
 }
 
 export function presetProjectionProblem(value) {
   return exposed(value) ? '成品席位投影含执行字段' : null;
 }
 
+// What a write to a preset environment or session carries of the user's own
+// (client/README.md「执行字段的扫描范围」): JSON Pointers into its body, by
+// http.json operation id or, for a write not there yet, the route after
+// /v1/threads/<id>/ without the item IDs. Execution fields are looked for
+// everywhere else, top-level keys included; a write not listed has none.
+// A card's answer is the user's whole body: only its top-level keys (`/*`).
+export const presetUserPayload = Object.freeze(Object.fromEntries(Object.entries({
+  submissions: ['/text', '/attachments', '/quotes'],
+  'thread-draft-save': ['/text', '/attachments'],
+  requests: ['/*'],
+  'requests/dismiss': ['/*'],
+  'push-reply': ['/*'],
+  'messages/edit': ['/text'],
+  'messages/visualization/state': ['/state'],
+}).map(([route, pointers]) => [route, Object.freeze(pointers)])));
+
+// The hard refusal of a write to a preset environment or session, before its
+// shape or identity is looked at: execution fields outside the user's payload.
+export function presetExecutionFieldsProblem(route, body) {
+  return exposed(body, presetUserPayload[route]) ? PRESET_REFUSAL : null;
+}
+
 // context.presets: the seat IDs of the environment's use row. A receipt read
 // without it checks no seat. The execution fields are refused before anything.
 function presetRequestProblem(request, context) {
-  if (exposed(request)) return PRESET_REFUSAL;
+  const refused = presetExecutionFieldsProblem('submissions', request);
+  if (refused) return refused;
   const problem = shape('presetRequest', request);
   if (problem) return problem;
   const target = request.defaultTarget, ref = target.workEnvironment ?? context.workEnvironment, { presets } = context;
@@ -591,7 +617,7 @@ export function threadWriteProblem(id, { query, body: sent }, { status, body }, 
   if (!context.presets) return status === 200 ? shape(id, body, write.route) : null;
   if (query?.listing !== '3')
     return status === 404 && !shape('errorBody', body) && body.error.code === 'not_found' ? null : '未声明 listing=3 的成品席位会话写入只能回 404';
-  if (!write.response || exposed(sent)) return status === 400 ? shape(id + ' refusal', body, write.refusal) : '成品席位会话的这次写入须拒绝';
+  if (!write.response || presetExecutionFieldsProblem(id, sent)) return status === 400 ? shape(id + ' refusal', body, write.refusal) : '成品席位会话的这次写入须拒绝';
   if (status !== 200) return presetProjectionProblem(body);
   const problem = shape(id, body, write.route) || shape(id + ' preset', body, write.response);
   if (problem) return problem;

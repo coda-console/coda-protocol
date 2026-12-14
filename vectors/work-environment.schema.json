@@ -31,7 +31,7 @@
     "presets": {
       "description": "成品席位使用态。context 是可信上下文（席位来自使用态行），single 是单席位环境。refusal 是硬拒应答。requests 指向 client/http.json submissions 的四个正例。injections 每条独立写进每个 requests 请求体，必须得到 refusal。invalidRequests、leaks 每组的键是相对该组正例的 JSON Pointer，逐条独立添加或替换，必须拒绝；leaks 的正例与检查见 vectors/README.md。acceptance 是后端重试、冷恢复与硬拒的验收向量。",
       "type": "object", "additionalProperties": false,
-      "required": ["context", "refusal", "requests", "injections", "invalidRequests", "composer", "sessionComposer", "invalidComposers", "leaks", "writeRoutes", "invalidDraftSaves", "invalidWrites", "acceptance"],
+      "required": ["context", "refusal", "requests", "injections", "invalidRequests", "composer", "sessionComposer", "invalidComposers", "leaks", "writeRoutes", "invalidDraftSaves", "invalidWrites", "scan", "acceptance"],
       "properties": {
         "context": {"$ref": "#/$defs/context"},
         "refusal": {
@@ -67,6 +67,17 @@
           "properties": {
             "refused": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/writeRoute"}},
             "allowed": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/writeRoute"}}
+          }
+        },
+        "scan": {
+          "description": "执行字段的扫描范围（client/README.md「执行字段的扫描范围」）：route 是 presetUserPayload 的键（http.json 的 operation id，或 /v1/threads/<id>/ 之后去掉 ID 的路径段、输入框为 composer/<动作>）。presetExecutionFieldsProblem(route, body) 在 refused 为 true 时须返回固定文案，否则须为 null。refused 为 false 的正例同名键都在用户负载子树里，整份扫描（presetProjectionProblem）会命中；每个排除路径至少一条正例（/* 为任一顶层成员的子树），每个排除路径表里的入口至少一条反例。只判是否硬拒，形状另按路由校验。",
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "route", "refused", "body"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1}, "route": {"type": "string", "minLength": 1},
+              "refused": {"type": "boolean"}, "body": {"type": "object"}
+            }
           }
         },
         "invalidWrites": {

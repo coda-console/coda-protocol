@@ -7,6 +7,7 @@ import {
   submissionRequestProblem, submissionRecordProblem, composerListingProblem, workEnvironmentCallProblem,
   threadRowProblem, threadDetailProblem, pushPayloadProblem, presetProjectionProblem,
   threadChangesProblem, threadPageProblem, threadHistoryProblem, threadDraftSaveProblem, threadWriteProblem,
+  presetUserPayload, presetExecutionFieldsProblem,
 } from '@coda-console/protocol/validate';
 import common from '../client/common.schema.json' with { type: 'json' };
 import pushSchema from '../client/push-payload.schema.json' with { type: 'json' };
@@ -148,6 +149,29 @@ test('hard refusal: every execution field in first, continuation and switch gets
   assert.ok(refused.some(({ request }) => request.body.requestId === bases.first.request.body.requestId), 'a used requestId is still refused, not a conflict');
 });
 
+test('scan: execution fields are looked for outside the user payload of each write, top level included', () => {
+  assert.ok(Object.isFrozen(presetUserPayload) && Object.values(presetUserPayload).every(Object.isFrozen));
+  for (const { name, route, refused, body } of presets.scan) {
+    assert.equal(presetExecutionFieldsProblem(route, body), refused ? refusal.message : null, name);
+    if (!refused) assert.ok(presetProjectionProblem(body), name + ': only the payload exclusion lets it through');
+  }
+  // Every excluded payload has a positive carrying an execution-named key inside it, every listed write a refusal.
+  for (const [route, excluded] of Object.entries(presetUserPayload)) {
+    assert.ok(presets.scan.some(v => v.route === route && v.refused), route);
+    // `/*` is every top-level member's subtree.
+    const payload = (body, pointer) => pointer === '/*' ? Object.values(body) : [body[pointer.slice(1)]];
+    for (const pointer of excluded)
+      assert.ok(presets.scan.some(v => v.route === route && !v.refused && payload(v.body, pointer).some(presetProjectionProblem)), route + pointer);
+  }
+  assert.ok(presets.scan.some(v => v.route === 'requests' && !v.refused && v.body.answer.options), 'a card answer with answer.options is taken');
+  // The validators scan the same way: the payload alone no longer gets the hard refusal.
+  for (const { name, route, refused, body } of presets.scan.filter(v => v.route === 'submissions'))
+    assert.equal(submissionRequestProblem(body, session) === refusal.message, refused, name);
+  const saved = example('thread-draft-save', '保存成品席位会话的草稿');
+  for (const { name, refused, body } of presets.scan.filter(v => v.route === 'thread-draft-save'))
+    assert.equal(!!threadWriteProblem('thread-draft-save', { query: { listing: '3' }, body }, saved.response, session), refused, name);
+});
+
 test('POST and GET answer the frozen seat, never the execution fields, including a refusal after acceptance', () => {
   for (const [key, { request, response }] of Object.entries(bases)) {
     const ctx = requestContext(key);
@@ -279,7 +303,7 @@ test('writes to a preset session: the legacy message refuses, every other write 
   // What operation.preset publishes, picked by the request: the refusal, or the route's and the preset success schema.
   const published = (id, request, { status, body }) => {
     const { response, preset } = operation(id), compileRef = schema => ajv.compile(schema);
-    if (!preset.response || presetProjectionProblem(request.body)) return status === 400 && compileRef(preset.refusal)(body);
+    if (!preset.response || presetExecutionFieldsProblem(id, request.body)) return status === 400 && compileRef(preset.refusal)(body);
     return status === 200 && compileRef(response.schema)(body) && compileRef(preset.response)(body);
   };
   const routes = [...presets.writeRoutes.refused, ...presets.writeRoutes.allowed];
@@ -314,7 +338,7 @@ test('writes to a preset session: the legacy message refuses, every other write 
     }
     const leak = answer(id, refusedName);
     assert.ok(op.errors.some(e => e.status === 400 && e.code === 'invalid_input'), id);
-    assert.ok(presetProjectionProblem(leak.request.body), id + ': the refused body carries an execution field');
+    assert.equal(presetExecutionFieldsProblem(id, leak.request.body), refusal.message, id + ': the refused body carries an execution field');
     assert.deepEqual({ status: leak.response.status, ...leak.response.body.error }, refusal, id);
     assert.ok(writes(id, leak.request, 200)(allowed.response.body), id + ': an execution field never goes through');
     // Every injection the submissions refuse, written into this write's own body, is refused the same way.

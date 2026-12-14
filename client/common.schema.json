@@ -1202,7 +1202,7 @@
       "else": {"properties": {"runtimes": {"type": "array", "items": {"type": "object", "properties": {"available": {"const": false}}}}}}
     },
     "presetSealedKeys": {
-      "description": "成品席位使用态在任何深度都不出现的键：底层实例与厂商、运行时引用、真实模型与推理强度、模式、运行时选项、设置和机主私密绑定。请求体出现任一键即按 preset_sealed 硬拒，回包出现任一键即判泄漏。",
+      "description": "成品席位使用态在任何深度都不出现的键：底层实例与厂商、运行时引用、真实模型与推理强度、模式、运行时选项、设置和机主私密绑定。请求体在扫描范围内（用户负载不扫，见 client/README.md「执行字段的扫描范围」）出现任一键即按 preset_sealed 硬拒，回包出现任一键即判泄漏。",
       "enum": ["agent", "agentRef", "agentImpl", "agentTarget", "runtime", "runtimes", "nextRuntime", "model", "models", "defaultModel", "effort", "efforts", "mode", "options", "settings", "binding"]
     },
     "presetSealed": {

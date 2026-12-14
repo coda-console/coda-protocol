@@ -417,14 +417,6 @@
         "value": {
           "model": "model-a"
         }
-      },
-      {
-        "pointer": "/attachments",
-        "value": [
-          {
-            "model": "model-a"
-          }
-        ]
       }
     ],
     "invalidRequests": {
@@ -1118,6 +1110,58 @@
           }
         }
       }
+    ],
+    "scan": [
+      {"name": "卡片作答：answer.options 记的是勾选了哪些选项", "route": "requests", "refused": false,
+        "body": {"submissionId": "s-scan-1", "answer": {"action": "choose", "choice": "approve", "options": {"o-run": true}, "inputs": {"o-run": "mode 写快一点"}, "values": {"model": "选型说明"}, "note": "按 options 里勾的来"}}},
+      {"name": "卡片作答：表单内容里有 model、mode、settings 同名键", "route": "requests", "refused": false,
+        "body": {"submissionId": "s-scan-2", "answer": {"action": "accept", "content": {"model": "用户填的型号", "mode": "plan", "settings": {"effort": "high"}}}}},
+      {"name": "卡片作答：附件里有 options", "route": "requests", "refused": false,
+        "body": {"submissionId": "s-scan-3", "answer": {"action": "completed"}, "attachments": [{"id": "a-1", "options": {"crop": true}}]}},
+      {"name": "卡片作答：顶层夹带 options", "route": "requests", "refused": true,
+        "body": {"submissionId": "s-scan-4", "answer": {"action": "choose", "choice": "approve", "options": {"o-run": true}}, "options": {"verbosity": "low"}}},
+      {"name": "卡片作答：顶层夹带 agent", "route": "requests", "refused": true,
+        "body": {"submissionId": "s-scan-5", "answer": {"action": "completed"}, "agent": "coda://agents/44444444-4444-4444-4444-444444444444?model=model-a"}},
+      {"name": "卡片作答只看顶层键：其余子树里的 model 也不扫", "route": "requests", "refused": false,
+        "body": {"submissionId": "s-scan-6", "answer": {"action": "completed"}, "client": {"model": "model-a"}}},
+      {"name": "忽略卡片：子树里有 mode", "route": "requests/dismiss", "refused": false,
+        "body": {"context": {"mode": "plan"}}},
+      {"name": "忽略卡片：顶层夹带 model", "route": "requests/dismiss", "refused": true,
+        "body": {"model": "model-a"}},
+      {"name": "推送里回答卡片：answer.options", "route": "push-reply", "refused": false,
+        "body": {"submissionId": "s-scan-7", "answer": {"action": "choose", "choice": "approve", "options": {"o-run": true}}}},
+      {"name": "推送里回答卡片：附件里有 mode", "route": "push-reply", "refused": false,
+        "body": {"submissionId": "s-scan-8", "answer": {"action": "completed"}, "attachments": [{"id": "a-1", "mode": "plan"}]}},
+      {"name": "推送里回答卡片：顶层夹带 mode", "route": "push-reply", "refused": true,
+        "body": {"submissionId": "s-scan-9", "answer": {"action": "completed"}, "mode": "plan"}},
+      {"name": "成品席位续投：正文子树里有 model", "route": "submissions", "refused": false,
+        "body": {"requestId": "r-scan-text", "composer": "t-preset", "text": {"model": "model-a"}, "defaultTarget": {"kind": "message", "thread": "t-preset"}}},
+      {"name": "成品席位续投：附件里有 options", "route": "submissions", "refused": false,
+        "body": {"requestId": "r-scan-attachments", "composer": "t-preset", "text": "再看第二节", "attachments": [{"options": {"crop": true}}], "defaultTarget": {"kind": "message", "thread": "t-preset"}}},
+      {"name": "成品席位续投：引用里有 mode", "route": "submissions", "refused": false,
+        "body": {"requestId": "r-scan-quotes", "composer": "t-preset", "text": "再看第二节", "quotes": [{"mode": "plan"}], "defaultTarget": {"kind": "message", "thread": "t-preset"}}},
+      {"name": "成品席位续投：正文之外的 defaultTarget 夹带 nextRuntime", "route": "submissions", "refused": true,
+        "body": {"requestId": "r-scan-next", "composer": "t-preset", "text": "再看第二节", "defaultTarget": {"kind": "message", "thread": "t-preset", "nextRuntime": {"kind": "coda/agent-runtime@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "33333333-3333-3333-3333-333333333333"}}}},
+      {"name": "成品席位续投：顶层夹带 agent.settings", "route": "submissions", "refused": true,
+        "body": {"requestId": "r-scan-agent", "composer": "t-preset", "text": "再看第二节", "defaultTarget": {"kind": "message", "thread": "t-preset"}, "agent": {"settings": {}}}},
+      {"name": "成品席位存草稿：正文子树里有 effort", "route": "thread-draft-save", "refused": false,
+        "body": {"text": {"effort": "high"}, "revision": 4}},
+      {"name": "成品席位存草稿：附件里有 model", "route": "thread-draft-save", "refused": false,
+        "body": {"text": "再看第三节", "attachments": [{"model": "model-a"}], "revision": 4}},
+      {"name": "成品席位存草稿：顶层夹带 settings", "route": "thread-draft-save", "refused": true,
+        "body": {"text": "再看第三节", "attachments": [{"model": "model-a"}], "revision": 4, "settings": {"model": "model-a"}}},
+      {"name": "改写待发送消息：新正文子树里有 options", "route": "messages/edit", "refused": false,
+        "body": {"requestId": "r-scan-edit", "text": {"options": {"verbosity": "low"}}, "queueRevision": 3}},
+      {"name": "改写待发送消息：顶层夹带 model", "route": "messages/edit", "refused": true,
+        "body": {"requestId": "r-scan-edit", "text": "改成这样", "queueRevision": 3, "model": "model-a"}},
+      {"name": "交互草图状态：状态负载里有 mode、options", "route": "messages/visualization/state", "refused": false,
+        "body": {"path": "/sketch.html", "state": {"modelContent": {"mode": "plan", "options": ["a", "b"]}, "privateContent": {"model": "用户选的"}}}},
+      {"name": "交互草图状态：顶层夹带 options", "route": "messages/visualization/state", "refused": true,
+        "body": {"path": "/sketch.html", "state": "{}", "options": {"verbosity": "low"}}},
+      {"name": "停止目标没有用户负载：answer.options 也照扫", "route": "stop-target", "refused": true,
+        "body": {"requestId": "r-scan-stop", "answer": {"options": {"o-run": true}}}},
+      {"name": "输入框进出标记的 mode 是执行配置位置", "route": "composer/enter", "refused": true,
+        "body": {"mode": "plan"}}
     ],
     "invalidWrites": [
       {

@@ -101,7 +101,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 1. 请求体是不超过 1 MiB 的 JSON 对象（否则照旧 400）。
 2. 解析寻址：`composer` 是 `new-work:` 键时取该环境，否则按会话 ID 取会话；`defaultTarget.workEnvironment`、`defaultTarget.thread` 若有也解析。任一指向成品席位环境或会话即进入成品分支。这一步只判断分支，不报错、不回显。
-3. 成品分支先扫描整份请求体：任意深度出现 presetSealedKeys 的键（`agent` 为空对象、`null`、带 `?model=` 查询串的 URI 都算），或运行时引用，即回 400，`error: {code:"invalid_input", reason:"preset_sealed", effects:"none", message:"该助手不接受运行配置参数"}`。不记提交、不查也不占用 requestId、不清草稿、不投递。它早于顶层形状检查和 requestId 冲突检查：同一 requestId 不论此前是否受理过，夹带执行字段都只得到这一个应答，不会变成 409 或重放，也不会经形状错误文案带出字段名或值。
+3. 成品分支先按[扫描范围](#执行字段的扫描范围)扫描请求体：正文 `text`、附件 `attachments`、引用 `quotes` 之外，任意深度出现 presetSealedKeys 的键（`agent` 为空对象、`null`、带 `?model=` 查询串的 URI 都算），或运行时引用，即回 400，`error: {code:"invalid_input", reason:"preset_sealed", effects:"none", message:"该助手不接受运行配置参数"}`。不记提交、不查也不占用 requestId、不清草稿、不投递。它早于顶层形状检查和 requestId 冲突检查：同一 requestId 不论此前是否受理过，夹带执行字段都只得到这一个应答，不会变成 409 或重放，也不会经形状错误文案带出字段名或值。
 4. 之后照现行第 1 至 4 步：顶层形状、requestId 去重（同内容重放回此刻读出的席位形态记录，换内容回 409 `idempotency_conflict`，文案固定不回显内容）、成品分支的整份形状与语义（席位存在、多席位首投须选席位、续投只发给原会话、环境 active），再受理冻结与投递。成品分支的所有拒绝文案都不含请求值与锁定值。
 5. 受理时持有机把席位当时的私密执行绑定冻结在本机私有状态里，不进记录。投递与冷恢复（受理后、投递前重启，或重启后恢复会话执行）都按冻结绑定重验现行准入，且冻结绑定须仍等于席位当前绑定。不满足时该目标 `refused`、`code: "invalid_state"`，message 只用「环境尚未完成本机配置」或「助手当前暂不可用」，不降级为普通启动、不退回自由选型、不改用其他席位、不静默换绑。重放与查回仍是同一条席位形态记录，不新建第二个会话。
 
@@ -109,15 +109,15 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 黑盒只保证执行配置不暴露、不被覆盖，不禁止会话控制：用户照样能停下跑偏的助手、回答它弹出的审批卡片。以成品席位会话为目标的写入口分两类：会话控制与管理**允许**，但不收执行字段；发消息的旧路与能改执行配置的入口**拒绝**。
 
-`POST /v1/submissions` 不按 listing 协商，也不收 `listing` 参数：持有机按[硬拒的位置与顺序](#成品席位使用态)解析出目标（输入框、环境或会话）是成品席位后，只看请求体是不是席位形态。请求体任何深度夹带执行字段一律硬拒（400 `invalid_input`、`presetRefusal`），这一步早于顶层形状与 requestId 身份检查；席位形态的首投、续投与切换照常受理（见 `http.json` 的「成品席位续投」「成品席位同会话切换席位」样例，都不带 listing）。
+`POST /v1/submissions` 不按 listing 协商，也不收 `listing` 参数：持有机按[硬拒的位置与顺序](#成品席位使用态)解析出目标（输入框、环境或会话）是成品席位后，只看请求体是不是席位形态。请求体在[扫描范围](#执行字段的扫描范围)内夹带执行字段一律硬拒（400 `invalid_input`、`presetRefusal`），这一步早于顶层形状与 requestId 身份检查；席位形态的首投、续投与切换照常受理（见 `http.json` 的「成品席位续投」「成品席位同会话切换席位」样例，都不带 listing）。
 
 下表其余入口在解析出目标会话之后、读请求体与身份（requestId、commandId、fingerprint）之前按 `listing=3` 判断：没带一律 404 `not_found`，什么也不做。带了按类别。`http.json` 里的这些入口在 `operation.preset` 写出按已解析的会话与请求选用的 schema：`refusal`（拒绝入口的一切应答、允许入口夹带执行字段时的应答，复用 `presetStateRefusal`、`presetInputRefusal`）与 `response`（允许入口的成功应答，在路由 schema 之外再合它，复用 `presetSealed`、`presetDraftSaved`）；自由会话与普通参数错误照路由原有的 `response` 与 `errors`。
 
 | 类别 | 入口 | 带 `listing=3` |
 | --- | --- | --- |
-| 允许 | `thread-draft-save` | 请求体任何深度出现执行字段先硬拒：400 `invalid_input`、`presetRefusal`、文案「该助手不接受运行配置参数」，不改草稿；否则照常保存，应答必须是 `presetDraftSaved`（带 `preset`、无执行字段）。两种应答的约束都按已解析的会话与请求选，不看应答自己的 `preset` 或 `reason`（`threadDraftSaveProblem`） |
-| 允许 | `thread-stop`、`thread-cancel-preview`、`thread-cancel`、`thread-retry`、`read-marks` | 照常可用。请求体任何深度出现执行字段（`agent` 的各种形态与带查询串的 URI、`settings`、`runtime`、`nextRuntime`、`model`、`effort`、`mode`、`options` 等 presetSealedKeys，以及运行时引用）先于形状与身份检查硬拒，应答同上一行（`invalid_input`、`effects: "none"`、固定文案）。成功应答与其他错误任何深度都没有执行字段，带会话的应答以 `preset` 标出席位，`thread-stop` 的成功应答必带 `thread.id` 与 `thread.preset`（`threadWriteProblem`）。`thread-retry` 按会话当前席位重新解析执行对象，并像投递一样重验私密绑定与现行准入，不退回自由选型、不改用其他席位、不静默换绑。`thread-cancel-preview` 是 GET，没有请求体。`read-marks` 一次回执多个会话，按整批判断：批次里有成品席位会话而没带 `listing=3` 时整批 404，夹带执行字段时整批硬拒，都什么也不推进（旧客户端看不到这些会话，合法情况下不会出现前一种） |
-| 允许 | 未写进 `http.json` 的：卡片的读、答与忽略（`requests/<requestId>[/dismiss]`），待发送消息的改写、撤回（`messages/<itemId>/edit\|withdraw`），等待项释放（`waits/<id>/release`），循环停止（`loops/<id>/stop`），后台任务停止（`tasks/<id>/stop`），停止目标（`stop-target`），交互草图状态（`messages/<itemId>/visualization/state`），输入框的进出标记（`/v1/composers/<id>/enter\|exit`），回答卡片的推送回复（`push-reply`），以及纯会话管理：置顶、隐藏、折叠、归档、改名、已打开（`pin\|hide\|fold\|archive\|title\|opened`） | 同上一行：夹带执行字段即 400 `invalid_input` 硬拒，成功应答与其他错误同样不含执行字段 |
+| 允许 | `thread-draft-save` | 请求体在[扫描范围](#执行字段的扫描范围)内（正文与附件之外）出现执行字段先硬拒：400 `invalid_input`、`presetRefusal`、文案「该助手不接受运行配置参数」，不改草稿；否则照常保存，应答必须是 `presetDraftSaved`（带 `preset`、无执行字段）。两种应答的约束都按已解析的会话与请求选，不看应答自己的 `preset` 或 `reason`（`threadDraftSaveProblem`） |
+| 允许 | `thread-stop`、`thread-cancel-preview`、`thread-cancel`、`thread-retry`、`read-marks` | 照常可用。请求体在[扫描范围](#执行字段的扫描范围)内出现执行字段（`agent` 的各种形态与带查询串的 URI、`settings`、`runtime`、`nextRuntime`、`model`、`effort`、`mode`、`options` 等 presetSealedKeys，以及运行时引用）先于形状与身份检查硬拒，应答同上一行（`invalid_input`、`effects: "none"`、固定文案）。成功应答与其他错误任何深度都没有执行字段，带会话的应答以 `preset` 标出席位，`thread-stop` 的成功应答必带 `thread.id` 与 `thread.preset`（`threadWriteProblem`）。`thread-retry` 按会话当前席位重新解析执行对象，并像投递一样重验私密绑定与现行准入，不退回自由选型、不改用其他席位、不静默换绑。`thread-cancel-preview` 是 GET，没有请求体。`read-marks` 一次回执多个会话，按整批判断：批次里有成品席位会话而没带 `listing=3` 时整批 404，夹带执行字段时整批硬拒，都什么也不推进（旧客户端看不到这些会话，合法情况下不会出现前一种） |
+| 允许 | 未写进 `http.json` 的：卡片的读、答与忽略（`requests/<requestId>[/dismiss]`），待发送消息的改写、撤回（`messages/<itemId>/edit\|withdraw`），等待项释放（`waits/<id>/release`），循环停止（`loops/<id>/stop`），后台任务停止（`tasks/<id>/stop`），停止目标（`stop-target`），交互草图状态（`messages/<itemId>/visualization/state`），输入框的进出标记（`/v1/composers/<id>/enter\|exit`），回答卡片的推送回复（`push-reply`），以及纯会话管理：置顶、隐藏、折叠、归档、改名、已打开（`pin\|hide\|fold\|archive\|title\|opened`） | 同上一行：[扫描范围](#执行字段的扫描范围)内夹带执行字段即 400 `invalid_input` 硬拒（卡片答复、改写的新正文、草图状态等用户负载不扫），成功应答与其他错误同样不含执行字段 |
 | 拒绝 | `thread-message`（旧式发消息） | 400 `invalid_state`，应答为 `presetRefusal`：`reason: "preset_sealed"`、`effects: "none"`、文案固定为「成品席位会话只接受输入框提交」 |
 | 拒绝 | 未写进 `http.json` 的：会话 `settings` 中改运行配置的写入，唤醒（`wake`），立即插话（`messages/<itemId>/interject`），`/v1/composers/<id>/values`（写运行模式），发新消息的推送回复（`push-reply`，成品席位会话只经输入框提交），以及其余能改执行配置或另起执行的入口（转发 `forward`、流程 `workflows`、`workflow-runs` 的启动） | 与上一行相同 |
 
@@ -138,6 +138,29 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | 历史分页、过程展开、单条记录 | 应答带 `preset`，整份（items、data、turns）无执行字段（`presetThreadRead`） | schema、`threadHistoryProblem` | `leaks.history`、`process`、`item` |
 | 会话写入口的应答 | `operation.preset`：存草稿为 `presetDraftSaved`，停止、取消、取消预览、重试、已读回执另合 `presetSealed`，停止必带带席位的会话；硬拒与拒绝为 `presetInputRefusal`、`presetStateRefusal`。整份无执行字段 | `threadWriteProblem`（存草稿 `threadDraftSaveProblem`） | `leaks.draft`、`refusal`、`refusalInput`、`invalidDraftSaves`、`invalidWrites` |
 | 推送 | `reply.preset` 替代 `reply.agent`，必带 workEnvironment，标题用会话或席位标题，整份 `presetSealed` | schema、`pushPayloadProblem` | `push.json` invalid、`leaks.push` |
+
+### 执行字段的扫描范围
+
+成品分支与允许入口的硬拒（400 `invalid_input`、`presetRefusal`）只看请求里能表达执行配置的位置，不看用户自己写的或选的负载：卡片答复的 `answer.options` 记的是用户勾了哪些选项，正文、附件、草图状态里出现 `model`、`mode` 这样的键也只是内容，扫进去会误拒正常的卡片作答。扫描范围按入口定义为一张**排除路径表**：
+
+- 扫描从请求体根开始，任意深度查 presetSealedKeys 的键与运行时引用（`kind` 为 `coda/agent-runtime@1` 的对象）。只看键名与 `kind`，不看字符串内容；键在即算，`agent` 为空对象、`null`、带 `?model=` 查询串的 URI 都算。
+- 碰到该入口所列的 JSON Pointer（相对请求体根）就跳过它的整棵子树。`/*` 表示跳过每个顶层成员的子树，即只看顶层键名（卡片入口用它）。所列之外一律照扫，包括顶层其余键与任何未列出的子树。表里没有的入口没有用户负载，整份照扫。
+- 扫描只决定是否硬拒，没命中就照路由原有的顺序往下检查，扫描范围外的负载不会因为同名键得到 `presetRefusal`。只有实际进入形状校验并失败时才回普通 400 `invalid_input`；在那之前的检查照旧先报，例如 `/v1/submissions` 先按 requestId 查身份，同一 requestId 换了内容先回 409 `idempotency_conflict`。
+- 表的正本是 `@coda-console/protocol/validate` 导出的 `presetUserPayload`，`presetExecutionFieldsProblem(route, body)` 按它扫描，后端的硬拒与客户端的核对都照它实现。表键是 `http.json` 的 operation id；没写进 `http.json` 的入口，表键是 `/v1/threads/<id>/` 之后去掉 ID 的路径段，输入框入口为 `composer/<动作>`。
+
+| 入口（表键） | 不扫（用户负载） | 照扫 |
+| --- | --- | --- |
+| `POST /v1/submissions` 成品分支（`submissions`） | `/text`、`/attachments`、`/quotes`（`presetSubmissionRequest` 里只有这三项是用户内容） | 顶层其余键：`requestId`、`composer`、`draftRevision`，以及夹带的 `agent`（含 `agent.settings`）、`runtime`、`model` 等；整个 `defaultTarget`（`workEnvironment`、`presetId`，以及夹带的 `nextRuntime`、`runtime`、`agent`、`model`） |
+| `thread-draft-save` | `/text`、`/attachments` | 顶层其余键：`revision`，以及夹带的 `agent`、`settings`、`model` 等 |
+| 卡片作答 `POST …/requests/<requestId>`（`requests`） | `/*`：顶层每个成员的子树都不扫，包括卡片答复 `answer` 整棵（卡片 schema 定义的 `content`、`choice`、`options`、`inputs`、`values`、`note` 等）与 `attachments` | 只看顶层键名：`submissionId`、`answer`、`attachments` 之外夹带的 `agent`、`options`、`model` 等即硬拒 |
+| 卡片忽略 `POST …/requests/<requestId>/dismiss`（`requests/dismiss`） | `/*` | 只看顶层键名 |
+| 推送里回答卡片（`push-reply`） | `/*`，同卡片作答 | 只看顶层键名 |
+| 待发送消息改写 `messages/<itemId>/edit`（`messages/edit`） | `/text`（新正文）。改写只收 `text`：请求体只有 `requestId`、`text`、`queueRevision`，不收附件，所以没有附件排除项 | 顶层其余键：`requestId`、`queueRevision` |
+| 交互草图状态 `messages/<itemId>/visualization/state`（`messages/visualization/state`） | `/state`（草图状态负载） | 顶层其余键：`path` |
+| 卡片读（GET，无请求体），撤回（`messages/withdraw`），等待项释放（`waits/release`），循环停止（`loops/stop`），后台任务停止（`tasks/stop`），停止目标（`stop-target`），`thread-stop`，`thread-cancel`（`fingerprint`），`thread-cancel-preview`（GET），`thread-retry`（`requestId`、`commandId`），`read-marks`（`marks[]` 的 `threadId`、`settledAt`），置顶、隐藏、折叠、归档、改名（`title` 是字符串）、已打开 | 无 | 整份 |
+| 输入框进出标记 `/v1/composers/<id>/enter\|exit`（`composer/enter`、`composer/exit`） | 无 | 整份。请求体只有 `mode`，它本身是执行配置位置（输入框模式）；成品席位会话的输入框没有模式（`modes: []`），带 `mode` 的进出标记一律硬拒 |
+
+共用向量见 [`presets.scan`](../vectors/README.md#work-environment)：每个排除路径一条负载里带同名键仍放行的正例（含卡片答复带 `answer.options`），每个表中入口至少一条执行配置位置的反例。
 
 ### 首投、续投与读取
 
@@ -187,11 +210,12 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 | `workEnvironmentRecordProblem({spec, status, workEnvironment?}, context)` | 物化记录：与配方共用的声明规则，已绑定记录槽位都物化进 allowedOperations。持有机取 `context.holder`，缺省取行的 `workEnvironment.holder`，已知时拒绝 `record.holder` 与之不同的绑定，两者都没有时不查 holder。Git 来源另要求 allowedOperations 只来自槽位、插件授权不带 recordId、有 status.sync、已采用需求在批准上限内、候选与采用提交不同、needs-approval 确实超出上限。非 Git 来源不能有 status.sync。status 可省略 |
 | `threadRowProblem(row, context)`、`threadDetailProblem(detail, context)` | 已知净室必须传 `{holder, workEnvironment, threadId}`。核对行内归属与挂载信号。净室行若有 runtime，须满足 `runtime.holder === workEnvironment.holder`。目录行禁带 runtime，旧目录行仍可缺挂载信号 |
 | `pushPayloadProblem(payload, context)` | 已知净室必须传实际目标会话的 `{holder, workEnvironment, threadId}`。核对 machineID 和目标会话（targetThreadID 为空时取 threadID），不使用转发方 serviceID。卡片内保留的 ID、会话和轮次也须一致 |
-| 成品席位（以上各函数） | 已知成品席位环境或会话时在上下文加 `presets`（使用态行的全部席位 ID），首投可加选定的 `presetId`。有 `presets` 时：请求先查执行字段，命中即返回固定文案「该助手不接受运行配置参数」，再按席位形态核对（多席位首投须选席位、切换的席位须存在）；提交记录须是 `spec.preset` 形态且席位在其中，`presetId` 只用于首投和未切换的续投；会话行、详情、推送须带 `preset`；清单内任何执行字段都拒绝。上下文带 `agentRef` 的已知自由选型会话遇到席位形态同样拒绝。list、get 按请求的 `projection` 核对回包里成品席位环境的形态 |
+| 成品席位（以上各函数） | 已知成品席位环境或会话时在上下文加 `presets`（使用态行的全部席位 ID），首投可加选定的 `presetId`。有 `presets` 时：请求先按扫描范围（`presetExecutionFieldsProblem('submissions', …)`）查执行字段，命中即返回固定文案「该助手不接受运行配置参数」，再按席位形态核对（多席位首投须选席位、切换的席位须存在）；提交记录须是 `spec.preset` 形态且席位在其中，`presetId` 只用于首投和未切换的续投；会话行、详情、推送须带 `preset`；清单内任何执行字段都拒绝。上下文带 `agentRef` 的已知自由选型会话遇到席位形态同样拒绝。list、get 按请求的 `projection` 核对回包里成品席位环境的形态 |
 | `presetProjectionProblem(value)` | 任意深度出现 presetSealedKeys 的键或运行时引用即返回问题。用于没有行内标记的使用态值，只要已知归属是成品席位会话就检查 |
+| `presetUserPayload`、`presetExecutionFieldsProblem(route, body)` | 前者是[执行字段的扫描范围](#执行字段的扫描范围)的排除路径表（表键 → JSON Pointer 数组，表与每个数组都冻结，`presetExecutionFieldsProblem` 直接读这一份）；后者按它扫描请求体，命中返回固定文案「该助手不接受运行配置参数」，否则 null。表里没有的 route 整份扫描 |
 | `threadChangesProblem(changes, context)` | 变化应答：形状（含第 1、2 版不得有成品席位行），再按条目归属检查（items 按 threadId，sectionEntries 条目按 spec.thread，会话输入框的 id 与 spec.thread 不同即拒绝）。`context.presetThreads` 是已知成品席位会话 ID，本次带 preset 的行一并计入；已知成品席位会话的行缺 preset、或其条目含执行字段都拒绝 |
-| `threadDraftSaveProblem(request, {status, body}, context)` | 存草稿应答。上下文带 `presets`（已解析为成品席位会话）时：请求体含执行字段，应答必须是 400 `presetRefusal`（invalid_input）；否则 200 必须是 `presetDraftSaved` 且席位在其中、草稿属于 `threadId`，其他错误不得含执行字段。没有 presets 时按原路由 schema |
-| `threadWriteProblem(id, request, {status, body}, context)` | `http.json` 里带 `operation.preset` 的写入口（`thread-message`、`thread-draft-save`、`thread-retry`、`thread-cancel-preview`、`thread-cancel`、`thread-stop`、`read-marks`）的应答，request 为所发的 `{query, body}`。上下文带 `presets`（已解析为成品席位会话，或批次里有成品席位会话）时：先看 listing 门禁，没带 `query.listing: "3"` 只能是 404 `not_found`；带了，拒绝入口或请求体含执行字段时应答必须合 `preset.refusal`，否则 200 须同时合路由 schema 与 `preset.response`，带会话时席位须在环境席位中、会话属于 `threadId`，其他错误不得含执行字段。应答体为 null 等不合形状时返回问题，不抛异常。没有 presets 时按原路由 schema。`threadDraftSaveProblem(request, 应答, context)` 保留 6.60 的写法，等于已带 `listing=3` 的存草稿 |
+| `threadDraftSaveProblem(request, {status, body}, context)` | 存草稿应答。上下文带 `presets`（已解析为成品席位会话）时：请求体在扫描范围内含执行字段，应答必须是 400 `presetRefusal`（invalid_input）；否则 200 必须是 `presetDraftSaved` 且席位在其中、草稿属于 `threadId`，其他错误不得含执行字段。没有 presets 时按原路由 schema |
+| `threadWriteProblem(id, request, {status, body}, context)` | `http.json` 里带 `operation.preset` 的写入口（`thread-message`、`thread-draft-save`、`thread-retry`、`thread-cancel-preview`、`thread-cancel`、`thread-stop`、`read-marks`）的应答，request 为所发的 `{query, body}`。上下文带 `presets`（已解析为成品席位会话，或批次里有成品席位会话）时：先看 listing 门禁，没带 `query.listing: "3"` 只能是 404 `not_found`；带了，拒绝入口或请求体在扫描范围内含执行字段时应答必须合 `preset.refusal`，否则 200 须同时合路由 schema 与 `preset.response`，带会话时席位须在环境席位中、会话属于 `threadId`，其他错误不得含执行字段。应答体为 null 等不合形状时返回问题，不抛异常。没有 presets 时按原路由 schema。`threadDraftSaveProblem(request, 应答, context)` 保留 6.60 的写法，等于已带 `listing=3` 的存草稿 |
 | `threadPageProblem(id, page, query)` | `thread-children`、`thread-archives` 的一页：形状，且应答的 listing 回显与请求的 `query.listing` 相同 |
 | `threadHistoryProblem(id, response, context)` | `thread-history`、`thread-history-process`、`thread-item` 共用：形状（带 preset 时整份无执行字段），已知成品席位会话（上下文带 presets）时必须带 preset |
 | `composerListingProblem` 的会话输入框 | 带 `spec.thread` 的会话输入框在上下文给出 `threadId` 时按它核对（`spec.thread` 与 ID 都须等于 threadId），不再按环境引用；首投草稿照旧按环境引用与 `new-work:` 键核对 |
