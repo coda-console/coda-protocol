@@ -131,7 +131,8 @@
               "default": "session"
             },
             "host": {"$ref": "https://coda.pub/schema/bpmn/1.0/fields.json#/$defs/host"},
-            "dir": {"$ref": "https://coda.pub/schema/bpmn/1.0/fields.json#/$defs/dir"}
+            "dir": {"$ref": "https://coda.pub/schema/bpmn/1.0/fields.json#/$defs/dir"},
+            "capture": {"enum": ["loopbackCallback"], "description": "capture 只能是 loopbackCallback"}
           },
           "additionalProperties": false
         },

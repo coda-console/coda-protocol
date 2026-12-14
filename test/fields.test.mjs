@@ -68,6 +68,8 @@ const cases = [
   [{ ...text, maxLength: 2, default: 'a\nb' }, 'default 须为一行、1–2 个字'],
   [{ ...text, maxLength: 2, default: false }, 'default 须为一行、1–2 个字'],
   [{ ...text, maxLength: 2, multiline: true, default: 'abc' }, 'default 须为1–2 个字'],
+  [{ ...secret, capture: 'other' }, 'capture 只能是 loopbackCallback'],
+  [{ ...text, capture: 'loopbackCallback' }, 'text 字段没有 capture，可写 type、id、label、required、default、maxLength、multiline、autofill'],
   [{ ...secret, keep: 'file' }, keepSaid],
   [{ ...secret, host: 'localhost' }, 'host 须为网站域名，如 signin.aws.amazon.com'],
   [{ ...secret, host: ' a.b ' }, 'host 须为网站域名，如 signin.aws.amazon.com'],
@@ -76,7 +78,7 @@ const cases = [
   [{ ...secret, dir: '../a' }, 'dir 只能是字母、数字、点、下划线和连字符，以字母或数字开头，最长 80 个字符'],
   [{ ...secret, dir: 'a'.repeat(81) }, 'dir 须为一行、1–80 个字'],
   [{ ...secret, keep: 'use', dir: 'd' }, 'dir 只用于 keep="session" 或 keep="memory" 的密文'],
-  [{ ...secret, default: 'x' }, 'secret 字段没有 default，可写 type、id、label、required、maxLength、multiline、masked、autofill、keep、host、dir'],
+  [{ ...secret, default: 'x' }, 'secret 字段没有 default，可写 type、id、label、required、maxLength、multiline、masked、autofill、keep、host、dir、capture'],
   [{ ...view, text: 'x' }, 'view 字段没有 text，可写 type、id、label、plugin、view、args、presentation'],
 ];
 for (const [index, [field, description, xml = true]] of cases.entries()) test(`field rule ${index + 1}: ${description}`, async () => {
@@ -170,6 +172,16 @@ test('coda:fields describes deferred JSON, including optional host/dir; expanded
   assert.equal(fieldsProblem([text, text], 'ask'), 'ask：字段 id 重复：a');
   assert.equal(fieldsProblem([{}, text], 'ask'), `ask 的字段 1：${typesSaid}`);
   assert.equal(fieldsProblem(Array(200000).fill(text), 'ask'), 'ask：最多 12 个字段');
+});
+
+test('only a statically declared secret can carry capture through field expansion', () => {
+  const callback = { ...secret, id: 'callbackUrl', capture: 'loopbackCallback' };
+  const context = { captureId: 'callbackUrl' };
+  assert.equal(fieldProblem(callback), '字段：动态字段不能声明 capture');
+  assert.equal(fieldsProblem([callback], 'ask'), 'ask 的字段 callbackUrl：动态字段不能声明 capture');
+  assert.equal(fieldProblem(callback, 'ask', context), null);
+  assert.equal(fieldsProblem([callback, text], 'ask', context), null);
+  assert.equal(fieldsProblem([callback, { ...callback, id: 'other' }], 'ask', context), 'ask 的字段 other：动态字段不能声明 capture');
 });
 
 test('task-wide rules count declarations, distinguish ids and resolve choice inputs only when all fields are known', async () => {

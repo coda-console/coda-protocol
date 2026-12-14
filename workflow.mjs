@@ -177,21 +177,23 @@ function fieldSaid(error, at, field) {
   return `${at}：${error.keyword === 'x-feel' ? error.message : description(error, field)}`;
 }
 // A resolved field, at task opening or when accepting an answer. No expression is evaluated and no default is inserted.
-export function fieldProblem(field, where = '字段') {
+// Only the id declared with capture in a static coda:field may carry it through runtime validation.
+export function fieldProblem(field, where = '字段', { captureId } = {}) {
   const validate = ajv.getSchema(fields.$id);
-  return validate(field) ? null : fieldSaid(validate.errors[0], where, field);
+  if (!validate(field)) return fieldSaid(validate.errors[0], where, field);
+  return field.capture !== undefined && field.id !== captureId ? `${where}：动态字段不能声明 capture` : null;
 }
 // The expanded fields of one task (after reading coda:fields JSON and applying host/dir), checked together as in a
 // definition. Choice references still need the task's choices; Coda checks those after expansion.
 let fieldsBound;
-export function fieldsProblem(list, where = '任务') {
+export function fieldsProblem(list, where = '任务', context) {
   const schema = values.$defs['UserTask.children'].properties.field;
   // Check the bound before visiting items, and individual values before uniqueness can inspect their ids.
   const { 'x-unique-by': unique, ...shape } = schema;
   const bound = fieldsBound ??= ajv.compile(shape);
   if (!bound(list)) return `${where}：${description(bound.errors[0])}`;
   for (const [index, field] of list.entries()) {
-    const problem = fieldProblem(field, `${where} 的字段 ${typeof field?.id === 'string' ? field.id : index + 1}`);
+    const problem = fieldProblem(field, `${where} 的字段 ${typeof field?.id === 'string' ? field.id : index + 1}`, context);
     if (problem) return problem;
   }
   const validate = ajv.getSchema(`${values.$id}#/$defs/UserTask.children`);
@@ -202,6 +204,25 @@ export function fieldsProblem(list, where = '任务') {
     return `${where} 的字段 ${typeof id === 'string' ? id : index + 1}：${description(error)}`;
   }
   return `${where}：字段 id 重复：${error.message.slice('id 不能重复：'.length)}`;
+}
+// Pair validated fields with top-level choices. Only a definition may defer the link until task opening.
+export function captureProblem(fields, choices, { definition = false } = {}) {
+  const captures = fields.filter(field => field.capture !== undefined);
+  if (!captures.length) return null;
+  if (captures.length !== 1) return '只能有一个字段声明 capture';
+  const links = fields.filter(field => field.type === 'link');
+  if (links.length !== 1) return '声明 capture 的任务须恰有一个 link 字段';
+  const { href } = links[0];
+  const deferred = definition && (isExpression(href) || href?.includes('{{'));
+  if (!deferred && URL.parse(href)?.protocol !== 'https:')
+    return '声明 capture 的任务中 link 的 href 须为 https 网址';
+  const primary = choices.filter(choice => choice.primary === true);
+  if (primary.length !== 1) return '声明 capture 的任务须恰有一个顶层主按钮（primary="true"）';
+  const { id, fields: selected } = primary[0];
+  const ids = typeof selected === 'string' ? selected.split(/[\s,]+/).filter(Boolean) : selected;
+  if (ids?.length !== 1 || ids[0] !== captures[0].id)
+    return `主按钮 ${id} 的 fields 须显式且只列出声明 capture 的字段 ${captures[0].id}`;
+  return null;
 }
 // One answer's options as the task opens: the static ones resolved and each coda:optionList read and put where it is
 // written, in order. Each is an object of id, name and optionally detail and a boolean default; at most 12, ids unique.
@@ -296,6 +317,7 @@ function localRepoProblem(member, entryProjectId, at) {
 // attributes by each type of Coda's extending what it is, the coda: elements it holds by kind, and each coda: element.
 function valuesProblem(root) {
   const elements = all(root);
+  let pairing = null;
   // What an expression may read by name: the run's own variables, each node's result and each message's latest, and in a
   // loop its element and `loopCounter`.
   const loops = elements.filter(e => e.$type === 'bpmn:MultiInstanceLoopCharacteristics');
@@ -338,8 +360,13 @@ function valuesProblem(root) {
     if (problem && validate.errors[0].keyword === 'x-unique-by' && validate.errors[0].instancePath === '/field')
       problem = `${at}：字段 id 重复：${validate.errors[0].message.slice('id 不能重复：'.length)}`;
     if (problem) return problem;
+    // Report the field's own schema errors before any pairing error on its parent task.
+    if (!pairing && element.$type === 'bpmn:UserTask' && grouped.field) {
+      const issue = captureProblem(grouped.field, grouped.choice ?? [], { definition: true });
+      if (issue) pairing = `${at}：${issue}`;
+    }
   }
-  return null;
+  return pairing;
 }
 
 // The names of its own inputs a coda:join asks of the card (`inputs`, comma or space separated), in order.
