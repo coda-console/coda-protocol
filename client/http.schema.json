@@ -81,6 +81,16 @@
           "if": { "properties": { "status": { "const": "any" } } },
           "then": { "properties": { "answered": true }, "required": ["answered"] }
         },
+        "preset": {
+          "description": "以会话为目标的写入口在目标解析为成品席位会话时的应答约束，按已解析的会话与请求选，不看应答自己。请求没带 listing=3 一律 404 not_found，什么也不做。带了：有 response 的是允许入口，请求体任何深度夹带执行字段（presetSealedKeys 或运行时引用）时应答必须合 refusal，否则成功应答同时合 response.schema 与这里的 response，其他错误任何深度不含执行字段；没有 response 的是拒绝入口，应答必须合 refusal。没有请求体的入口（GET）不写 refusal。自由会话照 response 与 errors。",
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "response": { "$ref": "#/$defs/schema" },
+            "refusal": { "$ref": "#/$defs/schema" }
+          }
+        },
         "errors": {
           "type": "array",
           "items": {

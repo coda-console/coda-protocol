@@ -2,6 +2,15 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.61.0 — 2026-12-14
+
+- 修正 6.60.0 [成品席位会话的写入口](client/README.md#成品席位会话的写入口)：原规定除 `/v1/submissions` 成品分支与 `thread-draft-save` 外一律 400 `invalid_state`，用户无法停止跑偏的成品助手，也无法回答它弹出的审批卡片。黑盒只保证执行配置不暴露、不被覆盖，不禁止会话控制。放宽限制，旧客户端不受影响：未声明 `listing=3` 仍一律 404 `not_found`。
+  - **允许**（带 `listing=3`）：`thread-stop`、`thread-cancel-preview`、`thread-cancel`、`thread-retry`、`read-marks`，以及未写进 `http.json` 的卡片读、答与忽略，待发送消息改写、撤回，等待项释放，循环、后台任务与停止目标的停止，交互草图状态，输入框的 `enter`、`exit` 进出标记，回答卡片的推送回复，置顶、隐藏、折叠、归档、改名、已打开。`read-marks` 按整批判断：批次里有成品席位会话而没带 `listing=3` 整批 404，夹带执行字段整批硬拒，都什么也不推进。请求体任何深度夹带执行字段，与存草稿相同硬拒：400 `invalid_input`、`presetRefusal`、`effects: "none"`、固定文案「该助手不接受运行配置参数」。成功应答与其他错误同样不含执行字段。`thread-retry` 按会话当前席位重新解析并重验绑定，不退回自由选型、不换席位、不静默换绑。`thread-stop` 的成功应答必带会话 ID 与席位。
+  - **拒绝**（400 `invalid_state`、`presetRefusal`、「成品席位会话只接受输入框提交」）：`thread-message`，以及未写进 `http.json` 的会话 `settings` 改运行配置、`wake`、`interject`、`/v1/composers/<id>/values` 写运行模式、发新消息的推送回复，以及转发、流程启动等能改执行配置或另起执行的入口。
+- `client/http.json`：上述四个入口去掉 `invalid_state` 错误，补 `invalid_input` 硬拒说明，「成品席位会话：此入口不收」样例换成席位会话正例与夹带执行字段的硬拒样例（`thread-cancel-preview` 是 GET，只有正例）。`read-marks` 加 `listing` 查询参数、404 与硬拒的契约和样例。操作新增可选的 `preset`（`http.schema.json`）：成品席位会话按已解析的会话与请求选用的 `refusal` 与成功应答 `response` schema，七个会话写入口都写上；`common.schema.json` 新增 `presetInputRefusal`、`presetStateRefusal`。自由会话与普通参数错误照旧。
+- `validate` 导出 `threadWriteProblem(id, {query, body}, {status, body}, context)`：先判 listing 门禁（没带 `listing=3` 只接受 404），再按 `operation.preset` 与请求选应答约束；不合形状的应答（含 null）返回问题而不抛异常。`threadDraftSaveProblem` 保留 6.60 的写法，等于已带 `listing=3` 的存草稿。
+- [向量](vectors/README.md#work-environment) `presets.writeRoutes` 改为 `refused`（thread-message）与 `allowed`，每项写入口、404 样例、正例与硬拒样例；新增 `invalidWrites` 整份应答反例（`bySchema` 标出只凭发布的 schema 即应拒绝的）；`test/work-environment-presets.test.mjs` 同步。无新文件。
+
 ## 6.60.0 — 2026-12-14
 
 - 工作环境配方一期（本机先行）先行契约。新增独立版本化的[配方清单](docs/protocol.md#工作环境配方清单) `WORK_ENVIRONMENT_BLUEPRINT`（`.coda/work-environment.json`，`schemaVersion: 1`），描述名称、角色文件、`selectionMode`、私有插件来源与权限需求、三类槽位和成品席位，配方内不得出现任何本机事实。

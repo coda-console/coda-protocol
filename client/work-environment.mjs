@@ -21,8 +21,13 @@ function compile() {
     changes: ajv.compile(operation('changes').response.schema),
     ...Object.fromEntries(['thread-children', 'thread-archives', 'thread-history', 'thread-history-process', 'thread-item', 'thread-draft-save']
       .map(id => [id, ajv.compile(operation(id).response.schema)])),
+    // The session writes and what a preset session answers on each (http.json operation.preset).
+    writes: Object.fromEntries(operations.filter(op => op.preset).map(({ id, response, preset }) => [id, {
+      route: ajv.compile(response.schema), response: preset.response && ajv.compile(preset.response),
+      refusal: preset.refusal && ajv.compile(preset.refusal),
+    }])),
+    errorBody: def('errorBody'),
     request: ajv.compile(operation('submissions').request.schema), presetRequest: def('presetSubmissionRequest'),
-    presetDraftSaved: def('presetDraftSaved'), presetRefusal: def('presetRefusal'),
     sealedKeys: new Set(common.$defs.presetSealedKeys.enum),
     call: ajv.compile(calls.request.schema), response: ajv.compile(calls.response.schema),
     push: ajv.compile(read('push-payload.schema.json')),
@@ -37,8 +42,7 @@ function compile() {
     },
   };
 }
-function shape(name, value) {
-  const check = (validators ??= compile())[name];
+function shape(name, value, check = (validators ??= compile())[name]) {
   if (check(value)) return null;
   const [{ instancePath, message }] = check.errors;
   return name + instancePath + ' ' + message;
@@ -576,14 +580,29 @@ export function threadHistoryProblem(id, response, context = {}) {
   return shape(id, response) || presetSessionProblem(response.preset, context);
 }
 
-// Saving a draft: which answer is due follows the resolved session (context.presets
-// for a preset one) and the request, never what the answer says of itself.
-export function threadDraftSaveProblem(request, { status, body }, context = {}) {
-  if (!context.presets) return status === 200 ? shape('thread-draft-save', body) : null;
-  if (exposed(request)) return status === 400 && !shape('presetRefusal', body) && body.error.code === 'invalid_input' ? null : '夹带执行字段的存草稿须硬拒';
+// Writes to a session (request: {query, body} as sent). For a preset one
+// (context.presets) a request without listing=3 is answered 404 before anything;
+// with it, http.json's operation.preset picks the answer: a refused write or
+// execution fields in the body get its refusal, any other answer carries no
+// execution field and a success meets its preset response too. Which answer is
+// due follows the resolved session and the request, never the answer itself.
+export function threadWriteProblem(id, { query, body: sent }, { status, body }, context = {}) {
+  const write = (validators ??= compile()).writes[id];
+  if (!context.presets) return status === 200 ? shape(id, body, write.route) : null;
+  if (query?.listing !== '3')
+    return status === 404 && !shape('errorBody', body) && body.error.code === 'not_found' ? null : '未声明 listing=3 的成品席位会话写入只能回 404';
+  if (!write.response || exposed(sent)) return status === 400 ? shape(id + ' refusal', body, write.refusal) : '成品席位会话的这次写入须拒绝';
   if (status !== 200) return presetProjectionProblem(body);
-  return shape('presetDraftSaved', body) || presetSessionProblem(body.preset, context) ||
-    (context.threadId !== undefined && body.draft.threadId !== context.threadId ? '草稿的会话不符' : null);
+  const problem = shape(id, body, write.route) || shape(id + ' preset', body, write.response);
+  if (problem) return problem;
+  const seat = body.preset ?? body.thread?.preset, owner = body.draft?.threadId ?? body.thread?.id;
+  return (seat ? presetSessionProblem(seat, context) : null) ||
+    (context.threadId !== undefined && owner !== undefined && owner !== context.threadId ? '会话不符' : null);
+}
+
+// The 6.60 form: a draft save of a session already asked with listing=3.
+export function threadDraftSaveProblem(request, answer, context = {}) {
+  return threadWriteProblem('thread-draft-save', { query: { listing: '3' }, body: request }, answer, context);
 }
 
 export function pushPayloadProblem(payload, context = {}) {

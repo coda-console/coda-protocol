@@ -434,5 +434,5 @@ export {
   submissionRequestProblem, submissionRecordProblem, composerListingProblem, workEnvironmentCallProblem,
   threadRowProblem, threadDetailProblem, pushPayloadProblem, localSealedExecutionProblem, workEnvironmentRequirementsProblem,
   workEnvironmentBlueprintProblem, workEnvironmentBlueprintSettingsProblem, workEnvironmentRecordProblem, presetProjectionProblem,
-  threadChangesProblem, threadPageProblem, threadHistoryProblem, threadDraftSaveProblem,
+  threadChangesProblem, threadPageProblem, threadHistoryProblem, threadDraftSaveProblem, threadWriteProblem,
 } from './client/work-environment.mjs';

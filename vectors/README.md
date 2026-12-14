@@ -238,7 +238,8 @@ header 恰好是 11 个字段。
 | leaks.history、process、item | thread-history「成品席位会话视图」、thread-history-process「展开成品席位会话的一条摘要」、thread-item「读成品席位会话的一条工具调用」；各自响应 schema 与 `threadHistoryProblem(id, value, context)` 都须拒绝 |
 | leaks.draft、refusalInput、invalidDraftSaves | thread-draft-save「保存成品席位会话的草稿」的成功应答与「成品席位会话的草稿夹带执行字段：硬拒」的应答；`threadDraftSaveProblem(样例请求, {status, body}, 成品席位上下文)` 须拒绝。invalidDraftSaves 两条整份应答（成功回包省略 preset 并带模型、硬拒回包省略 reason）只凭路由 schema 会通过，按上下文选约束后须拒绝 |
 | leaks.refusal、refusalInput | thread-message「成品席位会话：此入口不收」与 thread-draft-save「成品席位会话的草稿夹带执行字段：硬拒」的应答体：错误码与文案错配、顶层或 error 外附加字段，`presetRefusal`（及存草稿 400 的 schema）须拒绝 |
-| writeRoutes | `refused` 各入口的「成品席位会话：未声明 listing=3」为 404、「成品席位会话：此入口不收」为 `presetRefusal`（invalid_state、固定文案）；`sealed` 的 thread-draft-save 有席位草稿正例、404 与夹带执行字段的 invalid_input 硬拒 |
+| writeRoutes | client/http.json 里带 `operation.preset` 的写入口，每项 `hidden` 是未声明 listing=3 的 404 样例，`threadWriteProblem(入口, 样例请求, {status, body}, 成品席位上下文)` 须通过；把带 listing=3 的样例请求去掉 query 再配它的应答须拒绝（只接受 404）。`refused`（thread-message）的 `refusal` 为 `presetStateRefusal`。`allowed` 每项给正例 `example` 与（有请求体的）夹带执行字段硬拒样例 `refusal`（`presetInputRefusal`）：两者都须通过 `threadWriteProblem`，也都合 `operation.preset` 按请求选出的 schema；injections 每条能写进正例请求体的，配正例成功应答须拒绝、配硬拒应答须通过 |
+| invalidWrites | 写入口的整份应答反例，取 `route` 的 `example` 样例请求（含 query）配 `response`，`threadWriteProblem` 带成品席位上下文须拒绝且不抛异常：会话缺席位或带 agent、停止只省略 thread、成功回包为 null、席位不在环境中、其他错误、取消预览等待项或已读回执带模型、夹带执行字段却成功或回成 invalid_state、旧式发消息被受理或回成 invalid_input。`bySchema` 的只凭 `operation.preset` 按请求选出的 schema 也须拒绝 |
 | leaks.push | `push.json` presets 组的回复，载荷 schema 或 `pushPayloadProblem` |
 | acceptance | 后端验收：首投受理、同 requestId 重放（不新建第二个会话）、换内容 409、已受理身份夹带执行字段仍是硬拒、首投、续投、切换与旧形态各自硬拒（不记提交、不清草稿）、受理后助手不可用的 refused、冷恢复按冻结绑定接着投递、冷恢复时席位解绑或改绑的 refused。example 指向 submissions 样例，expect 写状态、错误码、reason、effects、文案、是否有记录、是否清草稿、新建会话数 |
 

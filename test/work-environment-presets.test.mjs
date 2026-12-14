@@ -6,7 +6,7 @@ import Ajv from 'ajv/dist/2020.js';
 import {
   submissionRequestProblem, submissionRecordProblem, composerListingProblem, workEnvironmentCallProblem,
   threadRowProblem, threadDetailProblem, pushPayloadProblem, presetProjectionProblem,
-  threadChangesProblem, threadPageProblem, threadHistoryProblem, threadDraftSaveProblem,
+  threadChangesProblem, threadPageProblem, threadHistoryProblem, threadDraftSaveProblem, threadWriteProblem,
 } from '@coda-console/protocol/validate';
 import common from '../client/common.schema.json' with { type: 'json' };
 import pushSchema from '../client/push-payload.schema.json' with { type: 'json' };
@@ -272,40 +272,78 @@ test('composers: a session composer by its thread, a first-submission draft by i
   assert.ok(composerListingProblem(listing(presets.sessionComposer, presets.composer), { ...context, threadId: 't-other' }));
 });
 
-test('writes to a preset session: only submissions and the sealed draft; the others refuse, and without listing 3 it is not found', () => {
+test('writes to a preset session: the legacy message refuses, every other write goes on without execution fields; without listing 3 it is not found', () => {
   const answer = (id, name) => example(id, name);
-  for (const id of presets.writeRoutes.refused) {
-    const op = operation(id);
+  const writes = (id, request, status) => body => threadWriteProblem(id, request, { status, body }, session);
+  const unlisted = ({ query, ...request }) => request;
+  // What operation.preset publishes, picked by the request: the refusal, or the route's and the preset success schema.
+  const published = (id, request, { status, body }) => {
+    const { response, preset } = operation(id), compileRef = schema => ajv.compile(schema);
+    if (!preset.response || presetProjectionProblem(request.body)) return status === 400 && compileRef(preset.refusal)(body);
+    return status === 200 && compileRef(response.schema)(body) && compileRef(preset.response)(body);
+  };
+  const routes = [...presets.writeRoutes.refused, ...presets.writeRoutes.allowed];
+  assert.deepEqual(routes.map(r => r.route).toSorted(), http.operations.filter(op => op.preset).map(op => op.id).toSorted(), 'every write with a preset contract has vectors');
+  for (const { route: id, hidden: hiddenName, example: name, refusal: refusedName } of routes) {
+    const op = operation(id), hidden = answer(id, hiddenName);
     assert.deepEqual(op.query.properties.listing.enum, ['3'], id);
-    assert.ok(op.errors.some(e => e.status === 400 && e.code === 'invalid_state' && e.schema?.$ref?.endsWith('presetRefusal')), id);
-    const hidden = answer(id, '成品席位会话：未声明 listing=3'), refused = answer(id, '成品席位会话：此入口不收');
     assert.equal(hidden.request.query, undefined, id);
     assert.deepEqual([hidden.response.status, hidden.response.body.error.code], [404, 'not_found'], id);
-    assert.deepEqual(refused.request.query, { listing: '3' }, id);
-    assert.equal(refused.response.status, 400, id);
-    assert.ok(refusalSchema(refused.response.body), id);
-    assert.deepEqual(refused.response.body.error, { code: 'invalid_state', message: '成品席位会话只接受输入框提交', effects: 'none', reason: 'preset_sealed' }, id);
-  }
-  for (const id of presets.writeRoutes.sealed) {
-    const saved = answer(id, '保存成品席位会话的草稿'), hidden = answer(id, '成品席位会话：未声明 listing=3');
-    const leak = answer(id, '成品席位会话的草稿夹带执行字段：硬拒');
-    // The resolved session and request pick the answer's contract, not the answer's own preset or reason.
-    const saves = (request, status) => body => threadDraftSaveProblem(request, { status, body }, session);
-    assert.equal(saves(saved.request.body, 200)(saved.response.body), null);
-    assert.equal(threadDraftSaveProblem(saved.request.body, saved.response, {}), null, 'a free session saves as before');
-    cases('draft', presets.leaks.draft, saved.response.body, saves(saved.request.body, 200));
-    assert.equal(hidden.response.status, 404);
-    assert.ok(presetProjectionProblem(leak.request.body), 'the refused body carries an execution field');
-    assert.deepEqual({ status: leak.response.status, ...leak.response.body.error }, refusal);
-    assert.equal(saves(leak.request.body, 400)(leak.response.body), null);
-    assert.ok(saves(leak.request.body, 200)(saved.response.body), 'an execution field is never saved');
-    cases('refusalInput', presets.leaks.refusalInput, leak.response.body, saves(leak.request.body, 400));
-    cases('refusalInput', presets.leaks.refusalInput, leak.response.body, bySchema(refusalSchema));
-    const route = { 200: bySchema(ajv.compile(operation(id).response.schema)), 400: bySchema(ajv.getSchema(common.$id + '#/$defs/errorBody')) };
-    for (const { name, example: sample, response } of presets.invalidDraftSaves) {
-      assert.equal(route[response.status](response.body), null, name + ': the route schema alone takes it');
-      assert.ok(saves(answer(id, sample).request.body, response.status)(response.body), name);
+    assert.equal(writes(id, hidden.request, 404)(hidden.response.body), null, id);
+    // Without listing 3 nothing but 404 is due, whatever the request carries.
+    for (const sample of [name, refusedName].filter(Boolean).map(n => answer(id, n))) {
+      assert.deepEqual(sample.request.query, { listing: '3' }, id);
+      assert.equal(writes(id, sample.request, sample.response.status)(sample.response.body), null, id + ' / ' + sample.name);
+      assert.ok(published(id, sample.request, sample.response), id + ' / ' + sample.name + ': the published schema takes it');
+      assert.ok(writes(id, unlisted(sample.request), sample.response.status)(sample.response.body), id + ' / ' + sample.name + ' without listing 3');
     }
+    if (!name) {
+      const refused = answer(id, refusedName);
+      assert.ok(op.errors.some(e => e.status === 400 && e.code === 'invalid_state' && e.schema?.$ref?.endsWith('presetRefusal')), id);
+      assert.deepEqual(refused.response.body.error, { code: 'invalid_state', message: '成品席位会话只接受输入框提交', effects: 'none', reason: 'preset_sealed' }, id);
+      continue;
+    }
+    const allowed = answer(id, name);
+    assert.ok(!op.errors.some(e => e.code === 'invalid_state'), id + ': a session control is not refused');
+    assert.equal(allowed.response.status, 200, id);
+    assert.equal(presetProjectionProblem(allowed.response.body), null, id);
+    assert.equal(threadWriteProblem(id, allowed.request, allowed.response, {}), null, id + ': without presets the route schema alone');
+    if (!refusedName) {
+      assert.equal(allowed.request.body, undefined, id + ': only a write without a body has no refusal sample');
+      continue;
+    }
+    const leak = answer(id, refusedName);
+    assert.ok(op.errors.some(e => e.status === 400 && e.code === 'invalid_input'), id);
+    assert.ok(presetProjectionProblem(leak.request.body), id + ': the refused body carries an execution field');
+    assert.deepEqual({ status: leak.response.status, ...leak.response.body.error }, refusal, id);
+    assert.ok(writes(id, leak.request, 200)(allowed.response.body), id + ': an execution field never goes through');
+    // Every injection the submissions refuse, written into this write's own body, is refused the same way.
+    for (const { pointer, value } of presets.injections) {
+      const changed = structuredClone(allowed.request), parts = pointer.slice(1).split('/'), key = parts.pop();
+      const parent = parts.reduce((object, part) => object?.[part], changed.body);
+      if (!parent) continue;
+      parent[key] = value;
+      assert.ok(writes(id, changed, 200)(allowed.response.body), `${id} ${pointer}`);
+      assert.equal(writes(id, changed, 400)(leak.response.body), null, `${id} ${pointer}`);
+    }
+  }
+  for (const { name, route, example: sample, bySchema: schemaAlone, response } of presets.invalidWrites) {
+    const { request } = answer(route, sample);
+    assert.ok(writes(route, request, response.status)(response.body), name);
+    if (schemaAlone) assert.ok(!published(route, request, response), name + ': the published schema alone refuses it');
+  }
+  // The draft keeps its own sealed answer and counterexamples.
+  const saved = answer('thread-draft-save', '保存成品席位会话的草稿'), leak = answer('thread-draft-save', '成品席位会话的草稿夹带执行字段：硬拒');
+  const saves = (request, status) => body => threadDraftSaveProblem(request, { status, body }, session);
+  assert.equal(saves(saved.request.body, 200)(saved.response.body), null);
+  assert.equal(threadDraftSaveProblem(saved.request.body, saved.response, {}), null, 'a free session saves as before');
+  cases('draft', presets.leaks.draft, saved.response.body, saves(saved.request.body, 200));
+  cases('refusalInput', presets.leaks.refusalInput, leak.response.body, saves(leak.request.body, 400));
+  cases('refusalInput', presets.leaks.refusalInput, leak.response.body, bySchema(refusalSchema));
+  const route = { 200: bySchema(ajv.compile(operation('thread-draft-save').response.schema)), 400: bySchema(ajv.getSchema(common.$id + '#/$defs/errorBody')) };
+  for (const { name, example: sample, response } of presets.invalidDraftSaves) {
+    assert.equal(route[response.status](response.body), null, name + ': the route schema alone takes it');
+    assert.ok(saves(answer('thread-draft-save', sample).request.body, response.status)(response.body), name);
   }
   // The code and the fixed text go together, and the body carries nothing else.
   cases('refusal', presets.leaks.refusal, answer('thread-message', '成品席位会话：此入口不收').response.body, bySchema(refusalSchema));
