@@ -625,7 +625,7 @@ status：
 
 ## coda/work-environment@1
 
-[定义](../schemas/protocol/v1/work-environment.json)由 `@coda-console/protocol/protocol` 导出为 `WORK_ENVIRONMENT_PROTOCOL`。净室 P2a 第 1A 步引入，1B 扩展可选操作授权，2A 增加环境私有插件和运行时要求。本机编排持有，宿主登记时用 `{...definition, kind: definition.name, local: true, listed: false}`，不开 spaceProjection。协议定义本身只写通用键，两个新定义都由宿主登记一次，不进 CORE_PROTOCOLS。不要把本机记录、ID 或会话经通用列表区段、空间目录或访客投影泄出。没有 permissions、friendCapabilities、资源展示或记录操作。管理与选择走[原生客户端契约](../client/README.md)的本机 machine 操作。
+[定义](../schemas/protocol/v1/work-environment.json)由 `@coda-console/protocol/protocol` 导出为 `WORK_ENVIRONMENT_PROTOCOL`。净室 P2a 第 1A 步引入，1B 扩展可选操作授权，2A 增加环境私有插件和运行时要求，配方一期增加来源、槽位、成品席位与同步状态。本机编排持有，宿主登记时用 `{...definition, kind: definition.name, local: true, listed: false}`，不开 spaceProjection。协议定义本身只写通用键，两个新定义都由宿主登记一次，不进 CORE_PROTOCOLS。不要把本机记录、ID 或会话经通用列表区段、空间目录或访客投影泄出。没有 permissions、friendCapabilities、资源展示或记录操作。管理与选择走[原生客户端契约](../client/README.md)的本机 machine 操作。
 
 | 字段 | 约束 |
 | --- | --- |
@@ -637,13 +637,49 @@ status：
 | spec.plugins | 可选，最多 32 项，按 plugin ID 唯一。source 锁定 npm 包名、版本和 SHA-512 完整性，或无凭据 HTTPS Git 仓库、相对目录（根为 `""`）和完整提交。settings 仅存非敏感 JSON 设置 |
 | spec.requires | 可选。isolation 与 minimumIsolation 取高，mcpReload 按 session-locked < cold-reload < dynamic 判定。systemPrompt、modalities.imageInput、modalities.imageToolResult 各自为 true 时才要求支持 |
 | spec.preferredAgents | 可选，最多 32 个不重复的 Agent 实现 ID，仅对通过能力和就绪检查的候选稳定排序 |
+| spec.role | 可选，环境角色文本，至多 32768 字，无 NUL。配方来源由角色文件物化 |
+| spec.selectionMode | 可选，缺省 `free`，机主自由选型。`preset` 只经成品席位使用，须带 presets 与 defaultPresetId，free 不得带 |
+| spec.origin | 可选，缺省为本机手建。`{kind:"git",repo,path,ref}` 跟踪配方仓分支，只能由导入产生，配方派生字段在本机只读。`{kind:"local"}` 是从目录导入的快照，与手建一样可改 |
+| spec.slots | 可选，最多 64 项，按 id 唯一，三类：记录槽位 `{id,kind,operations,record?}`（record 为 `{recordId,holder?}`）、设置槽位 `{id,plugin,setting}`、密文槽位 `{id,plugin,field,purpose}`，见下文物化规则 |
+| spec.presets | 可选，1 至 16 个成品席位，按 presetId 唯一：title、可选 icon、summary、席位 role 文本、requires、工具子集 tools `{plugins?,slots?}`，以及机主私密执行绑定 binding `{agentRef,model?,effort?,options?}`，缺省为未绑定 |
+| spec.defaultPresetId | preset 环境必填，须是某个席位 |
 | status.state | 创建为 `active`。可停用为 `disabled`，停用可重新启用。退役 `retired` 为终态。只有 active 可新开、续投和恢复执行，其余仍可读历史 |
+| status.sync | 仅 Git 来源，由持有机写。commit 是已采用的配方提交，fetchedAt 是最近一次成功拉取的 Unix 毫秒，approved 是机主批准上限 `{grants:[{plugin,protocol,operation}],slots:[{slot,protocol,operation}]}`。可选 candidate `{reason,commit?,checkedAt,message?,requested?}`，reason 为 `needs-approval`（带 commit 与完整需求 requested）、`invalid`（带 commit）或 `unreachable`（无 commit） |
 
 持有机须按 `(protocol, recordId)` 查本机记录（记录实际 `kind` 必须等于 `protocol`）并核对 `operation` 属于该协议已声明的 `operations`，不符则该条授权无效，不得仅凭裸 `recordId` 反查记录绕开禁授协议。
 
 `plugins[].grants` 与 allowedOperations 同样禁授核心与远程执行机器协议，作用域限该环境的该插件私有实例。省略 recordId 可在首次启动前授权，覆盖此实例持有的同协议记录。指定 ID 只能进一步缩小范围。正式记录的 allowedOperations 仍必填 recordId。
 
+**单一事实来源与物化**　一条环境记录就是本机全部真值，不另设绑定记录种类。配方快照加机主本机绑定按下面两条授权路分开物化，不得把私有插件的记录转入 allowedOperations：
+
+- 私有插件授权只在 `plugins[].grants`，Git 来源只写不带 recordId 的 `(protocol, operation)`。
+- 记录槽位绑定 record `{recordId, holder?}` 后，按 operations 逐项展开为 `{protocol: kind, operation, recordId}` 写入 allowedOperations，物化形状不变。槽位上的 record 就是「槽位 → 物化项」的映射，配方换代时据此重算。holder 缺省为本机，首版只接受本机持有的记录，跨机绑定一律拒绝，留待 P2b。Git 来源的 allowedOperations 只能来自槽位，本机来源可另有手写项。
+- 设置槽位的取值写在对应插件 `settings` 的同名键，键在即已绑定。密文槽位只经只写密文通道，不进 settings，也不与记录槽位共用绑定结构。
+- 席位 binding 只出现在本记录与机主管理面。席位 tools 只能引用已声明的私有插件与记录槽位，只能收紧，与环境 requires 取较高要求。
+
+**同步与批准**　权限需求是采用的配方中各插件 grants 与各记录槽位 operations，按 `(plugin, protocol, operation)` 与 `(slot, protocol, operation)` 逐项计。已采用的需求必须在 approved 之内。approved 只在两处变：导入时等于首份配方的需求，批准时整份替换为所批候选的 requested，不与旧上限取并集，因此上限总在一份配方的容量之内；刷新、绑定、启停等其余写入都保留原上限。拉取到的新提交需求不超出上限时直接采用并重算物化，超出时只记为 needs-approval 候选；写 needs-approval、invalid 或 unreachable 候选的刷新保留已采用的提交与 spec，机主批准前新会话沿用已采用的快照，浮动更新不得自动扩权。新会话起前，持有机在有界超时内拉取并按此规则采用，失败时用已采用的快照并记 unreachable。手动刷新与新会话前的自动拉取都在提交结果时按读取时的修订原子比对，修订已变则丢弃结果、不覆盖（手动刷新回 409 revision_conflict）。绑定只重算记录槽位派生的授权与被点名的绑定，保留手写 allowedOperations、未点名的绑定与 status。记录槽位派生出的授权若与已有手写项相同，拒绝该绑定，派生项与手写项不重合，解绑只删派生项。本机来源环境经 configure 新增或改绑记录槽位时同一规则，与 bind 共用一个检查。新配方按环境统一换代，不保留多代，旧代只排空在途调用。撤权或停用立即作用于所有会话。
+
+**使用态黑盒**　席位 binding、所绑运行时与 model、effort、options 只是持有机的私有真值。对成品席位（preset）环境及其会话，持有机在所有使用态出口（工作环境使用态列表与单读、`/v1/submissions` 应答与查回、快照、变化、会话详情、输入框、历史与推送）只投影席位元数据 `{presetId, title, icon?, summary?, available, reason?}` 与 sideViews，任意深度不出现底层厂商名、实例、运行时引用、模型、推理强度、模式、选项、设置与绑定，错误文案不回显请求值或锁定值；不可用原因只有「环境尚未完成本机配置」与「助手当前暂不可用」两类。使用者只提交环境引用与 presetId，夹带执行字段在受理入口即硬拒、`effects: "none"`。投递、启动与冷恢复由持有机按受理时冻结的私密绑定重验，失败不降级、不退回自由选型、不换席位或静默换绑。未经能力协商（`health.workEnvironmentPresets`）声明支持的客户端看不到这类环境与会话。客户端契约见[成品席位使用态](../client/README.md#成品席位使用态)。
+
 spec、status 都是封闭对象，仅表中标明可选的字段可省略，不保存凭据或本机目录。没有删除操作，已有会话引用时保留正本，ID 不再分配。身份是 `{kind:"coda/work-environment@1",holder,id}`，holder 是持有机 UUID。与外部会话的 `coda/environment@1` 无关。
+
+### 工作环境配方清单
+
+[配方清单 schema](../schemas/protocol/v1/work-environment-blueprint.json)导出为 `WORK_ENVIRONMENT_BLUEPRINT`，`schemaVersion` 为 1，描述配方根目录下的 `.coda/work-environment.json`。它是独立版本化的文件格式，不是协议定义。持有机导入或拉取时校验它，再加本机绑定物化成上面的记录。跨字段规则用 `workEnvironmentBlueprintProblem` 检查。
+
+| 字段 | 约束 |
+| --- | --- |
+| schemaVersion、name、selectionMode、minimumIsolation | 必填。selectionMode 为 free 或 preset |
+| role | 可选，环境角色文件，相对配方根目录，禁绝对路径与 `.`、`..` 段 |
+| requires、preferredAgents | 可选，同记录 |
+| plugins | 可选，按 plugin 唯一。source 为 npm 精确 `version`（integrity 可选，由宿主解析落锁），或 Git HTTPS `repo`、`path` 加跟踪的 `ref` 或完整 `commit`。grants 只写 `{protocol, operation}`，不带 recordId。settings 只收与单机无关的普通值 |
+| slots | 可选，按 id 唯一。记录槽位 `{id,kind,operations}` 沿用 allowedOperations 的禁授范围，设置槽位 `{id,plugin,setting}` 用于 `coda-record`、`coda-model-provider` 与本机路径类设置，密文槽位 `{id,plugin,field,purpose}` |
+| presets | 可选，1 至 16 项：presetId、title、可选 icon、summary、席位角色文件 role、requires、tools |
+| defaultPresetId | preset 必填 |
+
+配方不得出现记录 UUID、机器 ID、本机绝对路径、密文值、agentRef 或运行时引用、真实 model、effort、options，以及模型路由地址。形状上这些字段一律没有位置，settings 的取值另由校验函数拒绝 UUID、`coda://` 等 Coda 地址、绝对路径、`file:` 与回环地址。跨字段规则：插件、槽位、席位 ID 各自唯一；槽位引用的插件已声明；同一插件设置只被一个槽位引用；设置槽位与密文槽位的键不在 settings 写值；free 不带 presets 与 defaultPresetId，preset 至少一个席位且默认席位存在；席位 tools 只引用已声明的插件与记录槽位；整份配方全部绑定后须放得进一条记录，即记录槽位的 operations 合计不超过 allowedOperations 的 32 项，每个插件固定 settings 与设置槽位合计不超过 64 键。
+
+值的形状看不出它是不是本机引用或密文，所以持有机解析插件锁后，还须按插件设置定义校验（`workEnvironmentBlueprintSettingsProblem(blueprint, definitions)`）：配方写死的每个键都须有定义，所指字段连同列表 items、表格 additionalProperties 及其列都不得含 `coda-record`、`coda-model-provider`、`coda-model-url`、`coda-directory`、`coda-agent` 格式或 `writeOnly`；首版设置槽位只能指向 `type: "string"`、格式为 `coda-record`、`coda-model-provider`、`coda-model-url` 或 `coda-directory` 的设置，绑定一段文本；指向列表、表格或对象（含 `coda-agent`）设置的槽位一律拒绝，后续再扩。密文槽位须指向含 writeOnly 的字段。不合一律拒绝导入或采用。
 
 本机会话仍由宿主定义 `coda/thread@1`。spec 的 project 与 workEnvironment 恰一。opened、退出、额度及其恢复事件中的 projectId 与 workEnvironment 同样恰一，含嵌套的原事件。无目录时 worktree 和 onDisk 为 false，workspace 查询返回协议错误 `unsupported`，不返回 gone。旧目录会话、目录查询结果和外部会话不变。
 

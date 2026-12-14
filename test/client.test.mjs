@@ -247,7 +247,8 @@ function preview(payload) {
   if (!reply || typeof reply !== 'object' || !nonEmpty(reply.id) || !(reply.historyVersion >= 0)) return false;
   for (const key of ['seq', 'historyVersion', 'createdAt']) if (typeof reply[key] !== 'number') return false;
   if (reply.workEnvironment ? reply.workEnvironment.holder !== payload.machineID : typeof reply.projectId !== 'string') return false;
-  for (const key of ['turnId', 'agent']) if (typeof reply[key] !== 'string') return false;
+  // A preset session's reply names its seat instead of the agent.
+  if (typeof reply.turnId !== 'string' || (reply.preset ? Object.hasOwn(reply, 'agent') : typeof reply.agent !== 'string')) return false;
   if (typeof reply.truncated !== 'boolean') return false;
   const message = reply.kind === undefined && nonEmpty(reply.turnId) && reply.seq > 0;
   const card = reply.kind === 'request' && reply.request?.id === reply.id;
@@ -256,7 +257,7 @@ function preview(payload) {
 
 test('push payloads: each valid one conforms and fits, is taken as it says, and no invalid one conforms', () => {
   const validate = checker.getSchema('https://coda.pub/client/push-payload.schema.json');
-  for (const { name, target: targeted, preview: previewed, payload } of [...push.valid, ...push.workEnvironments]) {
+  for (const { name, target: targeted, preview: previewed, payload } of [...push.valid, ...push.workEnvironments, ...push.presets]) {
     assert.equal(validate(payload), true, `${name}: ${errors(validate)}`);
     assert.ok(Buffer.byteLength(JSON.stringify(payload)) <= 4096, `${name}: at most 4096 bytes`);
     assert.equal(target(payload), targeted, `${name}: target`);

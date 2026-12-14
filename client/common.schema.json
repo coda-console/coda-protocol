@@ -24,9 +24,9 @@
       "minimum": 0
     },
     "listingVersion": {
-      "description": "列表版本。第 1 版的应答不带这个字段；第 2 版的快照与变化应答带 2。",
+      "description": "列表版本。第 1 版的应答不带这个字段；第 2 版的快照与变化应答带 2；第 3 版是第 2 版加成品席位会话的脱敏投影，只在 health.workEnvironmentPresets 为 true 时请求，应答带 3。",
       "type": "integer",
-      "enum": [1, 2]
+      "enum": [1, 2, 3]
     },
     "error": {
       "description": "失败的说法。code 是稳定的机器可读代码，message 是给人看的一句话（至多 4096 个字符），不要按 message 分支。",
@@ -46,7 +46,7 @@
           "minimum": 0
         },
         "reason": {
-          "description": "只出现在门房代答的 503 里：backend_starting、backend_restarting、backend_unavailable、forwards_full。",
+          "description": "门房代答的 503 里是 backend_starting、backend_restarting、backend_unavailable、forwards_full；成品席位请求夹带执行字段被硬拒的 400 invalid_input 里是 preset_sealed。",
           "type": "string"
         }
       }
@@ -380,6 +380,336 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]{0,39}$"
           }
+        },
+        "role": {
+          "description": "环境角色文本。Git 与目录来源由配方角色文件物化。",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32768,
+          "pattern": "^[^\\u0000]*$"
+        },
+        "selectionMode": {
+          "description": "缺省 free：机主自由选型。preset：只经成品席位使用，须带 presets 与 defaultPresetId。",
+          "enum": [
+            "free",
+            "preset"
+          ]
+        },
+        "origin": {
+          "description": "缺省为本机手建。git 跟踪配方仓分支，配方派生字段在本机只读，同步状态见 status.sync。local 是从目录导入的快照，与手建一样可改。",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "repo",
+                "path",
+                "ref"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "git"
+                },
+                "repo": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "pattern": "^https://(?:[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*|\\[[0-9A-Fa-f:]+\\])(?::[0-9]{1,5})?/[^\\s\\u0000?#\\\\]+$"
+                },
+                "path": {
+                  "description": "配方根目录，根为空串，其下有 .coda/work-environment.json。",
+                  "type": "string",
+                  "maxLength": 200,
+                  "pattern": "^(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+)*)?$"
+                },
+                "ref": {
+                  "description": "跟踪的分支。",
+                  "type": "string",
+                  "maxLength": 200,
+                  "pattern": "^(?!.*(?:\\.\\.|//|/\\.|\\.lock(?:/|$)|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/-]*$"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "local"
+                }
+              }
+            }
+          ]
+        },
+        "slots": {
+          "description": "配方槽位及本机绑定，按 id 唯一。记录槽位的 record 按 operations 逐项物化为 allowedOperations 的 {protocol, operation, recordId}；设置槽位的取值物化进该插件 settings 的同名键；密文槽位只经 secrets 写入，只回 set。",
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "kind",
+                  "operations"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$",
+                    "not": {
+                      "anyOf": [
+                        {
+                          "pattern": "^coda/"
+                        },
+                        {
+                          "pattern": "^remote-exec/machine@"
+                        }
+                      ]
+                    }
+                  },
+                  "operations": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,63}$"
+                    }
+                  },
+                  "record": {
+                    "description": "机主绑定的正式记录，缺省为未绑定。holder 是持有机，缺省为本机；首版只接受本机持有的记录，跨机绑定留待 P2b。",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "recordId"
+                    ],
+                    "properties": {
+                      "recordId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                      },
+                      "holder": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "plugin",
+                  "setting"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                  },
+                  "plugin": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                  },
+                  "setting": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][A-Za-z0-9]*)+$"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "plugin",
+                  "field",
+                  "purpose"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                  },
+                  "plugin": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                  },
+                  "field": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][A-Za-z0-9]*)+$"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "presets": {
+          "description": "成品席位，按 presetId 唯一，仅 preset 环境。binding 是机主私密执行绑定，只在本记录与机主管理面出现，缺省为未绑定。",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "presetId",
+              "title"
+            ],
+            "properties": {
+              "presetId": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,39}$"
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"
+              },
+              "icon": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"
+              },
+              "summary": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"
+              },
+              "role": {
+                "description": "席位角色文本，接在环境角色之后。",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768,
+                "pattern": "^[^\\u0000]*$"
+              },
+              "requires": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "isolation": {
+                    "enum": [
+                      "app-sealed",
+                      "os-sandbox"
+                    ]
+                  },
+                  "mcpReload": {
+                    "enum": [
+                      "session-locked",
+                      "cold-reload",
+                      "dynamic"
+                    ]
+                  },
+                  "systemPrompt": {
+                    "type": "boolean"
+                  },
+                  "modalities": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "imageInput": {
+                        "type": "boolean"
+                      },
+                      "imageToolResult": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              },
+              "tools": {
+                "description": "缺省可用环境全部工具。给出时只能用列出的私有插件与记录槽位，只能收紧。",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "plugins": {
+                    "type": "array",
+                    "maxItems": 32,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                    }
+                  },
+                  "slots": {
+                    "type": "array",
+                    "maxItems": 64,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                    }
+                  }
+                }
+              },
+              "binding": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "agentRef"
+                ],
+                "properties": {
+                  "agentRef": {
+                    "type": "string",
+                    "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "effort": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "options": {
+                    "type": "object",
+                    "maxProperties": 32,
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "defaultPresetId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,39}$"
         }
       },
       "additionalProperties": false
@@ -396,6 +726,220 @@
             "disabled",
             "retired"
           ]
+        },
+        "sync": {
+          "description": "仅 Git 来源，由持有机写，configure 不收。commit 是已采用的配方提交，fetchedAt 是最近一次成功拉取的 Unix 毫秒。approved 是机主批准上限，已采用配方的插件授权与记录槽位操作都在其内。candidate 是未采用的最新结果。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "commit",
+            "fetchedAt",
+            "approved"
+          ],
+          "properties": {
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "fetchedAt": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "approved": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "grants",
+                "slots"
+              ],
+              "properties": {
+                "grants": {
+                  "type": "array",
+                  "maxItems": 1024,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "plugin",
+                      "protocol",
+                      "operation"
+                    ],
+                    "properties": {
+                      "plugin": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      },
+                      "protocol": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"
+                      },
+                      "operation": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,63}$"
+                      }
+                    }
+                  }
+                },
+                "slots": {
+                  "type": "array",
+                  "maxItems": 2048,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "slot",
+                      "protocol",
+                      "operation"
+                    ],
+                    "properties": {
+                      "slot": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      },
+                      "protocol": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"
+                      },
+                      "operation": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,63}$"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "candidate": {
+              "description": "needs-approval：需求超出批准上限，requested 是候选的完整权限需求。invalid：配方或插件锁无效。unreachable：拉取失败，没有提交。",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "reason",
+                "checkedAt"
+              ],
+              "properties": {
+                "reason": {
+                  "enum": [
+                    "needs-approval",
+                    "invalid",
+                    "unreachable"
+                  ]
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "checkedAt": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "message": {
+                  "description": "脱敏说明。",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "requested": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "grants",
+                    "slots"
+                  ],
+                  "properties": {
+                    "grants": {
+                      "type": "array",
+                      "maxItems": 1024,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "plugin",
+                          "protocol",
+                          "operation"
+                        ],
+                        "properties": {
+                          "plugin": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                          },
+                          "protocol": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"
+                          },
+                          "operation": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+                          }
+                        }
+                      }
+                    },
+                    "slots": {
+                      "type": "array",
+                      "maxItems": 2048,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "slot",
+                          "protocol",
+                          "operation"
+                        ],
+                        "properties": {
+                          "slot": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                          },
+                          "protocol": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"
+                          },
+                          "operation": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "if": {
+                "properties": {
+                  "reason": {
+                    "const": "unreachable"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "commit": false,
+                  "requested": false
+                }
+              },
+              "else": {
+                "required": [
+                  "commit"
+                ],
+                "if": {
+                  "properties": {
+                    "reason": {
+                      "const": "needs-approval"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "requested"
+                  ]
+                }
+              }
+            }
+          }
         }
       },
       "additionalProperties": false
@@ -657,6 +1201,179 @@
       "if": {"properties": {"status": {"type": "object", "properties": {"state": {"const": "active"}}}}},
       "else": {"properties": {"runtimes": {"type": "array", "items": {"type": "object", "properties": {"available": {"const": false}}}}}}
     },
+    "presetSealedKeys": {
+      "description": "成品席位使用态在任何深度都不出现的键：底层实例与厂商、运行时引用、真实模型与推理强度、模式、运行时选项、设置和机主私密绑定。请求体出现任一键即按 preset_sealed 硬拒，回包出现任一键即判泄漏。",
+      "enum": ["agent", "agentRef", "agentImpl", "agentTarget", "runtime", "runtimes", "nextRuntime", "model", "models", "defaultModel", "effort", "efforts", "mode", "options", "settings", "binding"]
+    },
+    "presetSealed": {
+      "description": "成品席位使用态的值：任何深度的对象都没有 presetSealedKeys 里的键，也不是运行时引用（kind 为 coda/agent-runtime@1 的对象）。",
+      "if": {"type": "object"},
+      "then": {
+        "type": "object",
+        "not": {"type": "object", "required": ["kind"], "properties": {"kind": {"const": "coda/agent-runtime@1"}}},
+        "propertyNames": {"not": {"$ref": "#/$defs/presetSealedKeys"}},
+        "additionalProperties": {"$ref": "#/$defs/presetSealed"}
+      },
+      "else": {"if": {"type": "array"}, "then": {"type": "array", "items": {"$ref": "#/$defs/presetSealed"}}}
+    },
+    "presetId": {"$ref": "#/$defs/environmentSpec/properties/presets/items/properties/presetId"},
+    "presetRef": {
+      "description": "成品席位会话与提交对外的席位：只有 presetId 与 title，替代 agent、runtime 等执行字段。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["presetId", "title"],
+      "properties": {
+        "presetId": {"$ref": "#/$defs/presetId"},
+        "title": {"$ref": "#/$defs/environmentSpec/properties/presets/items/properties/title"}
+      }
+    },
+    "presetReason": {
+      "description": "席位不可用的脱敏原因，只两类：setup-incomplete 为环境尚未完成本机配置（槽位或席位未绑定），unavailable 为助手当前暂不可用（环境未启用、所绑运行时未就绪或不满足要求）。不说明缺的是哪个厂商、模型或路由。",
+      "enum": ["setup-incomplete", "unavailable"]
+    },
+    "presetResultMessage": {
+      "description": "成品席位提交受理后某个目标被拒时 status.results[].message 只能取的通用文案，与 presetReason 两类一一对应，不含厂商、模型或路由。",
+      "enum": ["环境尚未完成本机配置", "助手当前暂不可用"]
+    },
+    "presetRefusal": {
+      "description": "成品席位入口的硬拒应答体：请求夹带执行字段（invalid_input）或走了成品席位会话不收的写入口（invalid_state）。文案固定，不回显请求值或锁定值，什么也没做。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message", "effects", "reason"],
+          "properties": {
+            "code": {"enum": ["invalid_input", "invalid_state"]},
+            "message": {"type": "string"},
+            "effects": {"const": "none"},
+            "reason": {"const": "preset_sealed"}
+          },
+          "description": "错误码与文案一一对应：invalid_input 只配「该助手不接受运行配置参数」，invalid_state 只配「成品席位会话只接受输入框提交」。",
+          "oneOf": [
+            {"properties": {"code": {"const": "invalid_input"}, "message": {"const": "该助手不接受运行配置参数"}}},
+            {"properties": {"code": {"const": "invalid_state"}, "message": {"const": "成品席位会话只接受输入框提交"}}}
+          ]
+        }
+      }
+    },
+    "presetDraftSaved": {
+      "description": "成品席位会话存草稿的成功应答：调用方按已解析的会话（是成品席位会话）选用这个约束，不看应答自己带不带 preset。必带会话当前席位，整份任何深度都没有执行字段。",
+      "allOf": [{"$ref": "#/$defs/presetSealed"}],
+      "type": "object",
+      "required": ["preset", "draft", "writeVersion"],
+      "properties": {
+        "preset": {"$ref": "#/$defs/presetRef"},
+        "draft": {"$ref": "#/$defs/draft"},
+        "conflict": {"const": true},
+        "writeVersion": {"$ref": "#/$defs/writeVersion"}
+      }
+    },
+    "presetThreadRead": {
+      "description": "按会话读的应答（详情之外的历史分页、过程展开、单条记录）：带 listing=3 读成品席位会话时带会话当前席位 preset，整份应答任何深度都没有执行字段。",
+      "if": {"type": "object", "required": ["preset"], "properties": {"preset": true}},
+      "then": {"$ref": "#/$defs/presetSealed"}
+    },
+    "presetFreeRows": {
+      "description": "第 1、2 版列表与没有回显 listing: 3 的分页：不含成品席位会话行。",
+      "type": "array",
+      "items": {"type": "object", "properties": {"preset": false}}
+    },
+    "presetFreeSubmissions": {
+      "description": "第 1、2 版列表的提交区段：不含成品席位提交。",
+      "type": "array",
+      "items": {"type": "object", "properties": {"spec": {"type": "object", "properties": {"preset": false}}}}
+    },
+    "presetChoice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["presetId", "title", "available"],
+      "properties": {
+        "presetId": {"$ref": "#/$defs/presetId"},
+        "title": {"$ref": "#/$defs/environmentSpec/properties/presets/items/properties/title"},
+        "icon": {"$ref": "#/$defs/environmentSpec/properties/presets/items/properties/icon"},
+        "summary": {"$ref": "#/$defs/environmentSpec/properties/presets/items/properties/summary"},
+        "available": {"type": "boolean"},
+        "reason": {"$ref": "#/$defs/presetReason"}
+      },
+      "if": {"properties": {"available": {"const": true}}},
+      "then": {"properties": {"reason": false}},
+      "else": {"required": ["reason"]}
+    },
+    "presetEnvironmentRow": {
+      "description": "成品席位环境的使用态行，只在 list、get-work-environment 带 projection: use 时出现。闭合：没有 spec、绑定、插件配置、runtimes；整行（含 sideViews 条目）任何深度都没有执行字段。",
+      "allOf": [{"$ref": "#/$defs/presetSealed"}],
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workEnvironment", "revision", "name", "status", "sideViews", "selectionMode", "presets", "defaultPresetId"],
+      "properties": {
+        "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
+        "revision": {"$ref": "#/$defs/environmentRevision"},
+        "name": {"$ref": "#/$defs/environmentSpec/properties/name"},
+        "status": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state"],
+          "properties": {"state": {"$ref": "#/$defs/environmentStatus/properties/state"}}
+        },
+        "sideViews": {"$ref": "#/$defs/sideViews"},
+        "selectionMode": {"const": "preset"},
+        "presets": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"$ref": "#/$defs/presetChoice"}},
+        "defaultPresetId": {"$ref": "#/$defs/presetId"}
+      },
+      "if": {"properties": {"status": {"type": "object", "properties": {"state": {"const": "active"}}}}},
+      "else": {"properties": {"presets": {"type": "array", "items": {"type": "object", "properties": {"available": {"const": false}}}}}}
+    },
+    "presetEnvironmentTarget": {
+      "description": "成品席位首投的默认目标：只有环境引用与可选 presetId。环境只有一个席位时可省略 presetId，多席位须显式给出。请求可省略 open。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "workEnvironment"],
+      "properties": {
+        "kind": {"const": "thread"},
+        "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
+        "presetId": {"$ref": "#/$defs/presetId"},
+        "open": {"type": "boolean"}
+      }
+    },
+    "frozenPresetEnvironmentTarget": {
+      "description": "成品席位首投冻结目标与结果回显：持有机补出解析到的 presetId 与 open。",
+      "allOf": [{"$ref": "#/$defs/presetEnvironmentTarget"}],
+      "type": "object",
+      "required": ["presetId", "open"],
+      "properties": {"presetId": true, "open": true}
+    },
+    "presetMessageTarget": {
+      "description": "成品席位续投：只有会话。同会话切换席位显式带 presetId，与本条消息原子生效；不用 nextRuntime。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "thread"],
+      "properties": {
+        "kind": {"const": "message"},
+        "thread": {"type": "string", "minLength": 1},
+        "presetId": {"$ref": "#/$defs/presetId"}
+      }
+    },
+    "presetSubmissionRequest": {
+      "description": "成品席位环境或会话的 POST /v1/submissions 请求：没有 agent，执行对象由持有机按席位解析。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestId", "composer", "text", "defaultTarget"],
+      "properties": {
+        "requestId": {"$ref": "#/$defs/requestId"},
+        "composer": {"type": "string", "minLength": 1},
+        "text": {"type": "string", "maxLength": 100000},
+        "attachments": {"type": "array", "maxItems": 20, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "quotes": {"type": "array", "maxItems": 20, "items": {"type": "string", "maxLength": 20000}},
+        "defaultTarget": {"oneOf": [{"$ref": "#/$defs/presetEnvironmentTarget"}, {"$ref": "#/$defs/presetMessageTarget"}]},
+        "draftRevision": {"type": "integer", "minimum": 0}
+      },
+      "if": {"properties": {"defaultTarget": {"type": "object", "properties": {"kind": {"const": "thread"}}}}},
+      "then": {"properties": {"composer": {"$ref": "#/$defs/environmentComposer"}, "draftRevision": false}},
+      "else": {"properties": {"composer": {"not": {"type": "string", "pattern": "^new(-work)?:"}}}}
+    },
     "environmentComposer": {
       "type": "string",
       "pattern": "^new-work:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
@@ -707,6 +1424,10 @@
       }
     },
     "threadRow": {
+      "allOf": [{
+        "if": { "type": "object", "required": ["preset"], "properties": { "preset": true } },
+        "then": { "$ref": "#/$defs/presetSealed", "type": "object", "required": ["workEnvironment"], "properties": { "workEnvironment": true, "runtime": false } }
+      }],
       "if": { "$ref": "#/$defs/hasWorkEnvironment" },
       "then": {
         "required": ["workspaceMounted", "views"],
@@ -725,6 +1446,7 @@
         "projectId": { "type": "string" },
         "workEnvironment": { "$ref": "#/$defs/workEnvironmentRef" },
         "runtime": { "$ref": "#/$defs/runtimeRef" },
+        "preset": { "description": "成品席位会话当前的席位（只在第 3 版与带 listing=3 的读取里出现）。带它的行在任何深度都没有执行字段。", "$ref": "#/$defs/presetRef" },
         "workspaceMounted": { "description": "无目录恒 false，目录为 true。旧数据缺省沿用原目录语义，不从 checkout 推断。", "type": "boolean" },
         "views": { "$ref": "#/$defs/sideViews" },
         "historyVersion": { "type": "integer" },
@@ -925,7 +1647,7 @@
           {"$ref": "#/$defs/hasWorkEnvironment"}
         ]
       },
-      "then": {"$ref": "#/$defs/frozenEnvironmentTarget"}
+      "then": {"anyOf": [{"$ref": "#/$defs/frozenEnvironmentTarget"}, {"$ref": "#/$defs/frozenPresetEnvironmentTarget"}]}
     },
     "submissionRecord": {
       "description": "coda/submission@1 记录：一次提交的内容与每个目标的结果。注意它不是 common.schema.json 的 submission（写入回执）：没有 operation、thread、input、writeVersion。",
@@ -939,7 +1661,7 @@
         "labels": {"description": "受限访客提交的带 person。", "type": "object"},
         "spec": {
           "type": "object",
-          "required": ["composer", "thread", "text", "attachments", "quotes", "agent", "modes", "defaultTarget"],
+          "required": ["composer", "thread", "text", "attachments", "quotes", "modes", "defaultTarget"],
           "properties": {
             "composer": {"type": "string", "minLength": 1},
             "thread": {"description": "新建会话为 null，已有会话为会话 ID。", "type": ["string", "null"]},
@@ -974,8 +1696,14 @@
             "tell": {"description": "模式给这次提交追加的对 Agent 的话。", "type": "array", "items": {"type": "string", "minLength": 1}},
             "targets": {"description": "模式追加的目标。", "type": "array", "items": {"$ref": "#/$defs/submissionTarget"}},
             "divert": {"description": "true：默认目标被改道，不再发往 defaultTarget。", "type": "boolean"},
-            "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"}
+            "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
+            "preset": {"description": "成品席位提交冻结的席位（受理时解析出的席位与标题），替代 agent。", "$ref": "#/$defs/presetRef"}
           },
+          "allOf": [{
+            "if": {"type": "object", "required": ["preset"], "properties": {"preset": true}},
+            "then": {"type": "object", "required": ["workEnvironment"], "properties": {"agent": false}},
+            "else": {"type": "object", "required": ["agent"], "properties": {"agent": true}}
+          }],
           "oneOf": [
             {"type": "object", "required": ["projectId"], "properties": {"projectId": true}},
             {"$ref": "#/$defs/hasWorkEnvironment"}
@@ -999,14 +1727,14 @@
               "type": "object",
               "properties": {
                 "composer": {"$ref": "#/$defs/environmentComposer"},
-                "defaultTarget": {"$ref": "#/$defs/frozenEnvironmentTarget"}
+                "defaultTarget": {"anyOf": [{"$ref": "#/$defs/frozenEnvironmentTarget"}, {"$ref": "#/$defs/frozenPresetEnvironmentTarget"}]}
               }
             },
             "else": {
               "type": "object",
               "properties": {
                 "composer": {"not": {"type": "string", "pattern": "^new(-work)?:"}},
-                "defaultTarget": {"$ref": "#/$defs/environmentMessageTarget"}
+                "defaultTarget": {"anyOf": [{"$ref": "#/$defs/environmentMessageTarget"}, {"$ref": "#/$defs/presetMessageTarget"}]}
               }
             }
           },
@@ -1067,6 +1795,29 @@
           }
         }
       },
+      "allOf": [{
+        "if": {"type": "object", "properties": {"spec": {"type": "object", "required": ["preset"], "properties": {"preset": true}}}},
+        "then": {
+          "$ref": "#/$defs/presetSealed",
+          "type": "object",
+          "properties": {
+            "spec": {"type": "object", "properties": {"defaultTarget": {"oneOf": [{"$ref": "#/$defs/frozenPresetEnvironmentTarget"}, {"$ref": "#/$defs/presetMessageTarget"}]}}},
+            "status": {"type": "object", "properties": {"results": {"type": "array", "items": {"type": "object", "properties": {
+              "target": {"oneOf": [{"$ref": "#/$defs/frozenPresetEnvironmentTarget"}, {"$ref": "#/$defs/presetMessageTarget"}]},
+              "message": {"$ref": "#/$defs/presetResultMessage"}
+            }}}}}
+          }
+        },
+        "else": {
+          "type": "object",
+          "properties": {
+            "spec": {"type": "object", "properties": {"defaultTarget": {"type": "object", "properties": {"presetId": false}}}},
+            "status": {"type": "object", "properties": {"results": {"type": "array", "items": {"type": "object", "properties": {
+              "target": {"type": "object", "properties": {"presetId": false}}
+            }}}}}
+          }
+        }
+      }],
       "if": {
         "type": "object",
         "properties": {"spec": {"$ref": "#/$defs/hasWorkEnvironment"}}
@@ -1118,7 +1869,7 @@
                 "clearedDraftRevision": {"const": null},
                 "results": {
                   "type": "array",
-                  "items": {"type": "object", "properties": {"target": {"$ref": "#/$defs/frozenEnvironmentTarget"}}}
+                  "items": {"type": "object", "properties": {"target": {"anyOf": [{"$ref": "#/$defs/frozenEnvironmentTarget"}, {"$ref": "#/$defs/frozenPresetEnvironmentTarget"}]}}}
                 }
               }
             }
@@ -1132,7 +1883,7 @@
               "properties": {
                 "results": {
                   "type": "array",
-                  "items": {"type": "object", "properties": {"target": {"$ref": "#/$defs/environmentMessageTarget"}}}
+                  "items": {"type": "object", "properties": {"target": {"anyOf": [{"$ref": "#/$defs/environmentMessageTarget"}, {"$ref": "#/$defs/presetMessageTarget"}]}}}
                 }
               }
             }

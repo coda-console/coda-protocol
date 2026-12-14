@@ -218,4 +218,48 @@ header 恰好是 11 个字段。
 | message、card | push 的 workEnvironments 两条 payload |
 | binding、runtime、agent | 本向量三个本机样例，配 get 的环境执行。运行时探测中、缺凭据等可以上报，但不能执行 |
 
-**接入**　后端与客户端按[语义校验](../client/README.md#工作环境的语义校验)核对各自读写的分组。协议包的 `test/work-environment-vectors.test.mjs` 演示如何组装正例和替换字段。
+**成品席位（`presets`）**　依据[成品席位使用态](../client/README.md#成品席位使用态)。`context` 是可信上下文：多席位环境 `88888888-…`（席位 reviewer、editor、labeler）及其会话 `t-preset`，`single` 是单席位环境 `cdcdcdcd-…`。`refusal` 是硬拒应答（400、`invalid_input`、`reason: "preset_sealed"`、`effects: "none"` 与固定文案），`submissionRequestProblem` 命中时返回同一文案。
+
+| 分组 | 起点与检查 |
+| --- | --- |
+| requests | submissions 的四个正例：多席位首投、单席位省略 presetId、续投、同会话切换。首投传 `{holder, workEnvironment, presets, threadId: null}`，续投与切换另传 `threadId` |
+| injections | 每条独立写进每个 requests 请求体（`agent` 为完整对象、空对象、`null`、带 `?model=` 的 URI、只有 settings，以及 runtime、nextRuntime、model、effort、mode、options、settings、目标内的 agent、数组深处的 model）。必须返回 refusal 的文案，且不含注入值 |
+| invalidRequests | 同上起点，按 JSON Pointer 逐条替换，必须拒绝：不存在的席位、草稿键与环境不符、多席位环境冒充单席位、续投发往别的会话、显式 run |
+| leaks.post、leaks.get | submissions「成品席位首投：多席位显式选择」应答、submission-read「成品席位提交查回」应答；响应 schema 或 `submissionRecordProblem`（POST 带原请求，GET 带 requestId）须拒绝 |
+| leaks.refused | submissions「成品席位续投受理后助手不可用」应答，message 换成含模型名的文字；响应 schema 与 `submissionRecordProblem` 的 POST（重放同请求）、GET 两种上下文都须拒绝 |
+| leaks.list、useGet、legacyList | work-environments「使用态列表」、「使用态单读：助手暂不可用」与「未声明投影：混合环境只列自由选型行」；`workEnvironmentCallProblem(request, response, {holder})` 须拒绝。list、useGet 含 sideViews 条目里嵌套的执行字段；legacyList 把使用态行塞进旧列表、或把自由选型行冒充成品席位行 |
+| leaks.snapshot | snapshot「第 3 版列表：成品席位会话」；响应 schema 或 `threadRowProblem`（传 context 与会话 ID）须拒绝，含把 listing 改成 2 |
+| leaks.changes | changes「第 3 版：成品席位会话切换席位」；`threadChangesProblem(value, {presetThreads: ["t-preset"]})` 须拒绝，含条目、sectionEntries 里该会话输入框（spec.thread）与子会话行的执行字段、listing 改成 2。changesKey：记录键 id 为 t-preset、spec.thread 为别的会话且带模型的输入框条目，同样须拒绝 |
+| legacySnapshot、legacyChanges | snapshot「第 2 版列表」、changes「第 2 版：一行变了，带回两条新记录」，塞进成品席位子会话行；响应 schema 须拒绝 |
+| children、archives、legacyChildren、legacyArchives | thread-children「第 3 版：成品席位会话的子会话」、thread-archives「第 3 版：成品席位归档组」及两者不带 listing 的旧样例；`threadPageProblem(id, page, 请求的 query)` 须拒绝。旧页塞进成品席位行也拒绝 |
+| leaks.detail | thread-detail「成品席位会话详情」，响应 schema 本身与 `threadDetailProblem` 都须拒绝 |
+| leaks.composer | 本组 `composer`（环境草稿）配 requests 首投、续投、切换的三条记录，`composerListingProblem`（带 presets 与 threadId） |
+| sessionComposer、invalidComposers | 会话输入框 `t-preset` 与环境草稿同在一份清单，上下文 `{holder, workEnvironment, presets, threadId: "t-preset"}` 须通过；invalidComposers.session 逐条改会话输入框、draft 逐条改环境草稿，须拒绝 |
+| leaks.history、process、item | thread-history「成品席位会话视图」、thread-history-process「展开成品席位会话的一条摘要」、thread-item「读成品席位会话的一条工具调用」；各自响应 schema 与 `threadHistoryProblem(id, value, context)` 都须拒绝 |
+| leaks.draft、refusalInput、invalidDraftSaves | thread-draft-save「保存成品席位会话的草稿」的成功应答与「成品席位会话的草稿夹带执行字段：硬拒」的应答；`threadDraftSaveProblem(样例请求, {status, body}, 成品席位上下文)` 须拒绝。invalidDraftSaves 两条整份应答（成功回包省略 preset 并带模型、硬拒回包省略 reason）只凭路由 schema 会通过，按上下文选约束后须拒绝 |
+| leaks.refusal、refusalInput | thread-message「成品席位会话：此入口不收」与 thread-draft-save「成品席位会话的草稿夹带执行字段：硬拒」的应答体：错误码与文案错配、顶层或 error 外附加字段，`presetRefusal`（及存草稿 400 的 schema）须拒绝 |
+| writeRoutes | `refused` 各入口的「成品席位会话：未声明 listing=3」为 404、「成品席位会话：此入口不收」为 `presetRefusal`（invalid_state、固定文案）；`sealed` 的 thread-draft-save 有席位草稿正例、404 与夹带执行字段的 invalid_input 硬拒 |
+| leaks.push | `push.json` presets 组的回复，载荷 schema 或 `pushPayloadProblem` |
+| acceptance | 后端验收：首投受理、同 requestId 重放（不新建第二个会话）、换内容 409、已受理身份夹带执行字段仍是硬拒、首投、续投、切换与旧形态各自硬拒（不记提交、不清草稿）、受理后助手不可用的 refused、冷恢复按冻结绑定接着投递、冷恢复时席位解绑或改绑的 refused。example 指向 submissions 样例，expect 写状态、错误码、reason、effects、文案、是否有记录、是否清草稿、新建会话数 |
+
+旧客户端的兼容由正例本身说明：原有自由选型行、首投与续投样例原样通过；旧客户端单读成品席位环境、未带 listing=3 读成品席位会话或提交的样例回 404。
+
+**接入**　后端与客户端按[语义校验](../client/README.md#工作环境的语义校验)核对各自读写的分组。协议包的 `test/work-environment-vectors.test.mjs` 演示如何组装正例和替换字段，成品席位分组见 `test/work-environment-presets.test.mjs`。
+
+## work-environment-blueprint
+
+**用途**　判定工作环境配方清单、物化后的环境记录和配方一期的机主管理操作。`blueprint` 是 preset 配方正例，`free` 是 free 配方正例，`record` 是 Git 来源的 preset 记录（一个已绑定席位、一个未绑定席位、记录槽位与设置槽位已绑定、带待批准候选），`local` 是目录导入的 free 记录（槽位映射加手写授权）。`invalid` 的每组以同名正例为起点，对每个 JSON Pointer 独立添加或替换一个字段，必须拒绝；配方禁止项（记录 UUID、机器 ID、绝对路径、密文值、agentRef、运行时、model、effort、options、模型路由地址）与每条跨字段规则各有反例。`invalidEdits` 每条从原正例起，先删 remove 的全部路径，再写 set 的全部值，必须拒绝。
+
+| 分组 | 起点与检查 |
+| --- | --- |
+| blueprint、free | 对应正例，`workEnvironmentBlueprintProblem`。invalidEdits 另有两条容量边界：记录槽位操作合计 33、固定设置 64 键加一个设置槽位 |
+| settings | blueprint 正例，`workEnvironmentBlueprintSettingsProblem(value, settingDefinitions)`。反例的键都合法，值看不出类型，只能凭定义拒绝，含表格、列表与一列行；另有设置槽位指向列表与 coda-agent 对象的反例 |
+| secretBind | 本机来源环境只写密文的绑定 `{request: {body}, response: {body}}`，以 `secretBind.current` 为可信当前记录，`{holder, fresh: true}`。current 有一条与记录槽位同协议的手写授权。反例删手写授权、把 disabled 改成 active、改未点名的绑定，以及把记录槽位绑到与手写授权重合的记录 |
+| record、local | 对应正例 `{spec, status}`，`workEnvironmentRecordProblem(value, {holder})`，holder 为 `11111111-1111-1111-1111-111111111111`。`local` 的记录槽位显式写出本机 holder，跨机 holder 是反例 |
+| import、directory、bind、enable、refresh、approve、create | `calls` 指向 `client/http.json` 的 work-environments 样例 `{request, response}`。`current` 指向的样例的结果行作可信当前记录，连同 `{holder, fresh: true}` 交给 `workEnvironmentCallProblem(request.body, response.body, context)` |
+| calls.edit | 失败样例：不带 current 只验请求时通过，带 current 时必须拒绝（Git 来源改配方字段） |
+| swaps | 取 request 样例的请求配 response 样例的回包，以 current 样例结果行为可信当前记录，fresh 时必须拒绝，如拿批准回包冒充刷新回包 |
+
+**来源**　配方一期先行契约，依据 `self/docs/proposals/portable-work-environment-and-sealed-presets.md` 第一至三节。尚无主库实现。
+
+**接入**　后端导入、刷新、批准与绑定时用同组正反例核对校验与物化结果，客户端解码管理态回包与发起绑定前同样核对。协议包的 `test/work-environment-blueprint.test.mjs` 演示组装与替换。
