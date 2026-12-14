@@ -3488,7 +3488,7 @@
       "method": "POST",
       "path": "/v1/submissions",
       "auth": "bearer",
-      "description": "输入框的提交：一次提交里的消息发往一个或几个目标，默认目标 kind 为 thread 的就是新建会话。请求体不是 POST /v1/threads 的：身份是 requestId，输入框是 composer，Agent 与新会话的设置在 agent 与 defaultTarget 里。模式的快照、改道与追加的目标由服务端按输入框里的模式决定，客户端不写。检查的顺序（与 POST /v1/threads 的「先形状、再身份」不同）：1) 顶层先看：多出不认识的字段（如 modes）、requestId 不是至多 100 个字符的非空文字，回 400 invalid_input；2) 再按 requestId 查身份：已经用于不同的内容（或别的操作）回 409 idempotency_conflict，此时 defaultTarget 里的东西一概不看，kind 改成不认识的值也先回 409；同一身份同一内容重发，不再做一遍，回此刻读出的记录；3) 身份没用过才往下：agent 的组合、composer 对应的项目、工作环境或会话（404 not_found）、draftRevision、trigger、整份提交的形状（含 defaultTarget，不合回 400 invalid_input）、消息是否为空，都在受理前，任何一条不合都不受理、不记下身份；4) 受理（记下身份）之后逐个目标投递，每个目标各自的成败写在 status.results 里：某个目标被拒时整个应答仍是 200，那一条 state 为 refused，带 code 与 message，其余目标照做。因为受理已经记下身份，被拒的目标原样重发还是同一条记录，改了内容再发要换新的 requestId。新建会话的结果 target.kind 为 thread，thread 是新会话的 ID；target.open 是客户端是否打开它的依据。受限访客（有项目授权的访客）也可以提交，但在检查之前先受 403 forbidden 的限制（所以访客的请求先是 403、后才是 409）：composer 须是被授权项目的 new:<projectId> 或自己的会话；不能带 trigger 与非空的 attachments（不能用插件的模式或附带文件）；defaultTarget.run 不能写，连 false 也不行（访客的发送不能作为命令执行）；会话的输入框只能发到这个会话；agent 须是对该项目授权的（目标自己写了 agent 也一样），封装 Agent 须与授权一致；目标只能是新会话（thread）或发给自己会话的消息（message），不能是 loop 或别人的会话。访客的提交不动输入框里的模式。应答是 coda/submission@1 记录，没有 writeVersion，也不是 common.schema.json 的 submission；也可用 GET /v1/submissions/<requestId> 再读一次它（受限访客只能读自己发出的）。defaultTarget.members：新建会话时现场合成匿名临时组合，见该字段的说明与 health.ephemeralCompositions；没有这个字段的旧后端不会认它，回 400 invalid_input，客户端不要展示多选组合入口；声明 ephemeralCompositions: true 的后端不接受访客带 members（403 forbidden）。 成品席位分支（presetSubmissionRequest，需 health.workEnvironmentPresets）：首投 defaultTarget 只有环境引用与可选 presetId（只有一个席位时可省略，多席位须给），续投只有 kind 与 thread，同会话切换席位显式带 presetId，都不带 agent。持有机在请求体是 JSON 对象之后、上面第 1 步之前解析 composer（与 defaultTarget 的 workEnvironment、thread）：指向成品席位环境或会话时，请求体任意深度出现 presetSealedKeys 的键（含 agent 为空对象、null、带 ?model= 的 URI，agent.settings、runtime、nextRuntime、model、effort、mode、options）或运行时引用，即回 400 invalid_input、error.reason preset_sealed、error.effects none，message 固定为「该助手不接受运行配置参数」，不记提交、不查也不占用 requestId、不清草稿；所以无论 requestId 用没用过，夹带执行字段都只得到这一个应答。之后照第 1 至 4 步；成品分支的其余拒绝文案同样不回显请求值与锁定值。应答与 GET 查回都是 spec.preset 替代 spec.agent 的席位形态。",
+      "description": "输入框的提交：一次提交里的消息发往一个或几个目标，默认目标 kind 为 thread 的就是新建会话。请求体不是 POST /v1/threads 的：身份是 requestId，输入框是 composer，Agent 与新会话的设置在 agent 与 defaultTarget 里。模式的快照、改道与追加的目标由服务端按输入框里的模式决定，客户端不写。检查的顺序（与 POST /v1/threads 的「先形状、再身份」不同）：1) 顶层先看：多出不认识的字段（如 modes）、requestId 不是至多 100 个字符的非空文字，回 400 invalid_input；2) 再按 requestId 查身份：已经用于不同的内容（或别的操作）回 409 idempotency_conflict，此时 defaultTarget 里的东西一概不看，kind 改成不认识的值也先回 409；同一身份同一内容重发，不再做一遍，回此刻读出的记录；3) 身份没用过才往下：agent 的组合、composer 对应的项目、工作环境或会话（404 not_found）、draftRevision、trigger、整份提交的形状（含 defaultTarget，不合回 400 invalid_input）、消息是否为空，都在受理前，任何一条不合都不受理、不记下身份；4) 受理（记下身份）之后逐个目标投递，每个目标各自的成败写在 status.results 里：某个目标被拒时整个应答仍是 200，那一条 state 为 refused，带 code 与 message，其余目标照做。因为受理已经记下身份，被拒的目标原样重发还是同一条记录，改了内容再发要换新的 requestId。新建会话的结果 target.kind 为 thread，thread 是新会话的 ID；target.open 是客户端是否打开它的依据。受限访客（有项目授权的访客）也可以提交，但在检查之前先受 403 forbidden 的限制（所以访客的请求先是 403、后才是 409）：composer 须是被授权项目的 new:<projectId> 或自己的会话；不能带 trigger 与非空的 attachments（不能用插件的模式或附带文件）；defaultTarget.run 不能写，连 false 也不行（访客的发送不能作为命令执行）；会话的输入框只能发到这个会话；agent 须是对该项目授权的（目标自己写了 agent 也一样），封装 Agent 须与授权一致；目标只能是新会话（thread）或发给自己会话的消息（message），不能是 loop 或别人的会话。访客的提交不动输入框里的模式。应答是 coda/submission@1 记录，没有 writeVersion，也不是 common.schema.json 的 submission；也可用 GET /v1/submissions/<requestId> 再读一次它（受限访客只能读自己发出的）。defaultTarget.members：新建会话时现场合成匿名临时组合，见该字段的说明与 health.ephemeralCompositions；没有这个字段的旧后端不会认它，回 400 invalid_input，客户端不要展示多选组合入口；声明 ephemeralCompositions: true 的后端不接受访客带 members（403 forbidden）。 成品席位分支（presetSubmissionRequest，需 health.workEnvironmentPresets）：首投 defaultTarget 只有环境引用与可选 presetId（只有一个席位时可省略，多席位须给），续投只有 kind 与 thread，同会话切换席位显式带 presetId，都不带 agent。持有机在请求体是 JSON 对象之后、上面第 1 步之前解析 composer（与 defaultTarget 的 workEnvironment、thread）：指向成品席位环境或会话时，请求体在扫描范围内（正文 text、附件 attachments、引用 quotes 是用户负载不扫，见 client/README.md「执行字段的扫描范围」）任意深度出现 presetSealedKeys 的键（含 agent 为空对象、null、带 ?model= 的 URI，agent.settings、runtime、nextRuntime、model、effort、mode、options）或运行时引用，即回 400 invalid_input、error.reason preset_sealed、error.effects none，message 固定为「该助手不接受运行配置参数」，不记提交、不查也不占用 requestId、不清草稿；所以无论 requestId 用没用过，夹带执行字段都只得到这一个应答。之后照第 1 至 4 步；成品分支的其余拒绝文案同样不回显请求值与锁定值。应答与 GET 查回都是 spec.preset 替代 spec.agent 的席位形态。",
       "requires": "defaultTarget.members 只在 health.ephemeralCompositions 为 true 时使用。工作环境仅限 health.workEnvironments 为 true 的机主原生入口。仅当 health.workEnvironmentSwitching 为 true 时，净室续投可带 defaultTarget.nextRuntime，见 client/README.md。 成品席位分支仅在 health.workEnvironmentPresets 为 true 时使用。",
       "request": {
         "contentType": "application/json",
@@ -5792,7 +5792,7 @@
       "path": "/v1/threads/{thread}/messages",
       "auth": "bearer",
       "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；只在 health.workEnvironmentPresets 为 true 时使用。","type":"string","enum":["3"]}}},
-      "description": "会话空闲时立即发送，忙碌时保存为待发送并合并到已排着的消息。带 draftRevision 时，四个条件都满足才在同一事务里清掉草稿：服务端草稿的当前版本正好等于 draftRevision；草稿文字去掉首尾空白后与消息文字去掉首尾空白后相同；草稿附件的 ID 与消息的 attachments 相同且顺序一致；消息照常被接收。清掉时草稿变为空、版本加一，operation.clearedDraftRevision 是清除后的版本（draftRevision + 1）。任一条件不满足时消息照样发送成功，只是草稿不动、clearedDraftRevision 为 null：比如另一台设备把草稿改掉又改回同样的内容，版本已经前进，用旧的 draftRevision 发出的消息不清草稿。回执的 draft 是应答时的草稿。同一 requestId 同一内容重发不再发送，回此刻重新读出的回执：clearedDraftRevision 仍是第一次的结果，stage 与 draft 是此刻的（期间别处存了新草稿就是新草稿），见 common.schema.json 的 submission。 成品席位会话不收这个入口：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，带了回 400 invalid_state（presetRefusal：reason preset_sealed、effects none、message 固定为「成品席位会话只接受输入框提交」）。成品席位会话的写入只走 POST /v1/submissions 的成品分支与 thread-draft-save。",
+      "description": "会话空闲时立即发送，忙碌时保存为待发送并合并到已排着的消息。带 draftRevision 时，四个条件都满足才在同一事务里清掉草稿：服务端草稿的当前版本正好等于 draftRevision；草稿文字去掉首尾空白后与消息文字去掉首尾空白后相同；草稿附件的 ID 与消息的 attachments 相同且顺序一致；消息照常被接收。清掉时草稿变为空、版本加一，operation.clearedDraftRevision 是清除后的版本（draftRevision + 1）。任一条件不满足时消息照样发送成功，只是草稿不动、clearedDraftRevision 为 null：比如另一台设备把草稿改掉又改回同样的内容，版本已经前进，用旧的 draftRevision 发出的消息不清草稿。回执的 draft 是应答时的草稿。同一 requestId 同一内容重发不再发送，回此刻重新读出的回执：clearedDraftRevision 仍是第一次的结果，stage 与 draft 是此刻的（期间别处存了新草稿就是新草稿），见 common.schema.json 的 submission。 成品席位会话不收这个入口：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，带了回 400 invalid_state（presetRefusal：reason preset_sealed、effects none、message 固定为「成品席位会话只接受输入框提交」）。成品席位会话发消息只走 POST /v1/submissions 的成品分支；停止、取消、重试、存草稿等会话控制照常可用，见 client/README.md「成品席位会话的写入口」。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -5808,6 +5808,7 @@
         }
       },
       "response": { "status": [200], "contentType": "application/json", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/submission" } },
+      "preset": {"refusal": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetStateRefusal"}},
       "errors": [
         { "status": 400, "code": "invalid_input", "when": "参数不合法、附件不存在或已过期、合并后附件超过 20 个。" },
         { "status": 404, "code": "not_found", "when": "会话不存在；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" },
@@ -5937,7 +5938,7 @@
       "path": "/v1/threads/{thread}/draft",
       "auth": "bearer",
       "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；只在 health.workEnvironmentPresets 为 true 时使用。","type":"string","enum":["3"]}}},
-      "description": "revision 是客户端改动所基于的版本。内容与服务端相同就当作成功（回当前草稿，不加版本）；版本不对且内容不同时不覆盖，回当前草稿与 conflict: true（仍是 200）。 成品席位会话须带 listing=3（否则 404 not_found），并且只收席位形态：持有机解析出会话后、检查请求体形状之前，请求体任何深度出现执行字段（presetSealedKeys）即回 400 invalid_input（presetRefusal：reason preset_sealed、effects none、message 固定为「该助手不接受运行配置参数」），不改草稿。应答的约束按已解析的会话与请求分支选，不看应答自己的 preset 或 reason：目标是成品席位会话时，请求体夹带执行字段的应答必须是 400 presetRefusal，其余成功应答必须是 presetDraftSaved（带会话当前席位，整份没有执行字段），见 threadDraftSaveProblem。",
+      "description": "revision 是客户端改动所基于的版本。内容与服务端相同就当作成功（回当前草稿，不加版本）；版本不对且内容不同时不覆盖，回当前草稿与 conflict: true（仍是 200）。 成品席位会话须带 listing=3（否则 404 not_found），并且只收席位形态：持有机解析出会话后、检查请求体形状之前，请求体在扫描范围内（正文 text 与附件 attachments 是用户负载不扫，见 client/README.md「执行字段的扫描范围」）任何深度出现执行字段（presetSealedKeys）即回 400 invalid_input（presetRefusal：reason preset_sealed、effects none、message 固定为「该助手不接受运行配置参数」），不改草稿。应答的约束按已解析的会话与请求分支选，不看应答自己的 preset 或 reason：目标是成品席位会话时，请求体夹带执行字段的应答必须是 400 presetRefusal，其余成功应答必须是 presetDraftSaved（带会话当前席位，整份没有执行字段），见 threadDraftSaveProblem。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -5965,6 +5966,7 @@
           }
         }
       },
+      "preset": {"response": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetDraftSaved"}, "refusal": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetInputRefusal"}},
       "errors": [
         { "status": 400, "code": "invalid_input", "when": "带了不支持的字段、文字含 NUL 或过长、版本不是非负整数、附件不存在。 成品席位会话的请求体夹带执行字段时先于这些检查硬拒，应答必须是 presetRefusal（由已解析的会话与请求决定，不看应答是否带 reason）。" },
         { "status": 404, "code": "not_found", "when": "会话不存在；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" }
@@ -6069,7 +6071,7 @@
       "path": "/v1/threads/{thread}/retry",
       "auth": "bearer",
       "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；只在 health.workEnvironmentPresets 为 true 时使用。","type":"string","enum":["3"]}}},
-      "description": "只重试确认还没投递给 Agent 的准备失败（操作 stage 为 failed、输入还没投递）。请求里有两个身份，各管一件事：requestId 选中要重试的那次失败的写入（发消息或新建会话时的 requestId），不是这次重试的身份；commandId 是这一次重试的身份，由客户端在用户决定重试时生成一次并存下，这次重试的每一次投递（超时、断线后的重发）都带同一个 commandId 原样重发。同一 commandId、同一会话、同一 requestId 再到达时，不再重试，回此刻重新读出的回执（stage 可能已推进或又失败）；同一 commandId 用在别的会话或别的 requestId 上回 409 idempotency_conflict。用户之后再决定重试一次（比如这次准备又失败了），生成新的 commandId。不带 commandId（旧客户端）时每次到达都当作新的重试：第一次重试已执行、回执丢了再重发，可能回 409 unsafe_retry，若准备又失败了还会再重试一遍，所以客户端总要带 commandId。 成品席位会话不收这个入口：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，带了回 400 invalid_state（presetRefusal：reason preset_sealed、effects none、message 固定为「成品席位会话只接受输入框提交」）。成品席位会话的写入只走 POST /v1/submissions 的成品分支与 thread-draft-save。",
+      "description": "只重试确认还没投递给 Agent 的准备失败（操作 stage 为 failed、输入还没投递）。请求里有两个身份，各管一件事：requestId 选中要重试的那次失败的写入（发消息或新建会话时的 requestId），不是这次重试的身份；commandId 是这一次重试的身份，由客户端在用户决定重试时生成一次并存下，这次重试的每一次投递（超时、断线后的重发）都带同一个 commandId 原样重发。同一 commandId、同一会话、同一 requestId 再到达时，不再重试，回此刻重新读出的回执（stage 可能已推进或又失败）；同一 commandId 用在别的会话或别的 requestId 上回 409 idempotency_conflict。用户之后再决定重试一次（比如这次准备又失败了），生成新的 commandId。不带 commandId（旧客户端）时每次到达都当作新的重试：第一次重试已执行、回执丢了再重发，可能回 409 unsafe_retry，若准备又失败了还会再重试一遍，所以客户端总要带 commandId。 成品席位会话照常可用：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，什么也不做；带了之后、检查请求体形状与身份之前，请求体任何深度出现执行字段（presetSealedKeys，agent 的各种形态与带查询串的 URI 都算）即回 400 invalid_input（presetRefusal：reason preset_sealed、effects none、message 固定为「该助手不接受运行配置参数」），什么也不做。成功应答与其他错误同样任何深度都没有执行字段（threadWriteProblem）。重试按会话当前席位重新解析执行对象，并像 POST /v1/submissions 的投递一样重验私密绑定与现行准入：不退回自由选型、不改用其他席位、不静默换绑；回执的 thread 带 preset。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -6082,19 +6084,12 @@
         }
       },
       "response": { "status": [200], "contentType": "application/json", "schema": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/submission" } },
+      "preset": {"response": {"allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetSealed"}], "type": "object", "required": ["thread"], "properties": {"thread": {"type": "object", "required": ["preset"], "properties": {"preset": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRef"}}}}}, "refusal": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetInputRefusal"}},
       "errors": [
-        { "status": 400, "code": "invalid_input", "when": "commandId 为空、全是空白或超过 100 个字符。" },
+        { "status": 400, "code": "invalid_input", "when": "commandId 为空、全是空白或超过 100 个字符。目标是成品席位会话而请求体任何深度夹带执行字段时先于这些检查硬拒，应答必须是 presetRefusal（由已解析的会话与请求决定，不看应答是否带 reason），什么也不做。" },
         { "status": 404, "code": "not_found", "when": "没有这个 requestId 的操作，或它不属于这个会话；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" },
         { "status": 409, "code": "unsafe_retry", "when": "这个操作此刻不是可以重试的准备失败（已在准备、已投递，或已经重试过而这次没带同一个 commandId）。" },
-        { "status": 409, "code": "idempotency_conflict", "when": "commandId 已经用于别的会话或别的 requestId。" },
-        {
-          "status": 400,
-          "code": "invalid_state",
-          "when": "目标是成品席位会话：重试不收，只走 POST /v1/submissions。不读请求体、不查身份，什么也不做。",
-          "schema": {
-            "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRefusal"
-          }
-        }
+        { "status": 409, "code": "idempotency_conflict", "when": "commandId 已经用于别的会话或别的 requestId。" }
       ],
       "source": ["backend/src/application/service.mjs", "backend/src/kernel/records/sessions.mjs", "backend/src/kernel/records/inputs.mjs", "Sources/CodaCore/Outbox.swift"],
       "examples": [
@@ -6141,29 +6136,14 @@
           }
         },
         {
-          "name": "成品席位会话：此入口不收",
-          "request": {
-            "method": "POST",
-            "path": "/v1/threads/t-preset/retry",
-            "query": {
-              "listing": "3"
-            },
-            "body": {
-              "requestId": "r-preset-next",
-              "commandId": "c-preset-1"
-            }
-          },
-          "response": {
-            "status": 400,
-            "body": {
-              "error": {
-                "code": "invalid_state",
-                "message": "成品席位会话只接受输入框提交",
-                "effects": "none",
-                "reason": "preset_sealed"
-              }
-            }
-          }
+          "name": "重试成品席位会话的准备",
+          "request": {"method": "POST", "path": "/v1/threads/t-preset/retry", "query": {"listing": "3"}, "body": {"requestId": "r-preset-next", "commandId": "c-preset-1"}},
+          "response": { "status": 200, "body": {"operation": {"requestId": "r-preset-next", "threadId": "t-preset", "inputId": "in-preset-2", "stage": "accepted", "clearedDraftRevision": null}, "thread": {"id": "t-preset", "title": "评审这份稿件", "workEnvironment": {"kind": "coda/work-environment@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-8888-8888-888888888888"}, "workspaceMounted": false, "views": [], "preset": {"presetId": "reviewer", "title": "评审员"}, "parentThreadId": null, "archived": false, "pinned": false, "updatedAt": 1765000000000, "settledAt": 1765000000000, "readSettledAt": 1765000000000, "activity": "working", "workflow": null, "historyVersion": 3}, "input": {"id": "in-preset-2"}, "checkout": null, "writeVersion": {"epoch": "e", "revision": 7}} }
+        },
+        {
+          "name": "成品席位会话的重试夹带执行字段：硬拒",
+          "request": {"method": "POST", "path": "/v1/threads/t-preset/retry", "query": {"listing": "3"}, "body": {"requestId": "r-preset-next", "commandId": "c-preset-1", "agent": "coda://agents/44444444-4444-4444-4444-444444444444?model=model-a&effort=high"}},
+          "response": { "status": 400, "body": {"error": {"code": "invalid_input", "message": "该助手不接受运行配置参数", "effects": "none", "reason": "preset_sealed"}} }
         }
       ]
     },
@@ -6174,7 +6154,7 @@
       "path": "/v1/threads/{thread}/cancel",
       "auth": "bearer",
       "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；只在 health.workEnvironmentPresets 为 true 时使用。","type":"string","enum":["3"]}}},
-      "description": "用户「取消…」之前读：会取消什么（target 为 call、session，没有可取消的为 null）、哪些等待项，以及执行时要核对的 fingerprint。只读。 成品席位会话不收这个入口：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，带了回 400 invalid_state（presetRefusal：reason preset_sealed、effects none、message 固定为「成品席位会话只接受输入框提交」）。成品席位会话的写入只走 POST /v1/submissions 的成品分支与 thread-draft-save。",
+      "description": "用户「取消…」之前读：会取消什么（target 为 call、session，没有可取消的为 null）、哪些等待项，以及执行时要核对的 fingerprint。只读。 成品席位会话照常可读：持有机解析出会话后，没带 listing=3 回 404 not_found；带了照常回计划，应答（含等待项的标题）任何深度都没有执行字段（threadWriteProblem）。",
       "response": {
         "status": [200],
         "contentType": "application/json",
@@ -6189,15 +6169,8 @@
           }
         }
       },
-      "errors": [{ "status": 404, "code": "not_found", "when": "会话不存在；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" },
-        {
-          "status": 400,
-          "code": "invalid_state",
-          "when": "目标是成品席位会话：取消预览不收，只走 POST /v1/submissions。不读请求体、不查身份，什么也不做。",
-          "schema": {
-            "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRefusal"
-          }
-        }],
+      "preset": {"response": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetSealed"}},
+      "errors": [{ "status": 404, "code": "not_found", "when": "会话不存在；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" }],
       "source": ["backend/src/application/service.mjs"],
       "examples": [
         {
@@ -6227,25 +6200,9 @@
           }
         },
         {
-          "name": "成品席位会话：此入口不收",
-          "request": {
-            "method": "GET",
-            "path": "/v1/threads/t-preset/cancel",
-            "query": {
-              "listing": "3"
-            }
-          },
-          "response": {
-            "status": 400,
-            "body": {
-              "error": {
-                "code": "invalid_state",
-                "message": "成品席位会话只接受输入框提交",
-                "effects": "none",
-                "reason": "preset_sealed"
-              }
-            }
-          }
+          "name": "取消成品席位会话前的预览",
+          "request": {"method": "GET", "path": "/v1/threads/t-preset/cancel", "query": {"listing": "3"}},
+          "response": { "status": 200, "body": {"target": "session", "turn": true, "items": [{"wait": "w-preset", "kind": "request", "title": "是否写入评审意见", "action": "dismiss"}], "fingerprint": "3b8e6f0a2c4d4e1f9a7b5c3d1e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f"} }
         }
       ]
     },
@@ -6256,20 +6213,14 @@
       "path": "/v1/threads/{thread}/cancel",
       "auth": "bearer",
       "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；只在 health.workEnvironmentPresets 为 true 时使用。","type":"string","enum":["3"]}}},
-      "description": "带预览里的 fingerprint。后端按现在的计划重算，相同就在后台执行并立即回 {}（另带 writeVersion）；没有可取消的也回 {}；计划变了回 409 plan_changed，什么也不做。 成品席位会话不收这个入口：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，带了回 400 invalid_state（presetRefusal：reason preset_sealed、effects none、message 固定为「成品席位会话只接受输入框提交」）。成品席位会话的写入只走 POST /v1/submissions 的成品分支与 thread-draft-save。",
+      "description": "带预览里的 fingerprint。后端按现在的计划重算，相同就在后台执行并立即回 {}（另带 writeVersion）；没有可取消的也回 {}；计划变了回 409 plan_changed，什么也不做。 成品席位会话照常可用：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，什么也不做；带了之后、检查请求体形状与身份之前，请求体任何深度出现执行字段（presetSealedKeys，agent 的各种形态与带查询串的 URI 都算）即回 400 invalid_input（presetRefusal：reason preset_sealed、effects none、message 固定为「该助手不接受运行配置参数」），什么也不做。成功应答与其他错误同样任何深度都没有执行字段（threadWriteProblem）。",
       "request": { "contentType": "application/json", "schema": { "type": "object", "properties": { "fingerprint": { "type": "string" } } } },
       "response": { "status": [200], "contentType": "application/json", "schema": { "type": "object", "required": ["writeVersion"], "properties": { "writeVersion": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/writeVersion" } } } },
+      "preset": {"response": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetSealed"}, "refusal": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetInputRefusal"}},
       "errors": [
+        { "status": 400, "code": "invalid_input", "when": "目标是成品席位会话而请求体任何深度夹带执行字段：先于其他检查硬拒，应答必须是 presetRefusal（由已解析的会话与请求决定，不看应答是否带 reason），什么也不做。" },
         { "status": 404, "code": "not_found", "when": "会话不存在；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" },
-        { "status": 409, "code": "plan_changed", "when": "预览之后计划变了。" },
-        {
-          "status": 400,
-          "code": "invalid_state",
-          "when": "目标是成品席位会话：取消不收，只走 POST /v1/submissions。不读请求体、不查身份，什么也不做。",
-          "schema": {
-            "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRefusal"
-          }
-        }
+        { "status": 409, "code": "plan_changed", "when": "预览之后计划变了。" }
       ],
       "source": ["backend/src/application/service.mjs"],
       "examples": [
@@ -6303,28 +6254,14 @@
           }
         },
         {
-          "name": "成品席位会话：此入口不收",
-          "request": {
-            "method": "POST",
-            "path": "/v1/threads/t-preset/cancel",
-            "query": {
-              "listing": "3"
-            },
-            "body": {
-              "fingerprint": "3b8e6f0a2c4d4e1f9a7b5c3d1e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f"
-            }
-          },
-          "response": {
-            "status": 400,
-            "body": {
-              "error": {
-                "code": "invalid_state",
-                "message": "成品席位会话只接受输入框提交",
-                "effects": "none",
-                "reason": "preset_sealed"
-              }
-            }
-          }
+          "name": "取消成品席位会话",
+          "request": {"method": "POST", "path": "/v1/threads/t-preset/cancel", "query": {"listing": "3"}, "body": {"fingerprint": "3b8e6f0a2c4d4e1f9a7b5c3d1e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f"}},
+          "response": { "status": 200, "body": {"writeVersion": {"epoch": "e", "revision": 8}} }
+        },
+        {
+          "name": "成品席位会话的取消夹带执行字段：硬拒",
+          "request": {"method": "POST", "path": "/v1/threads/t-preset/cancel", "query": {"listing": "3"}, "body": {"fingerprint": "3b8e6f0a2c4d4e1f9a7b5c3d1e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f", "options": {"verbosity": "low"}}},
+          "response": { "status": 400, "body": {"error": {"code": "invalid_input", "message": "该助手不接受运行配置参数", "effects": "none", "reason": "preset_sealed"}} }
         }
       ]
     },
@@ -6335,18 +6272,12 @@
       "path": "/v1/threads/{thread}/stop",
       "auth": "bearer",
       "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；只在 health.workEnvironmentPresets 为 true 时使用。","type":"string","enum":["3"]}}},
-      "description": "用户的停止：停整个会话，等 Agent 确认后回会话详情。用户排着、随这次停止取消的消息回到草稿。 成品席位会话不收这个入口：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，带了回 400 invalid_state（presetRefusal：reason preset_sealed、effects none、message 固定为「成品席位会话只接受输入框提交」）。成品席位会话的写入只走 POST /v1/submissions 的成品分支与 thread-draft-save。",
+      "description": "用户的停止：停整个会话，等 Agent 确认后回会话详情。用户排着、随这次停止取消的消息回到草稿。 成品席位会话照常可用：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，什么也不做；带了之后、检查请求体形状与身份之前，请求体任何深度出现执行字段（presetSealedKeys，agent 的各种形态与带查询串的 URI 都算）即回 400 invalid_input（presetRefusal：reason preset_sealed、effects none、message 固定为「该助手不接受运行配置参数」），什么也不做。成功应答与其他错误同样任何深度都没有执行字段（threadWriteProblem）。成功应答必带会话的 id 与 preset（operation.preset.response）。",
       "request": { "contentType": "application/json", "schema": { "type": "object" } },
       "response": { "status": [200], "contentType": "application/json", "schema": { "type": "object", "required": ["writeVersion"], "properties": { "writeVersion": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/writeVersion" } } } },
-      "errors": [{ "status": 404, "code": "not_found", "when": "会话不存在；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" },
-        {
-          "status": 400,
-          "code": "invalid_state",
-          "when": "目标是成品席位会话：停止不收，只走 POST /v1/submissions。不读请求体、不查身份，什么也不做。",
-          "schema": {
-            "$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRefusal"
-          }
-        }],
+      "preset": {"response": {"allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetSealed"}], "type": "object", "required": ["thread"], "properties": {"thread": {"type": "object", "required": ["id", "preset"], "properties": {"id": {"type": "string"}, "preset": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRef"}}}}}, "refusal": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetInputRefusal"}},
+      "errors": [{ "status": 400, "code": "invalid_input", "when": "目标是成品席位会话而请求体任何深度夹带执行字段：先于其他检查硬拒，应答必须是 presetRefusal（由已解析的会话与请求决定，不看应答是否带 reason），什么也不做。" },
+        { "status": 404, "code": "not_found", "when": "会话不存在；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" }],
       "source": ["backend/src/application/service.mjs"],
       "examples": [
         {
@@ -6372,26 +6303,14 @@
           }
         },
         {
-          "name": "成品席位会话：此入口不收",
-          "request": {
-            "method": "POST",
-            "path": "/v1/threads/t-preset/stop",
-            "query": {
-              "listing": "3"
-            },
-            "body": {}
-          },
-          "response": {
-            "status": 400,
-            "body": {
-              "error": {
-                "code": "invalid_state",
-                "message": "成品席位会话只接受输入框提交",
-                "effects": "none",
-                "reason": "preset_sealed"
-              }
-            }
-          }
+          "name": "停止成品席位会话",
+          "request": {"method": "POST", "path": "/v1/threads/t-preset/stop", "query": {"listing": "3"}, "body": {}},
+          "response": { "status": 200, "body": {"thread": {"id": "t-preset", "preset": {"presetId": "reviewer", "title": "评审员"}}, "writeVersion": {"epoch": "e", "revision": 9}} }
+        },
+        {
+          "name": "成品席位会话的停止夹带执行字段：硬拒",
+          "request": {"method": "POST", "path": "/v1/threads/t-preset/stop", "query": {"listing": "3"}, "body": {"agent": {"settings": {"model": "model-a"}}}},
+          "response": { "status": 400, "body": {"error": {"code": "invalid_input", "message": "该助手不接受运行配置参数", "effects": "none", "reason": "preset_sealed"}} }
         }
       ]
     },
@@ -6775,7 +6694,8 @@
       "method": "POST",
       "path": "/v1/read-marks",
       "auth": "bearer",
-      "description": "把读到的落定版本（行或详情里的 settledAt）告诉后端。只推进不后退，并被限制在服务端已有的落定范围内；真正推进时叫醒变化流。所有设备共用同一份已读进度。",
+      "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。批次里有成品席位会话时须带，否则整批 404 not_found；只在 health.workEnvironmentPresets 为 true 时使用。","type":"string","enum":["3"]}}},
+      "description": "把读到的落定版本（行或详情里的 settledAt）告诉后端。只推进不后退，并被限制在服务端已有的落定范围内；真正推进时叫醒变化流。所有设备共用同一份已读进度。 成品席位会话的已读回执是纯会话管理，照常可用，按整批判断：持有机解析出各项的会话后、推进任何一项之前，批次里有成品席位会话而请求没带 listing=3 时整批回 404 not_found，什么也不推进（旧客户端看不到这些会话，合法情况下不会出现）；带了 listing=3 时请求体任何深度出现执行字段（presetSealedKeys）整批回 400 invalid_input（presetRefusal：reason preset_sealed、effects none、message 固定为「该助手不接受运行配置参数」），什么也不推进。成功应答与其他错误同样没有执行字段（threadWriteProblem）。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -6787,13 +6707,32 @@
         }
       },
       "response": { "status": [200], "contentType": "application/json", "schema": { "type": "object", "required": ["updated"], "properties": { "updated": { "type": "integer", "minimum": 0 } } } },
-      "errors": [{ "status": 400, "code": "invalid_input", "when": "超过 500 项，或某项不合法。" }],
+      "preset": {"response": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetSealed"}, "refusal": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetInputRefusal"}},
+      "errors": [
+        { "status": 400, "code": "invalid_input", "when": "超过 500 项，或某项不合法。批次里有成品席位会话而请求体任何深度夹带执行字段时整批硬拒，应答必须是 presetRefusal（由已解析的会话与请求决定），什么也不推进。" },
+        { "status": 404, "code": "not_found", "when": "批次里有成品席位会话而请求没带 listing=3：整批与会话不存在无从区分，什么也不推进。" }
+      ],
       "source": ["backend/src/components/display/records.mjs"],
       "examples": [
         {
           "name": "回执一个会话",
           "request": { "method": "POST", "path": "/v1/read-marks", "body": { "marks": [{ "threadId": "t-1", "settledAt": 1765000000000 }] } },
           "response": { "status": 200, "body": { "updated": 1 } }
+        },
+        {
+          "name": "回执含成品席位会话的一批",
+          "request": {"method": "POST", "path": "/v1/read-marks", "query": {"listing": "3"}, "body": {"marks": [{"threadId": "t-1", "settledAt": 1765000000000}, {"threadId": "t-preset", "settledAt": 1765000000000}]}},
+          "response": { "status": 200, "body": {"updated": 2} }
+        },
+        {
+          "name": "批次含成品席位会话：未声明 listing=3",
+          "request": {"method": "POST", "path": "/v1/read-marks", "body": {"marks": [{"threadId": "t-1", "settledAt": 1765000000000}, {"threadId": "t-preset", "settledAt": 1765000000000}]}},
+          "response": { "status": 404, "body": {"error": {"code": "not_found", "message": "会话不存在"}} }
+        },
+        {
+          "name": "含成品席位会话的一批夹带执行字段：硬拒",
+          "request": {"method": "POST", "path": "/v1/read-marks", "query": {"listing": "3"}, "body": {"marks": [{"threadId": "t-1", "settledAt": 1765000000000}, {"threadId": "t-preset", "settledAt": 1765000000000, "model": "model-a"}]}},
+          "response": { "status": 400, "body": {"error": {"code": "invalid_input", "message": "该助手不接受运行配置参数", "effects": "none", "reason": "preset_sealed"}} }
         }
       ]
     },

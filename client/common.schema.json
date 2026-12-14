@@ -1202,7 +1202,7 @@
       "else": {"properties": {"runtimes": {"type": "array", "items": {"type": "object", "properties": {"available": {"const": false}}}}}}
     },
     "presetSealedKeys": {
-      "description": "成品席位使用态在任何深度都不出现的键：底层实例与厂商、运行时引用、真实模型与推理强度、模式、运行时选项、设置和机主私密绑定。请求体出现任一键即按 preset_sealed 硬拒，回包出现任一键即判泄漏。",
+      "description": "成品席位使用态在任何深度都不出现的键：底层实例与厂商、运行时引用、真实模型与推理强度、模式、运行时选项、设置和机主私密绑定。请求体在扫描范围内（用户负载不扫，见 client/README.md「执行字段的扫描范围」）出现任一键即按 preset_sealed 硬拒，回包出现任一键即判泄漏。",
       "enum": ["agent", "agentRef", "agentImpl", "agentTarget", "runtime", "runtimes", "nextRuntime", "model", "models", "defaultModel", "effort", "efforts", "mode", "options", "settings", "binding"]
     },
     "presetSealed": {
@@ -1258,6 +1258,18 @@
           ]
         }
       }
+    },
+    "presetInputRefusal": {
+      "description": "成品席位会话的允许入口收到夹带执行字段的请求体时的应答：presetRefusal 的 invalid_input 分支。",
+      "allOf": [{"$ref": "#/$defs/presetRefusal"}],
+      "type": "object",
+      "properties": {"error": {"type": "object", "properties": {"code": {"const": "invalid_input"}}}}
+    },
+    "presetStateRefusal": {
+      "description": "成品席位会话的拒绝入口（如旧式发消息）的应答：presetRefusal 的 invalid_state 分支。",
+      "allOf": [{"$ref": "#/$defs/presetRefusal"}],
+      "type": "object",
+      "properties": {"error": {"type": "object", "properties": {"code": {"const": "invalid_state"}}}}
     },
     "presetDraftSaved": {
       "description": "成品席位会话存草稿的成功应答：调用方按已解析的会话（是成品席位会话）选用这个约束，不看应答自己带不带 preset。必带会话当前席位，整份任何深度都没有执行字段。",

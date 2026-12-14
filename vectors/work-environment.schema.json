@@ -17,13 +17,21 @@
         "threadId": {"type": "string", "minLength": 1},
         "single": {"$ref": "#/$defs/context"}
       }
+    },
+    "writeRoute": {
+      "description": "拒绝入口只写 refusal；允许入口必写 example，有请求体的另写 refusal。",
+      "type": "object", "additionalProperties": false, "required": ["route", "hidden"],
+      "properties": {
+        "route": {"type": "string", "minLength": 1}, "hidden": {"type": "string", "minLength": 1},
+        "example": {"type": "string", "minLength": 1}, "refusal": {"type": "string", "minLength": 1}
+      }
     }
   },
   "properties": {
     "presets": {
       "description": "成品席位使用态。context 是可信上下文（席位来自使用态行），single 是单席位环境。refusal 是硬拒应答。requests 指向 client/http.json submissions 的四个正例。injections 每条独立写进每个 requests 请求体，必须得到 refusal。invalidRequests、leaks 每组的键是相对该组正例的 JSON Pointer，逐条独立添加或替换，必须拒绝；leaks 的正例与检查见 vectors/README.md。acceptance 是后端重试、冷恢复与硬拒的验收向量。",
       "type": "object", "additionalProperties": false,
-      "required": ["context", "refusal", "requests", "injections", "invalidRequests", "composer", "sessionComposer", "invalidComposers", "leaks", "writeRoutes", "invalidDraftSaves", "acceptance"],
+      "required": ["context", "refusal", "requests", "injections", "invalidRequests", "composer", "sessionComposer", "invalidComposers", "leaks", "writeRoutes", "invalidDraftSaves", "invalidWrites", "scan", "acceptance"],
       "properties": {
         "context": {"$ref": "#/$defs/context"},
         "refusal": {
@@ -54,9 +62,35 @@
           }
         },
         "writeRoutes": {
-          "description": "client/http.json 里以成品席位会话为目标的写入口：refused 一律拒绝（未声明 listing=3 为 404，声明了为 presetRefusal），sealed 只收席位形态。",
-          "type": "object", "additionalProperties": false, "required": ["refused", "sealed"],
-          "properties": {"refused": {"type": "array", "minItems": 1, "items": {"type": "string"}}, "sealed": {"type": "array", "minItems": 1, "items": {"type": "string"}}}
+          "description": "client/http.json 里以成品席位会话为目标的写入口（带 operation.preset）。每项 hidden 是未声明 listing=3 的 404 样例。refused 不收：refusal 是声明了 listing=3 的拒绝样例（presetRefusal，invalid_state）；allowed 照常可用：example 是声明 listing=3 的正例，refusal 是请求体夹带执行字段的硬拒样例（presetRefusal，invalid_input），没有请求体的 GET 不写。",
+          "type": "object", "additionalProperties": false, "required": ["refused", "allowed"],
+          "properties": {
+            "refused": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/writeRoute"}},
+            "allowed": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/writeRoute"}}
+          }
+        },
+        "scan": {
+          "description": "执行字段的扫描范围（client/README.md「执行字段的扫描范围」）：route 是 presetUserPayload 的键（http.json 的 operation id，或 /v1/threads/<id>/ 之后去掉 ID 的路径段、输入框为 composer/<动作>）。presetExecutionFieldsProblem(route, body) 在 refused 为 true 时须返回固定文案，否则须为 null。refused 为 false 的正例同名键都在用户负载子树里，整份扫描（presetProjectionProblem）会命中；每个排除路径至少一条正例（/* 为任一顶层成员的子树），每个排除路径表里的入口至少一条反例。只判是否硬拒，形状另按路由校验。",
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "route", "refused", "body"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1}, "route": {"type": "string", "minLength": 1},
+              "refused": {"type": "boolean"}, "body": {"type": "object"}
+            }
+          }
+        },
+        "invalidWrites": {
+          "description": "成品席位会话写入口的整份应答反例：route 与 example 指向 client/http.json 的样例，取它的请求（含 query），配 response；threadWriteProblem(route, 请求, response, 成品席位上下文) 须拒绝。bySchema 为 true 的，只凭 operation.preset 按请求选出的 schema（成功为 response.schema 与 preset.response，拒绝为 preset.refusal）也须拒绝。",
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "route", "example", "response"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1}, "route": {"type": "string", "minLength": 1}, "example": {"type": "string", "minLength": 1},
+              "bySchema": {"const": true},
+              "response": {"type": "object", "additionalProperties": false, "required": ["status", "body"], "properties": {"status": {"type": "integer"}, "body": {"type": ["object", "null"]}}}
+            }
+          }
         },
         "leaks": {
           "type": "object", "additionalProperties": {"$ref": "#/$defs/pointers"},
