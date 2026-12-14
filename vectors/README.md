@@ -276,10 +276,17 @@ header 恰好是 11 个字段。
 
 ## hosted-workbench-v1
 
-**用途**为核对原生端与持有机的[直连证明](../docs/hosted-auth.md)。**来源**为直连契约 v1 和现行 Accord 证书、人证签名格式。两份 v1 向量均用专门测试与随包线级 schema 检查，线级 schema 校验消息本身，向量外层另含测试元数据和故意不合规的输入。
+**用途**为核对原生端与持有机的[直连证明](../docs/hosted-auth.md)和[寄宿工作台投影](../client/hosted-workbench.schema.json)。**来源**为直连契约 v1 和现行 Accord 证书、人证签名格式。两份 v1 向量均用专门测试与随包线级 schema 检查，线级 schema 校验消息本身，向量外层另含测试元数据和故意不合规的输入。
 
-**接入**时按 name 索引数组。auth 依次为 invite、open、pair、resume、changes、instance。后两项只测签名头绑定。grant、environment、exchange、side 预留给工作台用例。见 `test/hosted-auth.test.mjs`。
+**接入**时按 name 索引数组。auth 依次为 invite、open、pair、resume、changes、instance。后两项只测签名头绑定。见 `test/hosted-auth.test.mjs`。
 
 - invite.input.keys 是公开的 32 字节 Ed25519 测试种子（hex），只供本组复算。expected.binding 表示首握成功后保留的绑定。各例 input.now 为验证时间，rawBody 取原样 UTF-8。首握通道用于 pair，续握通道用于 changes 和 instance。
 - expected 中每份签名材料给出 signer、domain、canonicalUtf8 和 sha256。拼接域与规范文本后取 UTF-8，核对 SHA-256，再直接签这些字节。签名见对应 input 对象的 sig。bind 只做摘要。headers 给出实际头值。proofReplay 与 channelReplay 给出消费键。
 - denials 中 `auth-` 开头的例子用 input.base 选择正例，按 input.field 点路径把正例输入改为 value，重新编码，保留原签名，预期 error。duplicateHeader 表示把指定头重复发送。replay 的 proof 表示重送已通过的人证，nonce 表示通道内已占用该 nonce，restart 表示丢失通道，full 表示重放库已满。每个负例独立重置其余状态。
+
+工作台各例独立，按 operation 校验 input，按[客户端映射表](../client/README.md#直连寄宿工作台-v1先导契约)核对 expected。见 `test/hosted-workbench.test.mjs`。
+
+- grant 校验机主签发及同毫秒减席位。将 expected.grant 去掉 state、revokedAt 后按 JCS 编码，与 canonicalUtf8 比对。对 domain 拼接规范文本的 UTF-8 字节取 SHA-256，小写 hex 即 windowId。auth 的窗口仅作签名测试占位。
+- environment 覆盖发现和授权内索引。exchange 覆盖草稿、单读、首投、续投和变更帧。expected 直接给出结果或单帧，已去掉 calls 的 result 外层。
+- side 的 input 是流参数，expected 是从已验上下文解析的子协议描述。
+- denials 中其余例子按 input.base 找正例，input.field 从正例顶层的 input 或 expected 起算，数字表示数组下标。仅替换该处为 input.value，校验对应方向并核对 error。嵌套执行字段优先返回 preset_sealed。

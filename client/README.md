@@ -8,6 +8,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | `http.json` | 操作清单：每个操作的方法、路径、认证、请求与响应的 JSON Schema、错误、版本或能力条件、主库里的实现位置，以及请求/响应样例 |
 | `http.schema.json` | `http.json` 本身的形状 |
 | `common.schema.json` | 各操作共用的定义：错误体、`readVersion`、`writeVersion`、`requestId`、附件、草稿、列表行、项目条目、写入回执、访客资源消耗回执（待签草稿与签认后的记录） |
+| [hosted-workbench.schema.json](hosted-workbench.schema.json) | 纯客户端直连持有机的寄宿工作台输入、投影和拒绝体 |
 | `push-payload.schema.json` | 推送载荷：通知扩展与推送网关共用的字段 |
 | `push.json`、`push.schema.json` | 推送载荷的正反样例及其形状 |
 
@@ -15,7 +16,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 用法：
 
-- JS：`import http from '@coda-console/protocol/client/http.json' with { type: 'json' };`（导出 `./client/*`）。把四份 `*.schema.json` 加进同一个 Ajv 实例，就能编译 `http.json` 里任一操作的 schema。
+- JS：`import http from '@coda-console/protocol/client/http.json' with { type: 'json' };`（导出 `./client/*`）。把 `*.schema.json` 加进同一个 Ajv 实例，就能编译 `http.json` 里任一操作的 schema。
 - Swift：直接读包里 `client/` 下的 JSON 文件。遇到 `https://coda.pub/client/<文件>#…` 的 `$ref`，读同目录的 `<文件>`。不生成代码。
 
 **共用 schema**　`common.schema.json` 的 `$defs/composerListing` 定义输入框与提交记录的清单。两个区段分别复用 `composerRecords`、`submissionRecords`，单条正本为 `composerRecord`、`submissionRecord`。普通写入回执仍用 `$defs/submission`。客户端可单独分发 `client/`，Swift 只在本目录解析引用。宿主的 work-environment.json 是协议定义，整个文件不能当作 JSON Schema 注册。改协议正本后运行 `node scripts/sync-work-environment.mjs`，从工作环境定义和本机净室绑定同步 `environmentSpec`、`environmentStatus`、`localId`、`agentRef`、`environmentComposer`。同一脚本从 agent-runtime.json 同步 `runtimeChoice` 的 `models`、`defaultModel`、`efforts`。不要手改这些同步字段。`test/work-environment.test.mjs` 对照正本检查一致性。
@@ -23,6 +24,24 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 **来源**：主库 `coda-console/coda` 的提交 `e560ffe52ce8b156f4bc29df88332ac8a23c5add`（当时 `main` 的最新提交）。`http.json` 每个操作的 `source` 列出它在这个提交里的实现与客户端调用点。主库以后改了这里写的行为，先改这里、发版，两端再升依赖。
 
 **自检**：`test/client.test.mjs` 检查每份 schema 本身合法、`http.json` 与 `push.json` 符合各自的 schema；每个操作的 schema 都能编译，每个样例的方法与路径合乎操作，成功样例的查询参数、请求体与应答体符合操作的 schema，失败样例的应答体是共用错误体、且状态码与 `code` 列在该操作的 `errors` 里（操作声明了 `answered` 时，凭那个响应头而不凭状态码判断样例是操作自己的应答还是入口的拒绝），400 以外的失败样例的查询参数与请求体也符合操作的 schema（只有 400 说请求本身不合）；标了 `replays` 的重放样例与原样例请求相同、`operation` 里第一次写入定下的字段相同、整份应答不同；历史页里执行过程摘要的 `data` 正好构成展开它的请求；推送样例符合载荷 schema、编码后不超过 4096 字节，客户端能否认出目标、能否存成回复预览与样例所标相符，反例都不符合。
+
+## 直连寄宿工作台 v1（先导契约）
+
+仅在[直连认证](../docs/hosted-auth.md)并协商启用后使用。持有机在 `coda/machine@1` 注册发现操作。下表其余操作与流由 [工作环境定义](../schemas/protocol/v1/work-environment.json) 的 `friendCapabilities.use` 映射，管理入口仍限机主。客户端按消息方向选用独立 schema `hosted-workbench.schema.json` 的具名 `$defs`，根的联合类型只能识别消息集合。
+
+| 操作或流 | 输入 | 结果或帧 |
+| --- | --- | --- |
+| `list-hosted-workbenches` | ListInput | ListResult |
+| `hosted-summary` | SummaryInput | Index |
+| `hosted-draft` | DraftInput | DraftResult |
+| `hosted-read` | ReadInput | ReadResult |
+| `hosted-submit` | SubmitInput | Receipt |
+| `hosted-changes` | ChangesInput | Change |
+| `hosted-side` | SideInput（空对象） | HTTP 子协议 `hosted-side/1` 单独核对 Side 描述 |
+
+前四项 经 `POST /v1/calls`，取应答的 `result`。草稿仅 discard 返回 `discarded`，单读须按请求 kind 取对应分支。提交仅经 `POST /v1/submissions?listing=3`，结果未知时用原 requestId 单读回执。变更流经 `GET /v1/changes?listing=3`，可带 cursor，空行心跳。拒绝体见 Denial，可能已写入时 effects 为 unknown。
+
+`@coda-console/protocol/validate` 的 `hostedInputProblem(operation, input)` 按表中名称校验，也接受 `hosted-side/1` 描述和机主的 issue、update-scope、revoke、lookup-request 输入。`hostedProjectionProblem(name, value)` 按具名投影校验。两者收已解码的 JSON，返回 null、`preset_sealed` 或 `invalid_input`。答复按紧凑 JSON 的 UTF-8 字节计，calls 计入 result 外层，最多 1 MiB。原始编码、签名、请求与结果配对、授权期限、当前轮次和席位归属由收发端另核。Grant 和 Rights 仅供机主，好友只看 Summary 中的 Scope。
 
 ## 本机无目录工作环境（净室 P2a 1A、1B、2A 与配方一期先行契约）
 

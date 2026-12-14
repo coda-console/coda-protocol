@@ -1,0 +1,512 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/client/hosted-workbench.schema.json",
+  "title": "直连持有机的寄宿工作台 v1",
+  "anyOf": [
+    {"$ref": "#/$defs/Ref"},
+    {"$ref": "#/$defs/Scope"},
+    {"$ref": "#/$defs/At"},
+    {"$ref": "#/$defs/Rights"},
+    {"$ref": "#/$defs/IssueInput"},
+    {"$ref": "#/$defs/UpdateScopeInput"},
+    {"$ref": "#/$defs/RevokeInput"},
+    {"$ref": "#/$defs/LookupRequestInput"},
+    {"$ref": "#/$defs/Grant"},
+    {"$ref": "#/$defs/View"},
+    {"$ref": "#/$defs/PresetChoice"},
+    {"$ref": "#/$defs/PresetRow"},
+    {"$ref": "#/$defs/Summary"},
+    {"$ref": "#/$defs/DraftRow"},
+    {"$ref": "#/$defs/Draft"},
+    {"$ref": "#/$defs/Thread"},
+    {"$ref": "#/$defs/Entry"},
+    {"$ref": "#/$defs/Receipt"},
+    {"$ref": "#/$defs/Index"},
+    {"$ref": "#/$defs/ListInput"},
+    {"$ref": "#/$defs/ListResult"},
+    {"$ref": "#/$defs/SummaryInput"},
+    {"$ref": "#/$defs/DraftInput"},
+    {"$ref": "#/$defs/DraftResult"},
+    {"$ref": "#/$defs/ReadInput"},
+    {"$ref": "#/$defs/ReadResult"},
+    {"$ref": "#/$defs/SubmitInput"},
+    {"$ref": "#/$defs/ChangesInput"},
+    {"$ref": "#/$defs/Change"},
+    {"$ref": "#/$defs/SideInput"},
+    {"$ref": "#/$defs/Side"},
+    {"$ref": "#/$defs/Denial"}
+  ],
+  "$defs": {
+    "Key": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$"},
+    "Round": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "Hex": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "UUID": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+    "Time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "Seat": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+    "Cursor": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,512}$"},
+    "Rev": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+    "Ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "holder", "id"],
+      "properties": {"kind": {"const": "coda/work-environment@1"}, "holder": {"$ref": "#/$defs/UUID"}, "id": {"$ref": "#/$defs/UUID"}}
+    },
+    "Scope": {
+      "type": "object",
+      "properties": {"grantId": {"$ref": "#/$defs/UUID"}, "windowId": {"$ref": "#/$defs/Hex"}, "roundId": {"$ref": "#/$defs/Round"}},
+      "required": ["grantId", "windowId", "roundId"],
+      "additionalProperties": false
+    },
+    "At": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id"],
+      "properties": {"kind": {"enum": ["draft", "thread"]}, "id": {"$ref": "#/$defs/UUID"}}
+    },
+    "Rights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ownerRoot", "roundId", "presetIds"],
+      "properties": {
+        "ownerRoot": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$"},
+        "roundId": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "presetIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+        }
+      }
+    },
+    "IssueInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resource", "subject", "capability", "conditions", "expiresAt"],
+      "properties": {
+        "resource": {"$ref": "#/$defs/Ref"},
+        "subject": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "key"],
+          "properties": {"kind": {"const": "rootAuthor"}, "key": {"$ref": "#/$defs/Key"}}
+        },
+        "capability": {"const": "use"},
+        "conditions": {"$ref": "#/$defs/Rights"},
+        "expiresAt": {"$ref": "#/$defs/Time"}
+      }
+    },
+    "UpdateScopeInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grantId"],
+      "properties": {"grantId": {"$ref": "#/$defs/UUID"}, "conditions": {"$ref": "#/$defs/Rights"}, "expiresAt": {"$ref": "#/$defs/Time"}},
+      "minProperties": 2
+    },
+    "RevokeInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grantId"],
+      "properties": {"grantId": {"$ref": "#/$defs/UUID"}}
+    },
+    "LookupRequestInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestId"],
+      "properties": {"requestId": {"$ref": "#/$defs/UUID"}}
+    },
+    "Grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resource", "subject", "capability", "conditions", "expiresAt", "grantId", "state", "createdAt", "updatedAt"],
+      "properties": {
+        "resource": {"$ref": "#/$defs/Ref"},
+        "subject": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "key"],
+          "properties": {"kind": {"const": "rootAuthor"}, "key": {"$ref": "#/$defs/Key"}}
+        },
+        "capability": {"const": "use"},
+        "conditions": {"$ref": "#/$defs/Rights"},
+        "expiresAt": {"$ref": "#/$defs/Time"},
+        "grantId": {"$ref": "#/$defs/UUID"},
+        "state": {"enum": ["active", "expired", "revoked"]},
+        "createdAt": {"$ref": "#/$defs/Time"},
+        "updatedAt": {"$ref": "#/$defs/Time"},
+        "revokedAt": {"$ref": "#/$defs/Time"}
+      }
+    },
+    "View": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["plugin", "id", "title"],
+      "properties": {
+        "plugin": {"type": "string", "minLength": 1},
+        "id": {"type": "string", "minLength": 1},
+        "title": {"type": "string", "minLength": 1, "maxLength": 200},
+        "icon": {"type": "string", "minLength": 1}
+      }
+    },
+    "PresetChoice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["presetId", "title", "available"],
+      "properties": {
+        "presetId": {"$ref": "#/$defs/Seat"},
+        "title": {"type": "string", "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+        "icon": {"type": "string", "maxLength": 64, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+        "summary": {"type": "string", "maxLength": 500, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+        "available": {"type": "boolean"},
+        "reason": {"enum": ["setup-incomplete", "unavailable"]}
+      },
+      "if": {"properties": {"available": {"const": true}}},
+      "then": {"properties": {"reason": false}},
+      "else": {"required": ["reason"]}
+    },
+    "PresetRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workEnvironment", "revision", "name", "status", "sideViews", "selectionMode", "presets", "defaultPresetId"],
+      "properties": {
+        "workEnvironment": {"$ref": "#/$defs/Ref"},
+        "revision": {"$ref": "#/$defs/Rev"},
+        "name": {"type": "string", "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+        "status": {"type": "object", "additionalProperties": false, "required": ["state"], "properties": {"state": {"const": "active"}}},
+        "sideViews": {"type": "array", "items": {"$ref": "#/$defs/View"}},
+        "selectionMode": {"const": "preset"},
+        "presets": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"$ref": "#/$defs/PresetChoice"}},
+        "defaultPresetId": {"$ref": "#/$defs/Seat"}
+      }
+    },
+    "Summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["environment", "scope", "expiresAt", "notice"],
+      "properties": {
+        "environment": {"$ref": "#/$defs/PresetRow"},
+        "scope": {"$ref": "#/$defs/Scope"},
+        "expiresAt": {"$ref": "#/$defs/Time"},
+        "notice": {"const": "host-visible-v1"}
+      }
+    },
+    "DraftRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["draftId", "presetId", "revision", "updatedAt"],
+      "properties": {
+        "draftId": {"$ref": "#/$defs/UUID"},
+        "presetId": {"$ref": "#/$defs/Seat"},
+        "revision": {"$ref": "#/$defs/Time"},
+        "updatedAt": {"$ref": "#/$defs/Time"}
+      }
+    },
+    "Draft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["draftId", "presetId", "revision", "updatedAt", "text", "views"],
+      "properties": {
+        "draftId": {"$ref": "#/$defs/UUID"},
+        "presetId": {"$ref": "#/$defs/Seat"},
+        "revision": {"$ref": "#/$defs/Time"},
+        "updatedAt": {"$ref": "#/$defs/Time"},
+        "text": {"type": "string", "maxLength": 100000},
+        "views": {"type": "array", "items": {"$ref": "#/$defs/View"}}
+      }
+    },
+    "Thread": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["threadId", "presetId", "title", "state", "updatedAt"],
+      "properties": {
+        "threadId": {"$ref": "#/$defs/UUID"},
+        "presetId": {"$ref": "#/$defs/Seat"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 200},
+        "state": {"enum": ["idle", "running", "stopped"]},
+        "updatedAt": {"$ref": "#/$defs/Time"}
+      }
+    },
+    "Entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "role", "text", "at"],
+      "properties": {
+        "id": {"type": "string"},
+        "role": {"enum": ["user", "assistant"]},
+        "text": {"type": "string", "maxLength": 100000},
+        "at": {"$ref": "#/$defs/Time"}
+      }
+    },
+    "Receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestId", "state", "presetId", "views"],
+      "properties": {
+        "requestId": {"$ref": "#/$defs/UUID"},
+        "state": {"enum": ["pending", "accepted", "failed"]},
+        "threadId": {"$ref": "#/$defs/UUID"},
+        "presetId": {"$ref": "#/$defs/Seat"},
+        "views": {"type": "array", "items": {"$ref": "#/$defs/View"}},
+        "code": {"enum": ["unavailable", "stopped"]}
+      },
+      "oneOf": [
+        {"properties": {"state": {"const": "pending"}, "threadId": false, "code": false}},
+        {
+          "properties": {"state": {"const": "accepted"}, "code": false, "threadId": true},
+          "required": ["threadId"]
+        },
+        {
+          "properties": {"state": {"const": "failed"}, "threadId": false, "code": true},
+          "required": ["code"]
+        }
+      ]
+    },
+    "Index": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "drafts", "threads", "nextCursor"],
+      "properties": {
+        "summary": {"$ref": "#/$defs/Summary"},
+        "drafts": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/DraftRow"}},
+        "threads": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/Thread"}},
+        "nextCursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"type": "null"}]}
+      }
+    },
+    "ListInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hosted", "cursor"],
+      "properties": {"hosted": {"const": 1}, "cursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"type": "null"}]}}
+    },
+    "ListResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "nextCursor"],
+      "properties": {
+        "items": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/Summary"}},
+        "nextCursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"type": "null"}]}
+      }
+    },
+    "SummaryInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cursor"],
+      "properties": {"cursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"type": "null"}]}}
+    },
+    "DraftInput": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action", "presetId"],
+          "properties": {"action": {"const": "create"}, "presetId": {"$ref": "#/$defs/Seat"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action", "draftId", "expectedRevision", "presetId", "text"],
+          "properties": {
+            "action": {"const": "save"},
+            "draftId": {"$ref": "#/$defs/UUID"},
+            "expectedRevision": {"$ref": "#/$defs/Time"},
+            "presetId": {"$ref": "#/$defs/Seat"},
+            "text": {"type": "string", "maxLength": 100000}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action", "draftId", "expectedRevision"],
+          "properties": {"action": {"const": "discard"}, "draftId": {"$ref": "#/$defs/UUID"}, "expectedRevision": {"$ref": "#/$defs/Time"}}
+        }
+      ]
+    },
+    "DraftResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["draft"],
+          "properties": {"draft": {"$ref": "#/$defs/Draft"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["discarded"],
+          "properties": {"discarded": {"const": true}}
+        }
+      ]
+    },
+    "ReadInput": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id"],
+          "properties": {"kind": {"const": "draft"}, "id": {"$ref": "#/$defs/UUID"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id", "cursor"],
+          "properties": {
+            "kind": {"const": "thread"},
+            "id": {"$ref": "#/$defs/UUID"},
+            "cursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"type": "null"}]}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "requestId"],
+          "properties": {"kind": {"const": "receipt"}, "requestId": {"$ref": "#/$defs/UUID"}}
+        }
+      ]
+    },
+    "ReadResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["draft"],
+          "properties": {"draft": {"$ref": "#/$defs/Draft"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["thread", "entries", "views", "nextCursor"],
+          "properties": {
+            "thread": {"$ref": "#/$defs/Thread"},
+            "entries": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/Entry"}},
+            "views": {"type": "array", "items": {"$ref": "#/$defs/View"}},
+            "nextCursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"type": "null"}]}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["receipt"],
+          "properties": {"receipt": {"$ref": "#/$defs/Receipt"}}
+        }
+      ]
+    },
+    "SubmitInput": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["requestId", "composer", "text", "defaultTarget"],
+          "properties": {
+            "requestId": {"$ref": "#/$defs/UUID"},
+            "composer": {
+              "type": "string",
+              "pattern": "^new-work:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+            },
+            "text": {"type": "string", "maxLength": 100000, "minLength": 1},
+            "defaultTarget": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "workEnvironment", "presetId", "open"],
+              "properties": {
+                "kind": {"const": "thread"},
+                "workEnvironment": {"$ref": "#/$defs/Ref"},
+                "presetId": {"$ref": "#/$defs/Seat"},
+                "open": {"const": true}
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["requestId", "composer", "text", "defaultTarget"],
+          "properties": {
+            "requestId": {"$ref": "#/$defs/UUID"},
+            "composer": {"$ref": "#/$defs/UUID"},
+            "text": {"type": "string", "maxLength": 100000, "minLength": 1},
+            "defaultTarget": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "thread"],
+              "properties": {"kind": {"const": "message"}, "thread": {"$ref": "#/$defs/UUID"}, "presetId": {"$ref": "#/$defs/Seat"}}
+            }
+          }
+        }
+      ]
+    },
+    "ChangesInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["listing"],
+      "properties": {"listing": {"const": "3"}, "cursor": {"$ref": "#/$defs/Cursor"}}
+    },
+    "Change": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target", "cursor"],
+          "properties": {"kind": {"const": "invalidate"}, "target": {"const": "index"}, "cursor": {"$ref": "#/$defs/Cursor"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target", "id", "cursor"],
+          "properties": {
+            "kind": {"const": "invalidate"},
+            "target": {"enum": ["draft", "thread", "receipt"]},
+            "id": {"$ref": "#/$defs/UUID"},
+            "cursor": {"$ref": "#/$defs/Cursor"}
+          }
+        },
+        {"type": "object", "additionalProperties": false, "required": ["kind"], "properties": {"kind": {"const": "reset"}}}
+      ]
+    },
+    "SideInput": {"type": "object", "additionalProperties": false, "properties": {}},
+    "Side": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["plugin", "view", "context", "id"],
+      "properties": {
+        "plugin": {"type": "string"},
+        "view": {"type": "string"},
+        "context": {"enum": ["draft", "thread"]},
+        "id": {"$ref": "#/$defs/UUID"},
+        "instance": {"type": "string"}
+      }
+    },
+    "Denial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message", "effects"],
+          "properties": {
+            "code": {
+              "enum": [
+                "proof_invalid",
+                "proof_expired",
+                "proof_replayed",
+                "forbidden",
+                "not_found",
+                "invalid_input",
+                "preset_sealed",
+                "conflict",
+                "idempotency_conflict",
+                "stale_source",
+                "rate_limited",
+                "quota",
+                "service_unavailable"
+              ]
+            },
+            "message": {"const": "当前无法使用这个工作台"},
+            "effects": {"enum": ["none", "unknown"]}
+          }
+        }
+      }
+    }
+  }
+}

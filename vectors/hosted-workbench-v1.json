@@ -484,10 +484,492 @@
       }
     }
   ],
-  "grant": [],
-  "environment": [],
-  "exchange": [],
-  "side": [],
+  "grant": [
+    {
+      "name": "grant-issue",
+      "operation": "issue",
+      "input": {
+        "resource": {
+          "kind": "coda/work-environment@1",
+          "holder": "00000000-0000-4000-8000-000000000001",
+          "id": "00000000-0000-4000-8000-000000000004"
+        },
+        "subject": {
+          "kind": "rootAuthor",
+          "key": "ed25519:8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+        },
+        "capability": "use",
+        "conditions": {
+          "ownerRoot": "ed25519:8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "roundId": "10101010101010101010101010101010",
+          "presetIds": [
+            "helper",
+            "review"
+          ]
+        },
+        "expiresAt": 1800086681000
+      },
+      "expected": {
+        "grant": {
+          "resource": {
+            "kind": "coda/work-environment@1",
+            "holder": "00000000-0000-4000-8000-000000000001",
+            "id": "00000000-0000-4000-8000-000000000004"
+          },
+          "subject": {
+            "kind": "rootAuthor",
+            "key": "ed25519:8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+          },
+          "capability": "use",
+          "conditions": {
+            "ownerRoot": "ed25519:8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "roundId": "10101010101010101010101010101010",
+            "presetIds": [
+              "helper",
+              "review"
+            ]
+          },
+          "expiresAt": 1800086681000,
+          "grantId": "00000000-0000-4000-8000-000000000005",
+          "createdAt": 1800000281000,
+          "updatedAt": 1800000281000,
+          "state": "active"
+        },
+        "domain": "coda:hosted-window:1\n",
+        "canonicalUtf8": "{\"capability\":\"use\",\"conditions\":{\"ownerRoot\":\"ed25519:8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"presetIds\":[\"helper\",\"review\"],\"roundId\":\"10101010101010101010101010101010\"},\"createdAt\":1800000281000,\"expiresAt\":1800086681000,\"grantId\":\"00000000-0000-4000-8000-000000000005\",\"resource\":{\"holder\":\"00000000-0000-4000-8000-000000000001\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"kind\":\"coda/work-environment@1\"},\"subject\":{\"key\":\"ed25519:8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\",\"kind\":\"rootAuthor\"},\"updatedAt\":1800000281000}",
+        "windowId": "4ef007a976868b4c2d9b056d05b84c38036420a197ce36188b4c0abbb7807681"
+      }
+    },
+    {
+      "name": "grant-tighten",
+      "operation": "update-scope",
+      "input": {
+        "grantId": "00000000-0000-4000-8000-000000000005",
+        "conditions": {
+          "ownerRoot": "ed25519:8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "roundId": "10101010101010101010101010101010",
+          "presetIds": [
+            "helper"
+          ]
+        }
+      },
+      "expected": {
+        "grant": {
+          "resource": {
+            "kind": "coda/work-environment@1",
+            "holder": "00000000-0000-4000-8000-000000000001",
+            "id": "00000000-0000-4000-8000-000000000004"
+          },
+          "subject": {
+            "kind": "rootAuthor",
+            "key": "ed25519:8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+          },
+          "capability": "use",
+          "conditions": {
+            "ownerRoot": "ed25519:8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "roundId": "10101010101010101010101010101010",
+            "presetIds": [
+              "helper"
+            ]
+          },
+          "expiresAt": 1800086681000,
+          "grantId": "00000000-0000-4000-8000-000000000005",
+          "createdAt": 1800000281000,
+          "updatedAt": 1800000281000,
+          "state": "active"
+        },
+        "domain": "coda:hosted-window:1\n",
+        "canonicalUtf8": "{\"capability\":\"use\",\"conditions\":{\"ownerRoot\":\"ed25519:8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"presetIds\":[\"helper\"],\"roundId\":\"10101010101010101010101010101010\"},\"createdAt\":1800000281000,\"expiresAt\":1800086681000,\"grantId\":\"00000000-0000-4000-8000-000000000005\",\"resource\":{\"holder\":\"00000000-0000-4000-8000-000000000001\",\"id\":\"00000000-0000-4000-8000-000000000004\",\"kind\":\"coda/work-environment@1\"},\"subject\":{\"key\":\"ed25519:8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\",\"kind\":\"rootAuthor\"},\"updatedAt\":1800000281000}",
+        "windowId": "2da047db520a7a792295763d5fdce71a7ef5e3ce624b5ce2c5eb082c5511a9b2"
+      }
+    }
+  ],
+  "environment": [
+    {
+      "name": "discover",
+      "operation": "list-hosted-workbenches",
+      "input": {
+        "hosted": 1,
+        "cursor": null
+      },
+      "expected": {
+        "items": [
+          {
+            "environment": {
+              "workEnvironment": {
+                "kind": "coda/work-environment@1",
+                "holder": "00000000-0000-4000-8000-000000000001",
+                "id": "00000000-0000-4000-8000-000000000004"
+              },
+              "revision": "1:3",
+              "name": "标注工作台",
+              "status": {
+                "state": "active"
+              },
+              "sideViews": [
+                {
+                  "plugin": "eggclaw-label",
+                  "id": "labels",
+                  "title": "标注"
+                }
+              ],
+              "selectionMode": "preset",
+              "presets": [
+                {
+                  "presetId": "helper",
+                  "title": "助手",
+                  "available": true
+                },
+                {
+                  "presetId": "review",
+                  "title": "复核",
+                  "available": false,
+                  "reason": "setup-incomplete"
+                }
+              ],
+              "defaultPresetId": "helper"
+            },
+            "scope": {
+              "grantId": "00000000-0000-4000-8000-000000000005",
+              "windowId": "4ef007a976868b4c2d9b056d05b84c38036420a197ce36188b4c0abbb7807681",
+              "roundId": "10101010101010101010101010101010"
+            },
+            "expiresAt": 1800086681000,
+            "notice": "host-visible-v1"
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "name": "index",
+      "operation": "hosted-summary",
+      "input": {
+        "cursor": null
+      },
+      "expected": {
+        "summary": {
+          "environment": {
+            "workEnvironment": {
+              "kind": "coda/work-environment@1",
+              "holder": "00000000-0000-4000-8000-000000000001",
+              "id": "00000000-0000-4000-8000-000000000004"
+            },
+            "revision": "1:3",
+            "name": "标注工作台",
+            "status": {
+              "state": "active"
+            },
+            "sideViews": [
+              {
+                "plugin": "eggclaw-label",
+                "id": "labels",
+                "title": "标注"
+              }
+            ],
+            "selectionMode": "preset",
+            "presets": [
+              {
+                "presetId": "helper",
+                "title": "助手",
+                "available": true
+              },
+              {
+                "presetId": "review",
+                "title": "复核",
+                "available": false,
+                "reason": "setup-incomplete"
+              }
+            ],
+            "defaultPresetId": "helper"
+          },
+          "scope": {
+            "grantId": "00000000-0000-4000-8000-000000000005",
+            "windowId": "4ef007a976868b4c2d9b056d05b84c38036420a197ce36188b4c0abbb7807681",
+            "roundId": "10101010101010101010101010101010"
+          },
+          "expiresAt": 1800086681000,
+          "notice": "host-visible-v1"
+        },
+        "drafts": [
+          {
+            "draftId": "00000000-0000-4000-8000-000000000007",
+            "presetId": "helper",
+            "revision": 2,
+            "updatedAt": 1800000281002
+          }
+        ],
+        "threads": [
+          {
+            "threadId": "00000000-0000-4000-8000-000000000006",
+            "presetId": "helper",
+            "title": "整理要点",
+            "state": "idle",
+            "updatedAt": 1800000281004
+          }
+        ],
+        "nextCursor": null
+      }
+    }
+  ],
+  "exchange": [
+    {
+      "name": "create",
+      "operation": "hosted-draft",
+      "input": {
+        "action": "create",
+        "presetId": "helper"
+      },
+      "expected": {
+        "draft": {
+          "draftId": "00000000-0000-4000-8000-000000000007",
+          "presetId": "helper",
+          "revision": 1,
+          "updatedAt": 1800000281001,
+          "text": "",
+          "views": [
+            {
+              "plugin": "eggclaw-label",
+              "id": "labels",
+              "title": "标注"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "save",
+      "operation": "hosted-draft",
+      "input": {
+        "action": "save",
+        "draftId": "00000000-0000-4000-8000-000000000007",
+        "expectedRevision": 1,
+        "presetId": "helper",
+        "text": "请列出要点。"
+      },
+      "expected": {
+        "draft": {
+          "draftId": "00000000-0000-4000-8000-000000000007",
+          "presetId": "helper",
+          "revision": 2,
+          "updatedAt": 1800000281002,
+          "text": "请列出要点。",
+          "views": [
+            {
+              "plugin": "eggclaw-label",
+              "id": "labels",
+              "title": "标注"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "discard",
+      "operation": "hosted-draft",
+      "input": {
+        "action": "discard",
+        "draftId": "00000000-0000-4000-8000-000000000007",
+        "expectedRevision": 2
+      },
+      "expected": {
+        "discarded": true
+      }
+    },
+    {
+      "name": "read-draft",
+      "operation": "hosted-read",
+      "input": {
+        "kind": "draft",
+        "id": "00000000-0000-4000-8000-000000000007"
+      },
+      "expected": {
+        "draft": {
+          "draftId": "00000000-0000-4000-8000-000000000007",
+          "presetId": "helper",
+          "revision": 2,
+          "updatedAt": 1800000281002,
+          "text": "请列出要点。",
+          "views": [
+            {
+              "plugin": "eggclaw-label",
+              "id": "labels",
+              "title": "标注"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "first",
+      "operation": "hosted-submit",
+      "input": {
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "composer": "new-work:00000000-0000-4000-8000-000000000001:00000000-0000-4000-8000-000000000004",
+        "text": "请列出要点。",
+        "defaultTarget": {
+          "kind": "thread",
+          "workEnvironment": {
+            "kind": "coda/work-environment@1",
+            "holder": "00000000-0000-4000-8000-000000000001",
+            "id": "00000000-0000-4000-8000-000000000004"
+          },
+          "presetId": "helper",
+          "open": true
+        }
+      },
+      "expected": {
+        "requestId": "00000000-0000-4000-8000-000000000008",
+        "state": "accepted",
+        "threadId": "00000000-0000-4000-8000-000000000006",
+        "presetId": "helper",
+        "views": [
+          {
+            "plugin": "eggclaw-label",
+            "id": "labels",
+            "title": "标注"
+          }
+        ]
+      }
+    },
+    {
+      "name": "read-receipt",
+      "operation": "hosted-read",
+      "input": {
+        "kind": "receipt",
+        "requestId": "00000000-0000-4000-8000-000000000008"
+      },
+      "expected": {
+        "receipt": {
+          "requestId": "00000000-0000-4000-8000-000000000008",
+          "state": "accepted",
+          "threadId": "00000000-0000-4000-8000-000000000006",
+          "presetId": "helper",
+          "views": [
+            {
+              "plugin": "eggclaw-label",
+              "id": "labels",
+              "title": "标注"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "continue",
+      "operation": "hosted-submit",
+      "input": {
+        "requestId": "00000000-0000-4000-8000-000000000009",
+        "composer": "00000000-0000-4000-8000-000000000006",
+        "text": "继续",
+        "defaultTarget": {
+          "kind": "message",
+          "thread": "00000000-0000-4000-8000-000000000006"
+        }
+      },
+      "expected": {
+        "requestId": "00000000-0000-4000-8000-000000000009",
+        "state": "pending",
+        "presetId": "helper",
+        "views": [
+          {
+            "plugin": "eggclaw-label",
+            "id": "labels",
+            "title": "标注"
+          }
+        ]
+      }
+    },
+    {
+      "name": "read-thread",
+      "operation": "hosted-read",
+      "input": {
+        "kind": "thread",
+        "id": "00000000-0000-4000-8000-000000000006",
+        "cursor": null
+      },
+      "expected": {
+        "thread": {
+          "threadId": "00000000-0000-4000-8000-000000000006",
+          "presetId": "helper",
+          "title": "整理要点",
+          "state": "idle",
+          "updatedAt": 1800000281004
+        },
+        "entries": [
+          {
+            "id": "m1",
+            "role": "user",
+            "text": "请列出要点。",
+            "at": 1800000281003
+          },
+          {
+            "id": "m2",
+            "role": "assistant",
+            "text": "好的。",
+            "at": 1800000281004
+          }
+        ],
+        "views": [
+          {
+            "plugin": "eggclaw-label",
+            "id": "labels",
+            "title": "标注"
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "name": "invalidate",
+      "operation": "hosted-changes",
+      "input": {
+        "listing": "3",
+        "cursor": "abc"
+      },
+      "expected": {
+        "kind": "invalidate",
+        "target": "thread",
+        "id": "00000000-0000-4000-8000-000000000006",
+        "cursor": "def"
+      }
+    },
+    {
+      "name": "reset",
+      "operation": "hosted-changes",
+      "input": {
+        "listing": "3"
+      },
+      "expected": {
+        "kind": "reset"
+      }
+    }
+  ],
+  "side": [
+    {
+      "name": "side-draft",
+      "operation": "hosted-side",
+      "input": {},
+      "expected": {
+        "plugin": "eggclaw-label",
+        "view": "labels",
+        "context": "draft",
+        "id": "00000000-0000-4000-8000-000000000007"
+      }
+    },
+    {
+      "name": "side-thread",
+      "operation": "hosted-side",
+      "input": {},
+      "expected": {
+        "plugin": "eggclaw-label",
+        "view": "labels",
+        "context": "thread",
+        "id": "00000000-0000-4000-8000-000000000006",
+        "instance": "i1"
+      }
+    }
+  ],
   "denials": [
     {
       "name": "auth-auth-key",
@@ -907,6 +1389,126 @@
         "value": "full"
       },
       "error": "service_unavailable"
+    },
+    {
+      "name": "grant-empty",
+      "input": {
+        "base": "grant-issue",
+        "field": "input.conditions.presetIds",
+        "value": []
+      },
+      "error": "invalid_input"
+    },
+    {
+      "name": "grant-duplicate",
+      "input": {
+        "base": "grant-issue",
+        "field": "input.conditions.presetIds",
+        "value": [
+          "helper",
+          "helper"
+        ]
+      },
+      "error": "invalid_input"
+    },
+    {
+      "name": "grant-order",
+      "input": {
+        "base": "grant-issue",
+        "field": "input.conditions.presetIds",
+        "value": [
+          "review",
+          "helper"
+        ]
+      },
+      "error": "invalid_input"
+    },
+    {
+      "name": "grant-round",
+      "input": {
+        "base": "grant-issue",
+        "field": "input.conditions.roundId",
+        "value": "10"
+      },
+      "error": "invalid_input"
+    },
+    {
+      "name": "environment-state",
+      "input": {
+        "base": "discover",
+        "field": "expected.items.0.environment.status.state",
+        "value": "retired"
+      },
+      "error": "invalid_input"
+    },
+    {
+      "name": "environment-token",
+      "input": {
+        "base": "index",
+        "field": "expected.summary.environment.sideViews.0.sourceToken",
+        "value": "hidden"
+      },
+      "error": "invalid_input"
+    },
+    {
+      "name": "exchange-sealed",
+      "input": {
+        "base": "first",
+        "field": "input.defaultTarget.extra",
+        "value": [
+          {
+            "model": "x"
+          }
+        ]
+      },
+      "error": "preset_sealed"
+    },
+    {
+      "name": "exchange-reference",
+      "input": {
+        "base": "read-thread",
+        "field": "expected.views.0.extra",
+        "value": {
+          "kind": "coda/agent-runtime@1"
+        }
+      },
+      "error": "preset_sealed"
+    },
+    {
+      "name": "exchange-listing",
+      "input": {
+        "base": "invalidate",
+        "field": "input.listing",
+        "value": 3
+      },
+      "error": "invalid_input"
+    },
+    {
+      "name": "exchange-target",
+      "input": {
+        "base": "continue",
+        "field": "input.composer",
+        "value": "00000000-0000-4000-8000-000000000007"
+      },
+      "error": "invalid_input"
+    },
+    {
+      "name": "side-query",
+      "input": {
+        "base": "side-draft",
+        "field": "input.path",
+        "value": "/"
+      },
+      "error": "invalid_input"
+    },
+    {
+      "name": "side-instance",
+      "input": {
+        "base": "side-thread",
+        "field": "expected.instance",
+        "value": 1
+      },
+      "error": "invalid_input"
     }
   ]
 }

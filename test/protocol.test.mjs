@@ -9,7 +9,7 @@ import { agentMessageProblem } from '../agent.mjs';
 import { manifestProblem } from '../validate.mjs';
 import {
   AGENT_GATEWAY_PROTOCOL, AGENT_PROTOCOL, CARD_PROTOCOL, CORE_PROTOCOLS, ENVIRONMENT_PROTOCOL, RUN_PROTOCOL, RESOURCE_GRANT_PROTOCOL, RESOURCE_PROTOCOL, RUN_STATES,
-  RUN_TERMINAL_STATES, SESSION_PROTOCOL,
+  RUN_TERMINAL_STATES, SESSION_PROTOCOL, WORK_ENVIRONMENT_PROTOCOL,
   compileFriendConditions, definitionProblem, formatProtocolName, invocationRequestProblem, invocationResponseProblem,
   ownedProtocolsProblem, parseProtocolName, protocolHasRecords, protocolNameProblem, protocolShortName, runStatusProblem,
 } from '../protocol.mjs';
@@ -1296,4 +1296,38 @@ test('permission group sessions: for groups with an operation or a stream, never
   assert.match(definitionProblem(def({ a: { title: 'A', read: true, sessions: false } })), /^协议定义\.permissions\.a\.sessions：写了 sessions 的组至少要有一个操作或一条流/);
   assert.match(definitionProblem(def({ a: { title: 'A', read: true, operations: [], streams: [], sessions: true } })), /^协议定义\.permissions\.a\.sessions：/);
   assert.equal(typeof definitionProblem(def({ a: { title: 'A', operations: ['start'], sessions: 'yes' } })), 'string');
+});
+
+test('work-environment use resolves exactly four operations and two streams on the holder', () => {
+  const env = WORK_ENVIRONMENT_PROTOCOL;
+  const { use } = env.friendCapabilities;
+  assert.equal(definitionProblem(env), null);
+  assert.deepEqual(use.operations, ['hosted-summary', 'hosted-draft', 'hosted-read', 'hosted-submit']);
+  assert.deepEqual(use.streams, ['hosted-changes', 'hosted-side']);
+  assert.deepEqual(Object.keys(env.operations), use.operations);
+  assert.deepEqual(Object.keys(env.streams), use.streams);
+  for (const [name, op] of Object.entries(env.operations)) {
+    assert.equal(op.safe, ['hosted-summary', 'hosted-read'].includes(name) ? true : undefined);
+    assert.equal(op.idempotent, undefined);
+    assert.ok(op.input && op.result);
+  }
+  const { 'hosted-changes': changes, 'hosted-side': side } = env.streams;
+  assert.equal(changes.shape, 'read');
+  assert.equal(changes.frames, true);
+  assert.equal(side.shape, 'http');
+  assert.equal(side.subprotocol, 'hosted-side/1');
+  assert.equal(side.frames, undefined);
+  for (const key of ['operations', 'streams']) {
+    const copy = structuredClone(env);
+    delete copy[key][use[key][0]];
+    assert.match(definitionProblem(copy), /friendCapabilities\.use/);
+  }
+  for (const extra of [{ $async: true }, { $ref: 'other.json' }]) {
+    const copy = structuredClone(env);
+    Object.assign(copy.friendCapabilities.use.conditions, extra);
+    assert.match(definitionProblem(copy), /use\.conditions/);
+  }
+  const copy = structuredClone(env);
+  copy.streams['hosted-side'].frames = true;
+  assert.match(definitionProblem(copy), /不能写 frames/);
 });
