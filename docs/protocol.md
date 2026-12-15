@@ -667,7 +667,11 @@ spec、status 都是封闭对象，仅表中标明可选的字段可省略，不
 
 `friendCapabilities.use`（使用寄宿成品工作台）向获授权的好友开放四个记录操作和两条流。授权条件 `conditions` 必填机主根公钥 `ownerRoot`、轮次 `roundId` 和 1 至 16 个获授权的席位 ID（`presetIds`）。
 
-持有机先用 `compileFriendConditions` 生成的校验器检查条件，通过后必须再调用 `hostedProjectionProblem('Rights', conditions)` 校验 `presetIds` 的顺序。席位 ID 必须按 ASCII 严格升序，否则返回 `invalid_input`，不得重排收到的数组。只有返回 `null` 才能存储授权和计算 `windowId`。见[寄宿工作台授权](hosted-auth.md#寄宿工作台授权)。
+持有机按[寄宿工作台授权](hosted-auth.md#寄宿工作台授权)用 `hostedInputProblem(operation, input)` 校验 `issue` 和 `update-scope` 输入。`presetIds` 遵循[无序数组的规范化](hosted-auth.md#无序数组的规范化)。
+
+持有机按 `presetId` 取当前 `scope` 授权席位与环境现用席位的交集。原默认席位不可见时，`defaultPresetId` 取第一个可见席位的 ID。交集为空时不返回该工作台。
+
+`hosted-summary` 返回的 `Index` 只包含本授权下本人的草稿和会话。按 `updatedAt`、`kind`、`id` 稳定分页，`drafts` 与 `threads` 每页合计最多 32 条，每行的 `presetId` 必须在 `summary.environment.presets` 中。
 
 | 操作或流 | 用途 |
 | --- | --- |

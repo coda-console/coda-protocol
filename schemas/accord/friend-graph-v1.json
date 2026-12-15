@@ -44,6 +44,7 @@
             "roundId": {"$ref": "#/$defs/Round"},
             "role": {"enum": ["init", "accept"]},
             "endpoints": {
+              "description": "按 machine 排序，见 docs/hosted-auth.md#无序数组的规范化。",
               "type": "array",
               "minItems": 1,
               "maxItems": 8,
@@ -322,7 +323,7 @@
             "seq": {"$ref": "#/$defs/Uint53"},
             "tx": {"$ref": "#/$defs/UUID"},
             "phase": {"const": "begin"},
-            "peerKeys": {"type": "array", "items": {"$ref": "#/$defs/Key"}, "minItems": 0, "maxItems": 32, "uniqueItems": true}
+            "peerKeys": {"description": "排序规则见 docs/hosted-auth.md#无序数组的规范化。", "type": "array", "items": {"$ref": "#/$defs/Key"}, "minItems": 0, "maxItems": 32, "uniqueItems": true}
           },
           "required": ["v", "ownerRoot", "epoch", "seq", "tx", "phase", "peerKeys"],
           "additionalProperties": false

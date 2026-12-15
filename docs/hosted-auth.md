@@ -4,9 +4,19 @@
 
 两份 schema 均为 JSON Schema 2020-12，只有文件内引用。根接受多种消息。调用方按操作和方向选 `#/$defs/<名称>`，例如扫描时选 `HostedScanInput`。仅验证根无法区分同空间与纯端的授权范围。所有对象闭形。解析原始 JSON 时拒绝错误 UTF-8、重复键、不成对代理和非安全整数。签名及摘要都按 UTF-8 计算，JCS 使用 RFC 8785。签名只去掉待签对象顶层的 `sig`，保留嵌套签名。时间为 Unix 毫秒，有效期左闭右开。
 
+## 无序数组的规范化
+
+发送方先按比较键去重，再按键的 ASCII 严格升序排列，之后才能签名、计算摘要或发送。接收方须拒绝重复或乱序的输入，不得去重、重排或改写已签字节。JSON Schema 的 `uniqueItems` 不检查顺序，各接收方按下表校验相邻键。
+
+| 数组 | 比较键 | 校验方与实现 |
+| --- | --- | --- |
+| 授权条件 `conditions.presetIds` | 席位 ID | 持有机调用本包的 `hostedInputProblem(operation, input)`，由 [`hostedProblem`](../client/work-environment.mjs) 检查顺序 |
+| 好友声明 `body.endpoints` | `machine` | 好友图谱接收方在验证声明时检查，见 friends 插件的 `plugins/friends/lib/friend-graph.mjs` |
+| 事实交接 `begin` 阶段的 `peerKeys` | 对端根公钥 | 持有机内核在 `commit-friend-facts` 中检查，重复或乱序返回 `invalid_input`，见 coda 仓的 `backend/src/application/hosted-facts.mjs` |
+
 ## 好友事实与同步
 
-[friend-graph-v1.json](../schemas/accord/friend-graph-v1.json) 对应 friends 0.35.1。个人根用 Ed25519 直签 `"accord:record:1\n" + JCS(unsigned)`。整条记录的 JCS 最多 4096 字节，拒绝 cert、自指、关闭轮次与 id 不一致、端点 root 与作者不同或 machine 未严格递增。
+[friend-graph-v1.json](../schemas/accord/friend-graph-v1.json) 对应 friends 0.35.1。个人根用 Ed25519 直签 `"accord:record:1\n" + JCS(unsigned)`。整条记录的 JCS 最多 4096 字节，拒绝 cert、自指、关闭轮次与 id 不一致、端点 root 与作者不同。端点与交接对端列表遵循[无序数组的规范化](#无序数组的规范化)。
 
 | 定义 | 含义 |
 | --- | --- |
@@ -26,7 +36,7 @@
 
 ## 寄宿工作台授权
 
-机主签发或更新 `use` 授权时，`conditions.presetIds` 必须按 ASCII 严格升序，否则返回 `invalid_input`。持有机用 `compileFriendConditions` 生成的校验器检查通过后，须再调用 `@coda-console/protocol/validate` 的 `hostedProjectionProblem('Rights', conditions)`。只有返回 null 才能存储授权和计算 `windowId`，不得重排收到的数组。
+持有机处理 `use` 授权的 `issue` 或 `update-scope` 时，若输入带 `conditions`，先用 `compileFriendConditions` 生成的校验器检查条件。再将操作名和完整输入传给 `@coda-console/protocol/validate` 的 `hostedInputProblem(operation, input)`。`conditions.presetIds` 不符合[无序数组的规范化](#无序数组的规范化)时返回 `invalid_input`。只有输入校验返回 `null` 才能存储授权和计算 `windowId`。
 
 ## 扫码与证明
 
