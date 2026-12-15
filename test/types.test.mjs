@@ -203,7 +203,7 @@ test('Coda declares openTunnel and serveTunnel, with the permission and manifest
 });
 
 test('Coda declares modelServices (Trial), with the types it speaks in', () => {
-  assert.match(source, /export type ModelServiceApi = 'openai-completions' \| 'openai-responses' \| 'anthropic-messages' \| 'openai-speech';/);
+  assert.match(source, /export type ModelServiceApi = 'openai-completions' \| 'openai-responses' \| 'anthropic-messages' \| 'openai-speech' \\| 'gemini-generate';/);
   const physical = /export interface PhysicalModelService \{([\s\S]*?)\n\}/.exec(source)?.[1];
   for (const member of ['kind: ModelServiceApi', 'id: string', 'name: string', 'owner: string', 'location: string', 'ref: string', 'title: string', 'url: string',
     'path: string', 'stamp: string', 'local: boolean', 'offline: boolean', 'heardAt: number | null'])
