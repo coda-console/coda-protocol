@@ -443,12 +443,14 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 ```json
 "modelProviders": [
   {"id": "main", "title": "主力模型", "api": "openai-completions", "url": "${config:kit.url}", "key": "${config:kit.key}"},
-  {"id": "router", "title": "模型路由", "api": "openai-completions", "scope": "local"}
+  {"id": "router", "title": "模型路由", "api": "openai-completions", "scope": "local"},
+  {"id": "friend", "title": "好友分享的模型", "api": "anthropic-messages", "scope": "local", "ownerOnly": true}
 ]
 ```
 
 - `scope` 是 `space` 或 `local`，省略即 `space`。`space`：发布为空间里这台机器的物理模型服务，`url` 必填，与 6.32.0 及以前完全一致。`local`：只在本机作为不带机器哈希的稳定名逻辑入口提供，不进空间目录、不跨机交付；`url` 可以不写，模块运行时用 `coda.modelServices.registerLocal(id, { url, revision? })` 登记本机的回环地址与模型目录 revision；写了就是静态地址。
 - `key` 不受 `scope` 限制；`local` 入口通常不配 `key`。其余键与形状不变。
+- 6.65.0 起可写 `ownerOnly`（开或关，省略即 `false`，与原来一致）。`true` 表示这个本机模型服务只交给本机机主本人的会话使用：受限访客会话与借出的隔离运行时拿不到它，也不能把它的模型设成访客邀请或授权的默认值、锁定值。用于背后走好友授权的服务（如好友分享给机主本人的模型），免得把授权转授给第三方。`ownerOnly: true` 须同时写明 `scope: "local"`：`scope` 省略或为 `space` 都拒绝（「ownerOnly 为 true 时须写明 scope: local」）。由宿主执行，插件只声明；要宿主照办，插件须提升 `engines.coda` 到支持 `ownerOnly` 的 API Level（由 Coda 宿主同批提升），旧宿主不认这个键。
 - 模块里的 `coda.modelServices`（Trial）：`listPhysical({ api? })` 列空间里全部物理模型服务（只含 `scope` 为 `space` 的，绝不含 `local`），`registerLocal` 登记本插件的 `local` 入口，`onPhysicalChanged` 在列表变化时回调；类型见 `PhysicalModelService`、`LocalModelServiceHandle`。
 
 `contributes.records` 声明哪些种类的记录由命令给出，每种一项，至多 20 项：
