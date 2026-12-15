@@ -71,7 +71,7 @@
         "ownerRoot": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$"},
         "roundId": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
         "presetIds": {
-          "description": "席位 ID 必须按 ASCII 严格升序，否则返回 invalid_input。持有机通过 schema 校验后还须调用 hostedProjectionProblem('Rights', conditions) 校验顺序。",
+          "description": "席位 ID 的顺序见 docs/hosted-auth.md#无序数组的规范化。顺序不合规时返回 invalid_input。",
           "type": "array",
           "minItems": 1,
           "maxItems": 16,
@@ -166,6 +166,7 @@
       "else": {"required": ["reason"]}
     },
     "PresetRow": {
+      "description": "按 presetId 取当前 scope 授权席位与环境现用席位的交集。原默认席位不可见时，defaultPresetId 取第一个可见席位的 ID。交集为空时不返回该工作台。",
       "type": "object",
       "additionalProperties": false,
       "required": ["workEnvironment", "revision", "name", "status", "sideViews", "selectionMode", "presets", "defaultPresetId"],
@@ -263,6 +264,7 @@
       ]
     },
     "Index": {
+      "description": "Index 每页 drafts 与 threads 合计最多 32 条，每行的 presetId 必须在 summary.environment.presets 中。",
       "type": "object",
       "additionalProperties": false,
       "required": ["summary", "drafts", "threads", "nextCursor"],

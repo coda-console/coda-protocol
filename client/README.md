@@ -8,6 +8,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | `http.json` | 操作清单：每个操作的方法、路径、认证、请求与响应的 JSON Schema、错误、版本或能力条件、主库里的实现位置，以及请求/响应样例 |
 | `http.schema.json` | `http.json` 本身的形状 |
 | `common.schema.json` | 各操作共用的定义：错误体、`readVersion`、`writeVersion`、`requestId`、附件、草稿、列表行、项目条目、写入回执、访客资源消耗回执（待签草稿与签认后的记录） |
+| [hosted-auth.schema.json](hosted-auth.schema.json) | 直连持有机的扫码邀请、握手、请求证明与防重放 |
 | [hosted-workbench.schema.json](hosted-workbench.schema.json) | 纯客户端直连持有机的寄宿工作台输入、投影和拒绝体 |
 | `push-payload.schema.json` | 推送载荷：通知扩展与推送网关共用的字段 |
 | `push.json`、`push.schema.json` | 推送载荷的正反样例及其形状 |
@@ -43,7 +44,9 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 `@coda-console/protocol/validate` 的 `hostedInputProblem(operation, input)` 按表中名称校验，也接受 `hosted-side/1` 描述和机主的 issue、update-scope、revoke、lookup-request 输入。`hostedProjectionProblem(name, value)` 按具名投影校验。两者收已解码的 JSON，返回 null、`preset_sealed` 或 `invalid_input`。答复按紧凑 JSON 的 UTF-8 字节计，calls 计入 result 外层，最多 1 MiB。原始编码、签名、请求与结果配对、授权期限、当前轮次和席位归属由收发端另核。Grant 和 Rights 仅供机主，好友只看 Summary 中的 Scope。
 
-`Rights.presetIds`（即授权中的 `conditions.presetIds`）必须按 ASCII 严格升序，否则返回 `invalid_input`。签发前先去重、排序，接收时不得重排。持有机通过 `compileFriendConditions` 生成的校验器检查后，还须调用 `hostedProjectionProblem('Rights', conditions)`，仅返回 null 时通过。
+发现和索引中的 `PresetRow` 只保留当前 `scope` 授权席位与环境现用席位的交集。原默认席位不可见时，`defaultPresetId` 取第一个可见席位的 ID。交集为空时不返回该工作台。`Index` 每页 `drafts` 与 `threads` 合计最多 32 条，每行的 `presetId` 必须在 `summary.environment.presets` 中。仅校验 schema 无法检查合计条数与每行席位是否在可见列表中，`hostedProjectionProblem('Index', value)` 会检查这两项。
+
+`issue` 和 `update-scope` 的完整输入用 `hostedInputProblem(operation, input)` 校验，见[寄宿工作台授权](../docs/hosted-auth.md#寄宿工作台授权)。`Rights.presetIds` 遵循[无序数组的规范化](../docs/hosted-auth.md#无序数组的规范化)。
 
 ## 本机无目录工作环境（净室 P2a 1A、1B、2A 与配方一期先行契约）
 
