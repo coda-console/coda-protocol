@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import pkg from '../package.json' with { type: 'json' };
 
-const FILES = ['common.schema.json', 'http.json', 'http.schema.json', 'push-payload.schema.json', 'push.json', 'push.schema.json'];
+const FILES = ['common.schema.json', 'hosted-workbench.schema.json', 'http.json', 'http.schema.json', 'push-payload.schema.json', 'push.json', 'push.schema.json'];
 const SCHEMAS = FILES.filter(file => file.endsWith('.schema.json'));
 const read = file => JSON.parse(readFileSync(new URL(`../client/${file}`, import.meta.url), 'utf8'));
 const file = Object.fromEntries(FILES.map(name => [name, read(name)]));
@@ -429,4 +429,23 @@ test('work environments: every list, detail, receipt and push distinguishes no w
   assert.deepEqual(push.workEnvironments.map(e => e.payload.reply.kind ?? 'message').sort(), ['message', 'request']);
   for (const { payload } of push.workEnvironments)
     assert.equal(preview({ ...payload, machineID: 'another' }), false);
+});
+
+test('hosted use rows narrow P2a rows to active workbenches with closed, token-free views', () => {
+  const hosted = file['hosted-workbench.schema.json'];
+  const check = validator({ $ref: hosted.$id + '#/$defs/PresetRow' });
+  const owner = validator({ $ref: file['common.schema.json'].$id + '#/$defs/presetEnvironmentRow' });
+  const vectors = read('../vectors/hosted-workbench-v1.json');
+  const row = vectors.environment[0].expected.items[0].environment;
+  assert.ok(check(row) && owner(row));
+  for (const change of [{ status: { state: 'disabled' } }, { spec: {} }, { presets: [] },
+    { sideViews: [{ ...row.sideViews[0], sourceToken: 'x' }] },
+    { presets: [{ ...row.presets[0], reason: 'unavailable' }] }])
+    assert.equal(check({ ...row, ...change }), false);
+  const { $defs } = file['common.schema.json'];
+  const fields = $defs.environmentSpec.properties.presets.items.properties;
+  assert.deepEqual(hosted.$defs.Seat, fields.presetId);
+  for (const key of ['title', 'summary', 'icon'])
+    assert.deepEqual(hosted.$defs.PresetChoice.properties[key], fields[key]);
+  assert.deepEqual(hosted.$defs.PresetChoice.properties.reason.enum, $defs.presetReason.enum);
 });

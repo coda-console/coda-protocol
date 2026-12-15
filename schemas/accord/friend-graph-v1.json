@@ -1,0 +1,369 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schemas/accord/friend-graph-v1.json",
+  "title": "好友事实、friends/graph-sync@1 与本机事实交接",
+  "anyOf": [
+    {"$ref": "#/$defs/Record"},
+    {"$ref": "#/$defs/Item"},
+    {"$ref": "#/$defs/Head"},
+    {"$ref": "#/$defs/ScanInput"},
+    {"$ref": "#/$defs/ScanResult"},
+    {"$ref": "#/$defs/FetchInput"},
+    {"$ref": "#/$defs/FetchResult"},
+    {"$ref": "#/$defs/PushInput"},
+    {"$ref": "#/$defs/PushResult"},
+    {"$ref": "#/$defs/LegacyCandidatesInput"},
+    {"$ref": "#/$defs/LegacyCandidatesResult"},
+    {"$ref": "#/$defs/CommitInput"},
+    {"$ref": "#/$defs/CommitResult"}
+  ],
+  "$defs": {
+    "Key": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$"},
+    "Sig": {"type": "string", "pattern": "^[0-9a-f]{128}$"},
+    "Round": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "UUID": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+    "Uint53": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "Cursor": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,512}$"},
+    "Endpoint": {
+      "type": "object",
+      "properties": {"root": {"$ref": "#/$defs/Key"}, "machine": {"$ref": "#/$defs/Key"}},
+      "required": ["root", "machine"],
+      "additionalProperties": false
+    },
+    "LiveClaim": {
+      "type": "object",
+      "properties": {
+        "author": {"$ref": "#/$defs/Key"},
+        "version": {"$ref": "#/$defs/Uint53"},
+        "sig": {"$ref": "#/$defs/Sig"},
+        "id": {"$ref": "#/$defs/Key"},
+        "kind": {"const": "coda/friend-claim"},
+        "body": {
+          "type": "object",
+          "properties": {
+            "roundId": {"$ref": "#/$defs/Round"},
+            "role": {"enum": ["init", "accept"]},
+            "endpoints": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "uniqueItems": true,
+              "items": {"$ref": "#/$defs/Endpoint"}
+            }
+          },
+          "required": ["roundId", "role"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["author", "version", "sig", "id", "kind", "body"],
+      "additionalProperties": false
+    },
+    "Clear": {
+      "type": "object",
+      "properties": {
+        "author": {"$ref": "#/$defs/Key"},
+        "version": {"$ref": "#/$defs/Uint53"},
+        "sig": {"$ref": "#/$defs/Sig"},
+        "id": {"$ref": "#/$defs/Key"},
+        "kind": {"const": "coda/friend-claim"},
+        "body": {
+          "type": "object",
+          "properties": {"roundId": {"const": null}},
+          "required": ["roundId"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["author", "version", "sig", "id", "kind", "body"],
+      "additionalProperties": false
+    },
+    "Claim": {"oneOf": [{"$ref": "#/$defs/LiveClaim"}, {"$ref": "#/$defs/Clear"}]},
+    "Close": {
+      "type": "object",
+      "properties": {
+        "author": {"$ref": "#/$defs/Key"},
+        "version": {"$ref": "#/$defs/Uint53"},
+        "sig": {"$ref": "#/$defs/Sig"},
+        "id": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}/[0-9a-f]{32}$"},
+        "kind": {"const": "coda/friend-close"},
+        "body": {
+          "type": "object",
+          "properties": {"roundId": {"$ref": "#/$defs/Round"}},
+          "required": ["roundId"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["author", "version", "sig", "id", "kind", "body"],
+      "additionalProperties": false
+    },
+    "Record": {"oneOf": [{"$ref": "#/$defs/Claim"}, {"$ref": "#/$defs/Close"}]},
+    "Reserve": {
+      "type": "object",
+      "properties": {"lane": {"const": "reserve"}, "record": {"$ref": "#/$defs/LiveClaim"}},
+      "required": ["lane", "record"],
+      "additionalProperties": false
+    },
+    "AuthorItem": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {"lane": {"const": "claim"}, "record": {"$ref": "#/$defs/Claim"}},
+          "required": ["lane", "record"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"lane": {"const": "close"}, "record": {"$ref": "#/$defs/Close"}},
+          "required": ["lane", "record"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Item": {"oneOf": [{"$ref": "#/$defs/AuthorItem"}, {"$ref": "#/$defs/Reserve"}]},
+    "Head": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "author": {"$ref": "#/$defs/Key"},
+            "version": {"$ref": "#/$defs/Uint53"},
+            "sig": {"$ref": "#/$defs/Sig"},
+            "lane": {"const": "claim"},
+            "id": {"$ref": "#/$defs/Key"}
+          },
+          "required": ["author", "version", "sig", "lane", "id"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "author": {"$ref": "#/$defs/Key"},
+            "version": {"$ref": "#/$defs/Uint53"},
+            "sig": {"$ref": "#/$defs/Sig"},
+            "lane": {"enum": ["reserve", "close"]},
+            "id": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}/[0-9a-f]{32}$"}
+          },
+          "required": ["author", "version", "sig", "lane", "id"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Reset": {
+      "type": "object",
+      "properties": {"reset": {"const": true}},
+      "required": ["reset"],
+      "additionalProperties": false
+    },
+    "ScanInput": {
+      "type": "object",
+      "properties": {
+        "expectedRoot": {"$ref": "#/$defs/Key"},
+        "peer": {"oneOf": [{"$ref": "#/$defs/Key"}, {"type": "null"}]},
+        "cursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"type": "null"}]},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 32}
+      },
+      "required": ["peer", "cursor", "limit"],
+      "additionalProperties": false
+    },
+    "HostedScanInput": {
+      "type": "object",
+      "properties": {
+        "expectedRoot": {"$ref": "#/$defs/Key"},
+        "peer": {"$ref": "#/$defs/Key"},
+        "cursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"type": "null"}]},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 32}
+      },
+      "required": ["expectedRoot", "peer", "cursor", "limit"],
+      "additionalProperties": false
+    },
+    "ScanResult": {
+      "oneOf": [
+        {"$ref": "#/$defs/Reset"},
+        {
+          "type": "object",
+          "properties": {
+            "reset": {"const": false},
+            "epoch": {"$ref": "#/$defs/Round"},
+            "heads": {"type": "array", "items": {"$ref": "#/$defs/Head"}, "minItems": 0, "maxItems": 32},
+            "nextCursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"type": "null"}]}
+          },
+          "required": ["reset", "epoch", "heads", "nextCursor"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "FetchInput": {
+      "type": "object",
+      "properties": {
+        "expectedRoot": {"$ref": "#/$defs/Key"},
+        "peer": {"oneOf": [{"$ref": "#/$defs/Key"}, {"type": "null"}]},
+        "epoch": {"$ref": "#/$defs/Round"},
+        "heads": {"type": "array", "items": {"$ref": "#/$defs/Head"}, "minItems": 1, "maxItems": 32}
+      },
+      "required": ["peer", "epoch", "heads"],
+      "additionalProperties": false
+    },
+    "HostedFetchInput": {
+      "type": "object",
+      "properties": {
+        "expectedRoot": {"$ref": "#/$defs/Key"},
+        "peer": {"$ref": "#/$defs/Key"},
+        "epoch": {"$ref": "#/$defs/Round"},
+        "heads": {"type": "array", "items": {"$ref": "#/$defs/Head"}, "minItems": 1, "maxItems": 32}
+      },
+      "required": ["expectedRoot", "peer", "epoch", "heads"],
+      "additionalProperties": false
+    },
+    "FetchResult": {
+      "oneOf": [
+        {"$ref": "#/$defs/Reset"},
+        {
+          "type": "object",
+          "properties": {
+            "reset": {"const": false},
+            "items": {
+              "type": "array",
+              "items": {"oneOf": [{"$ref": "#/$defs/Item"}, {"type": "null"}]},
+              "minItems": 0,
+              "maxItems": 32
+            }
+          },
+          "required": ["reset", "items"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PushInput": {
+      "type": "object",
+      "properties": {
+        "expectedRoot": {"$ref": "#/$defs/Key"},
+        "peer": {"oneOf": [{"$ref": "#/$defs/Key"}, {"type": "null"}]},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/Item"}, "minItems": 1, "maxItems": 32}
+      },
+      "required": ["peer", "items"],
+      "additionalProperties": false
+    },
+    "HostedPushInput": {
+      "type": "object",
+      "properties": {
+        "expectedRoot": {"$ref": "#/$defs/Key"},
+        "peer": {"$ref": "#/$defs/Key"},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/AuthorItem"}, "minItems": 1, "maxItems": 32}
+      },
+      "required": ["expectedRoot", "peer", "items"],
+      "additionalProperties": false
+    },
+    "PushResult": {
+      "type": "object",
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {"enum": ["stored", "known", "quota", "out_of_scope", "bad_record", "bad_signature", "cert_forbidden"]},
+          "minItems": 0,
+          "maxItems": 32
+        }
+      },
+      "required": ["results"],
+      "additionalProperties": false
+    },
+    "LegacyCandidatesInput": {
+      "type": "object",
+      "properties": {
+        "expectedRoot": {"$ref": "#/$defs/Key"},
+        "peer": {"const": null},
+        "after": {"oneOf": [{"$ref": "#/$defs/Key"}, {"type": "null"}]},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 32}
+      },
+      "required": ["peer", "after", "limit"],
+      "additionalProperties": false
+    },
+    "LegacyCandidatesResult": {
+      "type": "object",
+      "properties": {
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "selfRoot": {"$ref": "#/$defs/Key"},
+              "peerRoot": {"$ref": "#/$defs/Key"},
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "node": {"type": "string", "minLength": 1},
+                    "linkId": {"type": "string"},
+                    "machine": {"$ref": "#/$defs/Key"}
+                  },
+                  "required": ["node", "linkId", "machine"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["selfRoot", "peerRoot", "links"],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 32
+        },
+        "nextAfter": {"oneOf": [{"$ref": "#/$defs/Key"}, {"type": "null"}]}
+      },
+      "required": ["candidates", "nextAfter"],
+      "additionalProperties": false
+    },
+    "CommitInput": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "v": {"const": 1},
+            "ownerRoot": {"$ref": "#/$defs/Key"},
+            "epoch": {"$ref": "#/$defs/Round"},
+            "seq": {"$ref": "#/$defs/Uint53"},
+            "tx": {"$ref": "#/$defs/UUID"},
+            "phase": {"const": "begin"},
+            "peerKeys": {"type": "array", "items": {"$ref": "#/$defs/Key"}, "minItems": 0, "maxItems": 32, "uniqueItems": true}
+          },
+          "required": ["v", "ownerRoot", "epoch", "seq", "tx", "phase", "peerKeys"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {"const": 1},
+            "ownerRoot": {"$ref": "#/$defs/Key"},
+            "epoch": {"$ref": "#/$defs/Round"},
+            "seq": {"$ref": "#/$defs/Uint53"},
+            "tx": {"$ref": "#/$defs/UUID"},
+            "phase": {"const": "apply"},
+            "items": {"type": "array", "items": {"$ref": "#/$defs/Item"}, "minItems": 0, "maxItems": 32}
+          },
+          "required": ["v", "ownerRoot", "epoch", "seq", "tx", "phase", "items"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {"const": 1},
+            "ownerRoot": {"$ref": "#/$defs/Key"},
+            "epoch": {"$ref": "#/$defs/Round"},
+            "seq": {"$ref": "#/$defs/Uint53"},
+            "tx": {"$ref": "#/$defs/UUID"},
+            "phase": {"const": "recover"},
+            "items": {"type": "array", "items": {"$ref": "#/$defs/Item"}, "minItems": 0, "maxItems": 32},
+            "part": {"$ref": "#/$defs/Uint53"},
+            "last": {"type": "boolean"}
+          },
+          "required": ["v", "ownerRoot", "epoch", "seq", "tx", "phase", "items", "part", "last"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "CommitResult": {
+      "type": "object",
+      "properties": {"tx": {"$ref": "#/$defs/UUID"}, "seq": {"$ref": "#/$defs/Uint53"}, "state": {"enum": ["blocked", "ready"]}},
+      "required": ["tx", "seq", "state"],
+      "additionalProperties": false
+    }
+  }
+}
