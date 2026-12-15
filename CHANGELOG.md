@@ -2,6 +2,10 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.65.0 — 2026-12-15
+
+- 插件提供的模型服务（`contributes.modelProviders[]`）新增可选布尔 `ownerOnly`，省略即 `false`，旧清单照旧。`true` 表示这个本机模型服务只交给本机机主本人的会话使用：受限访客会话与借出的隔离运行时拿不到它，也不能把它的模型设成访客邀请或授权的默认值、锁定值；用于背后走好友授权的服务（如好友分享给机主本人的模型），免得转授给第三方。`ownerOnly: true` 须同时写明 `scope: "local"`（schema 条件约束，`scope` 省略或为 `space` 都拒绝），非布尔拒绝。由宿主执行，插件只声明；需要宿主支持 `ownerOnly` 的 API Level（由 Coda 宿主同批提升）。`stable/` 不动。说明见 [docs/protocol.md](docs/protocol.md)。
+
 ## 6.64.0 — 2026-12-15
 
 - 插件提供的模型服务的接口（`contributes.modelProviders` 的 `api`，以及设置的 `modelApis` 可列的接口名）加 `gemini-generate`：Google Gemini API 的 generateContent 接口（`POST <根>/v1beta/models/<model>:generateContent` 与 `:streamGenerateContent?alt=sse`），Key 放在 `x-goog-api-key` 头或 `?key=` 查询参数。只加接口名，字段与语义不变。

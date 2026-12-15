@@ -237,6 +237,21 @@ test('modelProviders: scope is space (by default) or local; url is required unle
   assert.deepEqual(SCHEMAS['model-providers.json'].items.required, ['id', 'title', 'api'], 'url is no longer required outright');
 });
 
+test('modelProviders: ownerOnly is a boolean (false by default) and true only with scope local', () => {
+  const check = provider => contributionProblem(SCHEMAS['model-providers.json'], { contributes: { configuration: settings, modelProviders: [{ id: 'p', title: 'P', api: 'anthropic-messages', ...provider }] } }, 'modelProviders');
+  assert.equal(check({ ownerOnly: true, scope: 'local' }), null);
+  assert.equal(check({ ownerOnly: true, scope: 'local', url: 'http://127.0.0.1:8080' }), null);
+  assert.match(check({ ownerOnly: true }), /^contributes\.modelProviders\[0\] 缺 scope：ownerOnly 为 true 时须写明 scope: local$/);
+  assert.match(check({ ownerOnly: true, url: 'https://p' }), /^contributes\.modelProviders\[0\] 缺 scope：/, 'scope omitted is space');
+  assert.match(check({ ownerOnly: true, scope: 'space', url: 'https://p' }), /^contributes\.modelProviders\[0\]\.scope：ownerOnly 为 true 时须写明 scope: local$/);
+  for (const ownerOnly of ['true', 1, 0, null, {}, [true]])
+    assert.match(check({ ownerOnly, scope: 'local' }), /^contributes\.modelProviders\[0\]\.ownerOnly 须为开或关：/, JSON.stringify(ownerOnly));
+  assert.equal(check({ ownerOnly: false, url: 'https://p' }), null, 'false asks nothing of scope');
+  assert.equal(check({ ownerOnly: false, scope: 'space', url: 'https://p' }), null);
+  assert.equal(check({ ownerOnly: false, scope: 'local' }), null);
+  assert.equal(check({ url: 'https://p' }), null, 'no ownerOnly, as before');
+});
+
 test('contributes.groups is no longer Coda\'s: it is a key of no type, whatever its shape, and passes as any other', () => {
   for (const groups of [[{ name: 'host', capacity: 'host.capacity' }], {}, 'host'])
     assert.equal(checked({ name: 'kit', contributes: { configuration: settings, groups } }), null);

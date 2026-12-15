@@ -25,6 +25,10 @@
         "pattern": "^[^\\u0000\\r\\n]+$",
         "x-placeholders": {"config": {"properties": {"type": {"enum": ["string", "number", "integer"]}, "writeOnly": {"const": false}}, "required": ["type"]}}
       },
+      "ownerOnly": {
+        "description": "ownerOnly 为 true（省略即 false）：这个本机模型服务只交给本机机主本人的会话使用；受限访客会话与借出的隔离运行时拿不到它，也不能把它的模型设成访客邀请或授权的默认值、锁定值。由宿主执行，插件只声明；须同时写明 scope: local",
+        "type": "boolean"
+      },
       "key": {
         "description": "key 是 ${config:<本插件的密文设置>}",
         "type": "string",
@@ -39,6 +43,10 @@
     "required": ["id", "title", "api"],
     "if": {"properties": {"scope": {"const": "local"}}, "required": ["scope"]},
     "else": {"description": "scope 省略或为 space 时 url 必填", "required": ["url"]},
+    "allOf": [{
+      "if": {"properties": {"ownerOnly": {"const": true}}, "required": ["ownerOnly"]},
+      "then": {"description": "ownerOnly 为 true 时须写明 scope: local", "properties": {"scope": {"const": "local"}}, "required": ["scope"]}
+    }],
     "additionalProperties": false
   },
   "x-unique-by": ["id"]
