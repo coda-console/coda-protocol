@@ -52,6 +52,18 @@ test('a model service may speak the OpenAI speech API', () => {
   assert.equal(checked({ contributes: { modelProviders: [{ id: 'p', title: 'P', api: 'openai-speech', url: 'https://p' }] } }), null);
 });
 
+test('a model service may speak the Gemini generateContent API; unknown interfaces stay refused', () => {
+  const provider = api => ({ contributes: { modelProviders: [{ id: 'p', title: 'P', api, url: 'https://p' }] } });
+  assert.equal(checked(provider('gemini-generate')), null);
+  assert.match(checked(provider('gemini')), /api/);
+  const setting = modelApis => ({ type: 'array', items: { type: 'string', format: 'coda-model-provider', modelApis } });
+  for (const modelApis of [['gemini-generate'], ['openai-completions', 'gemini-generate']]) {
+    assert.equal(valueProblem('setting.json', setting(modelApis), '设置'), null);
+    assert.equal(checked({ contributes: { configuration: { properties: { 'kit.model': setting(modelApis) } } } }), null);
+  }
+  assert.equal(typeof valueProblem('setting.json', setting(['gemini']), '设置'), 'string');
+});
+
 after(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
 // A plugin's directory holding `files`.
 function directory(files = {}) {

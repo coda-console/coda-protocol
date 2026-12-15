@@ -708,7 +708,7 @@ export interface Coda {
 }
 
 /** The interfaces a model service speaks, as `contributes.modelProviders[].api` has them. */
-export type ModelServiceApi = 'openai-completions' | 'openai-responses' | 'anthropic-messages' | 'openai-speech';
+export type ModelServiceApi = 'openai-completions' | 'openai-responses' | 'anthropic-messages' | 'openai-speech' | 'gemini-generate';
 
 /** A physical model service of the space (`scope: "space"`): one a machine of the space publishes, as this machine reaches it. */
 export interface PhysicalModelService {

@@ -2,6 +2,10 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.64.0 — 2026-12-15
+
+- 插件提供的模型服务的接口（`contributes.modelProviders` 的 `api`，以及设置的 `modelApis` 可列的接口名）加 `gemini-generate`：Google Gemini API 的 generateContent 接口（`POST <根>/v1beta/models/<model>:generateContent` 与 `:streamGenerateContent?alt=sse`），Key 放在 `x-goog-api-key` 头或 `?key=` 查询参数。只加接口名，字段与语义不变。
+
 ## 6.63.0 — 2026-12-15
 
 - 纯客户端直连持有机的[好友同步与寄宿认证 v1](docs/hosted-auth.md) 先导契约。新增 [好友事实与同步 schema](schemas/accord/friend-graph-v1.json)（声明、关闭、预留与分页同步）和 [直连认证 schema](client/hosted-auth.schema.json)（邀请、首握、配对、续握与请求证明）。随包提供 [friend-graph-v1](vectors/friend-graph-v1.json) 和 [hosted-workbench-v1](vectors/hosted-workbench-v1.json) 两组向量，覆盖签名、授权窗口、工作台读写、流与拒绝情形。Accord 保持不变。
