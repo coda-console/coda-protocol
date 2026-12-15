@@ -2,6 +2,12 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.66.0 — 2026-12-15
+
+- `coda/resource-grant@1` 的 `resource.kind` 改为二选一：版本化协议名（规则不变），或宿主原生模型服务的接口名 `openai-completions`、`openai-responses`、`anthropic-messages`（各操作 schema 的 `$defs.modelKind`）；选后者时 `resource.id` 必须是小写 UUID（8-4-4-4-12），即模型服务引用 `coda://<接口名>/<UUID>` 里的 UUID，非 UUID、大写都拒绝；其余不带 `@N` 的名字（含 `openai-speech`、`gemini-generate`）照旧拒绝。六个操作各自的 `$defs` 都同步改了 `kind` 与 `resource`（`issue` 的输入，`issue`、`update-scope`、`revoke`、`get`、`list`、`lookup-request` 的结果及其中的授权），`list` 输入的 `resource` 筛选同样约束。原生模型资源的能力由宿主模型服务组件声明（如 `model-use`），本包只在文档里举例。
+- **兼容风险**：仍按旧 schema 校验授权簿的旧后端，读到原生模型授权可能整本授权簿加载失败，具体行为由宿主说明。
+- 向量 `friend-resource-grant` 每个操作补原生模型种类的正反例（`grant-4`、`grant-5`）。`stable/` 不动。说明见 [docs/protocol.md](docs/protocol.md#codaresource-grant1)。
+
 ## 6.65.0 — 2026-12-15
 
 - 插件提供的模型服务（`contributes.modelProviders[]`）新增可选布尔 `ownerOnly`，省略即 `false`，旧清单照旧。`true` 表示这个本机模型服务只交给本机机主本人的会话使用：受限访客会话与借出的隔离运行时拿不到它，也不能把它的模型设成访客邀请或授权的默认值、锁定值；用于背后走好友授权的服务（如好友分享给机主本人的模型），免得转授给第三方。`ownerOnly: true` 须同时写明 `scope: "local"`（schema 条件约束，`scope` 省略或为 `space` 都拒绝），非布尔拒绝。由宿主执行，插件只声明；需要宿主支持 `ownerOnly` 的 API Level（由 Coda 宿主同批提升）。`stable/` 不动。说明见 [docs/protocol.md](docs/protocol.md)。
