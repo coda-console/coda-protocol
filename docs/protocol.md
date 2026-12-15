@@ -1134,9 +1134,21 @@ status：
 | --- | --- |
 | `grantId` | 授权号：持有机首次授出时生成的不透明字符串（1–2048 个字符），之后查询、改范围、撤销都凭它定位。它不是幂等键：同一份授权多次改范围共用同一个 `grantId` |
 | `requestId` | 调用方为每一次写操作各自生成的幂等键，就是调用信封的 `requestId`（1–2048 个字符），不写在写操作的输入里 |
-| `resource` | `{ kind, id, holder }`：`kind` 是协议名（写法同定义的 `name`），`id` 是资源记录的 ID，`holder` 是持有它、保存正本的机器（后端 ID）；都必填，不收别的键 |
+| `resource` | `{ kind, id, holder }`：`kind` 是协议名（写法同定义的 `name`），或宿主原生模型服务的接口名（见下）；`id` 是资源记录的 ID，`holder` 是持有它、保存正本的机器（后端 ID）；都必填，不收别的键 |
 | `subject` | `{ kind: "rootAuthor", key }`：`key` 是 `ed25519:` 加 64 位小写十六进制；不收别的键 |
 | Grant | `{ grantId, resource, subject, capability, conditions?, expiresAt?, state, createdAt, updatedAt, revokedAt?, display? }`，不收别的键 |
+
+`resource.kind` 二选一，别的写法（含 `openai-speech`、`gemini-generate` 等其他接口名，以及大写或带 `@N` 的写法）都拒绝：
+
+- **协议名**（`命名空间/名字@大版本`），能力由那份定义的 `friendCapabilities` 声明，规则照旧；
+- **原生模型接口名** `openai-completions`、`openai-responses`、`anthropic-messages` 之一（schema 里的 `modelKind`）：资源是宿主的一项模型服务，机主可按它的引用 `coda://<接口名>/<UUID>` 逐人授给好友。这时 `resource.id` 必须是那项服务的记录 ID，小写 UUID（8-4-4-4-12，同本仓其他 UUID），非 UUID、大写都拒绝；`list` 的筛选 `resource` 写了原生接口名又写了 `id`，`id` 也须是小写 UUID。这类资源没有协议定义，能力由宿主的模型服务组件声明（例如 `model-use`），本包不规定能力名与它的 `conditions`，持有机照样按宿主的声明核对。例：
+
+```json
+{"resource": {"kind": "openai-completions", "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b", "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"},
+ "subject": {"kind": "rootAuthor", "key": "ed25519:0a0a…0a"}, "capability": "model-use"}
+```
+
+**兼容风险**：原生模型接口名是 6.66.0 新加的。仍按旧 schema 校验授权簿的旧后端，读到一份原生模型授权就可能判整本授权簿不合法、整本加载失败（不只是那一份授权），具体行为以宿主的说明为准。
 
 Grant 里：`capability` 是资源种类声明的一项能力名（写法同操作名）；`conditions` 按目标能力的声明由持有机核对（规则见下）；`expiresAt`、`createdAt`、`updatedAt`、`revokedAt` 是 Unix 毫秒时间戳，非负安全整数；`state` 是 `active`、`revoked`、`expired` 之一；`display` 是按受众裁剪的展示投影 `{ resourceTitle?, resourceKindTitle?, capabilityTitle?, scopeSummary? }`，只供显示，不作授权判断。
 

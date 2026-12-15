@@ -10,8 +10,9 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
-          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
-          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "kind": {"anyOf": [{"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"}, {"$ref": "#/$defs/modelKind"}], "description": "资源的种类：协议名（写法同协议定义的 name），或宿主原生模型服务的接口名（modelKind）"},
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名：资源是一项模型服务，resource.id 是它的记录 ID（小写 UUID），即 coda://<接口名>/<UUID> 里的 UUID；能力由宿主模型服务组件声明（如 model-use），不经 friendCapabilities"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名，写法同操作名；按资源种类区分声明来源：版本化协议种类的能力在该协议定义的 friendCapabilities 里声明，三种原生模型接口（modelKind）的能力由宿主模型服务组件声明，例如 model-use"},
           "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
@@ -19,11 +20,12 @@
             "description": "被授出的资源与它的持有机",
             "properties": {
               "kind": {"$ref": "#/$defs/kind"},
-              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID；种类是原生模型接口名时须是小写 UUID"},
               "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
             },
             "required": ["kind", "id", "holder"],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "if": {"properties": {"kind": {"$ref": "#/$defs/modelKind"}}, "required": ["kind"]}, "then": {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}}
           },
           "subject": {
             "type": "object",
@@ -48,8 +50,9 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
           "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
-          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
-          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "kind": {"anyOf": [{"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"}, {"$ref": "#/$defs/modelKind"}], "description": "资源的种类：协议名（写法同协议定义的 name），或宿主原生模型服务的接口名（modelKind）"},
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名：资源是一项模型服务，resource.id 是它的记录 ID（小写 UUID），即 coda://<接口名>/<UUID> 里的 UUID；能力由宿主模型服务组件声明（如 model-use），不经 friendCapabilities"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名，写法同操作名；按资源种类区分声明来源：版本化协议种类的能力在该协议定义的 friendCapabilities 里声明，三种原生模型接口（modelKind）的能力由宿主模型服务组件声明，例如 model-use"},
           "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
@@ -57,11 +60,12 @@
             "description": "被授出的资源与它的持有机",
             "properties": {
               "kind": {"$ref": "#/$defs/kind"},
-              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID；种类是原生模型接口名时须是小写 UUID"},
               "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
             },
             "required": ["kind", "id", "holder"],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "if": {"properties": {"kind": {"$ref": "#/$defs/modelKind"}}, "required": ["kind"]}, "then": {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}}
           },
           "subject": {
             "type": "object",
@@ -122,8 +126,9 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
           "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
-          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
-          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "kind": {"anyOf": [{"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"}, {"$ref": "#/$defs/modelKind"}], "description": "资源的种类：协议名（写法同协议定义的 name），或宿主原生模型服务的接口名（modelKind）"},
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名：资源是一项模型服务，resource.id 是它的记录 ID（小写 UUID），即 coda://<接口名>/<UUID> 里的 UUID；能力由宿主模型服务组件声明（如 model-use），不经 friendCapabilities"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名，写法同操作名；按资源种类区分声明来源：版本化协议种类的能力在该协议定义的 friendCapabilities 里声明，三种原生模型接口（modelKind）的能力由宿主模型服务组件声明，例如 model-use"},
           "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
@@ -131,11 +136,12 @@
             "description": "被授出的资源与它的持有机",
             "properties": {
               "kind": {"$ref": "#/$defs/kind"},
-              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID；种类是原生模型接口名时须是小写 UUID"},
               "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
             },
             "required": ["kind", "id", "holder"],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "if": {"properties": {"kind": {"$ref": "#/$defs/modelKind"}}, "required": ["kind"]}, "then": {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}}
           },
           "subject": {
             "type": "object",
@@ -194,8 +200,9 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
           "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
-          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
-          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "kind": {"anyOf": [{"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"}, {"$ref": "#/$defs/modelKind"}], "description": "资源的种类：协议名（写法同协议定义的 name），或宿主原生模型服务的接口名（modelKind）"},
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名：资源是一项模型服务，resource.id 是它的记录 ID（小写 UUID），即 coda://<接口名>/<UUID> 里的 UUID；能力由宿主模型服务组件声明（如 model-use），不经 friendCapabilities"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名，写法同操作名；按资源种类区分声明来源：版本化协议种类的能力在该协议定义的 friendCapabilities 里声明，三种原生模型接口（modelKind）的能力由宿主模型服务组件声明，例如 model-use"},
           "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
@@ -203,11 +210,12 @@
             "description": "被授出的资源与它的持有机",
             "properties": {
               "kind": {"$ref": "#/$defs/kind"},
-              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID；种类是原生模型接口名时须是小写 UUID"},
               "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
             },
             "required": ["kind", "id", "holder"],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "if": {"properties": {"kind": {"$ref": "#/$defs/modelKind"}}, "required": ["kind"]}, "then": {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}}
           },
           "subject": {
             "type": "object",
@@ -269,8 +277,9 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
           "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
-          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
-          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "kind": {"anyOf": [{"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"}, {"$ref": "#/$defs/modelKind"}], "description": "资源的种类：协议名（写法同协议定义的 name），或宿主原生模型服务的接口名（modelKind）"},
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名：资源是一项模型服务，resource.id 是它的记录 ID（小写 UUID），即 coda://<接口名>/<UUID> 里的 UUID；能力由宿主模型服务组件声明（如 model-use），不经 friendCapabilities"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名，写法同操作名；按资源种类区分声明来源：版本化协议种类的能力在该协议定义的 friendCapabilities 里声明，三种原生模型接口（modelKind）的能力由宿主模型服务组件声明，例如 model-use"},
           "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
@@ -278,11 +287,12 @@
             "description": "被授出的资源与它的持有机",
             "properties": {
               "kind": {"$ref": "#/$defs/kind"},
-              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID；种类是原生模型接口名时须是小写 UUID"},
               "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
             },
             "required": ["kind", "id", "holder"],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "if": {"properties": {"kind": {"$ref": "#/$defs/modelKind"}}, "required": ["kind"]}, "then": {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}}
           },
           "subject": {
             "type": "object",
@@ -331,7 +341,8 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
-          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
+          "kind": {"anyOf": [{"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"}, {"$ref": "#/$defs/modelKind"}], "description": "资源的种类：协议名（写法同协议定义的 name），或宿主原生模型服务的接口名（modelKind）"},
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名：资源是一项模型服务，resource.id 是它的记录 ID（小写 UUID），即 coda://<接口名>/<UUID> 里的 UUID；能力由宿主模型服务组件声明（如 model-use），不经 friendCapabilities"},
           "subject": {
             "type": "object",
             "description": "被授权的人：只认经个人证书认证的根身份",
@@ -346,7 +357,8 @@
             "type": "object",
             "description": "按资源筛选：给了的字段须相等",
             "properties": {"kind": {"$ref": "#/$defs/kind"}, "id": {"type": "string", "minLength": 1, "maxLength": 2048}},
-            "additionalProperties": false
+            "additionalProperties": false,
+            "if": {"properties": {"kind": {"$ref": "#/$defs/modelKind"}}, "required": ["kind"]}, "then": {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}}
           },
           "subject": {"$ref": "#/$defs/subject"},
           "state": {"enum": ["active", "revoked", "expired"]},
@@ -359,8 +371,9 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
           "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
-          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
-          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "kind": {"anyOf": [{"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"}, {"$ref": "#/$defs/modelKind"}], "description": "资源的种类：协议名（写法同协议定义的 name），或宿主原生模型服务的接口名（modelKind）"},
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名：资源是一项模型服务，resource.id 是它的记录 ID（小写 UUID），即 coda://<接口名>/<UUID> 里的 UUID；能力由宿主模型服务组件声明（如 model-use），不经 friendCapabilities"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名，写法同操作名；按资源种类区分声明来源：版本化协议种类的能力在该协议定义的 friendCapabilities 里声明，三种原生模型接口（modelKind）的能力由宿主模型服务组件声明，例如 model-use"},
           "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
@@ -368,11 +381,12 @@
             "description": "被授出的资源与它的持有机",
             "properties": {
               "kind": {"$ref": "#/$defs/kind"},
-              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID；种类是原生模型接口名时须是小写 UUID"},
               "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
             },
             "required": ["kind", "id", "holder"],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "if": {"properties": {"kind": {"$ref": "#/$defs/modelKind"}}, "required": ["kind"]}, "then": {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}}
           },
           "subject": {
             "type": "object",
@@ -436,8 +450,9 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
           "grantId": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "授权号：持有机首次授出时生成的不透明字符串，之后查询、改范围、撤销都凭它定位这份授权；不是幂等键，同一份授权多次改范围共用同一个 grantId"},
-          "kind": {"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$", "description": "资源的种类：协议名，写法同协议定义的 name"},
-          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名：资源种类在 friendCapabilities 里声明的一项，写法同操作名"},
+          "kind": {"anyOf": [{"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"}, {"$ref": "#/$defs/modelKind"}], "description": "资源的种类：协议名（写法同协议定义的 name），或宿主原生模型服务的接口名（modelKind）"},
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名：资源是一项模型服务，resource.id 是它的记录 ID（小写 UUID），即 coda://<接口名>/<UUID> 里的 UUID；能力由宿主模型服务组件声明（如 model-use），不经 friendCapabilities"},
+          "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "能力名，写法同操作名；按资源种类区分声明来源：版本化协议种类的能力在该协议定义的 friendCapabilities 里声明，三种原生模型接口（modelKind）的能力由宿主模型服务组件声明，例如 model-use"},
           "conditions": {"description": "授出这项能力时附的条件，由持有机核对：资源种类给这项能力声明了 conditions schema 的，issue 的输入与完整的 Grant 都必须带它且合那份 schema（能力允许不加具体限制，就在它自己的 schema 里收 {}）；没声明 conditions 的能力不写"},
           "time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Unix 毫秒时间戳，非负安全整数"},
           "resource": {
@@ -445,11 +460,12 @@
             "description": "被授出的资源与它的持有机",
             "properties": {
               "kind": {"$ref": "#/$defs/kind"},
-              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "资源记录的 ID；种类是原生模型接口名时须是小写 UUID"},
               "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有这份资源、保存授权正本的机器（后端 ID）"}
             },
             "required": ["kind", "id", "holder"],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "if": {"properties": {"kind": {"$ref": "#/$defs/modelKind"}}, "required": ["kind"]}, "then": {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}}
           },
           "subject": {
             "type": "object",

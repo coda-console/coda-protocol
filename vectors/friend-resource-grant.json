@@ -692,6 +692,36 @@
               },
               "expiresAt": 1796000000000
             }
+          },
+          {
+            "name": "a model service of the host by its interface name and lowercase UUID",
+            "value": {
+              "resource": {
+                "kind": "openai-completions",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "model-use"
+            }
+          },
+          {
+            "name": "an openai-responses model service",
+            "value": {
+              "resource": {
+                "kind": "openai-responses",
+                "id": "c3e1a2b4-5d6f-4a7b-8c9d-0e1f2a3b4c5d",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "model-use"
+            }
           }
         ],
         "invalid": [
@@ -767,6 +797,51 @@
                 "key": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
               },
               "capability": "session-read"
+            }
+          },
+          {
+            "name": "a model interface name with an id that is no UUID",
+            "value": {
+              "resource": {
+                "kind": "openai-completions",
+                "id": "chat-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "model-use"
+            }
+          },
+          {
+            "name": "a model interface name with an uppercase UUID",
+            "value": {
+              "resource": {
+                "kind": "anthropic-messages",
+                "id": "0B9D7E64-2C1A-4F3E-9D8C-7A6B5C4D3E2F",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "model-use"
+            }
+          },
+          {
+            "name": "an unversioned name that is none of the three model interfaces",
+            "value": {
+              "resource": {
+                "kind": "openai-speech",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "model-use"
             }
           }
         ],
@@ -897,6 +972,25 @@
                 "scopeSummary": "只在 /tmp 里"
               }
             }
+          },
+          {
+            "name": "a new grant of a model service",
+            "value": {
+              "grantId": "grant-4",
+              "resource": {
+                "kind": "openai-completions",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "model-use",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
+            }
           }
         ],
         "invalid": [
@@ -955,6 +1049,25 @@
               "createdAt": 1795000000000,
               "updatedAt": 1795000000000,
               "requestId": "r-1"
+            }
+          },
+          {
+            "name": "a model service grant whose id is no UUID",
+            "value": {
+              "grantId": "grant-4",
+              "resource": {
+                "kind": "openai-completions",
+                "id": "6f1c2b3a4d5e4f608a7b9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "model-use",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
             }
           }
         ],
@@ -1033,6 +1146,13 @@
               "grantId": "grant-3",
               "expiresAt": 1797000000000
             }
+          },
+          {
+            "name": "a new expiresAt of grant-4, a model service grant",
+            "value": {
+              "grantId": "grant-4",
+              "expiresAt": 1797000000000
+            }
           }
         ],
         "invalid": [
@@ -1102,6 +1222,26 @@
                 "scopeSummary": "只在 /Users/a 里"
               }
             }
+          },
+          {
+            "name": "the model service grant as changed",
+            "value": {
+              "grantId": "grant-4",
+              "resource": {
+                "kind": "openai-completions",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "model-use",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000002,
+              "expiresAt": 1797000000000
+            }
           }
         ],
         "invalid": [
@@ -1123,6 +1263,26 @@
               "createdAt": 1795000000000,
               "updatedAt": 1.5
             }
+          },
+          {
+            "name": "an unversioned kind that is no model interface",
+            "value": {
+              "grantId": "grant-4",
+              "resource": {
+                "kind": "gemini-generate",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "model-use",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000002,
+              "expiresAt": 1797000000000
+            }
           }
         ]
       }
@@ -1140,6 +1300,12 @@
             "name": "grant-2, the restricted-exec grant as changed",
             "value": {
               "grantId": "grant-2"
+            }
+          },
+          {
+            "name": "grant-4, the model service grant",
+            "value": {
+              "grantId": "grant-4"
             }
           }
         ],
@@ -1210,6 +1376,27 @@
               },
               "revokedAt": 1795000000003
             }
+          },
+          {
+            "name": "the model service grant revoked",
+            "value": {
+              "grantId": "grant-4",
+              "resource": {
+                "kind": "openai-completions",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "model-use",
+              "state": "revoked",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000003,
+              "expiresAt": 1797000000000,
+              "revokedAt": 1795000000003
+            }
           }
         ],
         "invalid": [
@@ -1272,6 +1459,27 @@
               "revokedAt": 1795000000001,
               "reason": "不用了"
             }
+          },
+          {
+            "name": "a revoked model service grant whose id is no UUID",
+            "value": {
+              "grantId": "grant-4",
+              "resource": {
+                "kind": "openai-completions",
+                "id": "m-1",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "model-use",
+              "state": "revoked",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000003,
+              "expiresAt": 1797000000000,
+              "revokedAt": 1795000000003
+            }
           }
         ]
       }
@@ -1283,6 +1491,12 @@
             "name": "the grantId",
             "value": {
               "grantId": "grant-1"
+            }
+          },
+          {
+            "name": "grant-5, a model service grant",
+            "value": {
+              "grantId": "grant-5"
             }
           }
         ],
@@ -1379,6 +1593,25 @@
                 ]
               }
             }
+          },
+          {
+            "name": "an anthropic-messages model service grant",
+            "value": {
+              "grantId": "grant-5",
+              "resource": {
+                "kind": "anthropic-messages",
+                "id": "0b9d7e64-2c1a-4f3e-9d8c-7a6b5c4d3e2f",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "model-use",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
+            }
           }
         ],
         "invalid": [
@@ -1418,6 +1651,25 @@
               "createdAt": -1,
               "updatedAt": 1795000000000
             }
+          },
+          {
+            "name": "a model interface name in uppercase",
+            "value": {
+              "grantId": "grant-5",
+              "resource": {
+                "kind": "Anthropic-messages",
+                "id": "0b9d7e64-2c1a-4f3e-9d8c-7a6b5c4d3e2f",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "model-use",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
+            }
           }
         ]
       }
@@ -1448,6 +1700,15 @@
                 "kind": "coda/session@1"
               }
             }
+          },
+          {
+            "name": "by a model service: its interface name and UUID",
+            "value": {
+              "resource": {
+                "kind": "openai-responses",
+                "id": "c3e1a2b4-5d6f-4a7b-8c9d-0e1f2a3b4c5d"
+              }
+            }
           }
         ],
         "invalid": [
@@ -1469,6 +1730,23 @@
             "name": "an empty cursor",
             "value": {
               "cursor": ""
+            }
+          },
+          {
+            "name": "by a model interface name and an id that is no UUID",
+            "value": {
+              "resource": {
+                "kind": "openai-completions",
+                "id": "chat-1"
+              }
+            }
+          },
+          {
+            "name": "by an unversioned kind that is no model interface",
+            "value": {
+              "resource": {
+                "kind": "openai-speech"
+              }
             }
           }
         ]
@@ -1538,6 +1816,45 @@
               ],
               "nextCursor": "c2"
             }
+          },
+          {
+            "name": "model service grants",
+            "value": {
+              "grants": [
+                {
+                  "grantId": "grant-4",
+                  "resource": {
+                    "kind": "openai-completions",
+                    "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "model-use",
+                  "state": "active",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000000
+                },
+                {
+                  "grantId": "grant-5",
+                  "resource": {
+                    "kind": "anthropic-messages",
+                    "id": "0b9d7e64-2c1a-4f3e-9d8c-7a6b5c4d3e2f",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "model-use",
+                  "state": "active",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000000
+                }
+              ]
+            }
           }
         ],
         "invalid": [
@@ -1557,6 +1874,29 @@
             "value": {
               "grants": [
                 {}
+              ]
+            }
+          },
+          {
+            "name": "a model service grant whose id is no UUID",
+            "value": {
+              "grants": [
+                {
+                  "grantId": "grant-5",
+                  "resource": {
+                    "kind": "anthropic-messages",
+                    "id": "chat-1",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "model-use",
+                  "state": "active",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000000
+                }
               ]
             }
           }
@@ -1698,6 +2038,31 @@
                 }
               }
             }
+          },
+          {
+            "name": "found: issue and its model service grant",
+            "value": {
+              "status": "found",
+              "operation": "issue",
+              "outcome": {
+                "result": {
+                  "grantId": "grant-4",
+                  "resource": {
+                    "kind": "openai-completions",
+                    "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "model-use",
+                  "state": "active",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000000
+                }
+              }
+            }
           }
         ],
         "invalid": [
@@ -1826,6 +2191,31 @@
             "name": "a status of neither",
             "value": {
               "status": "pending"
+            }
+          },
+          {
+            "name": "found: issue and a model service grant whose id is no UUID",
+            "value": {
+              "status": "found",
+              "operation": "issue",
+              "outcome": {
+                "result": {
+                  "grantId": "grant-4",
+                  "resource": {
+                    "kind": "openai-completions",
+                    "id": "chat-1",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "rootAuthor",
+                    "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+                  },
+                  "capability": "model-use",
+                  "state": "active",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000000
+                }
+              }
             }
           }
         ]

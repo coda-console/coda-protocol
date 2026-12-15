@@ -220,9 +220,12 @@ test('friend resource grant: each grant names a capability its kind declares, wi
   }
   // null when the kind declares the capability, and conditions are given where, and only where, it declares them, and fit; an
   // update-scope input (no resource: a change to the grant with its grantId) may leave them out, kept as they were; else what is wrong
+  // a model service of the host's own (a kind of modelKind) has no definition here: the host declares its capabilities, such as model-use
+  const modelKinds = RESOURCE_GRANT_PROTOCOL.operations.issue.input.$defs.modelKind.enum;
   const capabilityProblem = value => {
     const change = !Object.hasOwn(value, 'resource');
     const { resource: { kind }, capability } = change ? byId.get(value.grantId) : value;
+    if (modelKinds.includes(kind)) return null;
     const declared = kinds.get(kind)?.friendCapabilities ?? {};
     if (!Object.hasOwn(declared, capability)) return `${kind} declares no capability ${capability}`;
     const { conditions } = declared[capability];
