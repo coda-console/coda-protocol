@@ -456,8 +456,10 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
   - 只登记 `space` 范围；`api` 只能是 `openai-completions`、`openai-responses`、`anthropic-messages`；`url` 必须是本机回环地址。
   - `id` 与清单 `id` 同规则（小写字母、数字和「-」，字母开头，至多 40 个字符），不得与本插件 `contributes.modelProviders` 里的 `id` 相同；ref 为 `<插件>/<id>`。
   - 服务 ID 由机器、接口、ref 与 `incarnation`（1–64 个字符，由插件持久保存）派生：同一 `incarnation` 重新登记得到同一 ID，授权照旧生效；删除后用同一 `id` 重建须换新 `incarnation`，得到新 ID，旧授权不再生效。
-  - 当场拒绝（同步抛出），不登记、节点表不变：参数不合法（`invalid_input`）；名称先规范化再判重，与任何已有服务重名（`conflict`）；全机节点表最多 500 条，已满（`invalid_state`）；不是正式宿主当前有效的模块代次（`invalid_state`），预览不能登记。
-  - `ready` 的兑现条件只有节点收下。兑现之后，宿主再把它放进空间目录、`listPhysical` 与可授权列表；节点拒收时 `ready` 失败，登记整体回滚。
+  - 当场抛出 `invalid_input`，不登记：`id`、`api`、`url`、`incarnation` 不合规；`id` 与本插件清单里的 `modelProviders` 重复；`url` 规范化后（去掉末尾 `/`）的路径超过 200 个字符或含空白（空间目录不收更长的路径；`update` 给新 `url` 时同样判）。另有两种当场抛出 `invalid_state`：模块已在退出，或这台机器还没有 ID。
+  - 要靠宿主侧状态才能判定的，不在调用处抛出（插件模块跑在独立进程里，同步拿不到），而是 `ready` 带同样的错误码拒绝，什么都不留、节点表不变：名称先规范化再判重，与任何已有服务重名（`conflict`，本模块已提供且还没 `dispose` 的同名服务也算）；全机节点表最多 500 条，已满（`invalid_state`）；不是正式宿主当前有效的模块代次（`invalid_state`），预览不能登记，同样这样拒绝。
+  - 换代接替：模块换代后，新代次用同一个 `id` 再次 `provide`，直接接替旧代次正在撤下的登记，不算重名，与 `incarnation` 是否相同无关；`api` 与 `incarnation` 都相同时服务 ID 不变，授权照旧。模块代次结束时，它提供的全部服务由宿主撤下。
+  - `ready` 的兑现条件只有节点收下。兑现之后，宿主再把它放进空间目录、`listPhysical` 与可授权列表。除上面几种外，节点拒收时 `ready` 失败；节点收下前就被撤下（`dispose`，或所在模块代次结束）时 `ready` 以 `invalid_state` 失败。失败后登记整体回滚。
   - `update({ url?, revision?, keySet? })` 改地址、模型目录 revision 或 `keySet`，有变化才刷新。`dispose()` 先让节点停接新请求，再从目录撤下，在途请求由插件自己跑完。
   - Key 不交给宿主：`keySet` 只是「是否填了 Key」的展示提示，Key 由插件在本机最后一跳自己注入。
 

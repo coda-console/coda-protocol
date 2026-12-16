@@ -2,6 +2,14 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.67.1 — 2026-12-16
+
+- 文档修正，类型不变（`plugin.d.mts` 只改注释，签名一个字符没动；`stable/` 不动）：`coda.modelServices.provide` 的失败语义与宿主实现（Core API Level 81）对齐。6.67.0 写的是重名（`conflict`）、节点表已满与非正式宿主当前模块代次（`invalid_state`）都在调用处同步抛出；插件模块跑在独立进程里，这几项要靠宿主侧状态判定，同步拿不到。实际是：
+  - 当场抛出 `invalid_input`：`id`、`api`、`url`、`incarnation` 不合规；`id` 与本插件清单里的 `modelProviders` 重复；`url` 规范化后的路径超过空间目录的 200 个字符上限或含空白（`update` 同样判）。另外模块已在退出、机器还没有 ID 时当场抛出 `invalid_state`。
+  - 由 `ready` 带同样的错误码拒绝，什么都不留、节点表不变：重名（`conflict`）、全机节点表已满 500 条（`invalid_state`）、非正式宿主当前模块代次（含预览，`invalid_state`）。节点拒收、节点收下前就被撤下（`invalid_state`）时 `ready` 同样失败。
+  - 补写换代接替：模块换代后，新代次用同一个 `id` 再次 `provide`，直接接替旧代次正在撤下的登记，不算重名；`api` 与 `incarnation` 相同时服务 ID 不变。模块代次结束时，它提供的全部服务由宿主撤下。
+  - 同步改了 `ProvidedModelServiceHandle.ready` 的注释与 [docs/protocol.md](docs/protocol.md) 的 `modelServices` 段。6.67.0 条目不改，以本条为准。
+
 ## 6.67.0 — 2026-12-16
 
 - 模块的 `coda.modelServices` 新增 `provide(id, { api, title, url, incarnation, revision?, keySet? })`（Core API Level 81）：插件运行时登记本机的空间物理模型服务，返回 `ProvidedModelServiceHandle`（`{ id, api, name, service, ready, update(), dispose() }`），新增类型 `ProvidedModelServiceApi`、`ProvidedModelServiceEntry`。只登记 `space` 范围，`api` 限 `openai-completions`、`openai-responses`、`anthropic-messages`，`url` 须为本机回环地址；`id` 与清单 `id` 同规则且不得与本插件清单里的模型服务重复。服务 ID 由机器、接口、ref 与 `incarnation` 派生，删除后重建须换 `incarnation`，旧授权不再生效。名称规范化后与已有服务重名（`conflict`）、全机节点表已满 500 条（`invalid_state`，节点表不变）、非正式宿主当前模块代次（含预览，`invalid_state`）当场拒绝；`ready` 只在节点收下后兑现，兑现后宿主再放进目录、`listPhysical` 与可授权列表；`dispose` 先停接新请求再撤下。Key 不交给宿主，由插件在本机最后一跳注入。只加类型与文档，`stable/` 不动。说明见 [docs/protocol.md](docs/protocol.md)。

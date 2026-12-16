@@ -713,11 +713,21 @@ export interface Coda {
      * `api`, the ref and `incarnation`, so the same `incarnation` gives the same ID again (grants on it still hold), and a service deleted and
      * made again under the same `id` must take a new one, giving a new ID that no earlier grant reaches. `keySet` (by default `false`) only
      * says whether a Key is filled, for display: no Key is given to Coda, the plugin puts it on itself at the last hop, on this machine.
-     * Refused at once (thrown), nothing registered and the node's table unchanged: a bad `id`, `api`, `url` or `incarnation`
-     * (`invalid_input`); its name, normalized first, the same as any existing service's (`conflict`); the machine's node table, at most
-     * 500 entries, already full (`invalid_state`); a module generation not the current one of a regular host (`invalid_state`) — a
-     * preview never provides. `ready` settles once the node has taken it in, and on nothing else; after it settles, Coda puts the service
-     * in the space's directory, `listPhysical` and what can be granted. If the node refuses it, `ready` rejects and nothing of it stays.
+     * Thrown at once (`invalid_input`), nothing registered: a bad `id`, `api`, `url` or `incarnation`; an `id` the plugin's own
+     * `contributes.modelProviders` already declares; a `url` whose path, normalized (trailing `/` dropped), is over 200 characters or holds
+     * whitespace (the space's directory lists no longer one; `update` judges a new `url` the same way). Also thrown (`invalid_state`): the
+     * module is already ending, or this machine has no ID yet.
+     * Not thrown: what only the host knows. The module runs in a process of its own and cannot tell it in the call, so `ready` rejects with
+     * the code, nothing of it left and the node's table unchanged: its name, normalized first, the same as any existing service's, one this
+     * module provided and has not disposed included (`conflict`); the machine's node table, at most 500 entries, already full
+     * (`invalid_state`); a module generation not the current one of a regular host (`invalid_state`) — a preview never provides, so it
+     * is refused the same way.
+     * A new module generation that provides the same `id` again takes the place of what the generation before it provided, as that is
+     * being withdrawn: not a `conflict`, whatever its `incarnation`; with the same `api` and `incarnation` the service ID is the same. As a
+     * module generation ends, the host withdraws all it provided.
+     * `ready` settles once the node has taken it in, and on nothing else; after it settles, Coda puts the service in the space's
+     * directory, `listPhysical` and what can be granted. It rejects, with nothing of it left, if the node refuses it, if it is withdrawn
+     * (`dispose`, or its module generation ending) before the node took it in (`invalid_state`), or for any of the reasons above.
      */
     provide(id: string, entry: ProvidedModelServiceEntry): ProvidedModelServiceHandle;
   }>;
@@ -750,7 +760,12 @@ export interface ProvidedModelServiceHandle {
   readonly name: string;
   /** Its reference, `coda://<api>/<uuid>`: what a grant names. */
   readonly service: string;
-  /** Settles once the node has taken it in (then Coda publishes it); rejects, with nothing of it left, when the node refuses it. */
+  /**
+   * Settles once the node has taken it in (then Coda publishes it). Rejects, with nothing of it left, when the host refuses it (a name taken,
+   * `conflict`; the node's table full, or a module generation that is not the current one of a regular host, a preview's included,
+   * `invalid_state`), when the node refuses it, or when it is withdrawn before the node took it in (`invalid_state`). Bad arguments are
+   * not among them: `provide` throws those at once.
+   */
   readonly ready: Promise<void>;
   /** Changes its address, its model catalog's `revision` or `keySet`; a refresh follows only when one differs from what it was. */
   update(entry: { url?: string; revision?: string; keySet?: boolean }): void;
