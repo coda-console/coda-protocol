@@ -2,6 +2,12 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.68.0 — 2026-12-16
+
+- 撤掉寄宿成品工作台先导契约。删除直连认证与工作台 schema、专用向量、校验器、发现操作和机主错误定义。`coda/work-environment@1` 移除寄宿的四个操作、两条流及 `friendCapabilities.use` 和授权条件，本机席位不变。
+- 插件清单不再接受 `coda.hosting`，升级前须移除此键。`CallerPrincipal` 移除 `hosted` 字段。通用好友能力、资源授权和 `stable/` 不变。
+- [好友事实与同步](docs/friend-graph.md) 移除寄宿专用的扫描、拉取和推送输入，保留本机事实交接定义以兼容旧文件。
+
 ## 6.67.1 — 2026-12-16
 
 - 文档修正，类型不变（`plugin.d.mts` 只改注释，签名一个字符没动；`stable/` 不动）：`coda.modelServices.provide` 的失败语义与宿主实现（Core API Level 81）对齐。6.67.0 写的是重名（`conflict`）、节点表已满与非正式宿主当前模块代次（`invalid_state`）都在调用处同步抛出；插件模块跑在独立进程里，这几项要靠宿主侧状态判定，同步拿不到。实际是：
@@ -32,8 +38,8 @@
 
 ## 6.63.0 — 2026-12-15
 
-- 纯客户端直连持有机的[好友同步与寄宿认证 v1](docs/hosted-auth.md) 先导契约。新增 [好友事实与同步 schema](schemas/accord/friend-graph-v1.json)（声明、关闭、预留与分页同步）和 [直连认证 schema](client/hosted-auth.schema.json)（邀请、首握、配对、续握与请求证明）。随包提供 [friend-graph-v1](vectors/friend-graph-v1.json) 和 [hosted-workbench-v1](vectors/hosted-workbench-v1.json) 两组向量，覆盖签名、授权窗口、工作台读写、流与拒绝情形。Accord 保持不变。
-- `coda/work-environment@1` 新增 `hosted-summary`、`hosted-draft`、`hosted-read`、`hosted-submit` 四个操作和 `hosted-changes`、`hosted-side` 两条流，由 `friendCapabilities.use` 映射并限定机主根、好友轮次和席位。`conditions.presetIds` 必须按 ASCII 严格升序，否则持有机和客户端均返回 `invalid_input`。[客户端线级 schema](client/hosted-workbench.schema.json) 定义发现、授权、工作台输入、结果、流帧与拒绝体。`validate` 新增 `hostedInputProblem` 和 `hostedProjectionProblem`，用法见[直连寄宿工作台](client/README.md#直连寄宿工作台-v1先导契约)。
+- 纯客户端直连持有机的[好友同步与寄宿认证 v1](https://github.com/coda-console/coda-protocol/blob/ca314fbcc64de204f54dbbf3595dcbfb1a22ac9b/docs/hosted-auth.md) 先导契约。新增 [好友事实与同步 schema](schemas/accord/friend-graph-v1.json)（声明、关闭、预留与分页同步）和 [直连认证 schema](https://github.com/coda-console/coda-protocol/blob/ca314fbcc64de204f54dbbf3595dcbfb1a22ac9b/client/hosted-auth.schema.json)（邀请、首握、配对、续握与请求证明）。随包提供 [friend-graph-v1](vectors/friend-graph-v1.json) 和 [hosted-workbench-v1](https://github.com/coda-console/coda-protocol/blob/ca314fbcc64de204f54dbbf3595dcbfb1a22ac9b/vectors/hosted-workbench-v1.json) 两组向量，覆盖签名、授权窗口、工作台读写、流与拒绝情形。Accord 保持不变。
+- `coda/work-environment@1` 新增 `hosted-summary`、`hosted-draft`、`hosted-read`、`hosted-submit` 四个操作和 `hosted-changes`、`hosted-side` 两条流，由 `friendCapabilities.use` 映射并限定机主根、好友轮次和席位。`conditions.presetIds` 必须按 ASCII 严格升序，否则持有机和客户端均返回 `invalid_input`。[客户端线级 schema](https://github.com/coda-console/coda-protocol/blob/ca314fbcc64de204f54dbbf3595dcbfb1a22ac9b/client/hosted-workbench.schema.json) 定义发现、授权、工作台输入、结果、流帧与拒绝体。`validate` 新增 `hostedInputProblem` 和 `hostedProjectionProblem`，用法见[直连寄宿工作台](https://github.com/coda-console/coda-protocol/blob/ca314fbcc64de204f54dbbf3595dcbfb1a22ac9b/client/README.md#直连寄宿工作台-v1先导契约)。
 - 插件清单可用 `coda.hosting` 声明只共享指定数据集（`shared-v1`）或按人隔离（`isolated-v1`）。旧清单仍有效，未声明的插件没有寄宿资格。`CallerPrincipal` 新增 `readonly hosted?: true`，仅寄宿者携带，机主和原访客不带。
 
 ## 6.62.0 — 2026-12-14

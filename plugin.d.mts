@@ -99,11 +99,8 @@ export interface CallerOrigin {
 export interface CallerPrincipal {
   /** The personal public key the proof verified, `ed25519:` and 64 lowercase hexadecimal digits. */
   readonly subject: string;
-  /** `true` for this machine's owner, `false` for a hosted user or a restricted guest. */
+  /** `true` for this machine's administrator (its owner), `false` for a restricted guest. */
   readonly owner: boolean;
-  /** The owner gets `{subject: a, owner: true}`, a hosted user gets `{subject: b, owner: false, hosted: true}`.
-   * Existing restricted guests omit `hosted`. */
-  readonly hosted?: true;
   /** The ID of the access grant a restricted guest matched. */
   readonly grant?: string;
   /** The ID of the project the matched grant is for. */

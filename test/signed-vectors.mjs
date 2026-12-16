@@ -7,7 +7,7 @@ export function definitions(schema) {
   return Object.fromEntries(Object.keys(schema.$defs).map(name => [name, ajv.getSchema(`${schema.$id}#/$defs/${name}`)]));
 }
 
-// These two wire formats only use unsigned safe integers.
+// Friend records only use unsigned safe integers.
 export function jcs(value) {
   if (Array.isArray(value)) return '[' + value.map(jcs).join(',') + ']';
   if (value && typeof value === 'object')

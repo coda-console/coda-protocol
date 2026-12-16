@@ -19,11 +19,10 @@
     },
     "categories": {"description": "分类：文本的数组，第一个是插件页里归的类", "type": "array", "items": {"type": "string"}},
     "coda": {
-      "description": "Coda 宿主的安装要求与寄宿声明；不写 channels 就不限制后端通道",
+      "description": "Coda 宿主的安装要求；不写 channels 就不限制后端通道",
       "type": "object",
       "properties": {
-        "channels": {"description": "允许安装和更新的后端通道：stable（正式版）、preview（预览版）；以目标后端的安装记录为准，没有通道记录不满足限制", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["stable", "preview"]}},
-        "hosting": {"description": "寄宿模式：shared-v1 只共享指定数据集，isolated-v1 按人隔离；未声明则没有寄宿资格", "type": "string", "enum": ["shared-v1", "isolated-v1"]}
+        "channels": {"description": "允许安装和更新的后端通道：stable（正式版）、preview（预览版）；以目标后端的安装记录为准，没有通道记录不满足限制", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["stable", "preview"]}}
       },
       "additionalProperties": false
     },

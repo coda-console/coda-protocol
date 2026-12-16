@@ -66,7 +66,7 @@ const head = { lane: 'claim', author: A, version: a.version, sig: a.sig, id: B }
 const claim = { lane: 'claim', record: b };
 const reserve = { lane: 'reserve', record: a };
 const epoch = rounds.x;
-test('graph-sync@1 closed inputs and results, optional replica root and mandatory hosted pair', () => {
+test('graph-sync@1 closed inputs and results, optional replica root', () => {
   for (const [op, fields, result] of [
     ['Scan', { cursor: null, limit: 32 }, { reset: false, epoch, heads: [head], nextCursor: null }],
     ['Fetch', { epoch, heads: [head] }, { reset: false, items: [null] }],
@@ -81,19 +81,13 @@ test('graph-sync@1 closed inputs and results, optional replica root and mandator
     assert.ok(!accepts({ ...input, expectedRoot: null }) && !accepts({ ...input, extra: 1 }));
     const reply = valid[op + 'Result'];
     assert.ok(reply(result) && !reply({ ...result, extra: 1 }));
-    if (op === 'LegacyCandidates') {
-      assert.ok(!accepts({ ...input, peer: B }));
-      continue;
-    }
-    const hosted = valid['Hosted' + op + 'Input'];
-    assert.ok(hosted({ ...fields, peer: B, expectedRoot: A }));
-    assert.ok(!hosted({ ...fields, peer: B }) && !hosted({ ...input, expectedRoot: A }));
+    assert.equal(accepts({ ...input, peer: B }), op !== 'LegacyCandidates');
   }
   assert.ok(valid.ScanResult({ reset: true }) && valid.FetchResult({ reset: true }));
   assert.ok(!valid.FetchResult({ reset: true, items: [] }));
   assert.ok(valid.FetchResult({ reset: false, items: [reserve, claim, null] }));
   const input = { peer: B, expectedRoot: A, items: [reserve] };
-  assert.ok(valid.PushInput(input) && !valid.HostedPushInput(input));
+  assert.ok(valid.PushInput(input));
   for (const items of [[], Array(33).fill(claim), [{ ...claim, record: records.i }]])
     assert.ok(!valid.PushInput({ peer: null, items }));
   assert.ok(!valid.ScanInput({ peer: null, cursor: null, limit: 33 }));

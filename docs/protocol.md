@@ -640,7 +640,7 @@ status：
 
 ## coda/work-environment@1
 
-[定义](../schemas/protocol/v1/work-environment.json)由 `@coda-console/protocol/protocol` 导出为 `WORK_ENVIRONMENT_PROTOCOL`。净室 P2a 第 1A 步引入，1B 扩展可选操作授权，2A 增加环境私有插件和运行时要求，配方一期增加来源、槽位、成品席位与同步状态。本机编排持有，宿主登记时用 `{...definition, kind: definition.name, local: true, listed: false}`，不开 spaceProjection。协议定义本身只写通用键，两个新定义都由宿主登记一次，不进 CORE_PROTOCOLS。不要把本机记录、ID 或会话经通用列表区段、空间目录或访客投影泄出。不新增 `permissions`，不提供资源展示。机主管理与选择仍走[原生客户端契约](../client/README.md)的本机 machine 操作。
+[定义](../schemas/protocol/v1/work-environment.json)由 `@coda-console/protocol/protocol` 导出为 `WORK_ENVIRONMENT_PROTOCOL`。净室 P2a 第 1A 步引入，1B 扩展可选操作授权，2A 增加环境私有插件和运行时要求，配方一期增加来源、槽位、成品席位与同步状态。本机编排持有，宿主登记时用 `{...definition, kind: definition.name, local: true, listed: false}`，不开 spaceProjection。协议定义本身只写通用键，两个新定义都由宿主登记一次，不进 CORE_PROTOCOLS。不要把本机记录、ID 或会话经通用列表区段、空间目录或访客投影泄出。没有 permissions、friendCapabilities、资源展示或记录操作。管理与选择走[原生客户端契约](../client/README.md)的本机 machine 操作。
 
 | 字段 | 约束 |
 | --- | --- |
@@ -677,27 +677,6 @@ status：
 **使用态黑盒**　席位 binding、所绑运行时与 model、effort、options 只是持有机的私有真值。对成品席位（preset）环境及其会话，持有机在所有使用态出口（工作环境使用态列表与单读、`/v1/submissions` 应答与查回、快照、变化、会话详情、输入框、历史与推送）只投影席位元数据 `{presetId, title, icon?, summary?, available, reason?}` 与 sideViews，任意深度不出现底层厂商名、实例、运行时引用、模型、推理强度、模式、选项、设置与绑定，错误文案不回显请求值或锁定值；不可用原因只有「环境尚未完成本机配置」与「助手当前暂不可用」两类。使用者只提交环境引用与 presetId，夹带执行字段在受理入口即硬拒、`effects: "none"`。黑盒不禁会话控制：停止、取消、重试、卡片作答、待发送消息改写撤回、等待项、循环与后台任务的停止和纯会话管理照常可用，同样不收执行字段（只扫执行配置能出现的位置，卡片答复、正文、附件、草图状态等用户负载不扫，见[执行字段的扫描范围](../client/README.md#执行字段的扫描范围)）；旧式发消息与能改执行配置的入口不收。投递、启动与冷恢复由持有机按受理时冻结的私密绑定重验，失败不降级、不退回自由选型、不换席位或静默换绑。未经能力协商（`health.workEnvironmentPresets`）声明支持的客户端看不到这类环境与会话。客户端契约见[成品席位使用态](../client/README.md#成品席位使用态)。
 
 spec、status 都是封闭对象，仅表中标明可选的字段可省略，不保存凭据或本机目录。没有删除操作，已有会话引用时保留正本，ID 不再分配。身份是 `{kind:"coda/work-environment@1",holder,id}`，holder 是持有机 UUID。与外部会话的 `coda/environment@1` 无关。
-
-### 直连寄宿工作台
-
-`friendCapabilities.use`（使用寄宿成品工作台）向获授权的好友开放四个记录操作和两条流。授权条件 `conditions` 必填机主根公钥 `ownerRoot`、轮次 `roundId` 和 1 至 16 个获授权的席位 ID（`presetIds`）。
-
-持有机按[寄宿工作台授权](hosted-auth.md#寄宿工作台授权)用 `hostedInputProblem(operation, input)` 校验 `issue` 和 `update-scope` 输入。`presetIds` 遵循[无序数组的规范化](hosted-auth.md#无序数组的规范化)。
-
-持有机按 `presetId` 取当前 `scope` 授权席位与环境现用席位的交集。原默认席位不可见时，`defaultPresetId` 取第一个可见席位的 ID。交集为空时不返回该工作台。
-
-`hosted-summary` 返回的 `Index` 只包含本授权下本人的草稿和会话。按 `updatedAt`、`kind`、`id` 稳定分页，`drafts` 与 `threads` 每页合计最多 32 条，每行的 `presetId` 必须在 `summary.environment.presets` 中。
-
-| 操作或流 | 用途 |
-| --- | --- |
-| `hosted-summary`（`safe`） | 按当前授权窗口分页读取本人的工作台索引 |
-| `hosted-read`（`safe`） | 读取本人的草稿、会话页或提交回执 |
-| `hosted-draft` | 创建、按修订号保存或丢弃本人的草稿 |
-| `hosted-submit` | 仅经 `POST /v1/submissions?listing=3` 首投或续投，结果未知时用原 `requestId` 经 `hosted-read` 查回执 |
-| `hosted-changes`（`read` 帧流） | 通知索引、草稿、会话或回执失效，或通知客户端重置 |
-| `hosted-side`（`http` 流） | 访问草稿或会话的插件侧视图，宿主适配器按子协议 `hosted-side/1` 另验 `Side` 描述 |
-
-写操作 `hosted-draft` 和 `hosted-submit` 均不标 `safe` 或 `idempotent`。输入和返回投影见[客户端契约](../client/README.md#直连寄宿工作台-v1先导契约)。
 
 ### 工作环境配方清单
 
