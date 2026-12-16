@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 项目检查（加入挂点 check）：开发流程每一块审查前、PR 评审前对一个提交跑一遍，没通过就让调用它的运行失败。
+     只跑 PR CI（.github/workflows/check.yml）里的轻量部分：稳定面对照 origin/main 只增不减、本仓 BPMN 合 Coda 方言、
+     schema 与向量、类型声明的测试。全量测试与 npm 打包演练留给 PR CI。 -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:coda="https://coda.pub/schema/bpmn/1.0"
+  id="protocol-check-definitions" targetNamespace="https://coda.pub/workflows/coda-protocol">
+  <process id="protocol-check" name="协议轻量检查" isExecutable="true">
+    <extensionElements>
+      <coda:join hook="check" />
+    </extensionElements>
+    <startEvent id="start" />
+    <sequenceFlow id="to-check" sourceRef="start" targetRef="check" />
+    <scriptTask id="check" name="稳定面、流程、schema 与向量、类型声明" scriptFormat="bash" coda:timeout="5">
+      <script>set -e
+npm ci --no-audit --no-fund
+node scripts/stable-grows.mjs origin/main
+node scripts/check-workflows.mjs .
+node --test test/stable.test.mjs test/validate.test.mjs test/vectors.test.mjs test/types.test.mjs</script>
+    </scriptTask>
+    <sequenceFlow id="checked" sourceRef="check" targetRef="end" />
+    <endEvent id="end" />
+  </process>
+</definitions>

@@ -6,6 +6,7 @@
 ## 本地验证
 
 - 提交前跑 `npm test`，必须全部通过。
+- 块评审前和 PR 评审前，Coda 自动跑挂在 `check` 上的 `.coda/workflows/protocol-check.bpmn`：稳定面对照 `origin/main` 只增不减、本仓 BPMN 合方言、schema 与向量、类型声明测试；全量测试与 npm 打包演练只在 PR CI 里跑。
 - 改动涉及稳定 API 面（`stable/`）时，对照 PR 目标分支跑 `node scripts/stable-grows.mjs <目标分支提交>`（CI 的 `check.yml` 会跑）；打包检查用 `node scripts/publish-npm.mjs --dry-run`。
 - 根 `AGENTS.md` 不在 `package.json` 的 `files` 白名单里，不进 npm 包。
 
