@@ -2,6 +2,16 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.67.1 — 2026-12-16
+
+- 文档修正，类型不变（`plugin.d.mts` 只改注释，签名一个字符没动；`stable/` 不动）：`coda.modelServices.provide` 的失败语义与宿主实现（Core API Level 81）对齐。6.67.0 写的是重名（`conflict`）、节点表已满与非正式宿主当前模块代次（`invalid_state`）都在调用处同步抛出；插件模块跑在独立进程里，这几项要靠宿主侧状态判定，同步拿不到。实际是：
+  - 当场抛出 `invalid_input`，不登记，也不向宿主发请求：`id`（含与本插件清单里的 `modelProviders` 重复）、`api`、`incarnation` 不合规；`title` 不是字符串或去掉首尾空白后为空；`url` 宿主不收；`revision` 给了却不是字符串；`keySet` 给了却不是布尔。`url` 须是字符串、能解析成完整的地址，解析后的协议是 `http:`、主机是 `127.0.0.1`、`localhost` 或 `[::1]`，不带用户名和密码，给出的文本里没有 `?` 和 `#`；路径（解析、规范化后，末尾的 `/` 已去掉）至多 200 个字符，按 URL 编码后的字符数计。`update` 对 `url`、`revision`、`keySet` 同样同步校验。另外模块已在退出、机器还没有 ID 时当场抛出 `invalid_state`。
+  - 由 `ready` 带同样的错误码拒绝，没有向节点交付任何东西、节点表不变：重名（`conflict`）、全机节点表已满 500 条（`invalid_state`）、非正式宿主当前模块代次（含预览，`invalid_state`）。节点拒收、节点收下前就被撤下（`invalid_state`）时 `ready` 同样失败。
+  - `ready` 被拒不说明节点已停止转发：首次登记的节点表还在提交途中调用 `dispose()`，`ready` 立刻被拒，节点仍可能先收下那份在途的表。主动撤下调用 `dispose()`，本地服务继续应答并拒绝不再提供的请求（例如 404）。
+  - `dispose()` 的先停接新请求、再撤出目录，只在节点接受了不含它的表的正常路径上成立；它可能在节点停止转发之前就兑现（例如被同一 `id` 的 `provide` 接替、节点拒收新表、节点没在运行、模块代次已结束，举例而非穷举），兑现后仍可能收到零星请求，不要据此关端口。
+  - 补写接替：同一插件、同一 `id` 的旧登记正在撤下时，再 `provide` 这个 `id` 就接替它，不算重名；最常见的是模块换代，同一代次里 `dispose()` 后再 `provide` 也一样。`api` 与 `incarnation` 不影响是否接替，只影响服务 ID（两者都相同则不变）。接替同样受 500 条上限约束，已满时 `ready` 以 `invalid_state` 拒绝。模块代次结束时，它提供的全部服务由宿主撤下。
+  - 同步改了 `ProvidedModelServiceHandle.ready` 的注释与 [docs/protocol.md](docs/protocol.md) 的 `modelServices` 段。6.67.0 条目不改，以本条为准。
+
 ## 6.67.0 — 2026-12-16
 
 - 模块的 `coda.modelServices` 新增 `provide(id, { api, title, url, incarnation, revision?, keySet? })`（Core API Level 81）：插件运行时登记本机的空间物理模型服务，返回 `ProvidedModelServiceHandle`（`{ id, api, name, service, ready, update(), dispose() }`），新增类型 `ProvidedModelServiceApi`、`ProvidedModelServiceEntry`。只登记 `space` 范围，`api` 限 `openai-completions`、`openai-responses`、`anthropic-messages`，`url` 须为本机回环地址；`id` 与清单 `id` 同规则且不得与本插件清单里的模型服务重复。服务 ID 由机器、接口、ref 与 `incarnation` 派生，删除后重建须换 `incarnation`，旧授权不再生效。名称规范化后与已有服务重名（`conflict`）、全机节点表已满 500 条（`invalid_state`，节点表不变）、非正式宿主当前模块代次（含预览，`invalid_state`）当场拒绝；`ready` 只在节点收下后兑现，兑现后宿主再放进目录、`listPhysical` 与可授权列表；`dispose` 先停接新请求再撤下。Key 不交给宿主，由插件在本机最后一跳注入。只加类型与文档，`stable/` 不动。说明见 [docs/protocol.md](docs/protocol.md)。

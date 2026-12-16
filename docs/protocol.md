@@ -453,12 +453,17 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 - 6.65.0 起可写 `ownerOnly`（开或关，省略即 `false`，与原来一致）。`true` 表示这个本机模型服务只交给本机机主本人的会话使用：受限访客会话与借出的隔离运行时拿不到它，也不能把它的模型设成访客邀请或授权的默认值、锁定值。用于背后走好友授权的服务（如好友分享给机主本人的模型），免得把授权转授给第三方。`ownerOnly: true` 须同时写明 `scope: "local"`：`scope` 省略或为 `space` 都拒绝（「ownerOnly 为 true 时须写明 scope: local」）。由宿主执行，插件只声明；要宿主照办，插件须提升 `engines.coda` 到支持 `ownerOnly` 的 API Level（由 Coda 宿主同批提升），旧宿主不认这个键。
 - 模块里的 `coda.modelServices`（Trial）：`listPhysical({ api? })` 列空间里全部物理模型服务（只含 `scope` 为 `space` 的，绝不含 `local`），`registerLocal` 登记本插件的 `local` 入口，`onPhysicalChanged` 在列表变化时回调；类型见 `PhysicalModelService`、`LocalModelServiceHandle`。
 - 6.67.0 起 `coda.modelServices.provide(id, { api, title, url, incarnation, revision?, keySet? })`（Core API Level 81）：插件在运行时登记本机的空间物理模型服务，不必写进清单。返回 `ProvidedModelServiceHandle`：`{ id, api, name, service, ready, update(), dispose() }`。
-  - 只登记 `space` 范围；`api` 只能是 `openai-completions`、`openai-responses`、`anthropic-messages`；`url` 必须是本机回环地址。
+  - 只登记 `space` 范围；`api` 只能是 `openai-completions`、`openai-responses`、`anthropic-messages`；`url` 必须是本机回环的 `http` 地址（规则见下）。
   - `id` 与清单 `id` 同规则（小写字母、数字和「-」，字母开头，至多 40 个字符），不得与本插件 `contributes.modelProviders` 里的 `id` 相同；ref 为 `<插件>/<id>`。
-  - 服务 ID 由机器、接口、ref 与 `incarnation`（1–64 个字符，由插件持久保存）派生：同一 `incarnation` 重新登记得到同一 ID，授权照旧生效；删除后用同一 `id` 重建须换新 `incarnation`，得到新 ID，旧授权不再生效。
-  - 当场拒绝（同步抛出），不登记、节点表不变：参数不合法（`invalid_input`）；名称先规范化再判重，与任何已有服务重名（`conflict`）；全机节点表最多 500 条，已满（`invalid_state`）；不是正式宿主当前有效的模块代次（`invalid_state`），预览不能登记。
-  - `ready` 的兑现条件只有节点收下。兑现之后，宿主再把它放进空间目录、`listPhysical` 与可授权列表；节点拒收时 `ready` 失败，登记整体回滚。
-  - `update({ url?, revision?, keySet? })` 改地址、模型目录 revision 或 `keySet`，有变化才刷新。`dispose()` 先让节点停接新请求，再从目录撤下，在途请求由插件自己跑完。
+  - 服务 ID 由机器、接口、ref 与 `incarnation`（1–64 个字符，由插件持久保存）派生：同一 `api`、同一 `incarnation` 重新登记得到同一 ID，授权照旧生效；删除后用同一 `id` 重建须换新 `incarnation`，得到新 ID，旧授权不再生效。
+  - 当场抛出 `invalid_input`，不登记，也不向宿主发任何请求：`id`（含与本插件清单里的 `modelProviders` 重复）、`api`、`incarnation` 不合规；`title` 不是字符串，或去掉首尾空白后为空；`url` 宿主不收（见下一条）；给了 `revision` 却不是字符串；给了 `keySet` 却不是布尔。另有两种当场抛出 `invalid_state`：模块已在退出，或这台机器还没有 ID。
+  - `url` 的校验，`provide` 与 `update`（给了 `url` 时）共用同一套：须是字符串，且能解析成完整的地址；解析后的协议是 `http:`；解析后的主机是 `127.0.0.1`、`localhost` 或 `[::1]`；不带用户名和密码；给出的文本里没有 `?` 和 `#`；端口没有额外要求。路径（URL 解析、规范化之后，末尾的 `/` 已去掉）至多 200 个字符，按 URL 编码后的字符数计，这是空间目录列出路径的上限。
+  - 要靠宿主侧状态才能判定的，不在调用处抛出（插件模块跑在独立进程里，同步拿不到），而是 `ready` 带同样的错误码拒绝，没有向节点交付任何东西、节点表不变：名称先规范化再判重，与任何已有服务重名（`conflict`，本模块已提供且还没 `dispose` 的同名服务也算）；全机节点表最多 500 条，已满（`invalid_state`）；不是正式宿主当前有效的模块代次（`invalid_state`），预览不能登记，同样这样拒绝。
+  - 接替：同一插件、同一 `id` 的旧登记正在撤下（已调用 `dispose()`，或所在模块代次已结束，节点还没放掉它）时，再对这个 `id` 调用 `provide` 就接替它，不算重名。最常见的是模块换代后新代次再次提供；同一代次里 `dispose()` 之后马上再 `provide` 同一个 `id`，也一样。是否接替只看插件与 `id`，`api` 和 `incarnation` 不影响，只影响服务 ID：两者都相同时服务 ID 不变，授权照旧。接替和别的 `provide` 一样受 500 条上限约束：节点表已有 500 条时，`ready` 仍以 `invalid_state` 拒绝。模块代次结束时，它提供的全部服务由宿主撤下。
+  - `ready` 的兑现条件只有节点收下。兑现之后，宿主再把它放进空间目录、`listPhysical` 与可授权列表。除上面几种外，节点拒收时 `ready` 失败；节点收下前就被撤下（`dispose`，或所在模块代次结束）时 `ready` 以 `invalid_state` 失败。失败后这次登记不会发布。
+  - `ready` 被拒与撤下完成是两回事：`ready` 被拒只表示这次登记没有就绪，不代表节点已经清理干净。节点是一次只处理一份节点表、按顺序提交的：首次登记的那份表还在提交途中就调用 `dispose()`，`ready` 立刻被拒，可节点仍可能先收下这份在途的表，到下一份不含它的表才移除。所以 `ready` 被拒并不说明节点已停止转发；主动撤下时调用 `dispose()`（`ready` 被拒之后也一样），本地服务继续正常应答，不再提供的请求干脆拒绝（例如回 404），不要把 `ready` 被拒当作可以关端口的信号。
+  - `update({ url?, revision?, keySet? })` 改地址、模型目录 revision 或 `keySet`，有变化才刷新。只认这三项，别的字段被忽略；没给或为 `undefined` 的项不算给了。给了的项按 `provide` 同样的规则同步校验，不合规当场抛出 `invalid_input`，什么都不改；`dispose()` 之后再调用抛出 `invalid_state`。
+  - `dispose()` 不会被拒绝。节点接受不含这项服务的节点表的正常路径上，节点先停接新请求，再把它从目录撤下，在途请求由插件自己跑完。但它可能在节点停止转发之前就兑现，例如：同一 `id` 的 `provide` 接替它时（宿主在提交新表之前就放掉旧登记）；节点拒收不含它的新表时（节点保留上一份表，宿主照样兑现并从目录撤下）；节点没在运行时；所在模块代次已结束的模块调用它时（宿主直接回成功）。这些只是举例，不是全部。所以 `dispose()` 兑现后，本地服务仍可能收到零星请求，应正常拒绝（例如回 404），不要依赖它判断可以关掉端口。
   - Key 不交给宿主：`keySet` 只是「是否填了 Key」的展示提示，Key 由插件在本机最后一跳自己注入。
 
 `contributes.records` 声明哪些种类的记录由命令给出，每种一项，至多 20 项：
