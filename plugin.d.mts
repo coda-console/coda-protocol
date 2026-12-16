@@ -713,12 +713,19 @@ export interface Coda {
      * `api`, the ref and `incarnation`, so the same `incarnation` gives the same ID again (grants on it still hold), and a service deleted and
      * made again under the same `id` must take a new one, giving a new ID that no earlier grant reaches. `keySet` (by default `false`) only
      * says whether a Key is filled, for display: no Key is given to Coda, the plugin puts it on itself at the last hop, on this machine.
-     * Thrown at once (`invalid_input`), nothing registered: a bad `id`, `api`, `url` or `incarnation`; an `id` the plugin's own
-     * `contributes.modelProviders` already declares; a `url` whose path, normalized (trailing `/` dropped), is over 200 characters or holds
-     * whitespace (the space's directory lists no longer one; `update` judges a new `url` the same way). Also thrown (`invalid_state`): the
+     * Thrown at once (`invalid_input`), nothing registered and nothing sent to the host: a bad `id` (also one the plugin's own
+     * `contributes.modelProviders` declares), `api` or `incarnation`; a `title` that is not a string or is empty once trimmed (whitespace
+     * alone is empty); a `url` that is not an `http` address on this machine's loopback, has a query or a fragment, or whose path is over
+     * 200 characters; a `revision`, if given, that is not a string (`null` is not one); a `keySet`, if given, that is not a boolean. The
+     * 200 is counted on the path once the URL is parsed and normalized, as the space's directory lists no longer one: `.` and `..`
+     * resolved, trailing `/` dropped, and counted as encoded (a space in it is 3 characters, `/a b` is `/a%20b`; a CJK character is 9).
+     * Raw whitespace in the URL is no reason to refuse it, for parsing encodes it or drops it first. Also thrown (`invalid_state`): the
      * module is already ending, or this machine has no ID yet.
+     * `update` checks what it is given the same way, `url`, `revision` and `keySet` alone (any other field is ignored, one left out or
+     * `undefined` is not given): one not valid is thrown at once as `invalid_input`, and nothing of it is changed; after `dispose` it
+     * throws `invalid_state`.
      * Not thrown: what only the host knows. The module runs in a process of its own and cannot tell it in the call, so `ready` rejects with
-     * the code, nothing of it left and the node's table unchanged: its name, normalized first, the same as any existing service's, one this
+     * the code, nothing handed to the node and its table unchanged: its name, normalized first, the same as any existing service's, one this
      * module provided and has not disposed included (`conflict`); the machine's node table, at most 500 entries, already full
      * (`invalid_state`); a module generation not the current one of a regular host (`invalid_state`) — a preview never provides, so it
      * is refused the same way.
@@ -726,8 +733,12 @@ export interface Coda {
      * being withdrawn: not a `conflict`, whatever its `incarnation`; with the same `api` and `incarnation` the service ID is the same. As a
      * module generation ends, the host withdraws all it provided.
      * `ready` settles once the node has taken it in, and on nothing else; after it settles, Coda puts the service in the space's
-     * directory, `listPhysical` and what can be granted. It rejects, with nothing of it left, if the node refuses it, if it is withdrawn
-     * (`dispose`, or its module generation ending) before the node took it in (`invalid_state`), or for any of the reasons above.
+     * directory, `listPhysical` and what can be granted. It rejects if the node refuses it, if it is withdrawn (`dispose`, or its module
+     * generation ending) before the node took it in (`invalid_state`), or for any of the reasons above.
+     * A rejected `ready` says only that this registration did not become ready, not that the node is clean of it. The node takes its table
+     * one handing at a time: if `dispose` is called while the table that first holds the service is still being handed, `ready` rejects
+     * at once, yet the node may still take that table in and let the service go only with the next. `await dispose()` is what says the node
+     * no longer has it; to withdraw one, await it, also after a rejected `ready`, and only then shut the local service down.
      */
     provide(id: string, entry: ProvidedModelServiceEntry): ProvidedModelServiceHandle;
   }>;
@@ -761,15 +772,24 @@ export interface ProvidedModelServiceHandle {
   /** Its reference, `coda://<api>/<uuid>`: what a grant names. */
   readonly service: string;
   /**
-   * Settles once the node has taken it in (then Coda publishes it). Rejects, with nothing of it left, when the host refuses it (a name taken,
-   * `conflict`; the node's table full, or a module generation that is not the current one of a regular host, a preview's included,
+   * Settles once the node has taken it in (then Coda publishes it). Rejects when the host refuses it, nothing handed to the node (a name
+   * taken, `conflict`; the node's table full, or a module generation that is not the current one of a regular host, a preview's included,
    * `invalid_state`), when the node refuses it, or when it is withdrawn before the node took it in (`invalid_state`). Bad arguments are
-   * not among them: `provide` throws those at once.
+   * not among them: `provide` throws those at once. A rejection does not say the node is clean of it: `dispose` called while the table that
+   * first holds it is still being handed rejects `ready` at once, and the node may still take that table in and let the service go only
+   * with the next. Only `await dispose()` says it is gone; await it, also after a rejection, before shutting the local service down.
    */
   readonly ready: Promise<void>;
-  /** Changes its address, its model catalog's `revision` or `keySet`; a refresh follows only when one differs from what it was. */
+  /**
+   * Changes its address, its model catalog's `revision` or `keySet`; a refresh follows only when one differs from what it was. What is given
+   * is checked as `provide` checks it, and one not valid is thrown at once (`invalid_input`); after `dispose` it throws `invalid_state`.
+   */
   update(entry: { url?: string; revision?: string; keySet?: boolean }): void;
-  /** Withdraws it: the node stops taking new requests first, then it leaves the directory; requests under way are the plugin's to finish. */
+  /**
+   * Withdraws it: the node stops taking new requests first, then it leaves the directory; requests under way are the plugin's to finish.
+   * Settles once the host has seen the node accept a table without the service (also when the node is not running, or refuses that table
+   * and the host stops waiting for it); it does not reject. Await it before shutting the local service down.
+   */
   dispose(): Promise<void>;
 }
 
