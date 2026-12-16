@@ -708,18 +708,21 @@ export interface Coda {
     /**
      * Core API Level 81. Publishes a physical model service of the space (`scope: "space"` only; there is no local one) on this machine, its
      * ref `<plugin>/<id>`. `id`: lowercase letters, digits and `-`, starting with a letter, at most 40 characters; not one of the plugin's
-     * `contributes.modelProviders`. `api` is one of `openai-completions`, `openai-responses`, `anthropic-messages`; `url` is a loopback
-     * address of this machine. `incarnation` (1–64 characters) is the plugin's, kept by it: the service's ID is derived from the machine,
+     * `contributes.modelProviders`. `api` is one of `openai-completions`, `openai-responses`, `anthropic-messages`; `url` is an `http`
+     * address on this machine's loopback (below). `incarnation` (1–64 characters) is the plugin's, kept by it: the service's ID is derived from the machine,
      * `api`, the ref and `incarnation`, so the same `incarnation` gives the same ID again (grants on it still hold), and a service deleted and
      * made again under the same `id` must take a new one, giving a new ID that no earlier grant reaches. `keySet` (by default `false`) only
      * says whether a Key is filled, for display: no Key is given to Coda, the plugin puts it on itself at the last hop, on this machine.
      * Thrown at once (`invalid_input`), nothing registered and nothing sent to the host: a bad `id` (also one the plugin's own
      * `contributes.modelProviders` declares), `api` or `incarnation`; a `title` that is not a string or is empty once trimmed (whitespace
-     * alone is empty); a `url` that is not an `http` address on this machine's loopback, has a query or a fragment, or whose path is over
-     * 200 characters; a `revision`, if given, that is not a string (`null` is not one); a `keySet`, if given, that is not a boolean. The
+     * alone is empty); a `url` the host does not take (below); a `revision`, if given, that is not a string (`null` is not one); a `keySet`, if given, that is not a boolean. The
      * 200 is counted on the path once the URL is parsed and normalized, as the space's directory lists no longer one: `.` and `..`
      * resolved, trailing `/` dropped, and counted as encoded (a space in it is 3 characters, `/a b` is `/a%20b`; a CJK character is 9).
-     * Raw whitespace in the URL is no reason to refuse it, for parsing encodes it or drops it first. Also thrown (`invalid_state`): the
+     * Raw whitespace in the URL is no reason to refuse it, for parsing encodes it or drops it first.
+     * A `url` the host takes is a string that parses as a complete `http://` address (not `https://`, no other scheme) whose host, as parsed,
+     * is `127.0.0.1`, `localhost` or `[::1]` (any other, `127.0.0.2` and `0.0.0.0` included, is refused), with no user name or password
+     * (`http://user:pass@127.0.0.1/v1`) and no query or fragment (a bare `?` or `#` too); a port is not required, and any valid one does. A
+     * path over 200 characters, as above, is refused too. `provide` and `update` share this one check. Also thrown (`invalid_state`): the
      * module is already ending, or this machine has no ID yet.
      * `update` checks what it is given the same way, `url`, `revision` and `keySet` alone (any other field is ignored, one left out or
      * `undefined` is not given): one not valid is thrown at once as `invalid_input`, and nothing of it is changed; after `dispose` it
@@ -737,8 +740,10 @@ export interface Coda {
      * generation ending) before the node took it in (`invalid_state`), or for any of the reasons above.
      * A rejected `ready` says only that this registration did not become ready, not that the node is clean of it. The node takes its table
      * one handing at a time: if `dispose` is called while the table that first holds the service is still being handed, `ready` rejects
-     * at once, yet the node may still take that table in and let the service go only with the next. `await dispose()` is what says the node
-     * no longer has it; to withdraw one, await it, also after a rejected `ready`, and only then shut the local service down.
+     * at once, yet the node may still take that table in and let the service go only with the next, and may forward requests meanwhile.
+     * To withdraw one, call `dispose()` (also after a rejected `ready`) and keep the local service answering: a request it no longer
+     * serves is to be refused plainly (a 404, say), for neither a rejected `ready` nor a settled `dispose()` says the node has stopped
+     * forwarding (see `ProvidedModelServiceHandle.dispose`).
      */
     provide(id: string, entry: ProvidedModelServiceEntry): ProvidedModelServiceHandle;
   }>;
@@ -752,7 +757,7 @@ export interface ProvidedModelServiceEntry {
   api: ProvidedModelServiceApi;
   /** Its display title. */
   title: string;
-  /** A loopback address of this machine that it runs at. */
+  /** The `http` address on this machine's loopback it runs at (`127.0.0.1`, `localhost` or `[::1]`; no credentials, query or fragment). */
   url: string;
   /** Kept by the plugin; a new one for each service made anew under the same `id`. */
   incarnation: string;
@@ -777,7 +782,8 @@ export interface ProvidedModelServiceHandle {
    * `invalid_state`), when the node refuses it, or when it is withdrawn before the node took it in (`invalid_state`). Bad arguments are
    * not among them: `provide` throws those at once. A rejection does not say the node is clean of it: `dispose` called while the table that
    * first holds it is still being handed rejects `ready` at once, and the node may still take that table in and let the service go only
-   * with the next. Only `await dispose()` says it is gone; await it, also after a rejection, before shutting the local service down.
+   * with the next, and requests may be forwarded meanwhile. So a rejection says nothing of the node having stopped forwarding: withdraw with `dispose()`
+   * and keep the local service refusing plainly (a 404, say) what it no longer serves.
    */
   readonly ready: Promise<void>;
   /**
@@ -787,8 +793,11 @@ export interface ProvidedModelServiceHandle {
   update(entry: { url?: string; revision?: string; keySet?: boolean }): void;
   /**
    * Withdraws it: the node stops taking new requests first, then it leaves the directory; requests under way are the plugin's to finish.
-   * Settles once the host has seen the node accept a table without the service (also when the node is not running, or refuses that table
-   * and the host stops waiting for it); it does not reject. Await it before shutting the local service down.
+   * Usually settles once the host has seen the node accept a table without the service; it does not reject. It also settles, the node
+   * possibly still forwarding, when a new module generation takes the place of this registration under the same `id` (the host lets go of
+   * it as the new one is provided, before the new table is handed), when the node refuses the table without it (the node keeps the one
+   * before), and when the node is not running. So settling is no promise that the node has stopped forwarding: the local service may
+   * still get the odd request after it, and is to refuse it plainly (a 404, say), not to take it as a sign that its port may be closed.
    */
   dispose(): Promise<void>;
 }

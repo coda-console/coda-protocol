@@ -5,9 +5,10 @@
 ## 6.67.1 — 2026-12-16
 
 - 文档修正，类型不变（`plugin.d.mts` 只改注释，签名一个字符没动；`stable/` 不动）：`coda.modelServices.provide` 的失败语义与宿主实现（Core API Level 81）对齐。6.67.0 写的是重名（`conflict`）、节点表已满与非正式宿主当前模块代次（`invalid_state`）都在调用处同步抛出；插件模块跑在独立进程里，这几项要靠宿主侧状态判定，同步拿不到。实际是：
-  - 当场抛出 `invalid_input`：`id`、`api`、`url`、`incarnation` 不合规；`id` 与本插件清单里的 `modelProviders` 重复；`url` 规范化（URL 解析后，去掉末尾 `/`）后的路径超过空间目录的 200 个字符上限（按编码后的字符数计，空白由解析先编码或丢掉，不会因空白被拒）。补写同步校验的字段规则：`title` 非空（只有空白也算空）、`revision` 是字符串、`keySet` 是布尔，`update` 对 `url`、`revision`、`keySet` 同样同步校验。另外模块已在退出、机器还没有 ID 时当场抛出 `invalid_state`。
+  - 当场抛出 `invalid_input`：`id`、`api`、`url`、`incarnation` 不合规；`id` 与本插件清单里的 `modelProviders` 重复；`url` 须是字符串、能解析、协议只收 `http://`、主机只能是 `127.0.0.1`、`localhost` 或 `[::1]`、不带用户名密码、不带查询或片段（`provide` 与 `update` 共用同一套）；`url` 规范化（URL 解析后，去掉末尾 `/`）后的路径超过空间目录的 200 个字符上限（按编码后的字符数计，空白由解析先编码或丢掉，不会因空白被拒）。补写同步校验的字段规则：`title` 非空（只有空白也算空）、`revision` 是字符串、`keySet` 是布尔，`update` 对 `url`、`revision`、`keySet` 同样同步校验。另外模块已在退出、机器还没有 ID 时当场抛出 `invalid_state`。
   - 由 `ready` 带同样的错误码拒绝，没有向节点交付任何东西、节点表不变：重名（`conflict`）、全机节点表已满 500 条（`invalid_state`）、非正式宿主当前模块代次（含预览，`invalid_state`）。节点拒收、节点收下前就被撤下（`invalid_state`）时 `ready` 同样失败。
-  - `ready` 被拒不等于撤下完成：首次登记的节点表还在提交途中调用 `dispose()`，`ready` 立刻被拒，节点仍可能先收下那份在途的表。主动撤下要 `await dispose()`（节点确认不含它的表后兑现），再关本地服务。
+  - `ready` 被拒不等于撤下完成：首次登记的节点表还在提交途中调用 `dispose()`，`ready` 立刻被拒，节点仍可能先收下那份在途的表。`ready` 被拒不说明节点已停止转发，主动撤下调用 `dispose()`，本地服务继续应答并拒绝不再提供的请求（例如 404）。
+  - `dispose()` 通常在节点接受不含它的表之后兑现，但新代次接替、节点拒收新表、节点没在运行这三种情况会提前兑现，节点仍可能转发；兑现不保证节点已停止转发，不要据此关端口。
   - 补写换代接替：模块换代后，新代次用同一个 `id` 再次 `provide`，直接接替旧代次正在撤下的登记，不算重名；`api` 与 `incarnation` 相同时服务 ID 不变。模块代次结束时，它提供的全部服务由宿主撤下。
   - 同步改了 `ProvidedModelServiceHandle.ready` 的注释与 [docs/protocol.md](docs/protocol.md) 的 `modelServices` 段。6.67.0 条目不改，以本条为准。
 
