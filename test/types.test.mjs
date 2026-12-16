@@ -217,6 +217,15 @@ test('Coda declares modelServices (Trial), with the types it speaks in', () => {
   assert.match(services, /^    listPhysical\(options\?: \{ api\?: ModelServiceApi \}\): Promise<PhysicalModelService\[\]>;$/m);
   assert.match(services, /^    registerLocal\(id: string, entry: \{ url: string; revision\?: string \}\): LocalModelServiceHandle;$/m);
   assert.match(services, /^    onPhysicalChanged\(fn: \(\) => void\): Disposable;$/m);
+  assert.match(services, /^    provide\(id: string, entry: ProvidedModelServiceEntry\): ProvidedModelServiceHandle;$/m);
+  assert.match(source, /export type ProvidedModelServiceApi = 'openai-completions' \| 'openai-responses' \| 'anthropic-messages';/);
+  const entry = /export interface ProvidedModelServiceEntry \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  for (const member of ['api: ProvidedModelServiceApi', 'title: string', 'url: string', 'incarnation: string', 'revision?: string', 'keySet?: boolean'])
+    assert.ok(entry.includes(`  ${member};`), member);
+  const provided = /export interface ProvidedModelServiceHandle \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  for (const member of ['readonly id: string', 'readonly api: ProvidedModelServiceApi', 'readonly name: string', 'readonly service: string',
+    'readonly ready: Promise<void>', 'update(entry: { url?: string; revision?: string; keySet?: boolean }): void', 'dispose(): Promise<void>'])
+    assert.ok(provided.includes(`  ${member};`), member);
   assert.match(coda, /\* Trial\. Model services of the space/);
 });
 

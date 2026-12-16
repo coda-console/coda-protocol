@@ -452,6 +452,14 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 - `key` 不受 `scope` 限制；`local` 入口通常不配 `key`。其余键与形状不变。
 - 6.65.0 起可写 `ownerOnly`（开或关，省略即 `false`，与原来一致）。`true` 表示这个本机模型服务只交给本机机主本人的会话使用：受限访客会话与借出的隔离运行时拿不到它，也不能把它的模型设成访客邀请或授权的默认值、锁定值。用于背后走好友授权的服务（如好友分享给机主本人的模型），免得把授权转授给第三方。`ownerOnly: true` 须同时写明 `scope: "local"`：`scope` 省略或为 `space` 都拒绝（「ownerOnly 为 true 时须写明 scope: local」）。由宿主执行，插件只声明；要宿主照办，插件须提升 `engines.coda` 到支持 `ownerOnly` 的 API Level（由 Coda 宿主同批提升），旧宿主不认这个键。
 - 模块里的 `coda.modelServices`（Trial）：`listPhysical({ api? })` 列空间里全部物理模型服务（只含 `scope` 为 `space` 的，绝不含 `local`），`registerLocal` 登记本插件的 `local` 入口，`onPhysicalChanged` 在列表变化时回调；类型见 `PhysicalModelService`、`LocalModelServiceHandle`。
+- 6.67.0 起 `coda.modelServices.provide(id, { api, title, url, incarnation, revision?, keySet? })`（Core API Level 81）：插件在运行时登记本机的空间物理模型服务，不必写进清单。返回 `ProvidedModelServiceHandle`：`{ id, api, name, service, ready, update(), dispose() }`。
+  - 只登记 `space` 范围；`api` 只能是 `openai-completions`、`openai-responses`、`anthropic-messages`；`url` 必须是本机回环地址。
+  - `id` 与清单 `id` 同规则（小写字母、数字和「-」，字母开头，至多 40 个字符），不得与本插件 `contributes.modelProviders` 里的 `id` 相同；ref 为 `<插件>/<id>`。
+  - 服务 ID 由机器、接口、ref 与 `incarnation`（1–64 个字符，由插件持久保存）派生：同一 `incarnation` 重新登记得到同一 ID，授权照旧生效；删除后用同一 `id` 重建须换新 `incarnation`，得到新 ID，旧授权不再生效。
+  - 当场拒绝（同步抛出），不登记、节点表不变：参数不合法（`invalid_input`）；名称先规范化再判重，与任何已有服务重名（`conflict`）；全机节点表最多 500 条，已满（`invalid_state`）；不是正式宿主当前有效的模块代次（`invalid_state`），预览不能登记。
+  - `ready` 的兑现条件只有节点收下。兑现之后，宿主再把它放进空间目录、`listPhysical` 与可授权列表；节点拒收时 `ready` 失败，登记整体回滚。
+  - `update({ url?, revision?, keySet? })` 改地址、模型目录 revision 或 `keySet`，有变化才刷新。`dispose()` 先让节点停接新请求，再从目录撤下，在途请求由插件自己跑完。
+  - Key 不交给宿主：`keySet` 只是「是否填了 Key」的展示提示，Key 由插件在本机最后一跳自己注入。
 
 `contributes.records` 声明哪些种类的记录由命令给出，每种一项，至多 20 项：
 

@@ -699,12 +699,63 @@ export interface Coda {
    * `contributes.modelProviders`, or omitted), of every machine of the space, as this machine reaches them; never a `scope: "local"` one.
    * `registerLocal` gives the address a `scope: "local"` provider the plugin declares runs at on this machine (a loopback one, which stands for the
    * manifest's `url` if it has none) and the revision of its model catalog. `onPhysicalChanged` calls back when the list changes.
+   * `provide` (Core API Level 81) publishes, at run time, a physical model service of the space on this machine that the manifest does not declare.
    */
   modelServices: Readonly<{
     listPhysical(options?: { api?: ModelServiceApi }): Promise<PhysicalModelService[]>;
     registerLocal(id: string, entry: { url: string; revision?: string }): LocalModelServiceHandle;
     onPhysicalChanged(fn: () => void): Disposable;
+    /**
+     * Core API Level 81. Publishes a physical model service of the space (`scope: "space"` only; there is no local one) on this machine, its
+     * ref `<plugin>/<id>`. `id`: lowercase letters, digits and `-`, starting with a letter, at most 40 characters; not one of the plugin's
+     * `contributes.modelProviders`. `api` is one of `openai-completions`, `openai-responses`, `anthropic-messages`; `url` is a loopback
+     * address of this machine. `incarnation` (1–64 characters) is the plugin's, kept by it: the service's ID is derived from the machine,
+     * `api`, the ref and `incarnation`, so the same `incarnation` gives the same ID again (grants on it still hold), and a service deleted and
+     * made again under the same `id` must take a new one, giving a new ID that no earlier grant reaches. `keySet` (by default `false`) only
+     * says whether a Key is filled, for display: no Key is given to Coda, the plugin puts it on itself at the last hop, on this machine.
+     * Refused at once (thrown), nothing registered and the node's table unchanged: a bad `id`, `api`, `url` or `incarnation`
+     * (`invalid_input`); its name, normalized first, the same as any existing service's (`conflict`); the machine's node table, at most
+     * 500 entries, already full (`invalid_state`); a module generation not the current one of a regular host (`invalid_state`) — a
+     * preview never provides. `ready` settles once the node has taken it in, and on nothing else; after it settles, Coda puts the service
+     * in the space's directory, `listPhysical` and what can be granted. If the node refuses it, `ready` rejects and nothing of it stays.
+     */
+    provide(id: string, entry: ProvidedModelServiceEntry): ProvidedModelServiceHandle;
   }>;
+}
+
+/** The interfaces `modelServices.provide` publishes. */
+export type ProvidedModelServiceApi = 'openai-completions' | 'openai-responses' | 'anthropic-messages';
+
+/** What `modelServices.provide` is given. */
+export interface ProvidedModelServiceEntry {
+  api: ProvidedModelServiceApi;
+  /** Its display title. */
+  title: string;
+  /** A loopback address of this machine that it runs at. */
+  url: string;
+  /** Kept by the plugin; a new one for each service made anew under the same `id`. */
+  incarnation: string;
+  /** Its model catalog's revision. */
+  revision?: string;
+  /** Whether a Key is filled (display only); by default `false`. */
+  keySet?: boolean;
+}
+
+/** What `modelServices.provide` gives back: the handle of one physical model service the plugin publishes. */
+export interface ProvidedModelServiceHandle {
+  /** The `id` given. */
+  readonly id: string;
+  readonly api: ProvidedModelServiceApi;
+  /** The full setting name, `models/s-…`. */
+  readonly name: string;
+  /** Its reference, `coda://<api>/<uuid>`: what a grant names. */
+  readonly service: string;
+  /** Settles once the node has taken it in (then Coda publishes it); rejects, with nothing of it left, when the node refuses it. */
+  readonly ready: Promise<void>;
+  /** Changes its address, its model catalog's `revision` or `keySet`; a refresh follows only when one differs from what it was. */
+  update(entry: { url?: string; revision?: string; keySet?: boolean }): void;
+  /** Withdraws it: the node stops taking new requests first, then it leaves the directory; requests under way are the plugin's to finish. */
+  dispose(): Promise<void>;
 }
 
 /** The interfaces a model service speaks, as `contributes.modelProviders[].api` has them. */
