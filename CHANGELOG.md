@@ -2,6 +2,10 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.67.0 — 2026-12-16
+
+- 模块的 `coda.modelServices` 新增 `provide(id, { api, title, url, incarnation, revision?, keySet? })`（Core API Level 81）：插件运行时登记本机的空间物理模型服务，返回 `ProvidedModelServiceHandle`（`{ id, api, name, service, ready, update(), dispose() }`），新增类型 `ProvidedModelServiceApi`、`ProvidedModelServiceEntry`。只登记 `space` 范围，`api` 限 `openai-completions`、`openai-responses`、`anthropic-messages`，`url` 须为本机回环地址；`id` 与清单 `id` 同规则且不得与本插件清单里的模型服务重复。服务 ID 由机器、接口、ref 与 `incarnation` 派生，删除后重建须换 `incarnation`，旧授权不再生效。名称规范化后与已有服务重名（`conflict`）、全机节点表已满 500 条（`invalid_state`，节点表不变）、非正式宿主当前模块代次（含预览，`invalid_state`）当场拒绝；`ready` 只在节点收下后兑现，兑现后宿主再放进目录、`listPhysical` 与可授权列表；`dispose` 先停接新请求再撤下。Key 不交给宿主，由插件在本机最后一跳注入。只加类型与文档，`stable/` 不动。说明见 [docs/protocol.md](docs/protocol.md)。
+
 ## 6.66.0 — 2026-12-15
 
 - `coda/resource-grant@1` 的 `resource.kind` 改为二选一：版本化协议名（规则不变），或宿主原生模型服务的接口名 `openai-completions`、`openai-responses`、`anthropic-messages`（各操作 schema 的 `$defs.modelKind`）；选后者时 `resource.id` 必须是小写 UUID（8-4-4-4-12），即模型服务引用 `coda://<接口名>/<UUID>` 里的 UUID，非 UUID、大写都拒绝；其余不带 `@N` 的名字（含 `openai-speech`、`gemini-generate`）照旧拒绝。六个操作各自的 `$defs` 都同步改了 `kind` 与 `resource`（`issue` 的输入，`issue`、`update-scope`、`revoke`、`get`、`list`、`lookup-request` 的结果及其中的授权），`list` 输入的 `resource` 筛选同样约束。原生模型资源的能力由宿主模型服务组件声明（如 `model-use`），本包只在文档里举例。
