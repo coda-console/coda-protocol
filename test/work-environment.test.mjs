@@ -16,15 +16,15 @@ const row = calls.examples.find(e => e.name === 'get-work-environment').response
 const [choice] = row.runtimes;
 const without = (value, key) => Object.fromEntries(Object.entries(value).filter(([k]) => k !== key));
 
-test('only host registration, no environment plugin groups, same runtime group and resource columns', () => {
+test('only host registration, no environment groups or public operations, same runtime group and resource columns', () => {
   for (const definition of [runtime, environment]) {
     assert.equal(definitionProblem(definition), null);
     assert.equal(CORE_PROTOCOLS[definition.name], undefined);
     for (const schema of [definition.spec, definition.status]) ajv.compile(schema);
   }
   assert.equal(environment.name, 'coda/work-environment@1');
-  assert.deepEqual(Object.keys(environment.friendCapabilities), ['use']);
-  for (const key of ['permissions', 'resource']) assert.equal(environment[key], undefined);
+  assert.deepEqual(environment.operations, {});
+  for (const key of ['permissions', 'friendCapabilities', 'streams', 'resource']) assert.equal(environment[key], undefined);
   assert.equal(runtime.name, 'coda/agent-runtime@1');
   assert.deepEqual(runtime.resource.columns, ['title', 'agent', 'platform']);
   assert.deepEqual(Object.keys(runtime.permissions), ['runtime']);

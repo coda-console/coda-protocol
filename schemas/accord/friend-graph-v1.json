@@ -44,7 +44,7 @@
             "roundId": {"$ref": "#/$defs/Round"},
             "role": {"enum": ["init", "accept"]},
             "endpoints": {
-              "description": "按 machine 排序，见 docs/hosted-auth.md#无序数组的规范化。",
+              "description": "按 machine 排序，见 docs/friend-graph.md#无序数组的规范化。",
               "type": "array",
               "minItems": 1,
               "maxItems": 8,
@@ -165,17 +165,6 @@
       "required": ["peer", "cursor", "limit"],
       "additionalProperties": false
     },
-    "HostedScanInput": {
-      "type": "object",
-      "properties": {
-        "expectedRoot": {"$ref": "#/$defs/Key"},
-        "peer": {"$ref": "#/$defs/Key"},
-        "cursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"type": "null"}]},
-        "limit": {"type": "integer", "minimum": 1, "maximum": 32}
-      },
-      "required": ["expectedRoot", "peer", "cursor", "limit"],
-      "additionalProperties": false
-    },
     "ScanResult": {
       "oneOf": [
         {"$ref": "#/$defs/Reset"},
@@ -201,17 +190,6 @@
         "heads": {"type": "array", "items": {"$ref": "#/$defs/Head"}, "minItems": 1, "maxItems": 32}
       },
       "required": ["peer", "epoch", "heads"],
-      "additionalProperties": false
-    },
-    "HostedFetchInput": {
-      "type": "object",
-      "properties": {
-        "expectedRoot": {"$ref": "#/$defs/Key"},
-        "peer": {"$ref": "#/$defs/Key"},
-        "epoch": {"$ref": "#/$defs/Round"},
-        "heads": {"type": "array", "items": {"$ref": "#/$defs/Head"}, "minItems": 1, "maxItems": 32}
-      },
-      "required": ["expectedRoot", "peer", "epoch", "heads"],
       "additionalProperties": false
     },
     "FetchResult": {
@@ -241,16 +219,6 @@
         "items": {"type": "array", "items": {"$ref": "#/$defs/Item"}, "minItems": 1, "maxItems": 32}
       },
       "required": ["peer", "items"],
-      "additionalProperties": false
-    },
-    "HostedPushInput": {
-      "type": "object",
-      "properties": {
-        "expectedRoot": {"$ref": "#/$defs/Key"},
-        "peer": {"$ref": "#/$defs/Key"},
-        "items": {"type": "array", "items": {"$ref": "#/$defs/AuthorItem"}, "minItems": 1, "maxItems": 32}
-      },
-      "required": ["expectedRoot", "peer", "items"],
       "additionalProperties": false
     },
     "PushResult": {
@@ -323,7 +291,7 @@
             "seq": {"$ref": "#/$defs/Uint53"},
             "tx": {"$ref": "#/$defs/UUID"},
             "phase": {"const": "begin"},
-            "peerKeys": {"description": "排序规则见 docs/hosted-auth.md#无序数组的规范化。", "type": "array", "items": {"$ref": "#/$defs/Key"}, "minItems": 0, "maxItems": 32, "uniqueItems": true}
+            "peerKeys": {"description": "排序规则见 docs/friend-graph.md#无序数组的规范化。", "type": "array", "items": {"$ref": "#/$defs/Key"}, "minItems": 0, "maxItems": 32, "uniqueItems": true}
           },
           "required": ["v", "ownerRoot", "epoch", "seq", "tx", "phase", "peerKeys"],
           "additionalProperties": false
