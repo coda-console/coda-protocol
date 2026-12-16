@@ -24,6 +24,7 @@ export const WORK_ENVIRONMENT_PROTOCOL = read('work-environment.json');
 // The portable blueprint file (.coda/work-environment.json) a holder materializes into the record above.
 export const WORK_ENVIRONMENT_BLUEPRINT = read('work-environment-blueprint.json');
 export const LOCAL_SEALED_BINDING = read('local-sealed-binding.json');
+export const REMOTE_SEALED_BINDING = read('remote-sealed-binding.json');
 export const AGENT_RUNTIME_PROTOCOL = read('agent-runtime.json');
 // Also used independently by the gateway and the v2 friends catalog.
 const { capabilities, readiness } = AGENT_RUNTIME_PROTOCOL.spec.properties;

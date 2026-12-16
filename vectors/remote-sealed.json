@@ -1,0 +1,457 @@
+{
+  "holder": "11111111-1111-1111-1111-111111111111",
+  "binding": {
+    "version": 1,
+    "mode": "remote-sealed",
+    "agent": "codex",
+    "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+    "target": "33333333-3333-3333-3333-333333333333",
+    "provider": {
+      "kind": "remote",
+      "machine": "22222222-2222-2222-2222-222222222222",
+      "plugin": "codex"
+    }
+  },
+  "input": {
+    "participant": "55555555-5555-5555-5555-555555555555",
+    "connection": "66666666-6666-6666-6666-666666666666",
+    "delegation": {
+      "principal": {
+        "kind": "rootAuthor",
+        "key": "ed25519:abababababababababababababababababababababababababababababababab"
+      },
+      "thread": "77777777-7777-7777-7777-777777777777",
+      "machine": "22222222-2222-2222-2222-222222222222",
+      "target": "33333333-3333-3333-3333-333333333333",
+      "agent": "codex",
+      "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+      "scope": {
+        "mode": "sealed",
+        "requiredIsolation": "app-sealed",
+        "toolsRevision": "17:2"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "远端净室绑定",
+      "base": "binding",
+      "valid": true
+    },
+    {
+      "name": "系统沙箱提供方插件不同名",
+      "base": "binding",
+      "set": {
+        "/provider/plugin": "agent-layer"
+      },
+      "valid": true
+    },
+    {
+      "name": "缺 version",
+      "base": "binding",
+      "remove": [
+        "/version"
+      ],
+      "valid": false
+    },
+    {
+      "name": "缺 mode",
+      "base": "binding",
+      "remove": [
+        "/mode"
+      ],
+      "valid": false
+    },
+    {
+      "name": "缺 agent",
+      "base": "binding",
+      "remove": [
+        "/agent"
+      ],
+      "valid": false
+    },
+    {
+      "name": "缺 agentRef",
+      "base": "binding",
+      "remove": [
+        "/agentRef"
+      ],
+      "valid": false
+    },
+    {
+      "name": "缺 target",
+      "base": "binding",
+      "remove": [
+        "/target"
+      ],
+      "valid": false
+    },
+    {
+      "name": "缺 provider",
+      "base": "binding",
+      "remove": [
+        "/provider"
+      ],
+      "valid": false
+    },
+    {
+      "name": "缺 provider.kind",
+      "base": "binding",
+      "remove": [
+        "/provider/kind"
+      ],
+      "valid": false
+    },
+    {
+      "name": "缺 provider.machine",
+      "base": "binding",
+      "remove": [
+        "/provider/machine"
+      ],
+      "valid": false
+    },
+    {
+      "name": "缺 provider.plugin",
+      "base": "binding",
+      "remove": [
+        "/provider/plugin"
+      ],
+      "valid": false
+    },
+    {
+      "name": "provider 指回持有机",
+      "base": "binding",
+      "set": {
+        "/provider/machine": "11111111-1111-1111-1111-111111111111"
+      },
+      "valid": false
+    },
+    {
+      "name": "provider.kind 为 local",
+      "base": "binding",
+      "set": {
+        "/provider/kind": "local"
+      },
+      "valid": false
+    },
+    {
+      "name": "冒充本机净室分支",
+      "base": "binding",
+      "set": {
+        "/mode": "local-sealed",
+        "/provider/kind": "local",
+        "/provider/machine": "11111111-1111-1111-1111-111111111111"
+      },
+      "valid": false
+    },
+    {
+      "name": "mode 为 remote-mcp",
+      "base": "binding",
+      "set": {
+        "/mode": "remote-mcp"
+      },
+      "valid": false
+    },
+    {
+      "name": "版本不是 1",
+      "base": "binding",
+      "set": {
+        "/version": 2
+      },
+      "valid": false
+    },
+    {
+      "name": "agentRef 不是 Agent 地址",
+      "base": "binding",
+      "set": {
+        "/agentRef": "codex"
+      },
+      "valid": false
+    },
+    {
+      "name": "target 不是 UUID",
+      "base": "binding",
+      "set": {
+        "/target": "runtime"
+      },
+      "valid": false
+    },
+    {
+      "name": "provider.machine 不是 UUID",
+      "base": "binding",
+      "set": {
+        "/provider/machine": "B"
+      },
+      "valid": false
+    },
+    {
+      "name": "provider.plugin 为空",
+      "base": "binding",
+      "set": {
+        "/provider/plugin": ""
+      },
+      "valid": false
+    },
+    {
+      "name": "绑定多余字段",
+      "base": "binding",
+      "set": {
+        "/holder": "11111111-1111-1111-1111-111111111111"
+      },
+      "valid": false
+    },
+    {
+      "name": "provider 多余字段",
+      "base": "binding",
+      "set": {
+        "/provider/gateway": "x"
+      },
+      "valid": false
+    },
+    {
+      "name": "带委托拨号",
+      "base": "input",
+      "valid": true
+    },
+    {
+      "name": "不带委托的旧输入",
+      "base": "input",
+      "remove": [
+        "/delegation"
+      ],
+      "valid": true
+    },
+    {
+      "name": "委托要求系统沙箱",
+      "base": "input",
+      "set": {
+        "/delegation/scope/requiredIsolation": "os-sandbox"
+      },
+      "valid": true
+    },
+    {
+      "name": "委托缺 principal",
+      "base": "input",
+      "remove": [
+        "/delegation/principal"
+      ],
+      "valid": false
+    },
+    {
+      "name": "委托缺 thread",
+      "base": "input",
+      "remove": [
+        "/delegation/thread"
+      ],
+      "valid": false
+    },
+    {
+      "name": "委托缺 machine",
+      "base": "input",
+      "remove": [
+        "/delegation/machine"
+      ],
+      "valid": false
+    },
+    {
+      "name": "委托缺 target",
+      "base": "input",
+      "remove": [
+        "/delegation/target"
+      ],
+      "valid": false
+    },
+    {
+      "name": "委托缺 agent",
+      "base": "input",
+      "remove": [
+        "/delegation/agent"
+      ],
+      "valid": false
+    },
+    {
+      "name": "委托缺 agentRef",
+      "base": "input",
+      "remove": [
+        "/delegation/agentRef"
+      ],
+      "valid": false
+    },
+    {
+      "name": "委托缺 scope",
+      "base": "input",
+      "remove": [
+        "/delegation/scope"
+      ],
+      "valid": false
+    },
+    {
+      "name": "执行范围缺 mode",
+      "base": "input",
+      "remove": [
+        "/delegation/scope/mode"
+      ],
+      "valid": false
+    },
+    {
+      "name": "执行范围缺 requiredIsolation",
+      "base": "input",
+      "remove": [
+        "/delegation/scope/requiredIsolation"
+      ],
+      "valid": false
+    },
+    {
+      "name": "执行范围缺 toolsRevision",
+      "base": "input",
+      "remove": [
+        "/delegation/scope/toolsRevision"
+      ],
+      "valid": false
+    },
+    {
+      "name": "本人缺 kind",
+      "base": "input",
+      "remove": [
+        "/delegation/principal/kind"
+      ],
+      "valid": false
+    },
+    {
+      "name": "本人缺 key",
+      "base": "input",
+      "remove": [
+        "/delegation/principal/key"
+      ],
+      "valid": false
+    },
+    {
+      "name": "委托为 null",
+      "base": "input",
+      "set": {
+        "/delegation": null
+      },
+      "valid": false
+    },
+    {
+      "name": "委托为空对象",
+      "base": "input",
+      "set": {
+        "/delegation": {}
+      },
+      "valid": false
+    },
+    {
+      "name": "形态不是净室",
+      "base": "input",
+      "set": {
+        "/delegation/scope/mode": "open"
+      },
+      "valid": false
+    },
+    {
+      "name": "隔离要求未知",
+      "base": "input",
+      "set": {
+        "/delegation/scope/requiredIsolation": "none"
+      },
+      "valid": false
+    },
+    {
+      "name": "工具表代次为空",
+      "base": "input",
+      "set": {
+        "/delegation/scope/toolsRevision": ""
+      },
+      "valid": false
+    },
+    {
+      "name": "本人不是根身份",
+      "base": "input",
+      "set": {
+        "/delegation/principal/kind": "friend"
+      },
+      "valid": false
+    },
+    {
+      "name": "本人公钥格式错误",
+      "base": "input",
+      "set": {
+        "/delegation/principal/key": "ed25519:AB"
+      },
+      "valid": false
+    },
+    {
+      "name": "会话为空",
+      "base": "input",
+      "set": {
+        "/delegation/thread": ""
+      },
+      "valid": false
+    },
+    {
+      "name": "运行机不是 UUID",
+      "base": "input",
+      "set": {
+        "/delegation/machine": "B"
+      },
+      "valid": false
+    },
+    {
+      "name": "运行时不是 UUID",
+      "base": "input",
+      "set": {
+        "/delegation/target": "runtime"
+      },
+      "valid": false
+    },
+    {
+      "name": "程序 ID 非法",
+      "base": "input",
+      "set": {
+        "/delegation/agent": "Codex"
+      },
+      "valid": false
+    },
+    {
+      "name": "委托 agentRef 不是 Agent 地址",
+      "base": "input",
+      "set": {
+        "/delegation/agentRef": "codex"
+      },
+      "valid": false
+    },
+    {
+      "name": "委托多余字段",
+      "base": "input",
+      "set": {
+        "/delegation/participant": "55555555-5555-5555-5555-555555555555"
+      },
+      "valid": false
+    },
+    {
+      "name": "执行范围多余字段",
+      "base": "input",
+      "set": {
+        "/delegation/scope/workspace": true
+      },
+      "valid": false
+    },
+    {
+      "name": "输入多余字段仍拒绝",
+      "base": "input",
+      "set": {
+        "/caller": {}
+      },
+      "valid": false
+    },
+    {
+      "name": "缺 connection",
+      "base": "input",
+      "remove": [
+        "/connection"
+      ],
+      "valid": false
+    }
+  ]
+}

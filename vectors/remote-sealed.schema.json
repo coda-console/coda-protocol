@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/remote-sealed.schema.json",
+  "title": "远端净室绑定与 runtime-out 委托",
+  "type": "object",
+  "required": [
+    "holder",
+    "binding",
+    "input",
+    "cases"
+  ],
+  "properties": {
+    "holder": {
+      "description": "环境持有机 A，作 remoteSealedBindingProblem 的可信上下文",
+      "$ref": "https://coda.pub/client/common.schema.json#/$defs/localId"
+    },
+    "binding": {
+      "description": "remote-sealed 绑定正例",
+      "type": "object"
+    },
+    "input": {
+      "description": "带 delegation 的 runtime-out 输入正例",
+      "type": "object"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "base",
+          "valid"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "base": {
+            "enum": [
+              "binding",
+              "input"
+            ]
+          },
+          "remove": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^/.+"
+            }
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^/.+"
+            }
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

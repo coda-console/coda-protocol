@@ -112,7 +112,36 @@
         "type": "object",
         "properties": {
           "participant": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
-          "connection": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+          "connection": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+          "delegation": {
+            "description": "远端净室的定向运行委托，A 每次拨号现签，只对本条 connection 和 participant 有效。省略即原有语义。",
+            "type": "object",
+            "properties": {
+              "principal": {
+                "type": "object",
+                "properties": {"kind": {"const": "rootAuthor"}, "key": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$"}},
+                "required": ["kind", "key"],
+                "additionalProperties": false
+              },
+              "thread": {"type": "string", "minLength": 1, "maxLength": 2048},
+              "machine": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+              "target": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+              "agent": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+              "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+              "scope": {
+                "type": "object",
+                "properties": {
+                  "mode": {"const": "sealed"},
+                  "requiredIsolation": {"enum": ["app-sealed", "os-sandbox"]},
+                  "toolsRevision": {"type": "string", "minLength": 1, "maxLength": 200}
+                },
+                "required": ["mode", "requiredIsolation", "toolsRevision"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["principal", "thread", "machine", "target", "agent", "agentRef", "scope"],
+            "additionalProperties": false
+          }
         },
         "required": ["participant", "connection"],
         "additionalProperties": false

@@ -245,6 +245,7 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 | `composerListingProblem` 的会话输入框 | 带 `spec.thread` 的会话输入框在上下文给出 `threadId` 时按它核对（`spec.thread` 与 ID 都须等于 threadId），不再按环境引用；首投草稿照旧按环境引用与 `new-work:` 键核对 |
 | `workEnvironmentRequirementsProblem(spec, capabilities)` | 对已通过结构校验的环境和运行时能力判定隔离、MCP 重载、系统提示词和两种图片模态，不替代就绪检查 |
 | `localSealedExecutionProblem(binding, context)` | 必须传本机读取的 `{holder, environment, runtime, agent}`，缺项报错。环境行带 workEnvironment，原始环境记录带 kind、id。可另传会话保存的 workEnvironment 交叉核对。宿主还须验证来源、实际托管、实例身份和工具裁剪。历史与目录上报按原 schema 读取 |
+| `remoteSealedBindingProblem(binding, {holder})` | 6.68.0 起。`remote-sealed` 绑定的形状，且 provider.machine 不得等于环境持有机 holder（A），holder 必传。只判 A 侧的选择与指向，B 的运行时、运行权与就绪由 B 核验 |
 
 ## 连接与认证
 

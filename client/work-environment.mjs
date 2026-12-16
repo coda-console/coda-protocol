@@ -15,7 +15,7 @@ function compile() {
   const calls = operation('work-environments');
   return {
     submissionRecord: def('submissionRecord'), message: def('environmentMessageTarget'), agentRef: def('agentRef'),
-    workEnvironmentRef: def('workEnvironmentRef'),
+    workEnvironmentRef: def('workEnvironmentRef'), localId: def('localId'),
     environmentSpec: def('environmentSpec'), environmentStatus: def('environmentStatus'),
     threadRow: def('threadRow'), threadDetail: ajv.compile(operation('thread-detail').response.schema),
     changes: ajv.compile(operation('changes').response.schema),
@@ -33,6 +33,7 @@ function compile() {
     push: ajv.compile(read('push-payload.schema.json')),
     listing: def('composerListing'),
     binding: ajv.compile(read('../schemas/protocol/v1/local-sealed-binding.json')),
+    remoteBinding: ajv.compile(read('../schemas/protocol/v1/remote-sealed-binding.json')),
     runtime: ajv.compile(read('../schemas/protocol/v1/agent-runtime.json').spec),
     blueprint: ajv.compile(read('../schemas/protocol/v1/work-environment-blueprint.json')),
     // What one record can hold once every slot of a blueprint is bound.
@@ -684,6 +685,14 @@ export function localSealedExecutionProblem(binding, context = {}) {
   if (invalid) return invalid;
   const { installed, published, credentials, catalog } = spec.readiness;
   return installed && published && credentials.state === 'ready' && catalog.state === 'ready' ? null : '运行时尚未就绪';
+}
+
+// A remote-sealed binding names the runtime machine B; it never points back
+// at the environment holder A. B's runtime and grant are checked on B.
+export function remoteSealedBindingProblem(binding, context = {}) {
+  const problem = shape('remoteBinding', binding) || shape('localId', context.holder);
+  if (problem) return problem;
+  return binding.provider.machine === context.holder ? '远端净室绑定指回了环境持有机' : null;
 }
 
 // Hosted validators operate on decoded values. Use the exact operation or

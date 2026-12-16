@@ -2,6 +2,12 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.68.0 — 2026-12-16
+
+- 净室 P2b 同空间先行契约（`coda-env@64af8c9e` 的 D2）。新增[远端净室绑定](schemas/protocol/v1/remote-sealed-binding.json)，`protocol.mjs` 导出 `REMOTE_SEALED_BINDING`：mode `remote-sealed`，字段与 `local-sealed` 同构，provider.kind 固定 `remote`、machine 为运行机 B。`validate` 新增 `remoteSealedBindingProblem(binding, {holder})`，provider.machine 等于环境持有机即拒绝。
+- `coda/agent-runtime@1` 的 runtime-out 输入新增可选 `delegation`（principal、thread、machine、target、agent、agentRef、scope.mode `sealed`、scope.requiredIsolation、scope.toolsRevision，全部必填、封闭）。不带它的输入与 `local-sealed`、`remote-mcp` 等原有分支含义和校验结果都不变。
+- 新增向量 `remote-sealed`，覆盖新分支与新字段的正例和各类无效例；原有向量不变。`stable/` 不动。说明见 [docs/protocol.md](docs/protocol.md#codaagent-runtime1)。
+
 ## 6.67.0 — 2026-12-16
 
 - 模块的 `coda.modelServices` 新增 `provide(id, { api, title, url, incarnation, revision?, keySet? })`（Core API Level 81）：插件运行时登记本机的空间物理模型服务，返回 `ProvidedModelServiceHandle`（`{ id, api, name, service, ready, update(), dispose() }`），新增类型 `ProvidedModelServiceApi`、`ProvidedModelServiceEntry`。只登记 `space` 范围，`api` 限 `openai-completions`、`openai-responses`、`anthropic-messages`，`url` 须为本机回环地址；`id` 与清单 `id` 同规则且不得与本插件清单里的模型服务重复。服务 ID 由机器、接口、ref 与 `incarnation` 派生，删除后重建须换 `incarnation`，旧授权不再生效。名称规范化后与已有服务重名（`conflict`）、全机节点表已满 500 条（`invalid_state`，节点表不变）、非正式宿主当前模块代次（含预览，`invalid_state`）当场拒绝；`ready` 只在节点收下后兑现，兑现后宿主再放进目录、`listPhysical` 与可授权列表；`dispose` 先停接新请求再撤下。Key 不交给宿主，由插件在本机最后一跳注入。只加类型与文档，`stable/` 不动。说明见 [docs/protocol.md](docs/protocol.md)。

@@ -432,7 +432,7 @@ export function resourceRecordsProblem(output) {
 
 export {
   submissionRequestProblem, submissionRecordProblem, composerListingProblem, workEnvironmentCallProblem,
-  threadRowProblem, threadDetailProblem, pushPayloadProblem, localSealedExecutionProblem, workEnvironmentRequirementsProblem,
+  threadRowProblem, threadDetailProblem, pushPayloadProblem, localSealedExecutionProblem, remoteSealedBindingProblem, workEnvironmentRequirementsProblem,
   workEnvironmentBlueprintProblem, workEnvironmentBlueprintSettingsProblem, workEnvironmentRecordProblem, presetProjectionProblem,
   threadChangesProblem, threadPageProblem, threadHistoryProblem, threadDraftSaveProblem, threadWriteProblem,
   presetUserPayload, presetExecutionFieldsProblem, hostedInputProblem, hostedProjectionProblem,

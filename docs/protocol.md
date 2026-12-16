@@ -727,6 +727,20 @@ spec、status 都是封闭对象，仅表中标明可选的字段可省略，不
 
 持有机在首投、续投和恢复执行时核验环境、实例和绑定。target 对应的 runtime 与环境同机，nativeAgent 必须匹配 agentRef 和参与者实例，agent 匹配程序，provider.plugin 同时匹配运行时提供方和本机 Agent 的 spec.plugin。拒绝中转、封装、远端或不匹配的替代品。两项元数据都必须有效，隔离满足最低要求，installed 和 published 都为 true，credentials 和 catalog 都 ready，且能落实工具裁剪。失败不得降级或换绑。此分支不改变原 local、remote-mcp 和旧历史分支的含义。
 
+6.68.0 起另有[远端净室绑定](../schemas/protocol/v1/remote-sealed-binding.json)，导出为 `REMOTE_SEALED_BINDING`，是参与者联合类型的又一分支，供同空间 A 机的无目录会话显式选择净室、并定向委托给 B 机的运行时。字段与本机净室绑定同构：必填 version 1、mode `remote-sealed`、agent、agentRef（B 上的 Agent 实例）、target（B 上的运行时 UUID）、provider（kind 固定 remote、machine 为运行机 B 的 UUID、plugin 为 B 上的运行时提供方 ID）。缺任一必填项无效；provider.kind 写 local，或 provider.machine 等于环境持有机 A，都判为指回本机而无效，后者用 `remoteSealedBindingProblem(binding, {holder})` 按 A 的机器 ID 判定。该分支只表达选择与指向，B 的运行权、名额与就绪由 B 自己核验，不由 A 的绑定证明。`local-sealed`、`remote-mcp` 等原有分支含义不变，两种净室分支互不接受对方的值。
+
+同版起 runtime-out 的输入可选 `delegation`，即 A 每次拨号现签的定向运行委托，只对本次的 connection 与 participant 有效，没有另外的有效期。字段全部必填、不收其他字段：
+
+| 字段 | 绑定的对象 |
+| --- | --- |
+| principal | 本人：`{kind: "rootAuthor", key: "ed25519:<64 位小写十六进制>"}`，空间机主的个人根，形状同资源授权的 subject |
+| thread | 会话：A 上的会话 ID（1–2048 字）；参与者取输入的 participant |
+| machine、target | 指定的 B：运行机的机器 UUID 与其上运行时记录 UUID |
+| agent、agentRef | 运行时：程序 ID 与 `coda://agents/<UUID>` |
+| scope | 执行范围：mode 固定 `sealed`；requiredIsolation 为 app-sealed 或 os-sandbox；toolsRevision 为 A 当前工具表代次（1–200 字的不透明串），代次变化后下一次开连接须用新代次重签 |
+
+不带 delegation 的输入含义与校验结果不变，输入仍不收其他字段。B 只核它能核的部分：调用方是本空间的 A 机（跨机认证给出），machine、target 是自己，形态为净室；会话与参与者的对应由 A 按自己的正本核。B 的运行权仍由宿主经运行时提供方回答，不在本协议里。
+
 ## coda/session@1
 
 插件提供的外部会话，比如一个微信群：参与者、消息、草稿和发消息。

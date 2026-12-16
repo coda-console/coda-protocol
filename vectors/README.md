@@ -266,6 +266,14 @@ header 恰好是 11 个字段。
 
 **接入**　后端导入、刷新、批准与绑定时用同组正反例核对校验与物化结果，客户端解码管理态回包与发起绑定前同样核对。协议包的 `test/work-environment-blueprint.test.mjs` 演示组装与替换。
 
+## remote-sealed
+
+**用途**　净室 P2b 同空间：A 机会话显式选择 B 机净室的 `remote-sealed` 绑定，与 runtime-out 输入的可选 `delegation`。`binding`、`input` 是正例；`cases` 每条从 base 指定的正例重新开始，先删除 remove 的全部 JSON Pointer，再写入 set 的全部值，结果须与 valid 一致。base 为 binding 时用 `remoteSealedBindingProblem(value, {holder})` 判（holder 是 A），为 input 时用 `coda/agent-runtime@1` 的 runtime-out 输入 schema 判。覆盖新分支与委托每个必填项缺失、provider 指回持有机（kind 为 local 或 machine 等于 holder）、冒充 local-sealed 与 remote-mcp、形态非净室、多余字段，以及不带 delegation 的旧输入仍通过。
+
+**来源**　`coda-env@64af8c9e` 的 `docs/proposals/sealed-agent-runtime.md`「P2b · 同空间定向委托」：委托与授权正本、拆分表 ⓪、待确认 D2（按推荐采纳）。尚无主库实现。
+
+**接入**　协议包 `test/vectors.test.mjs` 已校验，并断言这份绑定不被 `LOCAL_SEALED_BINDING` 接受、work-environment 的 local-sealed 正例不被 `remoteSealedBindingProblem` 接受。后端在 A 侧写绑定与签委托、B 侧收 runtime-out 时对照同组 cases；客户端如锁定向量清单，需加入本向量。
+
 ## friend-graph-v1
 
 **用途**为核对好友记录的原始签名、折叠、配额和分区合并。此文件保留两端现有 fixture 的全部字节，包括负例。SHA-256 为 `7bc7511a51650b4b6111d11eb608969ff832defa49a474d2512e362f08f16625`。不要重新排版。

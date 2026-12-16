@@ -8,9 +8,13 @@ import { isDeepStrictEqual } from 'node:util';
 import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import pkg from '../package.json' with { type: 'json' };
-import { RUNTIME_CATALOG_FIELDS, CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, compileFriendConditions, definitionProblem } from '../protocol.mjs';
+import {
+  RUNTIME_CATALOG_FIELDS, CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, AGENT_RUNTIME_PROTOCOL, LOCAL_SEALED_BINDING,
+  compileFriendConditions, definitionProblem,
+} from '../protocol.mjs';
+import { remoteSealedBindingProblem } from '../validate.mjs';
 
-const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'agent-runtime', 'work-environment', 'work-environment-blueprint'];
+const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'agent-runtime', 'work-environment', 'work-environment-blueprint', 'remote-sealed'];
 const read = file => JSON.parse(readFileSync(new URL(`../vectors/${file}`, import.meta.url), 'utf8'));
 const vector = Object.fromEntries(NAMES.map(name => [name, read(`${name}.json`)]));
 const fail = message => { throw new Error(message); };
@@ -290,4 +294,30 @@ test('runtime metadata: each field is independently valid or invalid, regardless
   const checks = Object.fromEntries(Object.entries(RUNTIME_CATALOG_FIELDS).map(([name, schema]) => [name, ajv().compile(schema)]));
   for (const { name, field, value, valid } of vector['agent-runtime'].cases)
     assert.equal(checks[field](value), valid, name);
+});
+
+test('remote sealed: the binding never points back at the holder, and runtime-out takes an optional delegation', () => {
+  const { holder, binding, input, cases } = vector['remote-sealed'];
+  const runtimeOut = ajv().compile(AGENT_RUNTIME_PROTOCOL.streams['runtime-out'].input);
+  const check = { binding: value => remoteSealedBindingProblem(value, { holder }) === null, input: value => runtimeOut(value) };
+  const parent = (value, pointer) => {
+    const keys = pointer.slice(1).split('/'), key = keys.pop();
+    return [keys.reduce((object, part) => object[part], value), key];
+  };
+  for (const { name, base, remove = [], set = {}, valid } of cases) {
+    const value = structuredClone(base === 'binding' ? binding : input);
+    for (const pointer of remove) {
+      const [object, key] = parent(value, pointer);
+      assert.ok(Object.hasOwn(object, key), name);
+      delete object[key];
+    }
+    for (const [pointer, replacement] of Object.entries(set)) {
+      const [object, key] = parent(value, pointer);
+      object[key] = replacement;
+    }
+    assert.equal(check[base](value), valid, name);
+  }
+  const local = ajv().compile(LOCAL_SEALED_BINDING);
+  assert.ok(!local(binding));
+  assert.ok(remoteSealedBindingProblem(read('work-environment.json').binding, { holder }));
 });
