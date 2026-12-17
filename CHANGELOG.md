@@ -2,6 +2,15 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.73.0 — 2026-12-17
+
+- 新增 [`coda/work-environment@2`](docs/protocol.md#codawork-environment2) 与锚点种类 [`coda/environment-manager@1`](docs/protocol.md#codaenvironment-manager1)，导出为 `WORK_ENVIRONMENT_V2_PROTOCOL`、`ENVIRONMENT_MANAGER_PROTOCOL`。不进 `CORE_PROTOCOLS`，`local`、`nativeOnly` 等宿主标记由宿主登记时加。
+- `@2` 的 spec 只有 `name` 必填，一次定齐文件来源、插件、能力、设置、角色与指令、自带项、席位、导入来源、迁移来源与本机部分；status 是状态、配置是否齐全、草稿摘要与发布结果。密文只声明键名。
+- 锚点操作 `list`、`draft`、`save`，`@2` 操作 `get`、`draft`、`save`、`bind`、`configure`、`retire`、`admit`。写操作输入带 `requestId`，`save`、`bind`、`configure`、`retire` 带 `expectedRevision`。除 `admit` 外每个操作各声明一项 `resourceCapabilities`。
+- 锚点 `save`、`@2` `save` 与 `get(manage)` 回同一份管理态，密文只回 `{slot,set}`。`get(use)` 分两支：无预设环境给不含本机部分与席位的 spec，预设环境只给席位摘要与默认席位。`save` 给 spec 或草稿二选一，不能混搭。`admit` 的有效定义与记录 spec 同形。
+- `bind` 的输入只核形状，点名的席位与槽位是否存在、种类是否相符、密文槽位不可绑定，由实现方按目标记录核对。记录级跨字段规则用新的 `workEnvironmentV2RecordProblem` 检查。
+- `coda/work-environment@1` 及其客户端生成物不变，`stable/` 不变。
+
 ## 6.72.0 — 2026-12-17
 
 - [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 冻结 friends 定向 Accord 网关候选及撤回形状、验签和向量。候选只给记录 UUID。跨根互验仍阻断，流、授权及稳定面不变。

@@ -1,0 +1,2538 @@
+{
+  "name": "coda/work-environment@2",
+  "title": "工作环境",
+  "description": "一条环境的正本，由环境管理插件持有，宿主登记为本机种类。修订号用记录信封的 revision。记录只放密文键名声明，不放密文值。集合操作在 coda/environment-manager@1 上。",
+  "spec": {
+    "type": "object",
+    "required": ["name"],
+    "additionalProperties": false,
+    "$defs": {
+      "line": {"type": "string", "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+      "text": {"type": "string", "minLength": 1, "maxLength": 32768, "pattern": "^[^\\u0000]*$"},
+      "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+      "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+      "project": {"description": "本机 projects 行的 ID。", "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000\\r\\n]*$"},
+      "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+      "protocol": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"},
+      "grantable": {
+        "description": "可授出的协议：禁授 coda/* 与 remote-exec/machine 的所有版本。",
+        "allOf": [{"$ref": "#/$defs/protocol"}],
+        "not": {"anyOf": [{"pattern": "^coda/"}, {"pattern": "^remote-exec/machine@"}]}
+      },
+      "settingKey": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][A-Za-z0-9]*)+$"},
+      "isolation": {"enum": ["app-sealed", "os-sandbox"]},
+      "repo": {
+        "type": "string",
+        "maxLength": 500,
+        "pattern": "^https://(?:[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*|\\[[0-9A-Fa-f:]+\\])(?::[0-9]{1,5})?/[^\\s\\u0000?#\\\\]+$"
+      },
+      "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+      "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+      "source": {
+        "description": "插件来源锁：npm 包名、版本和 SHA-512 完整性，或无凭据 HTTPS Git 仓库、相对目录（根为空串）和完整提交。",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "package", "version", "integrity"],
+            "properties": {
+              "kind": {"const": "npm"},
+              "package": {"type": "string", "maxLength": 214, "pattern": "^(?:@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$"},
+              "version": {"type": "string", "maxLength": 128, "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"},
+              "integrity": {"type": "string", "pattern": "^sha512-[A-Za-z0-9+/]{86}==$"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "repo", "path", "commit"],
+            "properties": {
+              "kind": {"const": "git"},
+              "repo": {"$ref": "#/$defs/repo"},
+              "path": {"type": "string", "maxLength": 200, "pattern": "^(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.{1,2}$)[A-Za-z0-9._-]+)?)?$"},
+              "commit": {"$ref": "#/$defs/commit"}
+            }
+          }
+        ]
+      },
+      "requires": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "isolation": {"$ref": "#/$defs/isolation"},
+          "mcpReload": {"enum": ["session-locked", "cold-reload", "dynamic"]},
+          "systemPrompt": {"type": "boolean"},
+          "modalities": {"type": "object", "additionalProperties": false, "properties": {"imageInput": {"type": "boolean"}, "imageToolResult": {"type": "boolean"}}}
+        }
+      },
+      "named": {
+        "description": "某个插件提供的一项：插件 ID 加该插件内的名字。",
+        "type": "array",
+        "maxItems": 256,
+        "uniqueItems": true,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["plugin", "name"],
+          "properties": {"plugin": {"$ref": "#/$defs/id"}, "name": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000\\r\\n]*$"}}
+        }
+      },
+      "options": {
+        "type": "object",
+        "maxProperties": 32,
+        "propertyNames": {"type": "string", "minLength": 1, "maxLength": 64},
+        "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "boolean"}]}
+      },
+      "recordBinding": {
+        "description": "机主绑定的正式记录。holder 是持有机，缺省为本机。",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["recordId"],
+        "properties": {"recordId": {"$ref": "#/$defs/uuid"}, "holder": {"$ref": "#/$defs/uuid"}}
+      },
+      "grantSet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["plugins", "grants", "slots"],
+        "properties": {
+          "plugins": {
+            "type": "array",
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["plugin", "source"],
+              "properties": {"plugin": {"$ref": "#/$defs/id"}, "source": {"$ref": "#/$defs/source"}}
+            }
+          },
+          "grants": {
+            "type": "array",
+            "maxItems": 1024,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["plugin", "protocol", "operation"],
+              "properties": {"plugin": {"$ref": "#/$defs/id"}, "protocol": {"$ref": "#/$defs/protocol"}, "operation": {"$ref": "#/$defs/operation"}}
+            }
+          },
+          "slots": {
+            "type": "array",
+            "maxItems": 2048,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["slot", "protocol", "operation"],
+              "properties": {"slot": {"$ref": "#/$defs/id"}, "protocol": {"$ref": "#/$defs/protocol"}, "operation": {"$ref": "#/$defs/operation"}}
+            }
+          }
+        }
+      },
+      "revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+      "presetBinding": {
+        "description": "席位的本机执行绑定：Agent 实例引用、模型、强度与选项。",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["agentRef"],
+        "properties": {
+          "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+          "model": {"type": "string", "minLength": 1, "maxLength": 200},
+          "effort": {"type": "string", "minLength": 1, "maxLength": 64},
+          "options": {"$ref": "#/$defs/options"}
+        }
+      }
+    },
+    "properties": {
+      "name": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 200},
+      "icon": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 64},
+      "fileSource": {
+        "description": "文件来源。缺省为无目录；directory 引用本机目录登记；composition 引用多仓入口目录，成员仍由入口仓 .coda/environment.json 决定。",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "project"],
+            "properties": {"kind": {"const": "directory"}, "project": {"$ref": "#/$defs/project"}}
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "project"],
+            "properties": {"kind": {"const": "composition"}, "project": {"$ref": "#/$defs/project"}}
+          }
+        ]
+      },
+      "plugins": {
+        "description": "插件实例与来源锁，按 plugin 唯一。scope 为 machine 用机器安装，为 private 按 source 起环境私有实例；sharedFrom 显式选用某台机器分享的插件。",
+        "type": "array",
+        "maxItems": 32,
+        "uniqueItems": true,
+        "items": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["plugin", "scope"],
+              "properties": {"plugin": {"$ref": "#/$defs/id"}, "scope": {"enum": ["machine", "private"]}, "source": {"$ref": "#/$defs/source"}},
+              "if": {"properties": {"scope": {"const": "private"}}},
+              "then": {"required": ["source"]}
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["plugin", "sharedFrom"],
+              "properties": {"plugin": {"$ref": "#/$defs/id"}, "sharedFrom": {"description": "分享该插件的机器 ID。", "$ref": "#/$defs/uuid"}}
+            }
+          ]
+        }
+      },
+      "capabilities": {
+        "description": "生效与裁剪。mode 为 directory 时生效结果按目录 Tag 与目录设置现算，本段只读；explicit 时按本段与 plugins 生效。",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["mode"],
+        "properties": {
+          "mode": {"enum": ["directory", "explicit"]},
+          "disabled": {
+            "description": "停用的 Skill、MCP 服务、工具与命令，缺省全部启用。",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "skills": {"$ref": "#/$defs/named"},
+              "mcpServers": {"$ref": "#/$defs/named"},
+              "tools": {"$ref": "#/$defs/named"},
+              "commands": {"$ref": "#/$defs/named"}
+            }
+          },
+          "allowedOperations": {
+            "description": "本机具体记录上的操作授权，含手写项与记录槽位绑定后派生的项。持有机按 (protocol, recordId) 查本机记录并核对操作已声明。",
+            "type": "array",
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["protocol", "operation", "recordId"],
+              "properties": {"protocol": {"$ref": "#/$defs/grantable"}, "operation": {"$ref": "#/$defs/operation"}, "recordId": {"$ref": "#/$defs/uuid"}}
+            }
+          },
+          "grants": {
+            "description": "环境私有插件实例持有的记录上的授权。省略 recordId 覆盖该实例的同协议记录。",
+            "type": "array",
+            "maxItems": 256,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["plugin", "protocol", "operation"],
+              "properties": {
+                "plugin": {"$ref": "#/$defs/id"},
+                "protocol": {"$ref": "#/$defs/grantable"},
+                "operation": {"$ref": "#/$defs/operation"},
+                "recordId": {"$ref": "#/$defs/uuid"}
+              }
+            }
+          }
+        }
+      },
+      "settings": {
+        "description": "各插件的非敏感设置：插件 ID → 设置键 → 值，表格设置按行原样存。禁止密文。",
+        "type": "object",
+        "maxProperties": 32,
+        "propertyNames": {"$ref": "#/$defs/id"},
+        "additionalProperties": {"type": "object", "maxProperties": 64, "propertyNames": {"$ref": "#/$defs/settingKey"}}
+      },
+      "role": {"description": "环境角色正文。", "$ref": "#/$defs/text"},
+      "instructions": {
+        "description": "额外指令来源，按序接在角色之后。file 是文件来源根下的相对路径，仓内 AGENTS.md 随文件来源自然生效，不必列。",
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "text"],
+              "properties": {"kind": {"const": "text"}, "text": {"$ref": "#/$defs/text"}}
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "path"],
+              "properties": {
+                "kind": {"const": "file"},
+                "path": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "pattern": "^(?!/)(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._ -]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._ -]+)*)$"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "harness": {
+        "description": "执行底座自带项的裁剪：minimumIsolation 是最低隔离，disabled 列执行底座确实删得掉的自带项。",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "minimumIsolation": {"$ref": "#/$defs/isolation"},
+          "disabled": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$"}}
+        }
+      },
+      "requires": {"$ref": "#/$defs/requires"},
+      "preferredAgents": {"description": "仅用于准入且就绪的候选稳定排序。", "type": "array", "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+      "slots": {
+        "description": "槽位声明，按 id 唯一：记录槽位 {id,kind,operations}、设置槽位 {id,plugin,setting}、密文槽位 {id,plugin,field,purpose}。本机绑定在 local.slots；密文只声明键名，值只经插件宿主的只写通道。",
+        "type": "array",
+        "maxItems": 64,
+        "uniqueItems": true,
+        "items": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "kind", "operations"],
+              "properties": {
+                "id": {"$ref": "#/$defs/id"},
+                "kind": {"$ref": "#/$defs/grantable"},
+                "operations": {"type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/operation"}}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "plugin", "setting"],
+              "properties": {"id": {"$ref": "#/$defs/id"}, "plugin": {"$ref": "#/$defs/id"}, "setting": {"$ref": "#/$defs/settingKey"}}
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "plugin", "field", "purpose"],
+              "properties": {
+                "id": {"$ref": "#/$defs/id"},
+                "plugin": {"$ref": "#/$defs/id"},
+                "field": {"$ref": "#/$defs/settingKey"},
+                "purpose": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 500}
+              }
+            }
+          ]
+        }
+      },
+      "presets": {
+        "description": "预设 = Agent + 本环境，按 presetId 唯一。agent 是对 Agent 的限定，不含本机运行时引用；执行绑定在 local.presets。",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 16,
+        "uniqueItems": true,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["presetId", "title"],
+          "properties": {
+            "presetId": {"$ref": "#/$defs/id"},
+            "title": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 200},
+            "icon": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 64},
+            "summary": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 500},
+            "role": {"description": "席位角色正文，接在环境角色之后。", "$ref": "#/$defs/text"},
+            "requires": {"$ref": "#/$defs/requires"},
+            "tools": {
+              "description": "缺省可用环境全部工具。给出时只能用列出的插件与记录槽位，只能收紧。",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "plugins": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+                "slots": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}}
+              }
+            },
+            "agent": {
+              "description": "对 Agent 的限定：允许的实现 ID、默认模型、强度与选项。",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "implementations": {"type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+                "model": {"type": "string", "minLength": 1, "maxLength": 200},
+                "effort": {"type": "string", "minLength": 1, "maxLength": 64},
+                "options": {"$ref": "#/$defs/options"}
+              }
+            }
+          }
+        }
+      },
+      "selectionMode": {"description": "缺省 free：自由选型。preset：只经预设使用，须带 presets 与 defaultPresetId。", "enum": ["free", "preset"]},
+      "defaultPresetId": {"$ref": "#/$defs/id"},
+      "origin": {
+        "description": "导入来源与已采用版本，只供拉取使用。缺省为本机手建。",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "repo", "path", "ref", "adoptedCommit"],
+            "properties": {
+              "kind": {"const": "git"},
+              "repo": {"$ref": "#/$defs/repo"},
+              "path": {
+                "description": "配方根目录，根为空串。",
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+)*)?$"
+              },
+              "ref": {
+                "description": "跟踪的分支。",
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?!.*(?:\\.\\.|//|/\\.|\\.lock(?:/|$)|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/-]*$"
+              },
+              "adoptedCommit": {"$ref": "#/$defs/commit"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "path", "adoptedDigest"],
+            "properties": {
+              "kind": {"const": "directory"},
+              "path": {"description": "导入时读取的本机目录绝对路径。", "type": "string", "minLength": 2, "maxLength": 1024, "pattern": "^/[^\\u0000\\r\\n]*$"},
+              "adoptedDigest": {"$ref": "#/$defs/digest"}
+            }
+          }
+        ]
+      },
+      "legacy": {
+        "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，供再次切换比对。",
+        "type": "object",
+        "additionalProperties": false,
+        "oneOf": [{"required": ["environmentId"]}, {"required": ["project"]}],
+        "properties": {
+          "environmentId": {"$ref": "#/$defs/uuid"},
+          "project": {"$ref": "#/$defs/project"},
+          "base": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["legacy", "migrated"],
+            "properties": {
+              "legacy": {"description": "迁移时读到的 @1 修订或目录设置版本。", "type": "string", "minLength": 1, "maxLength": 200},
+              "migrated": {"description": "迁移写入后的本记录修订。", "$ref": "#/$defs/revision"}
+            }
+          }
+        }
+      },
+      "local": {
+        "description": "本机部分：只在持有机，不进集中仓，use 投影不出现。",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "presets": {
+            "description": "预设的执行绑定，按 presetId 唯一。",
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["presetId", "binding"],
+              "properties": {"presetId": {"$ref": "#/$defs/id"}, "binding": {"$ref": "#/$defs/presetBinding"}}
+            }
+          },
+          "slots": {
+            "description": "槽位绑定，按 slot 唯一：记录槽位绑 record，设置槽位绑本机引用 value。密文槽位不能绑定，值只经插件宿主的只写通道。",
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["slot", "record"],
+                  "properties": {"slot": {"$ref": "#/$defs/id"}, "record": {"$ref": "#/$defs/recordBinding"}}
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["slot", "value"],
+                  "properties": {"slot": {"$ref": "#/$defs/id"}, "value": {"type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[^\\u0000\\r\\n]*$"}}
+                }
+              ]
+            }
+          },
+          "approved": {"description": "批准上限：获准的私有插件锁与授权集合，save 时整份替换为本份定义所需的集合。", "$ref": "#/$defs/grantSet"}
+        }
+      }
+    },
+    "if": {"required": ["selectionMode"], "properties": {"selectionMode": {"const": "preset"}}},
+    "then": {"required": ["presets", "defaultPresetId"]}
+  },
+  "status": {
+    "type": "object",
+    "required": ["state"],
+    "additionalProperties": false,
+    "properties": {
+      "state": {"description": "active 可新开、续投与恢复；disabled 可重新启用；retired 为终态。", "enum": ["active", "disabled", "retired"]},
+      "setup": {"description": "本机配置是否齐全。缺哪些只在 get(manage) 的 gaps 里给。", "enum": ["ready", "incomplete"]},
+      "drafts": {
+        "description": "待确认草稿的摘要，正文在插件自有存储。",
+        "type": "array",
+        "maxItems": 32,
+        "uniqueItems": true,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["draftId", "digest", "source", "createdAt"],
+          "properties": {
+            "draftId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+            "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+            "source": {"description": "editor 是本人在编辑器里起草，agent 是会话 Agent 起草，pull 是拉取生成。", "enum": ["editor", "agent", "pull"]},
+            "base": {"description": "起草时的基准修订，新建为空。", "type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+            "createdAt": {"type": "integer", "minimum": 0}
+          }
+        }
+      },
+      "publication": {
+        "description": "最近一次发布到集中仓的结果，集中仓启用前不出现。",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["commit", "publishedAt"],
+        "properties": {"commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}, "publishedAt": {"type": "integer", "minimum": 0}}
+      }
+    }
+  },
+  "operations": {
+    "get": {
+      "description": "读一条环境。manage 给全量定义、本机部分、配置缺口与密文已设标志；use 脱敏：无预设环境给不含 local、不含席位的定义，预设环境只给席位行与选席所需字段，不给定义。",
+      "safe": true,
+      "input": {"type": "object", "additionalProperties": false, "required": ["projection"], "properties": {"projection": {"enum": ["use", "manage"]}}},
+      "result": {
+        "$defs": {
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "id"],
+            "properties": {"kind": {"const": "coda/work-environment@2"}, "id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}
+          },
+          "manage": {
+            "description": "管理态：全量定义、本机部分、配置缺口与密文已设标志。锚点 save、@2 save 与 get(manage) 共用。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["projection", "record", "revision", "spec", "status", "gaps", "secrets"],
+            "properties": {
+              "projection": {"const": "manage"},
+              "record": {"$ref": "#/$defs/record"},
+              "revision": {"$ref": "#/$defs/revision"},
+              "spec": {"$ref": "#/$defs/spec"},
+              "status": {"$ref": "#/$defs/status"},
+              "gaps": {
+                "description": "配置缺口：未绑定的槽位、席位，缺来源锁的插件，未设的密文。",
+                "type": "array",
+                "maxItems": 256,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "id"],
+                  "properties": {"kind": {"enum": ["slot", "preset", "plugin", "secret"]}, "id": {"$ref": "#/$defs/id"}}
+                }
+              },
+              "secrets": {
+                "description": "密文槽位是否已设，由插件宿主现查，不落记录。",
+                "type": "array",
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["slot", "set"],
+                  "properties": {"slot": {"$ref": "#/$defs/id"}, "set": {"type": "boolean"}}
+                }
+              }
+            }
+          },
+          "presetChoice": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["presetId", "title", "available"],
+            "properties": {
+              "presetId": {"$ref": "#/$defs/id"},
+              "title": {"type": "string", "maxLength": 200},
+              "icon": {"type": "string", "maxLength": 64},
+              "summary": {"type": "string", "maxLength": 500},
+              "available": {"type": "boolean"},
+              "reason": {"enum": ["setup-incomplete", "unavailable"]}
+            },
+            "if": {"properties": {"available": {"const": true}}},
+            "then": {"properties": {"reason": false}},
+            "else": {"required": ["reason"]}
+          },
+          "line": {"type": "string", "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+          "text": {"type": "string", "minLength": 1, "maxLength": 32768, "pattern": "^[^\\u0000]*$"},
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+          "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+          "project": {"description": "本机 projects 行的 ID。", "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000\\r\\n]*$"},
+          "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+          "protocol": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"},
+          "grantable": {
+            "description": "可授出的协议：禁授 coda/* 与 remote-exec/machine 的所有版本。",
+            "allOf": [{"$ref": "#/$defs/protocol"}],
+            "not": {"anyOf": [{"pattern": "^coda/"}, {"pattern": "^remote-exec/machine@"}]}
+          },
+          "settingKey": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][A-Za-z0-9]*)+$"},
+          "isolation": {"enum": ["app-sealed", "os-sandbox"]},
+          "repo": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^https://(?:[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*|\\[[0-9A-Fa-f:]+\\])(?::[0-9]{1,5})?/[^\\s\\u0000?#\\\\]+$"
+          },
+          "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+          "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "source": {
+            "description": "插件来源锁：npm 包名、版本和 SHA-512 完整性，或无凭据 HTTPS Git 仓库、相对目录（根为空串）和完整提交。",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "package", "version", "integrity"],
+                "properties": {
+                  "kind": {"const": "npm"},
+                  "package": {"type": "string", "maxLength": 214, "pattern": "^(?:@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$"},
+                  "version": {"type": "string", "maxLength": 128, "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"},
+                  "integrity": {"type": "string", "pattern": "^sha512-[A-Za-z0-9+/]{86}==$"}
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "repo", "path", "commit"],
+                "properties": {
+                  "kind": {"const": "git"},
+                  "repo": {"$ref": "#/$defs/repo"},
+                  "path": {"type": "string", "maxLength": 200, "pattern": "^(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.{1,2}$)[A-Za-z0-9._-]+)?)?$"},
+                  "commit": {"$ref": "#/$defs/commit"}
+                }
+              }
+            ]
+          },
+          "requires": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "isolation": {"$ref": "#/$defs/isolation"},
+              "mcpReload": {"enum": ["session-locked", "cold-reload", "dynamic"]},
+              "systemPrompt": {"type": "boolean"},
+              "modalities": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {"imageInput": {"type": "boolean"}, "imageToolResult": {"type": "boolean"}}
+              }
+            }
+          },
+          "named": {
+            "description": "某个插件提供的一项：插件 ID 加该插件内的名字。",
+            "type": "array",
+            "maxItems": 256,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["plugin", "name"],
+              "properties": {"plugin": {"$ref": "#/$defs/id"}, "name": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000\\r\\n]*$"}}
+            }
+          },
+          "options": {
+            "type": "object",
+            "maxProperties": 32,
+            "propertyNames": {"type": "string", "minLength": 1, "maxLength": 64},
+            "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "boolean"}]}
+          },
+          "recordBinding": {
+            "description": "机主绑定的正式记录。holder 是持有机，缺省为本机。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["recordId"],
+            "properties": {"recordId": {"$ref": "#/$defs/uuid"}, "holder": {"$ref": "#/$defs/uuid"}}
+          },
+          "grantSet": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["plugins", "grants", "slots"],
+            "properties": {
+              "plugins": {
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["plugin", "source"],
+                  "properties": {"plugin": {"$ref": "#/$defs/id"}, "source": {"$ref": "#/$defs/source"}}
+                }
+              },
+              "grants": {
+                "type": "array",
+                "maxItems": 1024,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["plugin", "protocol", "operation"],
+                  "properties": {"plugin": {"$ref": "#/$defs/id"}, "protocol": {"$ref": "#/$defs/protocol"}, "operation": {"$ref": "#/$defs/operation"}}
+                }
+              },
+              "slots": {
+                "type": "array",
+                "maxItems": 2048,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["slot", "protocol", "operation"],
+                  "properties": {"slot": {"$ref": "#/$defs/id"}, "protocol": {"$ref": "#/$defs/protocol"}, "operation": {"$ref": "#/$defs/operation"}}
+                }
+              }
+            }
+          },
+          "revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+          "presetBinding": {
+            "description": "席位的本机执行绑定：Agent 实例引用、模型、强度与选项。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["agentRef"],
+            "properties": {
+              "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+              "model": {"type": "string", "minLength": 1, "maxLength": 200},
+              "effort": {"type": "string", "minLength": 1, "maxLength": 64},
+              "options": {"$ref": "#/$defs/options"}
+            }
+          },
+          "spec": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 200},
+              "icon": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 64},
+              "fileSource": {
+                "description": "文件来源。缺省为无目录；directory 引用本机目录登记；composition 引用多仓入口目录，成员仍由入口仓 .coda/environment.json 决定。",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "project"],
+                    "properties": {"kind": {"const": "directory"}, "project": {"$ref": "#/$defs/project"}}
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "project"],
+                    "properties": {"kind": {"const": "composition"}, "project": {"$ref": "#/$defs/project"}}
+                  }
+                ]
+              },
+              "plugins": {
+                "description": "插件实例与来源锁，按 plugin 唯一。scope 为 machine 用机器安装，为 private 按 source 起环境私有实例；sharedFrom 显式选用某台机器分享的插件。",
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["plugin", "scope"],
+                      "properties": {"plugin": {"$ref": "#/$defs/id"}, "scope": {"enum": ["machine", "private"]}, "source": {"$ref": "#/$defs/source"}},
+                      "if": {"properties": {"scope": {"const": "private"}}},
+                      "then": {"required": ["source"]}
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["plugin", "sharedFrom"],
+                      "properties": {"plugin": {"$ref": "#/$defs/id"}, "sharedFrom": {"description": "分享该插件的机器 ID。", "$ref": "#/$defs/uuid"}}
+                    }
+                  ]
+                }
+              },
+              "capabilities": {
+                "description": "生效与裁剪。mode 为 directory 时生效结果按目录 Tag 与目录设置现算，本段只读；explicit 时按本段与 plugins 生效。",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["mode"],
+                "properties": {
+                  "mode": {"enum": ["directory", "explicit"]},
+                  "disabled": {
+                    "description": "停用的 Skill、MCP 服务、工具与命令，缺省全部启用。",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "skills": {"$ref": "#/$defs/named"},
+                      "mcpServers": {"$ref": "#/$defs/named"},
+                      "tools": {"$ref": "#/$defs/named"},
+                      "commands": {"$ref": "#/$defs/named"}
+                    }
+                  },
+                  "allowedOperations": {
+                    "description": "本机具体记录上的操作授权，含手写项与记录槽位绑定后派生的项。持有机按 (protocol, recordId) 查本机记录并核对操作已声明。",
+                    "type": "array",
+                    "maxItems": 32,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["protocol", "operation", "recordId"],
+                      "properties": {"protocol": {"$ref": "#/$defs/grantable"}, "operation": {"$ref": "#/$defs/operation"}, "recordId": {"$ref": "#/$defs/uuid"}}
+                    }
+                  },
+                  "grants": {
+                    "description": "环境私有插件实例持有的记录上的授权。省略 recordId 覆盖该实例的同协议记录。",
+                    "type": "array",
+                    "maxItems": 256,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["plugin", "protocol", "operation"],
+                      "properties": {
+                        "plugin": {"$ref": "#/$defs/id"},
+                        "protocol": {"$ref": "#/$defs/grantable"},
+                        "operation": {"$ref": "#/$defs/operation"},
+                        "recordId": {"$ref": "#/$defs/uuid"}
+                      }
+                    }
+                  }
+                }
+              },
+              "settings": {
+                "description": "各插件的非敏感设置：插件 ID → 设置键 → 值，表格设置按行原样存。禁止密文。",
+                "type": "object",
+                "maxProperties": 32,
+                "propertyNames": {"$ref": "#/$defs/id"},
+                "additionalProperties": {"type": "object", "maxProperties": 64, "propertyNames": {"$ref": "#/$defs/settingKey"}}
+              },
+              "role": {"description": "环境角色正文。", "$ref": "#/$defs/text"},
+              "instructions": {
+                "description": "额外指令来源，按序接在角色之后。file 是文件来源根下的相对路径，仓内 AGENTS.md 随文件来源自然生效，不必列。",
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["kind", "text"],
+                      "properties": {"kind": {"const": "text"}, "text": {"$ref": "#/$defs/text"}}
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["kind", "path"],
+                      "properties": {
+                        "kind": {"const": "file"},
+                        "path": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "pattern": "^(?!/)(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._ -]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._ -]+)*)$"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "harness": {
+                "description": "执行底座自带项的裁剪：minimumIsolation 是最低隔离，disabled 列执行底座确实删得掉的自带项。",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "minimumIsolation": {"$ref": "#/$defs/isolation"},
+                  "disabled": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$"}}
+                }
+              },
+              "requires": {"$ref": "#/$defs/requires"},
+              "preferredAgents": {"description": "仅用于准入且就绪的候选稳定排序。", "type": "array", "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+              "slots": {
+                "description": "槽位声明，按 id 唯一：记录槽位 {id,kind,operations}、设置槽位 {id,plugin,setting}、密文槽位 {id,plugin,field,purpose}。本机绑定在 local.slots；密文只声明键名，值只经插件宿主的只写通道。",
+                "type": "array",
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "kind", "operations"],
+                      "properties": {
+                        "id": {"$ref": "#/$defs/id"},
+                        "kind": {"$ref": "#/$defs/grantable"},
+                        "operations": {"type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/operation"}}
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "plugin", "setting"],
+                      "properties": {"id": {"$ref": "#/$defs/id"}, "plugin": {"$ref": "#/$defs/id"}, "setting": {"$ref": "#/$defs/settingKey"}}
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "plugin", "field", "purpose"],
+                      "properties": {
+                        "id": {"$ref": "#/$defs/id"},
+                        "plugin": {"$ref": "#/$defs/id"},
+                        "field": {"$ref": "#/$defs/settingKey"},
+                        "purpose": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 500}
+                      }
+                    }
+                  ]
+                }
+              },
+              "presets": {
+                "description": "预设 = Agent + 本环境，按 presetId 唯一。agent 是对 Agent 的限定，不含本机运行时引用；执行绑定在 local.presets。",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["presetId", "title"],
+                  "properties": {
+                    "presetId": {"$ref": "#/$defs/id"},
+                    "title": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 200},
+                    "icon": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 64},
+                    "summary": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 500},
+                    "role": {"description": "席位角色正文，接在环境角色之后。", "$ref": "#/$defs/text"},
+                    "requires": {"$ref": "#/$defs/requires"},
+                    "tools": {
+                      "description": "缺省可用环境全部工具。给出时只能用列出的插件与记录槽位，只能收紧。",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "plugins": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+                        "slots": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}}
+                      }
+                    },
+                    "agent": {
+                      "description": "对 Agent 的限定：允许的实现 ID、默认模型、强度与选项。",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "implementations": {"type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+                        "model": {"type": "string", "minLength": 1, "maxLength": 200},
+                        "effort": {"type": "string", "minLength": 1, "maxLength": 64},
+                        "options": {"$ref": "#/$defs/options"}
+                      }
+                    }
+                  }
+                }
+              },
+              "selectionMode": {"description": "缺省 free：自由选型。preset：只经预设使用，须带 presets 与 defaultPresetId。", "enum": ["free", "preset"]},
+              "defaultPresetId": {"$ref": "#/$defs/id"},
+              "origin": {
+                "description": "导入来源与已采用版本，只供拉取使用。缺省为本机手建。",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "repo", "path", "ref", "adoptedCommit"],
+                    "properties": {
+                      "kind": {"const": "git"},
+                      "repo": {"$ref": "#/$defs/repo"},
+                      "path": {
+                        "description": "配方根目录，根为空串。",
+                        "type": "string",
+                        "maxLength": 200,
+                        "pattern": "^(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+)*)?$"
+                      },
+                      "ref": {
+                        "description": "跟踪的分支。",
+                        "type": "string",
+                        "maxLength": 200,
+                        "pattern": "^(?!.*(?:\\.\\.|//|/\\.|\\.lock(?:/|$)|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/-]*$"
+                      },
+                      "adoptedCommit": {"$ref": "#/$defs/commit"}
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "path", "adoptedDigest"],
+                    "properties": {
+                      "kind": {"const": "directory"},
+                      "path": {"description": "导入时读取的本机目录绝对路径。", "type": "string", "minLength": 2, "maxLength": 1024, "pattern": "^/[^\\u0000\\r\\n]*$"},
+                      "adoptedDigest": {"$ref": "#/$defs/digest"}
+                    }
+                  }
+                ]
+              },
+              "legacy": {
+                "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，供再次切换比对。",
+                "type": "object",
+                "additionalProperties": false,
+                "oneOf": [{"required": ["environmentId"]}, {"required": ["project"]}],
+                "properties": {
+                  "environmentId": {"$ref": "#/$defs/uuid"},
+                  "project": {"$ref": "#/$defs/project"},
+                  "base": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["legacy", "migrated"],
+                    "properties": {
+                      "legacy": {"description": "迁移时读到的 @1 修订或目录设置版本。", "type": "string", "minLength": 1, "maxLength": 200},
+                      "migrated": {"description": "迁移写入后的本记录修订。", "$ref": "#/$defs/revision"}
+                    }
+                  }
+                }
+              },
+              "local": {
+                "description": "本机部分：只在持有机，不进集中仓，use 投影不出现。",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "presets": {
+                    "description": "预设的执行绑定，按 presetId 唯一。",
+                    "type": "array",
+                    "maxItems": 16,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["presetId", "binding"],
+                      "properties": {"presetId": {"$ref": "#/$defs/id"}, "binding": {"$ref": "#/$defs/presetBinding"}}
+                    }
+                  },
+                  "slots": {
+                    "description": "槽位绑定，按 slot 唯一：记录槽位绑 record，设置槽位绑本机引用 value。密文槽位不能绑定，值只经插件宿主的只写通道。",
+                    "type": "array",
+                    "maxItems": 64,
+                    "uniqueItems": true,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["slot", "record"],
+                          "properties": {"slot": {"$ref": "#/$defs/id"}, "record": {"$ref": "#/$defs/recordBinding"}}
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["slot", "value"],
+                          "properties": {
+                            "slot": {"$ref": "#/$defs/id"},
+                            "value": {"type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[^\\u0000\\r\\n]*$"}
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "approved": {"description": "批准上限：获准的私有插件锁与授权集合，save 时整份替换为本份定义所需的集合。", "$ref": "#/$defs/grantSet"}
+                }
+              }
+            },
+            "if": {"required": ["selectionMode"], "properties": {"selectionMode": {"const": "preset"}}},
+            "then": {"required": ["presets", "defaultPresetId"]}
+          },
+          "status": {
+            "type": "object",
+            "required": ["state"],
+            "additionalProperties": false,
+            "properties": {
+              "state": {"description": "active 可新开、续投与恢复；disabled 可重新启用；retired 为终态。", "enum": ["active", "disabled", "retired"]},
+              "setup": {"description": "本机配置是否齐全。缺哪些只在 get(manage) 的 gaps 里给。", "enum": ["ready", "incomplete"]},
+              "drafts": {
+                "description": "待确认草稿的摘要，正文在插件自有存储。",
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["draftId", "digest", "source", "createdAt"],
+                  "properties": {
+                    "draftId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+                    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+                    "source": {"description": "editor 是本人在编辑器里起草，agent 是会话 Agent 起草，pull 是拉取生成。", "enum": ["editor", "agent", "pull"]},
+                    "base": {"description": "起草时的基准修订，新建为空。", "type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+                    "createdAt": {"type": "integer", "minimum": 0}
+                  }
+                }
+              },
+              "publication": {
+                "description": "最近一次发布到集中仓的结果，集中仓启用前不出现。",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["commit", "publishedAt"],
+                "properties": {"commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}, "publishedAt": {"type": "integer", "minimum": 0}}
+              }
+            }
+          }
+        },
+        "oneOf": [
+          {"$ref": "#/$defs/manage"},
+          {
+            "description": "无预设环境的使用态：定义不含 local 与席位。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["projection", "record", "revision", "state", "spec"],
+            "properties": {
+              "projection": {"const": "use"},
+              "record": {"$ref": "#/$defs/record"},
+              "revision": {"$ref": "#/$defs/revision"},
+              "state": {"enum": ["active", "disabled", "retired"]},
+              "setup": {"enum": ["ready", "incomplete"]},
+              "spec": {
+                "allOf": [{"$ref": "#/$defs/spec"}],
+                "properties": {"selectionMode": {"const": "free"}, "presets": false, "defaultPresetId": false, "local": false}
+              }
+            }
+          },
+          {
+            "description": "预设环境的使用态：只给席位摘要与选席所需字段，不给定义。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["projection", "record", "revision", "name", "state", "selectionMode", "presets", "defaultPresetId"],
+            "properties": {
+              "projection": {"const": "use"},
+              "record": {"$ref": "#/$defs/record"},
+              "revision": {"$ref": "#/$defs/revision"},
+              "name": {"$ref": "#/$defs/spec/properties/name"},
+              "icon": {"$ref": "#/$defs/spec/properties/icon"},
+              "state": {"enum": ["active", "disabled", "retired"]},
+              "setup": {"enum": ["ready", "incomplete"]},
+              "selectionMode": {"const": "preset"},
+              "presets": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"$ref": "#/$defs/presetChoice"}},
+              "defaultPresetId": {"$ref": "#/$defs/id"}
+            }
+          }
+        ]
+      }
+    },
+    "draft": {
+      "description": "起草对这条环境的修改：spec 是完整新值，base 是起草时的修订。记录本身不变，草稿正文留插件，status.drafts 留摘要。",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requestId", "base", "spec"],
+        "properties": {
+          "requestId": {"type": "string", "minLength": 1, "maxLength": 2048},
+          "base": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+          "spec": {"description": "合本定义 spec 的完整新值，由实现方按 spec 校验。", "type": "object"}
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["draftId", "digest", "changes"],
+        "properties": {
+          "draftId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+          "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "changes": {
+            "description": "对比摘要：相对基准变了的 spec 段。",
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["path", "change"],
+              "properties": {"path": {"type": "string", "minLength": 1, "maxLength": 200}, "change": {"enum": ["added", "removed", "changed"]}}
+            }
+          }
+        }
+      }
+    },
+    "save": {
+      "description": "保存这条环境：给完整 spec，或给 draftId 加 digest 采用一份草稿。expectedRevision 须等于当前修订。本人保存即确认，批准上限整份替换为这份定义所需的集合。结果同 get(manage)。",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requestId", "expectedRevision"],
+        "oneOf": [
+          {"required": ["spec"], "properties": {"draftId": false, "digest": false}},
+          {"required": ["draftId", "digest"], "properties": {"spec": false}}
+        ],
+        "properties": {
+          "requestId": {"type": "string", "minLength": 1, "maxLength": 2048},
+          "expectedRevision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+          "spec": {"description": "合本定义 spec 的完整新值，由实现方按 spec 校验。", "type": "object"},
+          "draftId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+          "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+        }
+      },
+      "result": {
+        "$defs": {
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "id"],
+            "properties": {"kind": {"const": "coda/work-environment@2"}, "id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}
+          },
+          "manage": {
+            "description": "管理态：全量定义、本机部分、配置缺口与密文已设标志。锚点 save、@2 save 与 get(manage) 共用。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["projection", "record", "revision", "spec", "status", "gaps", "secrets"],
+            "properties": {
+              "projection": {"const": "manage"},
+              "record": {"$ref": "#/$defs/record"},
+              "revision": {"$ref": "#/$defs/revision"},
+              "spec": {"$ref": "#/$defs/spec"},
+              "status": {"$ref": "#/$defs/status"},
+              "gaps": {
+                "description": "配置缺口：未绑定的槽位、席位，缺来源锁的插件，未设的密文。",
+                "type": "array",
+                "maxItems": 256,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "id"],
+                  "properties": {"kind": {"enum": ["slot", "preset", "plugin", "secret"]}, "id": {"$ref": "#/$defs/id"}}
+                }
+              },
+              "secrets": {
+                "description": "密文槽位是否已设，由插件宿主现查，不落记录。",
+                "type": "array",
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["slot", "set"],
+                  "properties": {"slot": {"$ref": "#/$defs/id"}, "set": {"type": "boolean"}}
+                }
+              }
+            }
+          },
+          "presetChoice": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["presetId", "title", "available"],
+            "properties": {
+              "presetId": {"$ref": "#/$defs/id"},
+              "title": {"type": "string", "maxLength": 200},
+              "icon": {"type": "string", "maxLength": 64},
+              "summary": {"type": "string", "maxLength": 500},
+              "available": {"type": "boolean"},
+              "reason": {"enum": ["setup-incomplete", "unavailable"]}
+            },
+            "if": {"properties": {"available": {"const": true}}},
+            "then": {"properties": {"reason": false}},
+            "else": {"required": ["reason"]}
+          },
+          "line": {"type": "string", "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+          "text": {"type": "string", "minLength": 1, "maxLength": 32768, "pattern": "^[^\\u0000]*$"},
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+          "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+          "project": {"description": "本机 projects 行的 ID。", "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000\\r\\n]*$"},
+          "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+          "protocol": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"},
+          "grantable": {
+            "description": "可授出的协议：禁授 coda/* 与 remote-exec/machine 的所有版本。",
+            "allOf": [{"$ref": "#/$defs/protocol"}],
+            "not": {"anyOf": [{"pattern": "^coda/"}, {"pattern": "^remote-exec/machine@"}]}
+          },
+          "settingKey": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][A-Za-z0-9]*)+$"},
+          "isolation": {"enum": ["app-sealed", "os-sandbox"]},
+          "repo": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^https://(?:[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*|\\[[0-9A-Fa-f:]+\\])(?::[0-9]{1,5})?/[^\\s\\u0000?#\\\\]+$"
+          },
+          "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+          "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "source": {
+            "description": "插件来源锁：npm 包名、版本和 SHA-512 完整性，或无凭据 HTTPS Git 仓库、相对目录（根为空串）和完整提交。",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "package", "version", "integrity"],
+                "properties": {
+                  "kind": {"const": "npm"},
+                  "package": {"type": "string", "maxLength": 214, "pattern": "^(?:@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$"},
+                  "version": {"type": "string", "maxLength": 128, "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"},
+                  "integrity": {"type": "string", "pattern": "^sha512-[A-Za-z0-9+/]{86}==$"}
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "repo", "path", "commit"],
+                "properties": {
+                  "kind": {"const": "git"},
+                  "repo": {"$ref": "#/$defs/repo"},
+                  "path": {"type": "string", "maxLength": 200, "pattern": "^(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.{1,2}$)[A-Za-z0-9._-]+)?)?$"},
+                  "commit": {"$ref": "#/$defs/commit"}
+                }
+              }
+            ]
+          },
+          "requires": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "isolation": {"$ref": "#/$defs/isolation"},
+              "mcpReload": {"enum": ["session-locked", "cold-reload", "dynamic"]},
+              "systemPrompt": {"type": "boolean"},
+              "modalities": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {"imageInput": {"type": "boolean"}, "imageToolResult": {"type": "boolean"}}
+              }
+            }
+          },
+          "named": {
+            "description": "某个插件提供的一项：插件 ID 加该插件内的名字。",
+            "type": "array",
+            "maxItems": 256,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["plugin", "name"],
+              "properties": {"plugin": {"$ref": "#/$defs/id"}, "name": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000\\r\\n]*$"}}
+            }
+          },
+          "options": {
+            "type": "object",
+            "maxProperties": 32,
+            "propertyNames": {"type": "string", "minLength": 1, "maxLength": 64},
+            "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "boolean"}]}
+          },
+          "recordBinding": {
+            "description": "机主绑定的正式记录。holder 是持有机，缺省为本机。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["recordId"],
+            "properties": {"recordId": {"$ref": "#/$defs/uuid"}, "holder": {"$ref": "#/$defs/uuid"}}
+          },
+          "grantSet": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["plugins", "grants", "slots"],
+            "properties": {
+              "plugins": {
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["plugin", "source"],
+                  "properties": {"plugin": {"$ref": "#/$defs/id"}, "source": {"$ref": "#/$defs/source"}}
+                }
+              },
+              "grants": {
+                "type": "array",
+                "maxItems": 1024,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["plugin", "protocol", "operation"],
+                  "properties": {"plugin": {"$ref": "#/$defs/id"}, "protocol": {"$ref": "#/$defs/protocol"}, "operation": {"$ref": "#/$defs/operation"}}
+                }
+              },
+              "slots": {
+                "type": "array",
+                "maxItems": 2048,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["slot", "protocol", "operation"],
+                  "properties": {"slot": {"$ref": "#/$defs/id"}, "protocol": {"$ref": "#/$defs/protocol"}, "operation": {"$ref": "#/$defs/operation"}}
+                }
+              }
+            }
+          },
+          "revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+          "presetBinding": {
+            "description": "席位的本机执行绑定：Agent 实例引用、模型、强度与选项。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["agentRef"],
+            "properties": {
+              "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+              "model": {"type": "string", "minLength": 1, "maxLength": 200},
+              "effort": {"type": "string", "minLength": 1, "maxLength": 64},
+              "options": {"$ref": "#/$defs/options"}
+            }
+          },
+          "spec": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 200},
+              "icon": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 64},
+              "fileSource": {
+                "description": "文件来源。缺省为无目录；directory 引用本机目录登记；composition 引用多仓入口目录，成员仍由入口仓 .coda/environment.json 决定。",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "project"],
+                    "properties": {"kind": {"const": "directory"}, "project": {"$ref": "#/$defs/project"}}
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "project"],
+                    "properties": {"kind": {"const": "composition"}, "project": {"$ref": "#/$defs/project"}}
+                  }
+                ]
+              },
+              "plugins": {
+                "description": "插件实例与来源锁，按 plugin 唯一。scope 为 machine 用机器安装，为 private 按 source 起环境私有实例；sharedFrom 显式选用某台机器分享的插件。",
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["plugin", "scope"],
+                      "properties": {"plugin": {"$ref": "#/$defs/id"}, "scope": {"enum": ["machine", "private"]}, "source": {"$ref": "#/$defs/source"}},
+                      "if": {"properties": {"scope": {"const": "private"}}},
+                      "then": {"required": ["source"]}
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["plugin", "sharedFrom"],
+                      "properties": {"plugin": {"$ref": "#/$defs/id"}, "sharedFrom": {"description": "分享该插件的机器 ID。", "$ref": "#/$defs/uuid"}}
+                    }
+                  ]
+                }
+              },
+              "capabilities": {
+                "description": "生效与裁剪。mode 为 directory 时生效结果按目录 Tag 与目录设置现算，本段只读；explicit 时按本段与 plugins 生效。",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["mode"],
+                "properties": {
+                  "mode": {"enum": ["directory", "explicit"]},
+                  "disabled": {
+                    "description": "停用的 Skill、MCP 服务、工具与命令，缺省全部启用。",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "skills": {"$ref": "#/$defs/named"},
+                      "mcpServers": {"$ref": "#/$defs/named"},
+                      "tools": {"$ref": "#/$defs/named"},
+                      "commands": {"$ref": "#/$defs/named"}
+                    }
+                  },
+                  "allowedOperations": {
+                    "description": "本机具体记录上的操作授权，含手写项与记录槽位绑定后派生的项。持有机按 (protocol, recordId) 查本机记录并核对操作已声明。",
+                    "type": "array",
+                    "maxItems": 32,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["protocol", "operation", "recordId"],
+                      "properties": {"protocol": {"$ref": "#/$defs/grantable"}, "operation": {"$ref": "#/$defs/operation"}, "recordId": {"$ref": "#/$defs/uuid"}}
+                    }
+                  },
+                  "grants": {
+                    "description": "环境私有插件实例持有的记录上的授权。省略 recordId 覆盖该实例的同协议记录。",
+                    "type": "array",
+                    "maxItems": 256,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["plugin", "protocol", "operation"],
+                      "properties": {
+                        "plugin": {"$ref": "#/$defs/id"},
+                        "protocol": {"$ref": "#/$defs/grantable"},
+                        "operation": {"$ref": "#/$defs/operation"},
+                        "recordId": {"$ref": "#/$defs/uuid"}
+                      }
+                    }
+                  }
+                }
+              },
+              "settings": {
+                "description": "各插件的非敏感设置：插件 ID → 设置键 → 值，表格设置按行原样存。禁止密文。",
+                "type": "object",
+                "maxProperties": 32,
+                "propertyNames": {"$ref": "#/$defs/id"},
+                "additionalProperties": {"type": "object", "maxProperties": 64, "propertyNames": {"$ref": "#/$defs/settingKey"}}
+              },
+              "role": {"description": "环境角色正文。", "$ref": "#/$defs/text"},
+              "instructions": {
+                "description": "额外指令来源，按序接在角色之后。file 是文件来源根下的相对路径，仓内 AGENTS.md 随文件来源自然生效，不必列。",
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["kind", "text"],
+                      "properties": {"kind": {"const": "text"}, "text": {"$ref": "#/$defs/text"}}
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["kind", "path"],
+                      "properties": {
+                        "kind": {"const": "file"},
+                        "path": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "pattern": "^(?!/)(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._ -]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._ -]+)*)$"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "harness": {
+                "description": "执行底座自带项的裁剪：minimumIsolation 是最低隔离，disabled 列执行底座确实删得掉的自带项。",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "minimumIsolation": {"$ref": "#/$defs/isolation"},
+                  "disabled": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$"}}
+                }
+              },
+              "requires": {"$ref": "#/$defs/requires"},
+              "preferredAgents": {"description": "仅用于准入且就绪的候选稳定排序。", "type": "array", "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+              "slots": {
+                "description": "槽位声明，按 id 唯一：记录槽位 {id,kind,operations}、设置槽位 {id,plugin,setting}、密文槽位 {id,plugin,field,purpose}。本机绑定在 local.slots；密文只声明键名，值只经插件宿主的只写通道。",
+                "type": "array",
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "kind", "operations"],
+                      "properties": {
+                        "id": {"$ref": "#/$defs/id"},
+                        "kind": {"$ref": "#/$defs/grantable"},
+                        "operations": {"type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/operation"}}
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "plugin", "setting"],
+                      "properties": {"id": {"$ref": "#/$defs/id"}, "plugin": {"$ref": "#/$defs/id"}, "setting": {"$ref": "#/$defs/settingKey"}}
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "plugin", "field", "purpose"],
+                      "properties": {
+                        "id": {"$ref": "#/$defs/id"},
+                        "plugin": {"$ref": "#/$defs/id"},
+                        "field": {"$ref": "#/$defs/settingKey"},
+                        "purpose": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 500}
+                      }
+                    }
+                  ]
+                }
+              },
+              "presets": {
+                "description": "预设 = Agent + 本环境，按 presetId 唯一。agent 是对 Agent 的限定，不含本机运行时引用；执行绑定在 local.presets。",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["presetId", "title"],
+                  "properties": {
+                    "presetId": {"$ref": "#/$defs/id"},
+                    "title": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 200},
+                    "icon": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 64},
+                    "summary": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 500},
+                    "role": {"description": "席位角色正文，接在环境角色之后。", "$ref": "#/$defs/text"},
+                    "requires": {"$ref": "#/$defs/requires"},
+                    "tools": {
+                      "description": "缺省可用环境全部工具。给出时只能用列出的插件与记录槽位，只能收紧。",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "plugins": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+                        "slots": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}}
+                      }
+                    },
+                    "agent": {
+                      "description": "对 Agent 的限定：允许的实现 ID、默认模型、强度与选项。",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "implementations": {"type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+                        "model": {"type": "string", "minLength": 1, "maxLength": 200},
+                        "effort": {"type": "string", "minLength": 1, "maxLength": 64},
+                        "options": {"$ref": "#/$defs/options"}
+                      }
+                    }
+                  }
+                }
+              },
+              "selectionMode": {"description": "缺省 free：自由选型。preset：只经预设使用，须带 presets 与 defaultPresetId。", "enum": ["free", "preset"]},
+              "defaultPresetId": {"$ref": "#/$defs/id"},
+              "origin": {
+                "description": "导入来源与已采用版本，只供拉取使用。缺省为本机手建。",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "repo", "path", "ref", "adoptedCommit"],
+                    "properties": {
+                      "kind": {"const": "git"},
+                      "repo": {"$ref": "#/$defs/repo"},
+                      "path": {
+                        "description": "配方根目录，根为空串。",
+                        "type": "string",
+                        "maxLength": 200,
+                        "pattern": "^(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+)*)?$"
+                      },
+                      "ref": {
+                        "description": "跟踪的分支。",
+                        "type": "string",
+                        "maxLength": 200,
+                        "pattern": "^(?!.*(?:\\.\\.|//|/\\.|\\.lock(?:/|$)|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/-]*$"
+                      },
+                      "adoptedCommit": {"$ref": "#/$defs/commit"}
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "path", "adoptedDigest"],
+                    "properties": {
+                      "kind": {"const": "directory"},
+                      "path": {"description": "导入时读取的本机目录绝对路径。", "type": "string", "minLength": 2, "maxLength": 1024, "pattern": "^/[^\\u0000\\r\\n]*$"},
+                      "adoptedDigest": {"$ref": "#/$defs/digest"}
+                    }
+                  }
+                ]
+              },
+              "legacy": {
+                "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，供再次切换比对。",
+                "type": "object",
+                "additionalProperties": false,
+                "oneOf": [{"required": ["environmentId"]}, {"required": ["project"]}],
+                "properties": {
+                  "environmentId": {"$ref": "#/$defs/uuid"},
+                  "project": {"$ref": "#/$defs/project"},
+                  "base": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["legacy", "migrated"],
+                    "properties": {
+                      "legacy": {"description": "迁移时读到的 @1 修订或目录设置版本。", "type": "string", "minLength": 1, "maxLength": 200},
+                      "migrated": {"description": "迁移写入后的本记录修订。", "$ref": "#/$defs/revision"}
+                    }
+                  }
+                }
+              },
+              "local": {
+                "description": "本机部分：只在持有机，不进集中仓，use 投影不出现。",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "presets": {
+                    "description": "预设的执行绑定，按 presetId 唯一。",
+                    "type": "array",
+                    "maxItems": 16,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["presetId", "binding"],
+                      "properties": {"presetId": {"$ref": "#/$defs/id"}, "binding": {"$ref": "#/$defs/presetBinding"}}
+                    }
+                  },
+                  "slots": {
+                    "description": "槽位绑定，按 slot 唯一：记录槽位绑 record，设置槽位绑本机引用 value。密文槽位不能绑定，值只经插件宿主的只写通道。",
+                    "type": "array",
+                    "maxItems": 64,
+                    "uniqueItems": true,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["slot", "record"],
+                          "properties": {"slot": {"$ref": "#/$defs/id"}, "record": {"$ref": "#/$defs/recordBinding"}}
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["slot", "value"],
+                          "properties": {
+                            "slot": {"$ref": "#/$defs/id"},
+                            "value": {"type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[^\\u0000\\r\\n]*$"}
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "approved": {"description": "批准上限：获准的私有插件锁与授权集合，save 时整份替换为本份定义所需的集合。", "$ref": "#/$defs/grantSet"}
+                }
+              }
+            },
+            "if": {"required": ["selectionMode"], "properties": {"selectionMode": {"const": "preset"}}},
+            "then": {"required": ["presets", "defaultPresetId"]}
+          },
+          "status": {
+            "type": "object",
+            "required": ["state"],
+            "additionalProperties": false,
+            "properties": {
+              "state": {"description": "active 可新开、续投与恢复；disabled 可重新启用；retired 为终态。", "enum": ["active", "disabled", "retired"]},
+              "setup": {"description": "本机配置是否齐全。缺哪些只在 get(manage) 的 gaps 里给。", "enum": ["ready", "incomplete"]},
+              "drafts": {
+                "description": "待确认草稿的摘要，正文在插件自有存储。",
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["draftId", "digest", "source", "createdAt"],
+                  "properties": {
+                    "draftId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+                    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+                    "source": {"description": "editor 是本人在编辑器里起草，agent 是会话 Agent 起草，pull 是拉取生成。", "enum": ["editor", "agent", "pull"]},
+                    "base": {"description": "起草时的基准修订，新建为空。", "type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+                    "createdAt": {"type": "integer", "minimum": 0}
+                  }
+                }
+              },
+              "publication": {
+                "description": "最近一次发布到集中仓的结果，集中仓启用前不出现。",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["commit", "publishedAt"],
+                "properties": {"commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}, "publishedAt": {"type": "integer", "minimum": 0}}
+              }
+            }
+          }
+        },
+        "$ref": "#/$defs/manage"
+      }
+    },
+    "bind": {
+      "description": "改本机绑定：预设的执行绑定与槽位绑定，只改点名的项，null 为解绑。输入只核形状，点名的席位与槽位是否存在、槽位种类是否相符、密文槽位不可绑定，由实现方按目标记录的声明核对。",
+      "input": {
+        "$defs": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+          "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+        },
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requestId", "expectedRevision"],
+        "anyOf": [{"required": ["presets"]}, {"required": ["slots"]}],
+        "properties": {
+          "requestId": {"type": "string", "minLength": 1, "maxLength": 2048},
+          "expectedRevision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+          "presets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["presetId", "binding"],
+              "properties": {
+                "presetId": {"$ref": "#/$defs/id"},
+                "binding": {
+                  "oneOf": [
+                    {"type": "null"},
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["agentRef"],
+                      "properties": {
+                        "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+                        "model": {"type": "string", "minLength": 1, "maxLength": 200},
+                        "effort": {"type": "string", "minLength": 1, "maxLength": 64},
+                        "options": {
+                          "type": "object",
+                          "maxProperties": 32,
+                          "propertyNames": {"type": "string", "minLength": 1, "maxLength": 64},
+                          "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "boolean"}]}
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "slots": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["slot", "record"],
+                  "properties": {
+                    "slot": {"$ref": "#/$defs/id"},
+                    "record": {
+                      "oneOf": [
+                        {"type": "null"},
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["recordId"],
+                          "properties": {"recordId": {"$ref": "#/$defs/uuid"}, "holder": {"$ref": "#/$defs/uuid"}}
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["slot", "value"],
+                  "properties": {
+                    "slot": {"$ref": "#/$defs/id"},
+                    "value": {"oneOf": [{"type": "null"}, {"type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[^\\u0000\\r\\n]*$"}]}
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["revision"],
+        "properties": {"revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"}}
+      }
+    },
+    "configure": {
+      "description": "启用或停用。retired 后不收。",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requestId", "expectedRevision", "state"],
+        "properties": {
+          "requestId": {"type": "string", "minLength": 1, "maxLength": 2048},
+          "expectedRevision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+          "state": {"enum": ["active", "disabled"]}
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["revision", "state"],
+        "properties": {"revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"}, "state": {"enum": ["active", "disabled"]}}
+      }
+    },
+    "retire": {
+      "description": "退役，终态。记录保留，ID 不复用。",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requestId", "expectedRevision"],
+        "properties": {"requestId": {"type": "string", "minLength": 1, "maxLength": 2048}, "expectedRevision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"}}
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["revision", "state"],
+        "properties": {"revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"}, "state": {"const": "retired"}}
+      }
+    },
+    "admit": {
+      "description": "准入：本机编排在每次投递前现场调用，不对外开放。allow 给有效定义快照，deny 给原因；调不通或超时按暂不可用处理，不是 deny。",
+      "safe": true,
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requestId", "entry", "session", "participant", "principal"],
+        "properties": {
+          "requestId": {"type": "string", "minLength": 1, "maxLength": 2048},
+          "entry": {
+            "description": "first 首投，continue 续投、重试与唤醒，restore 冷恢复，switch 切换运行时，child 子会话首投，workflow 流程开会话。",
+            "enum": ["first", "continue", "restore", "switch", "child", "workflow"]
+          },
+          "session": {"description": "会话 ID，首投时是将要建立的会话。", "type": "string", "minLength": 1, "maxLength": 200},
+          "participant": {
+            "description": "这次要用的 Agent：实例、运行时引用与设置。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["agentRef"],
+            "properties": {
+              "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+              "runtime": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "holder", "id"],
+                "properties": {
+                  "kind": {"const": "coda/agent-runtime@1"},
+                  "holder": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+                  "id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+                }
+              },
+              "model": {"type": "string", "minLength": 1, "maxLength": 200},
+              "effort": {"type": "string", "minLength": 1, "maxLength": 64},
+              "options": {
+                "type": "object",
+                "maxProperties": 32,
+                "propertyNames": {"type": "string", "minLength": 1, "maxLength": 64},
+                "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "boolean"}]}
+              }
+            }
+          },
+          "principal": {
+            "description": "由宿主填写：owner 是本机机主；origin 是流程或子会话的来历根，root 是根会话或流程运行的引用。",
+            "oneOf": [
+              {"type": "object", "additionalProperties": false, "required": ["kind"], "properties": {"kind": {"const": "owner"}}},
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "root"],
+                "properties": {
+                  "kind": {"const": "origin"},
+                  "root": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "id"],
+                    "properties": {"kind": {"enum": ["thread", "workflow-run"]}, "id": {"type": "string", "minLength": 1, "maxLength": 200}}
+                  }
+                }
+              }
+            ]
+          },
+          "preset": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+        }
+      },
+      "result": {
+        "$defs": {
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "id"],
+            "properties": {"kind": {"const": "coda/work-environment@2"}, "id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}
+          },
+          "manage": {
+            "description": "管理态：全量定义、本机部分、配置缺口与密文已设标志。锚点 save、@2 save 与 get(manage) 共用。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["projection", "record", "revision", "spec", "status", "gaps", "secrets"],
+            "properties": {
+              "projection": {"const": "manage"},
+              "record": {"$ref": "#/$defs/record"},
+              "revision": {"$ref": "#/$defs/revision"},
+              "spec": {"$ref": "#/$defs/spec"},
+              "status": {"$ref": "#/$defs/status"},
+              "gaps": {
+                "description": "配置缺口：未绑定的槽位、席位，缺来源锁的插件，未设的密文。",
+                "type": "array",
+                "maxItems": 256,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "id"],
+                  "properties": {"kind": {"enum": ["slot", "preset", "plugin", "secret"]}, "id": {"$ref": "#/$defs/id"}}
+                }
+              },
+              "secrets": {
+                "description": "密文槽位是否已设，由插件宿主现查，不落记录。",
+                "type": "array",
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["slot", "set"],
+                  "properties": {"slot": {"$ref": "#/$defs/id"}, "set": {"type": "boolean"}}
+                }
+              }
+            }
+          },
+          "presetChoice": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["presetId", "title", "available"],
+            "properties": {
+              "presetId": {"$ref": "#/$defs/id"},
+              "title": {"type": "string", "maxLength": 200},
+              "icon": {"type": "string", "maxLength": 64},
+              "summary": {"type": "string", "maxLength": 500},
+              "available": {"type": "boolean"},
+              "reason": {"enum": ["setup-incomplete", "unavailable"]}
+            },
+            "if": {"properties": {"available": {"const": true}}},
+            "then": {"properties": {"reason": false}},
+            "else": {"required": ["reason"]}
+          },
+          "line": {"type": "string", "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+          "text": {"type": "string", "minLength": 1, "maxLength": 32768, "pattern": "^[^\\u0000]*$"},
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+          "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+          "project": {"description": "本机 projects 行的 ID。", "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000\\r\\n]*$"},
+          "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+          "protocol": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"},
+          "grantable": {
+            "description": "可授出的协议：禁授 coda/* 与 remote-exec/machine 的所有版本。",
+            "allOf": [{"$ref": "#/$defs/protocol"}],
+            "not": {"anyOf": [{"pattern": "^coda/"}, {"pattern": "^remote-exec/machine@"}]}
+          },
+          "settingKey": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][A-Za-z0-9]*)+$"},
+          "isolation": {"enum": ["app-sealed", "os-sandbox"]},
+          "repo": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^https://(?:[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*|\\[[0-9A-Fa-f:]+\\])(?::[0-9]{1,5})?/[^\\s\\u0000?#\\\\]+$"
+          },
+          "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+          "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "source": {
+            "description": "插件来源锁：npm 包名、版本和 SHA-512 完整性，或无凭据 HTTPS Git 仓库、相对目录（根为空串）和完整提交。",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "package", "version", "integrity"],
+                "properties": {
+                  "kind": {"const": "npm"},
+                  "package": {"type": "string", "maxLength": 214, "pattern": "^(?:@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$"},
+                  "version": {"type": "string", "maxLength": 128, "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"},
+                  "integrity": {"type": "string", "pattern": "^sha512-[A-Za-z0-9+/]{86}==$"}
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "repo", "path", "commit"],
+                "properties": {
+                  "kind": {"const": "git"},
+                  "repo": {"$ref": "#/$defs/repo"},
+                  "path": {"type": "string", "maxLength": 200, "pattern": "^(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.{1,2}$)[A-Za-z0-9._-]+)?)?$"},
+                  "commit": {"$ref": "#/$defs/commit"}
+                }
+              }
+            ]
+          },
+          "requires": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "isolation": {"$ref": "#/$defs/isolation"},
+              "mcpReload": {"enum": ["session-locked", "cold-reload", "dynamic"]},
+              "systemPrompt": {"type": "boolean"},
+              "modalities": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {"imageInput": {"type": "boolean"}, "imageToolResult": {"type": "boolean"}}
+              }
+            }
+          },
+          "named": {
+            "description": "某个插件提供的一项：插件 ID 加该插件内的名字。",
+            "type": "array",
+            "maxItems": 256,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["plugin", "name"],
+              "properties": {"plugin": {"$ref": "#/$defs/id"}, "name": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000\\r\\n]*$"}}
+            }
+          },
+          "options": {
+            "type": "object",
+            "maxProperties": 32,
+            "propertyNames": {"type": "string", "minLength": 1, "maxLength": 64},
+            "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "boolean"}]}
+          },
+          "recordBinding": {
+            "description": "机主绑定的正式记录。holder 是持有机，缺省为本机。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["recordId"],
+            "properties": {"recordId": {"$ref": "#/$defs/uuid"}, "holder": {"$ref": "#/$defs/uuid"}}
+          },
+          "grantSet": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["plugins", "grants", "slots"],
+            "properties": {
+              "plugins": {
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["plugin", "source"],
+                  "properties": {"plugin": {"$ref": "#/$defs/id"}, "source": {"$ref": "#/$defs/source"}}
+                }
+              },
+              "grants": {
+                "type": "array",
+                "maxItems": 1024,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["plugin", "protocol", "operation"],
+                  "properties": {"plugin": {"$ref": "#/$defs/id"}, "protocol": {"$ref": "#/$defs/protocol"}, "operation": {"$ref": "#/$defs/operation"}}
+                }
+              },
+              "slots": {
+                "type": "array",
+                "maxItems": 2048,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["slot", "protocol", "operation"],
+                  "properties": {"slot": {"$ref": "#/$defs/id"}, "protocol": {"$ref": "#/$defs/protocol"}, "operation": {"$ref": "#/$defs/operation"}}
+                }
+              }
+            }
+          },
+          "revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+          "presetBinding": {
+            "description": "席位的本机执行绑定：Agent 实例引用、模型、强度与选项。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["agentRef"],
+            "properties": {
+              "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+              "model": {"type": "string", "minLength": 1, "maxLength": 200},
+              "effort": {"type": "string", "minLength": 1, "maxLength": 64},
+              "options": {"$ref": "#/$defs/options"}
+            }
+          },
+          "spec": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 200},
+              "icon": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 64},
+              "fileSource": {
+                "description": "文件来源。缺省为无目录；directory 引用本机目录登记；composition 引用多仓入口目录，成员仍由入口仓 .coda/environment.json 决定。",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "project"],
+                    "properties": {"kind": {"const": "directory"}, "project": {"$ref": "#/$defs/project"}}
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "project"],
+                    "properties": {"kind": {"const": "composition"}, "project": {"$ref": "#/$defs/project"}}
+                  }
+                ]
+              },
+              "plugins": {
+                "description": "插件实例与来源锁，按 plugin 唯一。scope 为 machine 用机器安装，为 private 按 source 起环境私有实例；sharedFrom 显式选用某台机器分享的插件。",
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["plugin", "scope"],
+                      "properties": {"plugin": {"$ref": "#/$defs/id"}, "scope": {"enum": ["machine", "private"]}, "source": {"$ref": "#/$defs/source"}},
+                      "if": {"properties": {"scope": {"const": "private"}}},
+                      "then": {"required": ["source"]}
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["plugin", "sharedFrom"],
+                      "properties": {"plugin": {"$ref": "#/$defs/id"}, "sharedFrom": {"description": "分享该插件的机器 ID。", "$ref": "#/$defs/uuid"}}
+                    }
+                  ]
+                }
+              },
+              "capabilities": {
+                "description": "生效与裁剪。mode 为 directory 时生效结果按目录 Tag 与目录设置现算，本段只读；explicit 时按本段与 plugins 生效。",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["mode"],
+                "properties": {
+                  "mode": {"enum": ["directory", "explicit"]},
+                  "disabled": {
+                    "description": "停用的 Skill、MCP 服务、工具与命令，缺省全部启用。",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "skills": {"$ref": "#/$defs/named"},
+                      "mcpServers": {"$ref": "#/$defs/named"},
+                      "tools": {"$ref": "#/$defs/named"},
+                      "commands": {"$ref": "#/$defs/named"}
+                    }
+                  },
+                  "allowedOperations": {
+                    "description": "本机具体记录上的操作授权，含手写项与记录槽位绑定后派生的项。持有机按 (protocol, recordId) 查本机记录并核对操作已声明。",
+                    "type": "array",
+                    "maxItems": 32,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["protocol", "operation", "recordId"],
+                      "properties": {"protocol": {"$ref": "#/$defs/grantable"}, "operation": {"$ref": "#/$defs/operation"}, "recordId": {"$ref": "#/$defs/uuid"}}
+                    }
+                  },
+                  "grants": {
+                    "description": "环境私有插件实例持有的记录上的授权。省略 recordId 覆盖该实例的同协议记录。",
+                    "type": "array",
+                    "maxItems": 256,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["plugin", "protocol", "operation"],
+                      "properties": {
+                        "plugin": {"$ref": "#/$defs/id"},
+                        "protocol": {"$ref": "#/$defs/grantable"},
+                        "operation": {"$ref": "#/$defs/operation"},
+                        "recordId": {"$ref": "#/$defs/uuid"}
+                      }
+                    }
+                  }
+                }
+              },
+              "settings": {
+                "description": "各插件的非敏感设置：插件 ID → 设置键 → 值，表格设置按行原样存。禁止密文。",
+                "type": "object",
+                "maxProperties": 32,
+                "propertyNames": {"$ref": "#/$defs/id"},
+                "additionalProperties": {"type": "object", "maxProperties": 64, "propertyNames": {"$ref": "#/$defs/settingKey"}}
+              },
+              "role": {"description": "环境角色正文。", "$ref": "#/$defs/text"},
+              "instructions": {
+                "description": "额外指令来源，按序接在角色之后。file 是文件来源根下的相对路径，仓内 AGENTS.md 随文件来源自然生效，不必列。",
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["kind", "text"],
+                      "properties": {"kind": {"const": "text"}, "text": {"$ref": "#/$defs/text"}}
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["kind", "path"],
+                      "properties": {
+                        "kind": {"const": "file"},
+                        "path": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "pattern": "^(?!/)(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._ -]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._ -]+)*)$"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "harness": {
+                "description": "执行底座自带项的裁剪：minimumIsolation 是最低隔离，disabled 列执行底座确实删得掉的自带项。",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "minimumIsolation": {"$ref": "#/$defs/isolation"},
+                  "disabled": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$"}}
+                }
+              },
+              "requires": {"$ref": "#/$defs/requires"},
+              "preferredAgents": {"description": "仅用于准入且就绪的候选稳定排序。", "type": "array", "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+              "slots": {
+                "description": "槽位声明，按 id 唯一：记录槽位 {id,kind,operations}、设置槽位 {id,plugin,setting}、密文槽位 {id,plugin,field,purpose}。本机绑定在 local.slots；密文只声明键名，值只经插件宿主的只写通道。",
+                "type": "array",
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "kind", "operations"],
+                      "properties": {
+                        "id": {"$ref": "#/$defs/id"},
+                        "kind": {"$ref": "#/$defs/grantable"},
+                        "operations": {"type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/operation"}}
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "plugin", "setting"],
+                      "properties": {"id": {"$ref": "#/$defs/id"}, "plugin": {"$ref": "#/$defs/id"}, "setting": {"$ref": "#/$defs/settingKey"}}
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "plugin", "field", "purpose"],
+                      "properties": {
+                        "id": {"$ref": "#/$defs/id"},
+                        "plugin": {"$ref": "#/$defs/id"},
+                        "field": {"$ref": "#/$defs/settingKey"},
+                        "purpose": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 500}
+                      }
+                    }
+                  ]
+                }
+              },
+              "presets": {
+                "description": "预设 = Agent + 本环境，按 presetId 唯一。agent 是对 Agent 的限定，不含本机运行时引用；执行绑定在 local.presets。",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["presetId", "title"],
+                  "properties": {
+                    "presetId": {"$ref": "#/$defs/id"},
+                    "title": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 200},
+                    "icon": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 64},
+                    "summary": {"allOf": [{"$ref": "#/$defs/line"}], "maxLength": 500},
+                    "role": {"description": "席位角色正文，接在环境角色之后。", "$ref": "#/$defs/text"},
+                    "requires": {"$ref": "#/$defs/requires"},
+                    "tools": {
+                      "description": "缺省可用环境全部工具。给出时只能用列出的插件与记录槽位，只能收紧。",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "plugins": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+                        "slots": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}}
+                      }
+                    },
+                    "agent": {
+                      "description": "对 Agent 的限定：允许的实现 ID、默认模型、强度与选项。",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "implementations": {"type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+                        "model": {"type": "string", "minLength": 1, "maxLength": 200},
+                        "effort": {"type": "string", "minLength": 1, "maxLength": 64},
+                        "options": {"$ref": "#/$defs/options"}
+                      }
+                    }
+                  }
+                }
+              },
+              "selectionMode": {"description": "缺省 free：自由选型。preset：只经预设使用，须带 presets 与 defaultPresetId。", "enum": ["free", "preset"]},
+              "defaultPresetId": {"$ref": "#/$defs/id"},
+              "origin": {
+                "description": "导入来源与已采用版本，只供拉取使用。缺省为本机手建。",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "repo", "path", "ref", "adoptedCommit"],
+                    "properties": {
+                      "kind": {"const": "git"},
+                      "repo": {"$ref": "#/$defs/repo"},
+                      "path": {
+                        "description": "配方根目录，根为空串。",
+                        "type": "string",
+                        "maxLength": 200,
+                        "pattern": "^(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+)*)?$"
+                      },
+                      "ref": {
+                        "description": "跟踪的分支。",
+                        "type": "string",
+                        "maxLength": 200,
+                        "pattern": "^(?!.*(?:\\.\\.|//|/\\.|\\.lock(?:/|$)|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/-]*$"
+                      },
+                      "adoptedCommit": {"$ref": "#/$defs/commit"}
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "path", "adoptedDigest"],
+                    "properties": {
+                      "kind": {"const": "directory"},
+                      "path": {"description": "导入时读取的本机目录绝对路径。", "type": "string", "minLength": 2, "maxLength": 1024, "pattern": "^/[^\\u0000\\r\\n]*$"},
+                      "adoptedDigest": {"$ref": "#/$defs/digest"}
+                    }
+                  }
+                ]
+              },
+              "legacy": {
+                "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，供再次切换比对。",
+                "type": "object",
+                "additionalProperties": false,
+                "oneOf": [{"required": ["environmentId"]}, {"required": ["project"]}],
+                "properties": {
+                  "environmentId": {"$ref": "#/$defs/uuid"},
+                  "project": {"$ref": "#/$defs/project"},
+                  "base": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["legacy", "migrated"],
+                    "properties": {
+                      "legacy": {"description": "迁移时读到的 @1 修订或目录设置版本。", "type": "string", "minLength": 1, "maxLength": 200},
+                      "migrated": {"description": "迁移写入后的本记录修订。", "$ref": "#/$defs/revision"}
+                    }
+                  }
+                }
+              },
+              "local": {
+                "description": "本机部分：只在持有机，不进集中仓，use 投影不出现。",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "presets": {
+                    "description": "预设的执行绑定，按 presetId 唯一。",
+                    "type": "array",
+                    "maxItems": 16,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["presetId", "binding"],
+                      "properties": {"presetId": {"$ref": "#/$defs/id"}, "binding": {"$ref": "#/$defs/presetBinding"}}
+                    }
+                  },
+                  "slots": {
+                    "description": "槽位绑定，按 slot 唯一：记录槽位绑 record，设置槽位绑本机引用 value。密文槽位不能绑定，值只经插件宿主的只写通道。",
+                    "type": "array",
+                    "maxItems": 64,
+                    "uniqueItems": true,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["slot", "record"],
+                          "properties": {"slot": {"$ref": "#/$defs/id"}, "record": {"$ref": "#/$defs/recordBinding"}}
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["slot", "value"],
+                          "properties": {
+                            "slot": {"$ref": "#/$defs/id"},
+                            "value": {"type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[^\\u0000\\r\\n]*$"}
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "approved": {"description": "批准上限：获准的私有插件锁与授权集合，save 时整份替换为本份定义所需的集合。", "$ref": "#/$defs/grantSet"}
+                }
+              }
+            },
+            "if": {"required": ["selectionMode"], "properties": {"selectionMode": {"const": "preset"}}},
+            "then": {"required": ["presets", "defaultPresetId"]}
+          },
+          "status": {
+            "type": "object",
+            "required": ["state"],
+            "additionalProperties": false,
+            "properties": {
+              "state": {"description": "active 可新开、续投与恢复；disabled 可重新启用；retired 为终态。", "enum": ["active", "disabled", "retired"]},
+              "setup": {"description": "本机配置是否齐全。缺哪些只在 get(manage) 的 gaps 里给。", "enum": ["ready", "incomplete"]},
+              "drafts": {
+                "description": "待确认草稿的摘要，正文在插件自有存储。",
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["draftId", "digest", "source", "createdAt"],
+                  "properties": {
+                    "draftId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+                    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+                    "source": {"description": "editor 是本人在编辑器里起草，agent 是会话 Agent 起草，pull 是拉取生成。", "enum": ["editor", "agent", "pull"]},
+                    "base": {"description": "起草时的基准修订，新建为空。", "type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+                    "createdAt": {"type": "integer", "minimum": 0}
+                  }
+                }
+              },
+              "publication": {
+                "description": "最近一次发布到集中仓的结果，集中仓启用前不出现。",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["commit", "publishedAt"],
+                "properties": {"commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}, "publishedAt": {"type": "integer", "minimum": 0}}
+              }
+            }
+          }
+        },
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["decision", "revision", "effective"],
+            "properties": {
+              "decision": {"const": "allow"},
+              "revision": {"$ref": "#/$defs/revision"},
+              "effective": {
+                "description": "有效定义快照：文件来源、插件实例与锁、批准上限内的授权与工具子集、requires、preferredAgents、非敏感设置、角色与指令；预设会话另带执行绑定 binding。",
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "fileSource": {"$ref": "#/$defs/spec/properties/fileSource"},
+                  "plugins": {"$ref": "#/$defs/spec/properties/plugins"},
+                  "capabilities": {"$ref": "#/$defs/spec/properties/capabilities"},
+                  "harness": {"$ref": "#/$defs/spec/properties/harness"},
+                  "requires": {"$ref": "#/$defs/spec/properties/requires"},
+                  "preferredAgents": {"$ref": "#/$defs/spec/properties/preferredAgents"},
+                  "settings": {"$ref": "#/$defs/spec/properties/settings"},
+                  "role": {"$ref": "#/$defs/spec/properties/role"},
+                  "instructions": {"$ref": "#/$defs/spec/properties/instructions"},
+                  "binding": {"description": "预设会话的执行绑定。", "$ref": "#/$defs/presetBinding"}
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["decision", "reason"],
+            "properties": {
+              "decision": {"const": "deny"},
+              "reason": {
+                "description": "not-permitted 是主体或 Agent 不被允许，invalid 是定义校验不过。",
+                "enum": ["retired", "disabled", "setup-incomplete", "not-permitted", "invalid"]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "resourceCapabilities": {
+    "read-environment": {"title": "读取环境", "operations": ["get"]},
+    "draft-environment": {"title": "起草环境修改", "operations": ["draft"]},
+    "save-environment": {"title": "保存环境", "operations": ["save"]},
+    "bind-environment": {"title": "绑定环境的本机执行与槽位", "operations": ["bind"]},
+    "configure-environment": {"title": "启用或停用环境", "operations": ["configure"]},
+    "retire-environment": {"title": "退役环境", "operations": ["retire"]}
+  }
+}
