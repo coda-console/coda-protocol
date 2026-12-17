@@ -1,6 +1,6 @@
 # 目录封装助手好友接入 v1
 
-对应 coda-env#162。仅冻结内部子协议 `friend-packaged-access/1`，默认关闭，尚未接通。包版本 6.70.0，发布后各仓精确锁定并核对安装产物。以下文件以 `@coda-console/protocol/` 为前缀，Swift 可直接读取 JSON。
+对应 coda-env#162。仅冻结内部子协议 `friend-packaged-access/1`，默认关闭，尚未接通。包版本以本次交付提交中 `@coda-console/protocol` 的 `package.json` 为准。发布后，各消费仓须核对安装产物并精确锁定该版本。以下文件以 `@coda-console/protocol/` 为前缀，Swift 可直接读取 JSON。
 
 - [records-v1.json](../schemas/friend-packaged-access/records-v1.json) 给出独立的 host、gateway 定义和唯一允许的 friendStreams 声明。没有注册进 CORE_PROTOCOLS。
 - [wire-v1.json](../schemas/friend-packaged-access/wire-v1.json) 按方向选 `#/$defs/名称`。JSON Schema 2020-12，先按 $id 在本地注册 [friend-graph-v1.json](../schemas/accord/friend-graph-v1.json)，不联网解引用。顶层联合只用来识别消息。
@@ -29,7 +29,7 @@ discovery 只收 locate 和 discover，locate 止于 B。use 只收下表其余�
 
 ### 首次定向与只读签答
 
-6.70.0 仅增加同根宿主在原 select 上的独立往返。[定位向量](../vectors/friend-packaged-location-v1.json) 与下表使用同一组角色。**跨根首次定位仍阻断**。下面的业务流程是必要条件，当前不能完成；即使 D=C、A=B 也不能跳过互认。
+只读定位仅增加同根宿主在原 select 上的独立往返。[定位向量](../vectors/friend-packaged-location-v1.json) 与下表使用同一组角色。**跨根首次定位仍阻断**。下面的业务流程是必要条件，当前不能完成；即使 D=C、A=B 也不能跳过互认。
 
 | 跳 | 第一个可认证的地址 | 谁能应答 |
 | --- | --- | --- |
