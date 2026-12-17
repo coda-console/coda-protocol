@@ -1,0 +1,54 @@
+{
+  "$schema": "./resource-calls.schema.json",
+  "definitions": {
+    "valid": [
+      {
+        "name": "observe/inbox@1", "spec": {}, "status": {},
+        "operations": {"report": {"input": {}, "result": {}}},
+        "resourceCapabilities": {"submit-report": {"title": "上报观测窗口", "operations": ["report"]}}
+      },
+      {
+        "name": "observe/query@1", "spec": {}, "status": {},
+        "operations": {"range": {"input": {}, "result": {}, "safe": true}},
+        "resourceCapabilities": {"read-range": {"title": "查询时间范围内的观测数据", "operations": ["range"]}}
+      }
+    ],
+    "invalid": [
+      {"name": "observe/inbox@1", "spec": {}, "status": {}, "operations": {"report": {"input": {}, "result": {}}}, "resourceCapabilities": {"submit-report": {"title": "上报", "operations": ["report"], "conditions": {}}}},
+      {"name": "observe/inbox@1", "spec": {}, "status": {}, "operations": {"report": {"input": {}, "result": {}}}, "streams": {"log": {"input": {}}}, "resourceCapabilities": {"submit-report": {"title": "上报", "operations": ["report"], "streams": ["log"]}}},
+      {"name": "observe/query@1", "spec": {}, "status": {}, "operations": {}, "resourceCapabilities": {"read-range": {"title": "查询", "operations": []}}},
+      {"name": "observe/query@1", "spec": {}, "status": {}, "operations": {"range": {"input": {}, "result": {}}, "rank": {"input": {}, "result": {}}}, "resourceCapabilities": {"read-range": {"title": "查询", "operations": ["range", "rank"]}}}
+    ],
+    "semanticInvalid": [
+      {
+        "at": "resourceCapabilities.read-range.operations[0]",
+        "definition": {"name": "observe/query@1", "spec": {}, "status": {}, "operations": {}, "resourceCapabilities": {"read-range": {"title": "查询", "operations": ["range"]}}}
+      },
+      {
+        "at": "resourceCapabilities.read-range",
+        "definition": {"name": "observe/query@1", "spec": {}, "status": {}, "operations": {"range": {"input": {}, "result": {}}}, "friendCapabilities": {"read-range": {"title": "好友查询", "operations": ["range"]}}, "resourceCapabilities": {"read-range": {"title": "查询", "operations": ["range"]}}}
+      },
+      {
+        "at": "resourceCapabilities",
+        "definition": {"name": "observe/events@1", "events": {"observe.sample": {"payload": {}}}, "resourceCapabilities": {}}
+      }
+    ]
+  },
+  "requests": {
+    "valid": [
+      {"record": {"kind": "observe/inbox@1", "id": "inbox-1"}, "operation": "report", "input": {}, "requestId": "write-1", "lookupOnly": true, "parent": {"kind": "device", "id": "phone"}, "awaited": true},
+      {"record": {"kind": "observe/inbox@1", "id": "inbox-1"}, "operation": "report", "input": {"samples": [1]}, "requestId": "write-1", "lookupOnly": false, "parent": {"kind": "device", "id": "phone"}, "awaited": true}
+    ],
+    "invalid": [
+      {"record": {"kind": "observe/inbox@1", "id": "inbox-1"}, "operation": "report", "input": {"samples": [1]}, "requestId": "write-1", "lookupOnly": true, "parent": {"kind": "device", "id": "phone"}, "awaited": true},
+      {"record": {"kind": "observe/inbox@1", "id": "inbox-1"}, "operation": "report", "input": null, "requestId": "write-1", "lookupOnly": true, "parent": {"kind": "device", "id": "phone"}, "awaited": true},
+      {"record": {"kind": "observe/inbox@1", "id": "inbox-1"}, "operation": "report", "input": {}, "requestId": "write-1", "lookupOnly": "true", "parent": {"kind": "device", "id": "phone"}, "awaited": true}
+    ]
+  },
+  "responses": [
+    {"result": {"status": "pending"}},
+    {"result": {"status": "completed", "result": {"accepted": true}}},
+    {"result": {"status": "failed", "error": {"code": "invalid_input", "message": "窗口无效"}}},
+    {"result": {"status": "unknown"}}
+  ]
+}

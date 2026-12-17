@@ -132,6 +132,7 @@ test('CallerPrincipal is a read-only verified identity, hung on CallerOrigin and
   for (const word of [/set by the host alone/, /never taken from what a page, a request body or its parameters/, /cannot verify/, /must never be read as a guest holding write permission/])
     assert.match(comment, word, `CallerPrincipal: ${word}`);
   assert.match(/export interface CallerOrigin \{([\s\S]*?)\n\}/.exec(source)?.[1], /^  principal\?: CallerPrincipal;$/m);
+  assert.match(/export interface CallerOrigin \{([\s\S]*?)\n\}/.exec(source)?.[1], /^  readonly source\?: 'native' \| 'page';$/m);
   assert.match(source, /export type ServiceCaller = .*& CallerOrigin;/);
   assert.match(source, /export type Caller = .*& CallerOrigin;/);
   const view = /export interface ViewInstance \{([\s\S]*?)\n\}/.exec(source)?.[1];

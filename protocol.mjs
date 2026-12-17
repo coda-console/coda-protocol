@@ -191,8 +191,13 @@ export function compileFriendConditions(conditions, where = 'conditions') {
   }
 }
 
-// Friend capabilities name only this definition's own operations and streams, and their conditions compile as the holder compiles them.
-function friendCapabilitiesProblem({ operations = {}, streams = {}, friendCapabilities = {} }, where) {
+// Both entry points share the grant book, so a capability name must identify one declaration.
+function capabilitiesProblem({ operations = {}, streams = {}, friendCapabilities = {}, resourceCapabilities = {} }, where) {
+  for (const [capability, { operations: [name] }] of Object.entries(resourceCapabilities)) {
+    const at = `${where}.resourceCapabilities.${capability}`;
+    if (Object.hasOwn(friendCapabilities, capability)) return `${at}：能力名与 friendCapabilities 重名`;
+    if (!Object.hasOwn(operations, name)) return `${at}.operations[0]：没有操作「${name}」`;
+  }
   const things = { operations: ['操作', operations], streams: ['流', streams] };
   for (const [capability, entry] of Object.entries(friendCapabilities)) {
     for (const key of ['operations', 'streams']) {
@@ -234,6 +239,7 @@ function recordsProblem(definition, where) {
   const without = '没有记录的协议（没写 spec、status）不能有';
   if (Object.keys(operations).length) return `${where}.operations：${without}操作，要定义操作须同时写 spec 和 status`;
   if (Object.keys(streams).length) return `${where}.streams：${without}流，要定义流须同时写 spec 和 status`;
+  if (definition.resourceCapabilities !== undefined) return `${where}.resourceCapabilities：${without}原生调用的资源能力，要它须同时写 spec 和 status`;
   if (definition.friendCapabilities !== undefined) return `${where}.friendCapabilities：${without}好友共享能力，要它须同时写 spec 和 status`;
   const reading = Object.entries(permissions).find(([, group]) => group.read === true);
   return reading ? `${where}.permissions.${reading[0]}.read：${without}读记录的权限，要它须同时写 spec 和 status` : null;
@@ -275,7 +281,7 @@ export function definitionProblem(definition, { namespace = null, where = '协�
   if (grouping) return grouping;
   const resource = resourceProblem(definition, where);
   if (resource) return resource;
-  const sharing = friendCapabilitiesProblem(definition, where);
+  const sharing = capabilitiesProblem(definition, where);
   if (sharing) return sharing;
   const parts = protocolHasRecords(definition) ? [['spec', definition.spec], ['status', definition.status]] : [];
   for (const [operation, value] of Object.entries(definition.operations ?? {})) {
