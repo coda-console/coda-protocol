@@ -1,0 +1,766 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schemas/friend-packaged-access/wire-v1.json",
+  "anyOf": [
+    {"$ref": "#/$defs/Manage"},
+    {"$ref": "#/$defs/Managed"},
+    {"$ref": "#/$defs/Route"},
+    {"$ref": "#/$defs/Selected"},
+    {"$ref": "#/$defs/Hint"},
+    {"$ref": "#/$defs/HintAck"},
+    {"$ref": "#/$defs/Request"},
+    {"$ref": "#/$defs/Select"},
+    {"$ref": "#/$defs/GatewayQuery"},
+    {"$ref": "#/$defs/GatewayProof"},
+    {"$ref": "#/$defs/Forward"},
+    {"$ref": "#/$defs/Reply"},
+    {"$ref": "#/$defs/Failure"}
+  ],
+  "$defs": {
+    "Key": {"type": "string", "pattern": "^ed25519:[a-f0-9]{64}$"},
+    "Sig": {"type": "string", "pattern": "^[a-f0-9]{128}$"},
+    "Hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "UUID": {"type": "string", "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"},
+    "Nonce": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+    "Id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+    "Cursor": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,512}$"},
+    "Uint": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "Text": {"type": "string", "minLength": 1, "maxLength": 16384},
+    "Title": {"type": "string", "minLength": 1, "maxLength": 200},
+    "Profile": {"const": "root-lock-revoke-receipt-view/1"},
+    "Cert": {
+      "type": "object",
+      "properties": {
+        "key": {"$ref": "#/$defs/Key"},
+        "from": {"$ref": "#/$defs/Uint"},
+        "until": {"$ref": "#/$defs/Uint"},
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["key", "from", "until", "sig"],
+      "additionalProperties": false
+    },
+    "Manage": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "v": {"const": 1},
+            "profile": {"$ref": "#/$defs/Profile"},
+            "grantId": {"$ref": "#/$defs/UUID"},
+            "expectedRevision": {"$ref": "#/$defs/Uint"},
+            "enabled": {"const": true},
+            "receiver": {"$ref": "https://coda.pub/schemas/accord/friend-graph-v1.json#/$defs/LiveClaim"},
+            "provider": {"$ref": "https://coda.pub/schemas/accord/friend-graph-v1.json#/$defs/LiveClaim"}
+          },
+          "required": ["v", "profile", "grantId", "expectedRevision", "enabled", "receiver", "provider"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {"const": 1},
+            "profile": {"$ref": "#/$defs/Profile"},
+            "grantId": {"$ref": "#/$defs/UUID"},
+            "expectedRevision": {"$ref": "#/$defs/Uint"},
+            "enabled": {"const": false}
+          },
+          "required": ["v", "profile", "grantId", "expectedRevision", "enabled"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Managed": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "revision": {"$ref": "#/$defs/Uint"},
+        "generation": {"oneOf": [{"$ref": "#/$defs/Nonce"}, {"const": null}]}
+      },
+      "required": ["v", "profile", "revision", "generation"],
+      "additionalProperties": false
+    },
+    "Route": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "r": {"$ref": "#/$defs/Key"},
+        "p": {"$ref": "#/$defs/Key"},
+        "roundId": {"$ref": "#/$defs/Nonce"},
+        "d": {"$ref": "#/$defs/Key"},
+        "c": {"$ref": "#/$defs/Key"},
+        "nonce": {"$ref": "#/$defs/Nonce"}
+      },
+      "required": ["v", "profile", "r", "p", "roundId", "d", "c", "nonce"],
+      "additionalProperties": false
+    },
+    "Selected": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "r": {"$ref": "#/$defs/Key"},
+        "p": {"$ref": "#/$defs/Key"},
+        "roundId": {"$ref": "#/$defs/Nonce"},
+        "d": {"$ref": "#/$defs/Key"},
+        "c": {"$ref": "#/$defs/Key"},
+        "nonce": {"$ref": "#/$defs/Nonce"},
+        "b": {"$ref": "#/$defs/Key"},
+        "bCert": {"$ref": "#/$defs/Cert"},
+        "cCert": {"$ref": "#/$defs/Cert"},
+        "iat": {"$ref": "#/$defs/Uint"},
+        "exp": {"$ref": "#/$defs/Uint"},
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["v", "profile", "r", "p", "roundId", "d", "c", "nonce", "b", "bCert", "cCert", "iat", "exp", "sig"],
+      "additionalProperties": false
+    },
+    "Owner": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "r": {"$ref": "#/$defs/Key"},
+        "p": {"$ref": "#/$defs/Key"},
+        "roundId": {"$ref": "#/$defs/Nonce"},
+        "d": {"$ref": "#/$defs/Key"},
+        "c": {"$ref": "#/$defs/Key"},
+        "space": {"type": "string", "minLength": 1, "maxLength": 256},
+        "dCert": {"$ref": "#/$defs/Cert"},
+        "requestHash": {"$ref": "#/$defs/Hash"},
+        "iat": {"$ref": "#/$defs/Uint"},
+        "exp": {"$ref": "#/$defs/Uint"},
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["v", "profile", "r", "p", "roundId", "d", "c", "space", "dCert", "requestHash", "iat", "exp", "sig"],
+      "additionalProperties": false
+    },
+    "Hint": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "r": {"$ref": "#/$defs/Key"},
+        "p": {"$ref": "#/$defs/Key"},
+        "roundId": {"$ref": "#/$defs/Nonce"},
+        "b": {"$ref": "#/$defs/Key"},
+        "a": {"$ref": "#/$defs/Key"},
+        "aCert": {"$ref": "#/$defs/Cert"},
+        "state": {"enum": ["offer", "withdraw"]},
+        "iat": {"$ref": "#/$defs/Uint"},
+        "exp": {"$ref": "#/$defs/Uint"},
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["v", "profile", "r", "p", "roundId", "b", "a", "aCert", "state", "iat", "exp", "sig"],
+      "additionalProperties": false
+    },
+    "HintAck": {
+      "type": "object",
+      "properties": {"v": {"const": 1}, "profile": {"$ref": "#/$defs/Profile"}, "hintHash": {"$ref": "#/$defs/Hash"}},
+      "required": ["v", "profile", "hintHash"],
+      "additionalProperties": false
+    },
+    "Receipt": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {"state": {"enum": ["pending", "unknown"]}},
+          "required": ["state"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"state": {"const": "accepted"}, "threadId": {"$ref": "#/$defs/UUID"}},
+          "required": ["state", "threadId"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"state": {"const": "committed"}, "version": {"$ref": "#/$defs/Uint"}},
+          "required": ["state", "version"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Message": {
+      "type": "object",
+      "properties": {
+        "objectId": {"$ref": "#/$defs/Id"},
+        "version": {"$ref": "#/$defs/Uint"},
+        "text": {"$ref": "#/$defs/Text"},
+        "allowed": {"type": "array", "items": {"enum": ["draft", "submit"]}, "maxItems": 2, "uniqueItems": true}
+      },
+      "required": ["objectId", "version", "text", "allowed"],
+      "additionalProperties": false
+    },
+    "Command": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {"action": {"const": "locate"}, "body": {"type": "object", "additionalProperties": false}},
+          "required": ["action", "body"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "discover"},
+            "cursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"const": null}]},
+            "body": {"type": "object", "additionalProperties": false}
+          },
+          "required": ["action", "cursor", "body"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "list"},
+            "grantId": {"$ref": "#/$defs/UUID"},
+            "generation": {"$ref": "#/$defs/Nonce"},
+            "cursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"const": null}]},
+            "body": {"type": "object", "additionalProperties": false}
+          },
+          "required": ["action", "grantId", "generation", "cursor", "body"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "open"},
+            "grantId": {"$ref": "#/$defs/UUID"},
+            "generation": {"$ref": "#/$defs/Nonce"},
+            "threadId": {"$ref": "#/$defs/UUID"},
+            "body": {"type": "object", "additionalProperties": false}
+          },
+          "required": ["action", "grantId", "generation", "threadId", "body"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "refresh"},
+            "grantId": {"$ref": "#/$defs/UUID"},
+            "generation": {"$ref": "#/$defs/Nonce"},
+            "threadId": {"$ref": "#/$defs/UUID"},
+            "cursor": {"$ref": "#/$defs/Cursor"},
+            "waitMs": {"type": "integer", "minimum": 0, "maximum": 10000},
+            "body": {"type": "object", "additionalProperties": false}
+          },
+          "required": ["action", "grantId", "generation", "threadId", "cursor", "waitMs", "body"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "create"},
+            "grantId": {"$ref": "#/$defs/UUID"},
+            "generation": {"$ref": "#/$defs/Nonce"},
+            "body": {"type": "object", "properties": {"text": {"$ref": "#/$defs/Text"}}, "required": ["text"], "additionalProperties": false}
+          },
+          "required": ["action", "grantId", "generation", "body"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "send"},
+            "grantId": {"$ref": "#/$defs/UUID"},
+            "generation": {"$ref": "#/$defs/Nonce"},
+            "threadId": {"$ref": "#/$defs/UUID"},
+            "body": {"type": "object", "properties": {"text": {"$ref": "#/$defs/Text"}}, "required": ["text"], "additionalProperties": false}
+          },
+          "required": ["action", "grantId", "generation", "threadId", "body"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "receipt"},
+            "grantId": {"$ref": "#/$defs/UUID"},
+            "generation": {"$ref": "#/$defs/Nonce"},
+            "originalId": {"$ref": "#/$defs/UUID"},
+            "fingerprint": {"$ref": "#/$defs/Hash"},
+            "body": {"type": "object", "additionalProperties": false}
+          },
+          "required": ["action", "grantId", "generation", "originalId", "fingerprint", "body"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "view-open"},
+            "grantId": {"$ref": "#/$defs/UUID"},
+            "generation": {"$ref": "#/$defs/Nonce"},
+            "threadId": {"$ref": "#/$defs/UUID"},
+            "viewId": {"$ref": "#/$defs/Id"},
+            "body": {"type": "object", "additionalProperties": false}
+          },
+          "required": ["action", "grantId", "generation", "threadId", "viewId", "body"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "view-close"},
+            "grantId": {"$ref": "#/$defs/UUID"},
+            "generation": {"$ref": "#/$defs/Nonce"},
+            "threadId": {"$ref": "#/$defs/UUID"},
+            "viewId": {"$ref": "#/$defs/Id"},
+            "instanceId": {"$ref": "#/$defs/Nonce"},
+            "body": {"type": "object", "additionalProperties": false}
+          },
+          "required": ["action", "grantId", "generation", "threadId", "viewId", "instanceId", "body"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "asset"},
+            "grantId": {"$ref": "#/$defs/UUID"},
+            "generation": {"$ref": "#/$defs/Nonce"},
+            "threadId": {"$ref": "#/$defs/UUID"},
+            "viewId": {"$ref": "#/$defs/Id"},
+            "instanceId": {"$ref": "#/$defs/Nonce"},
+            "assetId": {"$ref": "#/$defs/Hash"},
+            "body": {"type": "object", "additionalProperties": false}
+          },
+          "required": ["action", "grantId", "generation", "threadId", "viewId", "instanceId", "assetId", "body"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "messages"},
+            "grantId": {"$ref": "#/$defs/UUID"},
+            "generation": {"$ref": "#/$defs/Nonce"},
+            "threadId": {"$ref": "#/$defs/UUID"},
+            "viewId": {"$ref": "#/$defs/Id"},
+            "instanceId": {"$ref": "#/$defs/Nonce"},
+            "cursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"const": null}]},
+            "body": {"type": "object", "additionalProperties": false}
+          },
+          "required": ["action", "grantId", "generation", "threadId", "viewId", "instanceId", "cursor", "body"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "apply"},
+            "grantId": {"$ref": "#/$defs/UUID"},
+            "generation": {"$ref": "#/$defs/Nonce"},
+            "threadId": {"$ref": "#/$defs/UUID"},
+            "viewId": {"$ref": "#/$defs/Id"},
+            "instanceId": {"$ref": "#/$defs/Nonce"},
+            "operation": {"enum": ["draft", "submit"]},
+            "objectId": {"$ref": "#/$defs/Id"},
+            "version": {"$ref": "#/$defs/Uint"},
+            "body": {"type": "object", "properties": {"text": {"$ref": "#/$defs/Text"}}, "required": ["text"], "additionalProperties": false}
+          },
+          "required": ["action", "grantId", "generation", "threadId", "viewId", "instanceId", "operation", "objectId", "version", "body"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Request": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "r": {"$ref": "#/$defs/Key"},
+        "p": {"$ref": "#/$defs/Key"},
+        "roundId": {"$ref": "#/$defs/Nonce"},
+        "d": {"$ref": "#/$defs/Key"},
+        "c": {"$ref": "#/$defs/Key"},
+        "b": {"$ref": "#/$defs/Key"},
+        "audience": {"$ref": "#/$defs/Key"},
+        "requestId": {"$ref": "#/$defs/UUID"},
+        "proofId": {"$ref": "#/$defs/Nonce"},
+        "command": {"$ref": "#/$defs/Command"},
+        "iat": {"$ref": "#/$defs/Uint"},
+        "exp": {"$ref": "#/$defs/Uint"},
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["v", "profile", "r", "p", "roundId", "d", "c", "b", "audience", "requestId", "proofId", "command", "iat", "exp", "sig"],
+      "additionalProperties": false
+    },
+    "GatewayRole": {"enum": ["receiver", "provider"]},
+    "GatewayAddress": {
+      "type": "object",
+      "properties": {
+        "kind": {"const": "friends/packaged-address"},
+        "author": {"$ref": "#/$defs/Key"},
+        "id": {"$ref": "#/$defs/Key"},
+        "version": {"$ref": "#/$defs/Uint"},
+        "audience": {"type": "array", "maxItems": 1, "items": {"$ref": "#/$defs/Key"}},
+        "body": {
+          "type": "object",
+          "properties": {"id": {"$ref": "#/$defs/UUID"}},
+          "additionalProperties": false
+        },
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["kind", "author", "id", "version", "audience", "body", "sig"],
+      "additionalProperties": false,
+      "oneOf": [
+        {"properties": {"audience": {"type": "array", "minItems": 1}, "body": {"type": "object", "minProperties": 1}}},
+        {"properties": {"audience": {"const": []}, "body": {"const": {}}}}
+      ]
+    },
+    "GatewayQuery": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "role": {"$ref": "#/$defs/GatewayRole"},
+        "space": {"type": "string", "pattern": "^coda-space/.+", "maxLength": 256},
+        "root": {"$ref": "#/$defs/Key"},
+        "sender": {"$ref": "#/$defs/UUID"},
+        "senderCert": {"$ref": "#/$defs/Cert"},
+        "receiver": {"$ref": "#/$defs/UUID"},
+        "audience": {"$ref": "#/$defs/Key"},
+        "recordId": {"$ref": "#/$defs/UUID"},
+        "nonce": {"$ref": "#/$defs/Nonce"},
+        "iat": {"$ref": "#/$defs/Uint"},
+        "exp": {"$ref": "#/$defs/Uint"},
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["v", "profile", "role", "space", "root", "sender", "senderCert", "receiver", "audience", "recordId", "nonce", "iat", "exp", "sig"],
+      "additionalProperties": false
+    },
+    "GatewayProof": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "role": {"$ref": "#/$defs/GatewayRole"},
+        "requestHash": {"$ref": "#/$defs/Hash"},
+        "audience": {"$ref": "#/$defs/Key"},
+        "cert": {"$ref": "#/$defs/Cert"},
+        "serviceID": {"$ref": "#/$defs/UUID"},
+        "recordId": {"$ref": "#/$defs/UUID"},
+        "kind": {"const": "friends/packaged-access@1"},
+        "subprotocol": {"const": "friend-packaged-access/1"},
+        "iat": {"$ref": "#/$defs/Uint"},
+        "exp": {"$ref": "#/$defs/Uint"},
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["v", "profile", "role", "requestHash", "audience", "cert", "serviceID", "recordId", "kind", "subprotocol", "iat", "exp", "sig"],
+      "additionalProperties": false
+    },
+    "Select": {
+      "type": "object",
+      "properties": {"owner": {"$ref": "#/$defs/Owner"}, "request": {"$ref": "#/$defs/Route"}},
+      "required": ["owner", "request"],
+      "additionalProperties": false
+    },
+    "Forward": {
+      "type": "object",
+      "properties": {"owner": {"$ref": "#/$defs/Owner"}, "request": {"$ref": "#/$defs/Request"}},
+      "required": ["owner", "request"],
+      "additionalProperties": false
+    },
+    "Result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "locate"},
+            "data": {
+              "type": "object",
+              "properties": {"hints": {"type": "array", "items": {"$ref": "#/$defs/Hint"}, "maxItems": 16}},
+              "required": ["hints"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["action", "data"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "discover"},
+            "data": {
+              "type": "object",
+              "properties": {
+                "cursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"const": null}]},
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "grantId": {"$ref": "#/$defs/UUID"},
+                      "generation": {"$ref": "#/$defs/Nonce"},
+                      "name": {"$ref": "#/$defs/Title"},
+                      "supported": {"type": "boolean"}
+                    },
+                    "required": ["grantId", "generation", "name", "supported"],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 32
+                }
+              },
+              "required": ["cursor", "items"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["action", "data"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "list"},
+            "data": {
+              "type": "object",
+              "properties": {
+                "cursor": {"oneOf": [{"$ref": "#/$defs/Cursor"}, {"const": null}]},
+                "threads": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"threadId": {"$ref": "#/$defs/UUID"}, "title": {"$ref": "#/$defs/Title"}},
+                    "required": ["threadId", "title"],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 32
+                }
+              },
+              "required": ["cursor", "threads"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["action", "data"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "open"},
+            "data": {
+              "type": "object",
+              "properties": {
+                "threadId": {"$ref": "#/$defs/UUID"},
+                "cursor": {"$ref": "#/$defs/Cursor"},
+                "messages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"role": {"enum": ["user", "assistant"]}, "text": {"$ref": "#/$defs/Text"}},
+                    "required": ["role", "text"],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 64
+                },
+                "views": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"viewId": {"$ref": "#/$defs/Id"}, "title": {"$ref": "#/$defs/Title"}},
+                    "required": ["viewId", "title"],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 8
+                }
+              },
+              "required": ["threadId", "cursor", "messages", "views"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["action", "data"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "refresh"},
+            "data": {
+              "type": "object",
+              "properties": {
+                "threadId": {"$ref": "#/$defs/UUID"},
+                "cursor": {"$ref": "#/$defs/Cursor"},
+                "messages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"role": {"enum": ["user", "assistant"]}, "text": {"$ref": "#/$defs/Text"}},
+                    "required": ["role", "text"],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 64
+                },
+                "views": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"viewId": {"$ref": "#/$defs/Id"}, "title": {"$ref": "#/$defs/Title"}},
+                    "required": ["viewId", "title"],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 8
+                }
+              },
+              "required": ["threadId", "cursor", "messages", "views"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["action", "data"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"action": {"const": "create"}, "data": {"$ref": "#/$defs/Receipt"}},
+          "required": ["action", "data"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"action": {"const": "send"}, "data": {"$ref": "#/$defs/Receipt"}},
+          "required": ["action", "data"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"action": {"const": "receipt"}, "data": {"$ref": "#/$defs/Receipt"}},
+          "required": ["action", "data"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "view-open"},
+            "data": {
+              "type": "object",
+              "properties": {
+                "instanceId": {"$ref": "#/$defs/Nonce"},
+                "assets": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "assetId": {"$ref": "#/$defs/Hash"},
+                      "mime": {"enum": ["text/html", "text/css", "text/javascript", "image/png", "image/jpeg"]}
+                    },
+                    "required": ["assetId", "mime"],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 32
+                }
+              },
+              "required": ["instanceId", "assets"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["action", "data"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"action": {"const": "view-close"}, "data": {"type": "object", "additionalProperties": false}},
+          "required": ["action", "data"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "asset"},
+            "data": {
+              "type": "object",
+              "properties": {"bytes": {"type": "string", "minLength": 1, "maxLength": 349526, "pattern": "^[A-Za-z0-9_-]+$"}},
+              "required": ["bytes"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["action", "data"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {"const": "messages"},
+            "data": {
+              "type": "object",
+              "properties": {"cursor": {"$ref": "#/$defs/Cursor"}, "items": {"type": "array", "items": {"$ref": "#/$defs/Message"}, "maxItems": 32}},
+              "required": ["cursor", "items"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["action", "data"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"action": {"const": "apply"}, "data": {"$ref": "#/$defs/Receipt"}},
+          "required": ["action", "data"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "error": {
+              "enum": [
+                "unsupported",
+                "invalid",
+                "forbidden",
+                "expired",
+                "replay",
+                "revoked",
+                "not_found",
+                "conflict",
+                "limit",
+                "timeout",
+                "unavailable",
+                "unknown"
+              ]
+            }
+          },
+          "required": ["error"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Reply": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "r": {"$ref": "#/$defs/Key"},
+        "audience": {"$ref": "#/$defs/Key"},
+        "generation": {"oneOf": [{"$ref": "#/$defs/Nonce"}, {"const": null}]},
+        "requestHash": {"$ref": "#/$defs/Hash"},
+        "result": {"$ref": "#/$defs/Result"},
+        "iat": {"$ref": "#/$defs/Uint"},
+        "exp": {"$ref": "#/$defs/Uint"},
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["v", "profile", "r", "audience", "generation", "requestHash", "result", "iat", "exp", "sig"],
+      "additionalProperties": false
+    },
+    "Failure": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "error": {
+          "enum": [
+            "gateway_unreachable",
+            "holder_offline",
+            "unconfirmed",
+            "unsupported",
+            "forbidden",
+            "limit",
+            "invalid",
+            "timeout",
+            "cancelled",
+            "unknown",
+            "conflict",
+            "not_found"
+          ]
+        },
+        "effects": {"enum": ["none", "unknown"]}
+      },
+      "required": ["v", "profile", "error", "effects"],
+      "additionalProperties": false
+    }
+  }
+}

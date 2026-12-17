@@ -1,0 +1,311 @@
+// Wire checks only. Trusted identities, current grants, channel state and atomic consumption belong to the host.
+import { createHash, verify } from 'node:crypto';
+import Ajv from 'ajv/dist/2020.js';
+import graph from './schemas/accord/friend-graph-v1.json' with { type: 'json' };
+import wire from './schemas/friend-packaged-access/wire-v1.json' with { type: 'json' };
+import records from './schemas/friend-packaged-access/records-v1.json' with { type: 'json' };
+
+const ajv = new Ajv({ strict: true, ownProperties: true }).addSchema(graph).addSchema(wire);
+const requireThat = (ok, code = 'invalid') => { if (!ok) throw new TypeError(code); };
+const limit = type => type === 'Reply' ? 524288 : 65536;
+
+export function canonical(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  if (value !== null && typeof value === 'object')
+    return '{' + Object.keys(value).sort().map(key => canonical(key) + ':' + canonical(value[key])).join(',') + '}';
+  requireThat(value === null || typeof value === 'boolean' || (typeof value === 'string' && value.isWellFormed())
+    || (Number.isSafeInteger(value) && value >= 0));
+  return JSON.stringify(value);
+}
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+export const digest = value => hash(canonical(value));
+
+export function checkShape(type, value) {
+  const validate = ajv.getSchema(wire.$id + '#/$defs/' + type);
+  requireThat(validate?.(value));
+  requireThat(Buffer.byteLength(canonical(value)) <= limit(type), 'limit');
+}
+
+// Exact wire bytes also reject duplicate keys, BOM, invalid UTF-8 and rounded numbers.
+export function decode(type, bytes) {
+  requireThat(bytes.byteLength <= limit(type), 'limit');
+  const raw = Buffer.from(bytes);
+  const value = JSON.parse(raw.toString('utf8'));
+  checkShape(type, value);
+  requireThat(raw.equals(Buffer.from(canonical(value))));
+  return value;
+}
+
+// Call after matching the held record. HTTP-shaped streams leave the raw suffix and search to the receiver.
+export function decodeStream({ kind, name, method, suffix, search }, bytes) {
+  const record = [records.host, records.gateway].find(r => r.name === kind);
+  requireThat(record && Object.hasOwn(record.streams, name) && method === 'POST' && suffix === '');
+  const [hop, scope] = name.split('-');
+  const type = { manage: 'Manage', route: 'Route', hint: 'Hint', select: 'Select', forward: 'Forward' }[hop] ?? 'Request';
+  const value = decode(type, bytes);
+  if (scope) requireThat(scopeOf(hop === 'forward' ? value.request : value) === scope, 'binding');
+  if (hop === 'accept') requireThat(value.command.action !== 'locate', 'binding');
+  requireThat(search === (hop === 'accept' ? '?requestHash=' + digest(value) : ''), 'binding');
+  return value;
+}
+
+const domains = {
+  Cert: 'accord:cert:1', Claim: 'accord:record:1',
+  GatewayAddress: 'accord:record:1', Owner: 'coda:packaged-owner:1',
+  GatewayQuery: 'coda:packaged-gateway-query:1', GatewayProof: 'coda:packaged-gateway-proof:1',
+  Selected: 'coda:packaged-selected:1', Hint: 'coda:packaged-hint:1',
+  Request: 'coda:packaged-request:1', Reply: 'coda:packaged-reply:1',
+};
+export function signingBytes(type, { sig, ...unsigned }) {
+  requireThat(Object.hasOwn(domains, type));
+  if (type === 'Request') {
+    const { body, ...target } = unsigned.command;
+    unsigned.command = { ...target, bodyHash: digest(body) };
+  }
+  if (type === 'Reply') {
+    unsigned.resultHash = digest(unsigned.result);
+    delete unsigned.result;
+  }
+  return Buffer.from(domains[type] + '\n' + canonical(unsigned));
+}
+
+function verifyBytes(key, bytes, signature) {
+  checkShape('Key', key);
+  checkShape('Sig', signature);
+  const x = Buffer.from(key.slice(8), 'hex').toString('base64url');
+  requireThat(verify(null, bytes, { format: 'jwk', key: { kty: 'OKP', crv: 'Ed25519', x } },
+    Buffer.from(signature, 'hex')), 'signature');
+}
+function signed(type, value, key) {
+  verifyBytes(key, signingBytes(type, value), value.sig);
+}
+function live(type, value, now, key) {
+  const { iat, exp } = value;
+  requireThat(Number.isSafeInteger(now) && iat <= now && now < exp && exp - iat <= (type === 'Hint' ? 60000 : 30000), 'expired');
+  signed(type, value, key);
+}
+export function checkCert(cert, root, machine, now) {
+  checkShape('Cert', cert);
+  requireThat(cert.key === machine && machine !== root && Number.isSafeInteger(now) && cert.from <= now && now < cert.until, 'certificate');
+  signed('Cert', cert, root);
+}
+
+export function checkManage(value, { r, p, grantId, revision }) {
+  checkShape('Manage', value);
+  requireThat(value.grantId === grantId && value.expectedRevision === revision, 'conflict');
+  if (!value.enabled) return;
+  const { receiver, provider } = value;
+  requireThat(r !== p && receiver.author === r && receiver.id === p && provider.author === p && provider.id === r
+    && receiver.body.role !== provider.body.role && receiver.body.roundId === provider.body.roundId);
+  for (const claim of [receiver, provider]) {
+    requireThat(Buffer.byteLength(canonical(claim)) <= 4096
+      && (claim.body.endpoints ?? []).every(({ root, machine }, i, all) => root === claim.author && (!i || all[i - 1].machine < machine)));
+    signed('Claim', claim, claim.author);
+  }
+}
+
+const same = (value, expected, fields) => requireThat(fields.every(field => value[field] === expected[field]), 'binding');
+
+// Host-only preflight. Keep decodeStream('select') restricted to the original Owner packet.
+export function decodeGatewayQuery({ kind, id, name, method, suffix, search }, bytes) {
+  requireThat(kind === records.gateway.name && name === 'select' && method === 'POST' && suffix === '' && search === '');
+  const query = decode('GatewayQuery', bytes);
+  requireThat(id === query.recordId, 'binding');
+  return query;
+}
+
+// The host supplies a unique, live local record (localGateway), never a directory projection.
+function checkService(record, owner, machine, id) {
+  checkShape('UUID', owner);
+  checkShape('UUID', id);
+  checkShape('Profile', record.profile);
+  requireThat(record.enabled === true && record.owner === owner && record.machine === machine
+    && record.kind === records.gateway.name && record.id === id
+    && Object.keys(record.streams).length === Object.keys(records.gateway.streams).length
+    && Object.entries(records.gateway.streams).every(([name, stream]) =>
+      record.streams[name]?.shape === stream.shape && record.streams[name].subprotocol === stream.subprotocol), 'unsupported');
+}
+
+function checkQuery(query, expected, now) {
+  checkShape('GatewayQuery', query);
+  same(query, expected, ['role', 'space', 'root', 'sender', 'receiver', 'audience', 'recordId']);
+  const { root, senderCert, audience, sender, receiver, iat, exp } = query;
+  checkCert(senderCert, root, expected.machine, now);
+  requireThat(expected.current === true && audience !== root && (sender === receiver) === (expected.machine === audience)
+    && senderCert.from <= iat && exp <= senderCert.until, 'binding');
+  live('GatewayQuery', query, now, expected.machine);
+}
+
+export function checkGatewayQuery(query, expected, now) {
+  checkQuery(query, expected, now);
+  checkCert(expected.cert, query.root, query.audience, now);
+  checkService(expected.record, query.receiver, query.audience, query.recordId);
+}
+
+export function checkGatewayProof(proof, query, expected, now) {
+  checkQuery(query, expected, now);
+  checkShape('GatewayProof', proof);
+  same(proof, query, ['role', 'recordId']);
+  requireThat(proof.requestHash === digest(query) && proof.audience === expected.machine && proof.serviceID === query.receiver
+    && proof.iat >= query.iat && proof.exp <= query.exp && proof.cert.from <= proof.iat && proof.exp <= proof.cert.until, 'binding');
+  checkCert(proof.cert, query.root, query.audience, now);
+  requireThat(canonical(proof.cert) === canonical(expected.cert), 'binding');
+  live('GatewayProof', proof, now, query.audience);
+  requireThat(expected.pending === proof.requestHash, 'replay');
+}
+
+// Original Accord record only. A withdrawal has no candidate. Neither result establishes mutual admission.
+export function checkGatewayAddress(value, { author, audience, version, current }) {
+  checkShape('GatewayAddress', value);
+  requireThat(current === true && value.version === version && value.author === author && author !== audience
+    && value.id === audience && (!value.audience.length || value.audience[0] === audience), 'binding');
+  signed('GatewayAddress', value, author);
+  return value.body.id ?? null;
+}
+
+// One host's withPackagedBinding snapshot only. This cannot establish reciprocal admission.
+export function checkLocalBinding({ local, peer, endpoint, direction, record }, expected, now) {
+  requireThat(direction === expected.direction && ['incoming', 'outgoing'].includes(direction)
+    && expected.current === true && endpoint && endpoint === expected.endpoint && peer.endpoint && endpoint !== peer.endpoint
+    && local.root === expected.root && local.key === expected.key && local.id === expected.serviceID, 'binding');
+  same(peer, expected.peer, ['machine', 'rootAuthor', 'endpoint', 'channel', 'scope']);
+  checkChannel({ c: peer.machine, r: peer.rootAuthor }, peer);
+  requireThat(new Set([local.root, local.key, peer.rootAuthor, peer.machine]).size === 4
+    && !['.', '..'].includes(peer.scope) && (peer.channel.startsWith('link:') || peer.channel === 'node:' + peer.endpoint), 'binding');
+  checkCert(local.cert, local.root, local.key, now);
+  checkCert(peer.cert, peer.rootAuthor, peer.machine, now);
+  checkService(record, local.id, local.key, expected.recordId);
+}
+
+const routeFields = ['r', 'p', 'roundId', 'd', 'c'];
+export function checkSelected(value, route, now) {
+  checkShape('Selected', value);
+  checkShape('Route', route);
+  same(value, route, [...routeFields, 'nonce']);
+  requireThat(value.r !== value.p && value.exp <= Math.min(value.cCert.until, value.bCert.until));
+  checkCert(value.cCert, route.r, route.c, now);
+  checkCert(value.bCert, route.p, value.b, now);
+  live('Selected', value, now, route.c);
+}
+
+export function checkHint(hint, expected, now) {
+  checkShape('Hint', hint);
+  same(hint, expected, ['r', 'p', 'roundId', 'b']);
+  if (expected.a !== undefined) same(hint, expected, ['a']);
+  requireThat(hint.p !== hint.r && hint.a !== hint.r);
+  checkCert(hint.aCert, hint.p, hint.a, now);
+  requireThat(hint.exp <= hint.aCert.until);
+  live('Hint', hint, now, hint.a);
+}
+
+export function scopeOf({ command: { action } }) {
+  return action === 'locate' || action === 'discover' ? 'discovery' : 'use';
+}
+export function checkRequest(request, now) {
+  checkShape('Request', request);
+  const { r, p, d, c, b, audience, command } = request;
+  requireThat(r !== p && ![r, p, b, audience].includes(d) && ![r, p, b, audience].includes(c)
+    && ![r, p].includes(b) && ![r, p].includes(audience));
+  if (command.action === 'locate') requireThat(audience === b, 'binding');
+  if (command.body.text !== undefined) requireThat(command.body.text.trim().length > 0);
+  live('Request', request, now, r);
+}
+
+// C receives an owner assertion only from D. Never forward it over the friend channel.
+export function checkForward(packet, stream, expected, now) {
+  const select = stream === 'select';
+  checkShape(select ? 'Select' : 'Forward', packet);
+  const { owner, request } = packet;
+  if (!select) {
+    checkRequest(request, now);
+    requireThat(stream === 'forward-' + scopeOf(request) && request.b === expected.b, 'binding');
+  }
+  same(request, expected, routeFields);
+  same(owner, request, routeFields);
+  requireThat(owner.space === expected.space && owner.requestHash === digest(request), 'binding');
+  requireThat(owner.exp <= owner.dCert.until && (select || owner.exp <= request.exp));
+  checkCert(owner.dCert, owner.r, owner.d, now);
+  live('Owner', owner, now, owner.d);
+}
+
+// Use the authenticated peer, never a principal decoded from the application body.
+function checkChannel(request, friend) {
+  requireThat(friend.machine === request.c && friend.author === request.r && friend.bindingAuthor === request.r
+    && friend.rootAuthor === request.r && typeof friend.channel === 'string' && /^(node|link):.+$/.test(friend.channel)
+    && typeof friend.scope === 'string' && friend.scope.length > 0, 'binding');
+}
+
+export function checkIncoming(request, stream, expected, now) {
+  checkRequest(request, now);
+  requireThat(stream === 'incoming-' + scopeOf(request), 'binding');
+  same(request, expected, ['r', 'p', 'roundId', 'c', 'b']);
+  checkChannel(request, expected.friend);
+}
+
+// Final audience: compare independently authenticated context, before consuming the proof.
+export function checkTarget(request, expected, now) {
+  checkRequest(request, now);
+  same(request, expected, ['r', 'p', 'roundId', 'c', 'b', 'audience']);
+  const { command } = request;
+  checkChannel(request, expected.friend);
+  const locate = command.action === 'locate';
+  requireThat(expected.stream === (locate ? 'incoming-' : 'accept-') + scopeOf(request), 'binding');
+  requireThat(expected.search === (locate ? '' : '?requestHash=' + digest(request)), 'binding');
+  if (scopeOf(request) === 'use') {
+    requireThat(expected.subject === request.r, 'binding');
+    same(command, expected, ['grantId', 'generation']);
+  }
+}
+
+export function delegationTarget(request, holderId) {
+  checkShape('UUID', holderId);
+  requireThat(request.command.action !== 'locate');
+  const name = 'accept-' + scopeOf(request), search = '?requestHash=' + digest(request);
+  const record = { kind: records.host.name, id: holderId };
+  return { record, name, method: 'POST', suffix: '', search,
+    subject: ['stream', record.kind, record.id, name, 'POST', digest(['', search]), 'friends'] };
+}
+
+// Cross-machine fixture and receiver check, in addition to the host's receiveDelegation.
+// expected comes from authenticated membership, actual path and channel evidence.
+export function checkDelegation(claim, request, expected, now) {
+  checkTarget(request, expected, now);
+  const { subject } = delegationTarget(request, expected.receiver);
+  const { signature, expires, ...bound } = claim;
+  const { space, sender, receiver, friend } = expected;
+  checkShape('UUID', sender);
+  requireThat(sender !== receiver && space && canonical(bound) === canonical({ space, sender, receiver, friend, subject }), 'binding');
+  const bytes = Buffer.from('coda:friend-delegation:1\n' + canonical({ ...bound, expires }));
+  verifyBytes(expected.b, bytes, signature);
+  requireThat(Number.isSafeInteger(expires) && now < expires && expires <= now + 30000, 'expired');
+}
+
+export function fingerprint({ r, p, audience, command }) {
+  const { instanceId, ...target } = command;
+  requireThat(['create', 'send', 'apply'].includes(target.action));
+  return digest({ r, p, audience, command: target });
+}
+
+export function checkReply(reply, request, now) {
+  checkRequest(request, now);
+  checkShape('Reply', reply);
+  same(reply, request, ['r', 'audience']);
+  const { command } = request, { result } = reply;
+  requireThat(reply.requestHash === digest(request) && reply.generation === (command.generation ?? null)
+    && reply.iat >= request.iat && reply.exp <= request.exp, 'binding');
+  live('Reply', reply, now, request.audience);
+  if (result.error) return;
+  const { action, data } = result;
+  requireThat(action === command.action, 'binding');
+  if (action === 'locate') for (const hint of data.hints) {
+    checkHint(hint, request, now);
+    requireThat(hint.state === 'offer');
+  }
+  if (data.threadId && command.threadId) requireThat(data.threadId === command.threadId, 'binding');
+  if (action === 'apply') requireThat(data.state !== 'accepted' && (data.state !== 'committed' || data.version > command.version));
+  if (action === 'send' || action === 'create') requireThat(data.state !== 'committed');
+  if (action === 'asset') {
+    const bytes = Buffer.from(data.bytes, 'base64url');
+    requireThat(bytes.toString('base64url') === data.bytes && hash(bytes) === command.assetId, 'binding');
+  }
+}
