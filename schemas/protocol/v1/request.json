@@ -20,11 +20,14 @@
     "record": {"$ref": "#/$defs/reference"},
     "operation": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z][a-z0-9-]{0,63}$"},
     "input": true,
+    "lookupOnly": {"type": "boolean", "description": "为 true 时，原主体凭原记录、操作和 requestId 只读查回原写的进度或结局，input 必须为 {}，不得执行。省略或 false 为普通调用。"},
     "requestId": {"type": "string", "minLength": 1, "maxLength": 2048},
     "parent": {"$ref": "#/$defs/reference", "description": "发起这次调用的一方：调用方的运行、会话或其他记录"},
     "awaited": {"type": "boolean", "description": "调用方是否在等它"},
     "deadline": {"type": "integer", "minimum": 1, "description": "调用方给的截止时刻：绝对时刻的毫秒时间戳（自 1970 年起的毫秒数，正整数），与调用内核定时器的 due 同一表示；持有方到点触发处理函数的取消。不带时由持有方按操作定义里的 timeout 或默认期限处理"}
   },
+  "if": {"required": ["lookupOnly"], "properties": {"lookupOnly": {"const": true}}},
+  "then": {"properties": {"input": {"const": {}, "description": "lookupOnly 为 true 时 input 必须是空对象 {}"}}},
   "required": ["record", "operation", "input", "requestId", "parent", "awaited"],
   "additionalProperties": false
 }

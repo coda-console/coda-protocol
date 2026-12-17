@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/resource-calls.schema.json",
+  "title": "Native resource capabilities and write lookups",
+  "description": "Definitions and requests pass or fail their respective schemas. semanticInvalid passes the manifest schema but fails definitionProblem at the given path. Responses are the four lookupOnly outcomes inside the ordinary response envelope.",
+  "type": "object",
+  "required": ["definitions", "requests", "responses"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "definitions": {
+      "type": "object",
+      "required": ["valid", "invalid", "semanticInvalid"],
+      "additionalProperties": false,
+      "properties": {
+        "valid": {"$ref": "#/$defs/examples"},
+        "invalid": {"$ref": "#/$defs/examples"},
+        "semanticInvalid": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "required": ["at", "definition"], "additionalProperties": false,
+            "properties": {"at": {"type": "string"}, "definition": {"type": "object"}}
+          }
+        }
+      }
+    },
+    "requests": {
+      "type": "object",
+      "required": ["valid", "invalid"],
+      "additionalProperties": false,
+      "properties": {"valid": {"$ref": "#/$defs/examples"}, "invalid": {"$ref": "#/$defs/examples"}}
+    },
+    "responses": {"$ref": "#/$defs/examples"}
+  },
+  "$defs": {
+    "examples": {"type": "array", "minItems": 1, "items": {"type": "object"}}
+  }
+}

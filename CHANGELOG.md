@@ -2,6 +2,12 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.69.0 — 2026-12-17
+
+- 记录协议可用 `resourceCapabilities` 为原生调用逐项声明单个操作，默认关闭，不接流和条件。校验操作引用与好友能力重名。授权簿只更新能力来源说明，字段不变。
+- 调用信封可带 `lookupOnly: true` 和空对象输入，按原请求号只读查回原写。沿用回答外壳，四种结局见[查回约定](docs/protocol.md#原生写调用的只读查回)和 [resource-calls 向量](vectors/resource-calls.json)。
+- `CallerOrigin.source` 可由宿主标明原生或页面来源，不能凭机主身份推断来源。新入口须等宿主与提供方支持后启用。`stable/` 不变。
+
 ## 6.68.0 — 2026-12-16
 
 - 撤掉寄宿成品工作台先导契约。删除直连认证与工作台 schema、专用向量、校验器、发现操作和机主错误定义。`coda/work-environment@1` 移除寄宿的四个操作、两条流及 `friendCapabilities.use` 和授权条件，本机席位不变。

@@ -79,6 +79,7 @@ protocolShortName('coda/run@1'); // 'coda-1run-21'
 | `events` | 事件名 → `{ description?, payload, starts?, ends? }`，可选（见「事件」） |
 | `resource` | 展示声明 `{ columns, symbol? }`，可选（见「资源展示」） |
 | `permissions` | 权限组名 → `{ title, trial?, operations?, streams?, events?, read?, sessions? }`，可选（见「权限组」） |
+| `resourceCapabilities` | 能力名 → `{ title, operations }`，可选（见「原生调用的资源能力」） |
 | `friendCapabilities` | 能力名 → `{ title, operations?, streams?, conditions? }`，可选（见「好友共享能力」） |
 
 `spec`、`status`、`input`、`result` 都是 JSON Schema draft 2020-12，只引用自己文档里的 `#/$defs/...`，不引用别的文件。`input` 必有。操作的输出二选一：
@@ -178,6 +179,23 @@ import { invocationRequestProblem, invocationResponseProblem } from '@coda-conso
 invocationRequestProblem(request);   // null 或说明
 invocationResponseProblem(response); // 恰好有 result 或 run 之一
 ```
+
+### 原生写调用的只读查回
+
+原生客户端直连原记录的持有机。对按请求号留存的写操作，持有机在独立的原生调用范围内按认证主体和 `requestId` 去重，绑定记录、操作和输入。同号同参接回原调用，同主体同号异参报 `idempotency_conflict`，不同主体互不命中。
+
+回包丢失时，原主体保留原 `record`、`operation` 和 `requestId`，设 `lookupOnly: true`、`input: {}`，每次重新签名。传输防重放与业务请求号分开。省略 `lookupOnly` 或写 `false` 是普通调用。查回只接受空对象，跳过原操作的业务输入校验。持有机重新认证原生来源和主体，只查该笔写的留存记录，绝不读当前资源、调用处理器或补做。授权撤销后原主体仍可在保留期内查回。授权簿的 `lookup-request` 只查授权变更。
+
+查回答复用 [response.json](../schemas/protocol/v1/response.json) 的 `{ result }` 外壳。下表是内层 `result` 的约定，通用 schema 只校验外壳。
+
+| 结局 | 内层值 | 含义 |
+| --- | --- | --- |
+| 待定 | `{"status":"pending"}` | 已受理，尚无最终结局，稍后再查 |
+| 已完成 | `{"status":"completed","result":{"accepted":true}}` | 内层的 `result` 是原写留存的成功结果，此处为示例 |
+| 失败 | `{"status":"failed","error":{"code":"invalid_input","message":"窗口无效"}}` | `error` 是原写留存的失败，此处为示例 |
+| 未知 | `{"status":"unknown"}` | 没有匹配记录或已超保留期，不能据此断定写未生效，不自动重发或换号重做 |
+
+查回本身失败（如持有机不可达）时保留原请求号，结果仍待确认。未支持查回的宿主不得把查回降级为执行。报文示例见 [resource-calls](../vectors/resource-calls.json)。
 
 ### 记录流
 
@@ -334,6 +352,21 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 | | `act` | 做资源上的动作、登录和安装 | `act`、`sign-in`、`install` |
 
 插件申请权限写在清单根的 `uses`（必需）或 `optionalUses`（可选）里（见「插件清单」）。可选权限缺席时不阻止插件运行，可用性判定与鉴权由 Coda 宿主负责。
+
+### 原生调用的资源能力
+
+插件在 `contributes.protocols` 的记录协议定义上写 `resourceCapabilities`，省略即关闭。能力名写法同操作名，至多 50 项。每项只写给人看的 `title` 和恰含一个本定义操作名的 `operations` 数组，不接流或条件。只有事件的协议不能写这个字段。两类能力共用授权簿，同一协议内不得与 `friendCapabilities` 重名。扩大范围要另起能力并重授。插件权限组和好友委托都不因此开放。
+
+| 定义 | `resourceCapabilities` 示例 |
+| --- | --- |
+| `observe/inbox@1` | `{"submit-report":{"title":"上报观测窗口","operations":["report"]}}` |
+| `observe/query@1` | `{"read-range":{"title":"查询时间范围内的观测数据","operations":["range"]}}` |
+
+`manifestProblem` 查形状，随后 `ownedProtocolsProblem` 通过 `definitionProblem` 查记录、操作引用和能力重名。声明本身不授予调用权。
+
+**可信来源与主体**　持有机宿主验证签名绑定的目标、路径和完整请求体，构造或核对设备父引用。只有宿主可填写处理器的 `caller.source`（原生为 `"native"`，页面为 `"page"`）和 `caller.principal`（`subject` 为认证个人根，`owner` 说明是否机主）。页面保留所属插件和实例，不能透传原生信封。即使机主打开页面也不能按原生调用处理。来源缺失、设备配对、机器凭据、`parent` 和 `awaited` 都不能证明原生身份。
+
+首期只允许经认证的原生机主调用已开放项，无需自授。持有机只在本机核对真实记录、提供方、操作实现和当前声明，不转发。其他个人根须等对应入口开放，届时按记录、能力和认证根现查有效授权。每次 `safe` 查询重新核权和求值，撤权中断在途读取，不交付结果。写操作在交付前重核，包括排队、恢复和重试。撤权阻止新执行，已交付的写不保证回滚。回包丢失见「原生写调用的只读查回」。
 
 ### 好友共享能力
 
@@ -500,7 +533,7 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 
 这里只查形状；Coda 当前的 API Level 与兼容判定由 Coda 实现。
 
-`manifestProblem` 校验清单的外壳与通用键（这两个键在其中），只查形状与既有的跨键约束，不调 `definitionProblem`；别的键由 Coda 的贡献点登记表声明，按登记方的 schema 校验，本包不管它们的形状。协议定义的语义（命名空间须是插件 ID、`friendCapabilities` 列的操作与流在不在、`conditions` 能否编译）在 `manifestProblem` 通过之后再调 `ownedProtocolsProblem` 查，两步都要调（见「好友共享能力」）：
+`manifestProblem` 校验清单的外壳与通用键（这两个键在其中），只查形状与既有的跨键约束，不调 `definitionProblem`；别的键由 Coda 的贡献点登记表声明，按登记方的 schema 校验，本包不管它们的形状。协议定义的语义（命名空间须是插件 ID、两类能力是否重名、列的操作与流在不在、`conditions` 能否编译）在 `manifestProblem` 通过之后再调 `ownedProtocolsProblem` 查，两步都要调（见「好友共享能力」）：
 
 ```js
 import { ownedProtocolsProblem } from '@coda-console/protocol/protocol';
@@ -1118,7 +1151,7 @@ status：
 
 ## coda/resource-grant@1
 
-资源授权（Resource Grant）：持有机把一份资源的一项好友共享能力（见「好友共享能力」）授给一个经个人证书认证的根身份 `rootAuthor`。**授权正本只在持有机**（`resource.holder`），准入时由持有机按正本实时核验；调用都发给持有机上的这条记录。本包提供定义 `RESOURCE_GRANT_PROTOCOL`，它通过 `definitionProblem` 的全部检查，但**不在 `CORE_PROTOCOLS` 里**：由宿主实现之后自己登记，免得宿主还没装配就已经露出这个协议。
+资源授权（Resource Grant）：持有机把一份资源的一项显式声明的能力授给一个经个人证书认证的根身份 `rootAuthor`。**授权正本只在持有机**（`resource.holder`），准入时由持有机按正本实时核验；调用都发给持有机上的这条记录。本包提供定义 `RESOURCE_GRANT_PROTOCOL`，它通过 `definitionProblem` 的全部检查，但**不在 `CORE_PROTOCOLS` 里**：由宿主实现之后自己登记，免得宿主还没装配就已经露出这个协议。
 
 记录是持有机的授权簿：spec、status 都是空对象，不收别的键。
 
@@ -1132,7 +1165,7 @@ status：
 
 `resource.kind` 二选一，别的写法（含 `openai-speech`、`gemini-generate` 等其他接口名，以及大写或带 `@N` 的写法）都拒绝：
 
-- **协议名**（`命名空间/名字@大版本`），能力由那份定义的 `friendCapabilities` 声明，规则照旧；
+- **协议名**（`命名空间/名字@大版本`），能力由那份定义的 `resourceCapabilities`（原生调用）或 `friendCapabilities`（好友委托）声明；
 - **原生模型接口名** `openai-completions`、`openai-responses`、`anthropic-messages` 之一（schema 里的 `modelKind`）：资源是宿主的一项模型服务，机主可按它的引用 `coda://<接口名>/<UUID>` 逐人授给好友。这时 `resource.id` 必须是那项服务的记录 ID，小写 UUID（8-4-4-4-12，同本仓其他 UUID），非 UUID、大写都拒绝；`list` 的筛选 `resource` 写了原生接口名又写了 `id`，`id` 也须是小写 UUID。这类资源没有协议定义，能力由宿主的模型服务组件声明（例如 `model-use`），本包不规定能力名与它的 `conditions`，持有机照样按宿主的声明核对。例：
 
 ```json
