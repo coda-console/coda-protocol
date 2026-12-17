@@ -153,3 +153,20 @@ test('actual POST targets, exact raw search and empty suffix at every hop', () =
   assert.throws(() => decodeStream({ ...accept, search: expected.search + '&' + expected.search.slice(1) }, bytes));
   assert.throws(() => decodeStream({ ...incoming, name: 'forward-use' }, bytes));
 });
+
+test('C-side select, forward-discovery and forward-use still decode full-profile Owner packets', () => {
+  const discoverOwner = { ...owner, requestHash: digest(v.discover) };
+  discoverOwner.sig = signature(v.seeds.d, signingBytes('Owner', discoverOwner));
+  const at = name => ({ kind: records.gateway.name, name, method: 'POST', suffix: '', search: '', profile: owner.profile });
+  for (const [name, packet] of [
+    ['select', { request: route, owner: v.selectionOwner }],
+    ['forward-discovery', { request: v.discover, owner: discoverOwner }],
+    ['forward-use', { request, owner }],
+  ]) {
+    assert.equal(packet.owner.profile, owner.profile);
+    const value = decodeStream(at(name), Buffer.from(canonical(packet)));
+    assert.deepEqual(value, packet);
+    checkForward(value, name, atC, now);
+    assert.throws(() => decodeStream({ ...at(name), profile: 'discovery/1' }, Buffer.from(canonical(packet))), /unsupported/);
+  }
+});

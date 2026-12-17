@@ -51,10 +51,12 @@ export function decodeStream({ kind, name, method, suffix, search, profile }, by
   requireThat(record && Object.hasOwn(record.streams, name) && method === 'POST' && suffix === '');
   const [hop, scope] = name.split('-');
   const type = { manage: 'Manage', route: 'Route', hint: 'Hint', select: 'Select', forward: 'Forward' }[hop] ?? 'Request';
-  const value = decodeBytes(type, bytes, name === 'incoming-discovery' || name === 'accept-discovery');
+  const relay = name === 'incoming-discovery' || name === 'accept-discovery';
+  const value = decodeBytes(type, bytes, relay);
   const request = value.owner ? value.request : value;
-  // Fixed, not taken from the caller: a full-profile Request must keep the per-request mutual and delegation path.
-  if (value.owner) requireThat(value.owner.profile === discovery, 'unsupported');
+  // Only the Forward envelope chosen on these two discovery streams, fixed rather than taken from the caller:
+  // a full-profile Request must keep the per-request mutual and delegation path. C's own Owner entries are unaffected.
+  if (relay && value.owner) requireThat(value.owner.profile === discovery, 'unsupported');
   checkProfile(value.owner ?? value, { profile });
   if (value.owner) checkProfile(value.request, value.owner);
   if (scope) requireThat(scopeOf(request) === scope, 'binding');
