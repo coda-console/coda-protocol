@@ -50,7 +50,8 @@ export function decodeStream({ kind, name, method, suffix, search }, bytes) {
 }
 
 const domains = {
-  Cert: 'accord:cert:1', Claim: 'accord:record:1', Owner: 'coda:packaged-owner:1',
+  Cert: 'accord:cert:1', Claim: 'accord:record:1',
+  GatewayAddress: 'accord:record:1', Owner: 'coda:packaged-owner:1',
   GatewayQuery: 'coda:packaged-gateway-query:1', GatewayProof: 'coda:packaged-gateway-proof:1',
   Selected: 'coda:packaged-selected:1', Hint: 'coda:packaged-hint:1',
   Request: 'coda:packaged-request:1', Reply: 'coda:packaged-reply:1',
@@ -151,6 +152,15 @@ export function checkGatewayProof(proof, query, expected, now) {
   requireThat(canonical(proof.cert) === canonical(expected.cert), 'binding');
   live('GatewayProof', proof, now, query.audience);
   requireThat(expected.pending === proof.requestHash, 'replay');
+}
+
+// Original Accord record only. A withdrawal has no candidate. Neither result establishes mutual admission.
+export function checkGatewayAddress(value, { author, audience, version, current }) {
+  checkShape('GatewayAddress', value);
+  requireThat(current === true && value.version === version && value.author === author && author !== audience
+    && value.id === audience && (!value.audience.length || value.audience[0] === audience), 'binding');
+  signed('GatewayAddress', value, author);
+  return value.body.id ?? null;
 }
 
 // One host's withPackagedBinding snapshot only. This cannot establish reciprocal admission.

@@ -385,6 +385,28 @@
       "additionalProperties": false
     },
     "GatewayRole": {"enum": ["receiver", "provider"]},
+    "GatewayAddress": {
+      "type": "object",
+      "properties": {
+        "kind": {"const": "friends/packaged-address"},
+        "author": {"$ref": "#/$defs/Key"},
+        "id": {"$ref": "#/$defs/Key"},
+        "version": {"$ref": "#/$defs/Uint"},
+        "audience": {"type": "array", "maxItems": 1, "items": {"$ref": "#/$defs/Key"}},
+        "body": {
+          "type": "object",
+          "properties": {"id": {"$ref": "#/$defs/UUID"}},
+          "additionalProperties": false
+        },
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["kind", "author", "id", "version", "audience", "body", "sig"],
+      "additionalProperties": false,
+      "oneOf": [
+        {"properties": {"audience": {"type": "array", "minItems": 1}, "body": {"type": "object", "minProperties": 1}}},
+        {"properties": {"audience": {"const": []}, "body": {"const": {}}}}
+      ]
+    },
     "GatewayQuery": {
       "type": "object",
       "properties": {

@@ -160,5 +160,73 @@
       "channel": "node:receiver",
       "result": "local-only"
     }
-  ]
+  ],
+  "addresses": {
+    "c": {
+      "kind": "friends/packaged-address",
+      "author": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+      "id": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "version": 1800000000000,
+      "audience": [
+        "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa"
+      ],
+      "body": {
+        "id": "f142b86b-9c20-4011-874e-000000000031"
+      },
+      "sig": "40a1cfc56b3380a2a5ab7a4a0ceeaa7ab0278bdbef87cfff2cf1715ecc8357dbd9c41890fcc8030b3cc255a1ec0faea912d6ceca6a56b976fa2bc750e7c66408"
+    },
+    "b": {
+      "kind": "friends/packaged-address",
+      "author": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "id": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+      "version": 1800000000000,
+      "audience": [
+        "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5"
+      ],
+      "body": {
+        "id": "f142b86b-9c20-4011-874e-000000000032"
+      },
+      "sig": "77461b0614cb3096af667a488a7660dc41ed88793eb908c752da478943e7e456999c108ba0f62b2f04768e3ce7bd3f6388ada2c5913ad386ea0d37ee17b3c40f"
+    },
+    "replacement": {
+      "kind": "friends/packaged-address",
+      "author": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "id": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+      "version": 1800000000001,
+      "audience": [
+        "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5"
+      ],
+      "body": {
+        "id": "f142b86b-9c20-4011-874e-000000000033"
+      },
+      "sig": "a021b59aed53581ce1e0f96b750a25479e6341bfe977c311c8c21c8a38ec4716717b79a7c808b7a176241e6bc149ed27a0771595d7c736258375302d0a42f005"
+    },
+    "withdrawal": {
+      "kind": "friends/packaged-address",
+      "author": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "id": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+      "version": 1800000000002,
+      "audience": [],
+      "body": {},
+      "sig": "1252d7e19ee504e618900eb4bd0ba1a04379e6f37f3ccac2968700c1bbb85b8807c2806c5d3f13d595cda2fe599f3e8b0bf27ee5d04b77f8d1157bf1ada67c0b"
+    },
+    "reject": [
+      {
+        "field": "audience",
+        "value": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d"
+      },
+      {
+        "field": "author",
+        "value": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4"
+      },
+      {
+        "field": "current",
+        "value": false
+      },
+      {
+        "field": "version",
+        "value": 1800000000001
+      }
+    ]
+  }
 }

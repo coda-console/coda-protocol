@@ -5,7 +5,7 @@ import v from '@coda-console/protocol/vectors/friend-packaged-access-v1.json' wi
 import location from '@coda-console/protocol/vectors/friend-packaged-location-v1.json' with { type: 'json' };
 import {
   canonical, decode, decodeStream, digest, signingBytes, decodeGatewayQuery, checkGatewayQuery, checkGatewayProof,
-  checkLocalBinding,
+  checkGatewayAddress, checkLocalBinding,
 } from '@coda-console/protocol/friend-packaged-access-v1';
 import { signature, sha256 } from './signed-vectors.mjs';
 
@@ -97,11 +97,62 @@ test('only C has the channel on R’s side, B must independently admit C, neithe
       continue;
     }
     checkLocalBinding(snapshot, expected, now);
+    assert.throws(() => checkLocalBinding(snapshot, expected, peer.cert.until), /certificate/);
+    if (atB) {
+      // Before directory convergence the old signature still verifies. B must compare the actual held UUID.
+      const { b, replacement } = location.addresses;
+      const old = checkGatewayAddress(b, { author: keys.b, audience: keys.c, version: now, current: true });
+      const changed = { ...snapshot, record: service({ ...ctx, recordId: replacement.body.id }) };
+      assert.throws(() => checkLocalBinding(changed, { ...expected, recordId: old }, now), /unsupported/);
+    }
     const linked = { ...peer, channel: 'link:local-id' };
     checkLocalBinding({ ...snapshot, peer: linked }, { ...expected, peer: linked }, now);
     for (const change of [{ scope: 'other' }, { channel: 'node:other' }, { endpoint }, { cert: local.cert }])
       assert.throws(() => checkLocalBinding({ ...snapshot, peer: { ...peer, ...change } }, expected, now));
     assert.throws(() => checkLocalBinding(snapshot, { ...expected, current: false }, now));
     assert.throws(() => decode('GatewayProof', bytes(snapshot)));
+  }
+});
+
+test('only an original machine-signed Accord address for this one machine yields a candidate', () => {
+  const { b, c, reject } = location.addresses;
+  const expected = { author: keys.b, audience: keys.c, version: now, current: true };
+  assert.equal(checkGatewayAddress(b, expected), provider.query.recordId);
+  assert.equal(checkGatewayAddress(c, { ...expected, author: keys.c, audience: keys.b }), receiver.query.recordId);
+  for (const { field, value } of reject)
+    assert.throws(() => checkGatewayAddress(b, { ...expected, [field]: value }), /binding/);
+  const { sig, ...projection } = b, { audience, ...publicRecord } = b;
+  assert.throws(() => checkGatewayAddress(signed('GatewayAddress', 'b', publicRecord), expected), /invalid/);
+  assert.throws(() => checkGatewayAddress(projection, expected), /invalid/);
+  assert.throws(() => checkGatewayAddress({ ...b, body: c.body }, expected), /signature/);
+  assert.throws(() => checkGatewayAddress(signed('GatewayAddress', 'a', b), expected), /signature/);
+  for (const change of [{ kind: 'friends/test-packaged-address' }, { cert: selected.bCert },
+    { audience: [] }, { audience: [keys.c, keys.d] }, { audience: [keys.d] }, { id: keys.d }, { body: {} },
+    { body: { id: 'local' } }, { body: { ...b.body, grantId: 'private' } }, { mutual: true }])
+    assert.throws(() => checkGatewayAddress(signed('GatewayAddress', 'b', { ...b, ...change }), expected));
+});
+
+test('replacement and withdrawal invalidate earlier addresses, even with a valid signature', () => {
+  const { b, replacement, withdrawal } = location.addresses;
+  const read = (record, version) => checkGatewayAddress(record, { author: keys.b, audience: keys.c, version, current: true });
+  assert.ok(b.version < replacement.version && replacement.version < withdrawal.version);
+  assert.throws(() => read(b, replacement.version), /binding/);
+  assert.equal(read(replacement, replacement.version), replacement.body.id);
+  assert.throws(() => read(replacement, withdrawal.version), /binding/);
+  assert.equal(read(withdrawal, withdrawal.version), null);
+});
+
+test('addresses, withdrawals and same-root preflights cannot bootstrap incoming streams', () => {
+  const { b, c, replacement, withdrawal } = location.addresses;
+  for (const value of [b, c, replacement, withdrawal]) {
+    for (const type of ['GatewayQuery', 'GatewayProof', 'Selected', 'Request'])
+      assert.throws(() => decode(type, bytes(value)), /invalid/);
+  }
+  for (const name of ['incoming-discovery', 'incoming-use']) {
+    const stream = { ...path, name, id: b.body.id };
+    for (const value of [b, c, replacement, withdrawal, provider.query, receiver.query, provider.proof]) {
+      assert.throws(() => decodeStream(stream, bytes(value)), /invalid/);
+      assert.throws(() => decodeGatewayQuery(stream, bytes(value)), /invalid/);
+    }
   }
 });
