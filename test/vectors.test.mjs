@@ -7,10 +7,11 @@ import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
+import { manifestProblem } from '../validate.mjs';
 import pkg from '../package.json' with { type: 'json' };
-import { RUNTIME_CATALOG_FIELDS, CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, compileFriendConditions, definitionProblem } from '../protocol.mjs';
+import { RUNTIME_CATALOG_FIELDS, CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, compileFriendConditions, definitionProblem, invocationRequestProblem, invocationResponseProblem, ownedProtocolsProblem } from '../protocol.mjs';
 
-const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'agent-runtime', 'work-environment', 'work-environment-blueprint'];
+const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'resource-calls', 'agent-runtime', 'work-environment', 'work-environment-blueprint'];
 const read = file => JSON.parse(readFileSync(new URL(`../vectors/${file}`, import.meta.url), 'utf8'));
 const vector = Object.fromEntries(NAMES.map(name => [name, read(`${name}.json`)]));
 const fail = message => { throw new Error(message); };
@@ -168,6 +169,34 @@ test('view bridge: levels ascend, each member comes in once, and every stable wi
   const stable = read('../stable/view.json').entries.map(({ path }) => path).filter(path => path.startsWith('window.coda.'));
   assert.ok(stable.length > 0);
   for (const path of stable) assert.ok(members.includes(path), path);
+});
+
+const { definitions, requests, responses } = vector['resource-calls'];
+const observe = definition => ({ id: 'observe', name: 'observe', version: '1.0.0', contributes: { protocols: [definition] } });
+
+test('resourceCapabilities: only single operations without conditions or streams', () => {
+  for (const definition of definitions.valid) {
+    assert.equal(manifestProblem(observe(definition)), null);
+    assert.equal(definitionProblem(definition), null);
+    assert.equal(ownedProtocolsProblem(observe(definition)), null);
+  }
+  for (const definition of definitions.invalid) {
+    assert.notEqual(manifestProblem(observe(definition)), null);
+    assert.notEqual(definitionProblem(definition), null);
+  }
+});
+
+for (const { definition, at } of definitions.semanticInvalid) test(`resourceCapabilities: reject at ${at}`, () => {
+  assert.equal(manifestProblem(observe(definition)), null);
+  assert.ok(definitionProblem(definition)?.startsWith(`协议定义.${at}：`));
+  assert.ok(ownedProtocolsProblem(observe(definition))?.startsWith(`contributes.protocols[0].${at}：`));
+});
+
+test('lookupOnly: only an empty object on lookup, ordinary response envelopes', () => {
+  for (const request of requests.valid) assert.equal(invocationRequestProblem(request), null);
+  for (const request of requests.invalid) assert.notEqual(invocationRequestProblem(request), null);
+  for (const response of responses) assert.equal(invocationResponseProblem(response), null);
+  assert.deepEqual(responses.map(({ result }) => result.status), ['pending', 'completed', 'failed', 'unknown']);
 });
 
 // What friend-resource-grant says of the package's definitions is checked against them in protocol.test.mjs; here, what it says of itself.

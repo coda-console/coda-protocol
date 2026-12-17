@@ -67,6 +67,8 @@ export interface CallOptions {
  * - `plugin`: the plugin the call is made as. Relayed by the originating backend: the receiver cannot check it on its own.
  * - `parent`: whoever made the call directly, e.g. the session that did, an opaque reference. Relayed too, not checkable.
  * The page's opener (`device`, `name`, `local`) is relayed by the originating backend as well.
+ * - `source`: the direct entry verified by the holder for a protocol call. Only the host sets it. A page keeps its
+ *   plugin and instance even when opened by the owner. An absent source never proves native origin.
  * - `principal`: the verified personal identity behind the call (`CallerPrincipal`), filled only by this machine's host from a
  *   checked human proof, never from anything a page, a request body or its parameters, or another caller says of itself, and never
  *   relayed on trust: a call forwarded from another backend, which this machine cannot verify, carries none. Absent also on an
@@ -84,6 +86,7 @@ export interface CallOptions {
  * and a call relayed from another backend is `caller.machine !== undefined && caller.machine !== selfId`.
  */
 export interface CallerOrigin {
+  readonly source?: 'native' | 'page';
   machine?: string;
   plugin?: string;
   parent?: { kind: string; id: string };
@@ -94,7 +97,10 @@ export interface CallerOrigin {
  * Who is behind a call or a page, as this machine's host verified from a human proof. Read-only, and set by the host alone: it
  * is never taken from what a page, a request body or its parameters, or any other caller says of itself. It is absent when
  * nothing was verified (an older channel or host, or a call forwarded across machines that this machine cannot verify), and a
- * missing `principal` must never be read as a guest holding write permission.
+ * missing `principal` must never be read as a guest holding write permission. `owner` identifies the person only.
+ * A native resource operation requires a verified native source as well. To check a lost write reply the same subject
+ * re-signs the request to the original holder with the same record, operation and requestId, `lookupOnly: true` and
+ * `input: {}`. The host reads the retained outcome without invoking the handler, even when no outcome is found.
  */
 export interface CallerPrincipal {
   /** The personal public key the proof verified, `ed25519:` and 64 lowercase hexadecimal digits. */
@@ -221,6 +227,7 @@ export interface FriendCaller {
   plugin?: never;
   parent?: never;
   principal?: never;
+  readonly source?: never;
   /** A friend bound to this machine is `friend` itself, never a delegated one. */
   readonly delegatedFriend?: never;
 }

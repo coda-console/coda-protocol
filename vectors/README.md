@@ -164,6 +164,12 @@ header 恰好是 11 个字段。
 - 客户端：页面桥的检查读这份向量，断言 `PluginViewDocument` 里 `window.coda` 的成员集合等于各级 `members` 的并集。
 - 后端：`scripts/skeleton.mjs` 的页面桥与 API Level 检查读这份向量，断言 `api-surface.txt` 的 `bridge` 行（成员与 Level）与这份文件一致，`apiLevel` 等于后端的 API Level。主库加桥成员，要先在这里更新向量。
 
+## resource-calls
+
+- **用途**　原生资源能力的声明和原写的只读查回。`definitions.valid` 是 observe 两个种类的最小示例，省略业务约束。`invalid` 不合形状，`semanticInvalid` 形状合法但定义应在 `at` 拒绝。`requests` 区分正常调用和只收空对象的查回。`responses` 给出四种查回结局。
+- **来源**　[协议定义与调用](../docs/protocol.md#原生调用的资源能力)、[查回约定](../docs/protocol.md#原生写调用的只读查回)。
+- **接入**　`test/vectors.test.mjs` 检查清单和定义、请求与回答外壳。后端可据此核对声明及查回分流，客户端可核对请求编码和四种结局的解码。
+
 ## friend-resource-grant
 
 **用途**：持有机凭什么放行一位经委托而来的好友，分四部分：
