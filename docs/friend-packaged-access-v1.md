@@ -27,13 +27,15 @@ R 是使用人根，P 是提供人根。小写 d/c/b 和 a 或 audience 均为�
 | B gateway / incoming-discovery、incoming-use | Request → Reply | 经认证的好友 C |
 | A host / accept-discovery、accept-use | Request → Reply | B 在当次入站内的单跳委托 |
 | B gateway / incoming-discovery | Forward → Reply 或 Failure | 认证好友 C，封套 locate 返回 unsupported |
-| A host / accept-discovery | Forward → Reply | 认证同空间成员 B，含 B=A |
+| A host / accept-discovery | Forward → Reply | A 独立核实的同空间、同 P 网关 B，须持有 P 当前认可的机钥证书，B=A 同样要求 |
 
 ### 发现封套（discovery/1）
 
 这两条流按顶层 owner 是否存在一次选定 Forward 或原 Request，失败不回落。scope 和 accept 的唯一查询串 `?requestHash=` 加 H(完整已签 Request) 均按内层请求计算。选路仍互认。转送封套时 C 宿主在本空间核 checkForward 后直接开好友流，B 在当前绑定和轮次上核 checkIncoming 与 `checkOwner(forward,now)`，不需要 mutual 条目。双方不经插件交接，不改字节、不重签。B 按 audience 定向交本空间成员 A，无委托头。B 和收方均用 checkReply 复核成功答复。
 
-A 调 `checkRelay(forward,{audience,p,sender,now,profile})`，受众和 P 取本机，sender 是认证成员机钥，B=A 时用本机钥。只收 discover，核 R 直签及时效、b=sender、R 签发给 d 的有效 dCert、D 签 Owner 及时效、profile、r/p/roundId/d/c、请求摘要及 Owner.exp 不晚于证书和请求截止。Owner.space 保留原格式跨空间传递，仅 C 核其归属。A 独立核禁用名单、当前轮次，持久消费证明，按本机原账投影。无授权签空页。
+A 必须先从真实连接独立核实 B 是 P 当前认可的同空间网关。按认证发件机身份核对当前成员记录和唯一机钥，验证证书由本机管理根 P 签发、仍有效且未撤销，证书公钥与该连接对应的机钥一致。仅有同空间连接或请求中的 b 均不足为凭。B=A 时仅允许从当次已认证的好友入站本机交接，仍须核本机成员记录、管理根 P 和本机钥的有效未撤证书。持续复核至答复写完，失效立即中止。
+
+通过上述核验后，A 才能把已核实的同 P 成员机钥作为 sender 传给 `checkRelay(forward,{audience,p,sender,now,profile})`，受众和 P 取本机。只收 discover，核 R 直签及时效、b=sender、R 签发给 d 的有效 dCert、D 签 Owner 及时效、profile、r/p/roundId/d/c、请求摘要及 Owner.exp 不晚于证书和请求截止。Owner.space 保留原格式跨空间传递，仅 C 核其归属。A 独立核禁用名单、当前轮次，持久消费证明，按本机原账投影。无授权签空页。
 
 下文涉及只传 Request、按请求挑战及单跳委托的规定适用于旧路径。
 

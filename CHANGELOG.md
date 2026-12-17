@@ -4,7 +4,7 @@
 
 ## 6.77.0 — 2026-12-18
 
-- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 的 incoming-discovery 与 accept-discovery 可原样传递 Forward。新增 checkOwner 和持有机 checkRelay，保留单跳委托。记录与 wire schema 不变。
+- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 的 incoming-discovery 与 accept-discovery 可原样传递 Forward。新增 checkOwner 和持有机 checkRelay，保留单跳委托。A 须先从真实连接独立核实 B 是 P 当前认可的同空间网关，核对成员机钥和 P 签发的有效未撤证书，再以该机钥作为 checkRelay 的 sender。B=A 的本机交接同样须核验。记录与 wire schema 不变。
 
 ## 6.76.0 — 2026-12-17
 

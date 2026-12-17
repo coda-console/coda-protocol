@@ -320,6 +320,9 @@ export function checkOwner({ owner, request }, now) {
   live('Owner', owner, now, owner.d);
 }
 
+// sender must be the gateway key the holder independently matched to the authenticated
+// connection, current space membership and a live, unrevoked certificate issued by p.
+// For a local handoff (B=A), verify the local membership and certificate the same way.
 export function checkRelay(forward, { audience, p, sender, now, profile = 'discovery/1' }) {
   checkShape('Forward', forward);
   const { request } = forward;
