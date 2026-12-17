@@ -1066,6 +1066,65 @@
                 "properties": {"commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}, "publishedAt": {"type": "integer", "minimum": 0}}
               }
             }
+          },
+          "runtimeChoice": {
+            "type": "object",
+            "required": ["agentRef", "runtime", "title", "available"],
+            "properties": {
+              "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+              "runtime": {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "required": ["kind", "holder", "id"],
+                    "properties": {
+                      "kind": {"type": "string"},
+                      "holder": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+                      "id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+                    },
+                    "additionalProperties": false
+                  }
+                ],
+                "type": "object",
+                "properties": {"kind": {"const": "coda/agent-runtime@1"}}
+              },
+              "title": {"type": "string", "minLength": 1},
+              "available": {"type": "boolean"},
+              "reason": {"type": "string", "minLength": 1},
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1, "maxLength": 200},
+                    "name": {"type": "string", "minLength": 1, "maxLength": 200},
+                    "efforts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 200}, "name": {"type": "string", "minLength": 1, "maxLength": 200}},
+                        "required": ["id"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["id"],
+                  "additionalProperties": false
+                }
+              },
+              "defaultModel": {"type": "string", "maxLength": 200},
+              "efforts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 200}, "name": {"type": "string", "minLength": 1, "maxLength": 200}},
+                  "required": ["id"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "if": {"type": "object", "properties": {"available": {"const": false}}},
+            "then": {"type": "object", "required": ["reason"], "properties": {"reason": true}}
           }
         },
         "oneOf": [
@@ -1084,8 +1143,15 @@
               "spec": {
                 "allOf": [{"$ref": "#/$defs/spec"}],
                 "properties": {"selectionMode": {"const": "free"}, "presets": false, "defaultPresetId": false, "local": false}
+              },
+              "runtimes": {
+                "description": "首投时的 Agent 候选，由宿主按环境的有效要求和运行时就绪状态填写，插件不填。形状同 environmentRow 的 runtimes；环境非 active 时全部不可用。",
+                "type": "array",
+                "items": {"$ref": "#/$defs/runtimeChoice"}
               }
-            }
+            },
+            "if": {"properties": {"state": {"const": "active"}}},
+            "else": {"properties": {"runtimes": {"items": {"properties": {"available": {"const": false}}}}}}
           },
           {
             "description": "预设环境的使用态：只给席位摘要与选席所需字段，不给定义。",
@@ -1721,6 +1787,65 @@
                 "properties": {"commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}, "publishedAt": {"type": "integer", "minimum": 0}}
               }
             }
+          },
+          "runtimeChoice": {
+            "type": "object",
+            "required": ["agentRef", "runtime", "title", "available"],
+            "properties": {
+              "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+              "runtime": {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "required": ["kind", "holder", "id"],
+                    "properties": {
+                      "kind": {"type": "string"},
+                      "holder": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+                      "id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+                    },
+                    "additionalProperties": false
+                  }
+                ],
+                "type": "object",
+                "properties": {"kind": {"const": "coda/agent-runtime@1"}}
+              },
+              "title": {"type": "string", "minLength": 1},
+              "available": {"type": "boolean"},
+              "reason": {"type": "string", "minLength": 1},
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1, "maxLength": 200},
+                    "name": {"type": "string", "minLength": 1, "maxLength": 200},
+                    "efforts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 200}, "name": {"type": "string", "minLength": 1, "maxLength": 200}},
+                        "required": ["id"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["id"],
+                  "additionalProperties": false
+                }
+              },
+              "defaultModel": {"type": "string", "maxLength": 200},
+              "efforts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 200}, "name": {"type": "string", "minLength": 1, "maxLength": 200}},
+                  "required": ["id"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "if": {"type": "object", "properties": {"available": {"const": false}}},
+            "then": {"type": "object", "required": ["reason"], "properties": {"reason": true}}
           }
         },
         "$ref": "#/$defs/manage"
@@ -2482,6 +2607,65 @@
                 "properties": {"commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}, "publishedAt": {"type": "integer", "minimum": 0}}
               }
             }
+          },
+          "runtimeChoice": {
+            "type": "object",
+            "required": ["agentRef", "runtime", "title", "available"],
+            "properties": {
+              "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+              "runtime": {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "required": ["kind", "holder", "id"],
+                    "properties": {
+                      "kind": {"type": "string"},
+                      "holder": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+                      "id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+                    },
+                    "additionalProperties": false
+                  }
+                ],
+                "type": "object",
+                "properties": {"kind": {"const": "coda/agent-runtime@1"}}
+              },
+              "title": {"type": "string", "minLength": 1},
+              "available": {"type": "boolean"},
+              "reason": {"type": "string", "minLength": 1},
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1, "maxLength": 200},
+                    "name": {"type": "string", "minLength": 1, "maxLength": 200},
+                    "efforts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 200}, "name": {"type": "string", "minLength": 1, "maxLength": 200}},
+                        "required": ["id"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["id"],
+                  "additionalProperties": false
+                }
+              },
+              "defaultModel": {"type": "string", "maxLength": 200},
+              "efforts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 200}, "name": {"type": "string", "minLength": 1, "maxLength": 200}},
+                  "required": ["id"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "if": {"type": "object", "properties": {"available": {"const": false}}},
+            "then": {"type": "object", "required": ["reason"], "properties": {"reason": true}}
           }
         },
         "oneOf": [

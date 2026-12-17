@@ -2,6 +2,11 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.75.0 — 2026-12-17
+
+- `coda/environment-manager@1` 的 `list` 环境行与 `coda/work-environment@2` 的 `get(use)` 无预设分支新增可选 `runtimes`：首投时的 Agent 候选，形状同 `environmentRow` 的 `runtimes`，由宿主按环境的有效要求和运行时就绪状态填写，插件不填；环境非 active 时全部不可用。预设环境（`get(use)` 预设分支、带 presets 的 list 行）照 `presetEnvironmentRow` 不带候选，`manage` 管理态不带。
+- 候选定义 `runtimeChoice` 由 `scripts/sync-work-environment-v2.mjs` 从 `client/common.schema.json` 展开引用后复制进各结果 schema 的 `$defs`，测试核对一致。其他字段与操作、`@1`、`stable/` 不变。
+
 ## 6.74.0 — 2026-12-17
 
 - 会话首投、会话记录与会话传输里的环境引用 `workEnvironmentRef` 改为同时接受 `coda/work-environment@1` 和 `@2`：成品席位与自由选型的首投目标、提交记录、输入框、会话行与详情、推送载荷。`@1` 引用的行为不变，其他种类（如 `coda/environment-manager@1`）照旧拒绝。

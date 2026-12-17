@@ -7,7 +7,7 @@ import {
   definitionProblem,
 } from '@coda-console/protocol/protocol';
 import { workEnvironmentV2RecordProblem } from '@coda-console/protocol/validate';
-import { sharedDefs } from '../scripts/sync-work-environment-v2.mjs';
+import { runtimeChoice, sharedDefs } from '../scripts/sync-work-environment-v2.mjs';
 
 // The configuration the host compiles a protocol's schemas with (backend/src/components/protocols/types.mjs).
 const ajv = new Ajv({ allErrors: true, addUsedSchema: false, strict: true, strictTypes: false, strictRequired: false, allowUnionTypes: true });
@@ -59,6 +59,17 @@ const fullSpec = {
   },
 };
 const manageView = { projection: 'manage', record, revision, spec: fullSpec, status: { state: 'active', setup: 'ready' }, gaps: [], secrets: [{ slot: 'token', set: true }] };
+// Agent candidates as environmentRow carries them: one ready, one down with its reason; then malformed ones.
+const candidate = {
+  agentRef: `coda://agents/${uuid(6)}`, runtime: { kind: 'coda/agent-runtime@1', holder: uuid(3), id: uuid(8) }, title: 'Codex', available: true,
+  models: [{ id: 'gpt-x', efforts: [{ id: 'high' }] }], defaultModel: 'gpt-x',
+};
+const down = { ...candidate, available: false, reason: '未登录' };
+const badCandidates = [
+  without(candidate, 'agentRef'), { ...candidate, agentRef: 'codex' }, without(candidate, 'runtime'),
+  { ...candidate, runtime: { ...candidate.runtime, kind: 'coda/agent@1' } }, { ...candidate, runtime: { ...candidate.runtime, extra: 1 } },
+  without(candidate, 'title'), { ...candidate, available: 'yes' }, without(down, 'reason'), { ...candidate, models: [{ name: 'x' }] },
+];
 // What both save inputs refuse whatever their expectedRevision: a full spec and a draft at once, or half a draft.
 const mixed = spec => [{ spec, draftId: uuid(7) }, { spec, digest }, { spec, draftId: uuid(7), digest }, { draftId: uuid(7) }, { digest }];
 
@@ -167,11 +178,18 @@ test('anchor list, draft and save', () => {
     { environments: [] },
     { environments: [row, { ...row, setup: 'incomplete', fileSource: { kind: 'directory', project: 'p-1' } }] },
     { environments: [{ ...row, presets: [{ presetId: 'editor', title: '编辑', available: false, reason: 'setup-incomplete' }] }] },
+    { environments: [{ ...row, runtimes: [candidate, down] }, { ...row, runtimes: [] }, { ...row, state: 'disabled', runtimes: [down] }] },
   ], [
     {}, { environments: [without(row, 'revision')] }, { environments: [{ ...row, record: { kind: 'coda/work-environment@1', id: uuid(1) } }] },
     { environments: [{ ...row, presets: [{ presetId: 'editor', title: '编辑', available: false }] }] },
     { environments: [{ ...row, presets: [{ presetId: 'editor', title: '编辑', available: true, model: 'gpt-x' }] }] },
+    ...badCandidates.map(bad => ({ environments: [{ ...row, runtimes: [bad] }] })),
+    { environments: [{ ...row, runtimes: {} }] },
+    // a preset row carries no candidates, and an inactive environment none available
+    { environments: [{ ...row, presets: [{ presetId: 'editor', title: '编辑', available: true }], runtimes: [candidate] }] },
+    { environments: [{ ...row, state: 'disabled', runtimes: [candidate] }] },
   ]);
+  assert.deepEqual(list.result.$defs, { runtimeChoice }, 'list: node scripts/sync-work-environment-v2.mjs');
   cases('anchor draft input', draft.input, [{ requestId, spec: { name: '新' } }], [{ spec: { name: '新' } }, { requestId }, { requestId, spec: { name: '新' }, base: revision }]);
   cases('anchor draft result', draft.result, [{ draftId: uuid(7), digest, changes: [{ path: 'name', change: 'added' }] }],
     [{ draftId: uuid(7), digest }, { draftId: 'd', digest, changes: [] }, { draftId: uuid(7), digest, changes: [{ path: 'name', change: 'moved' }] }]);
@@ -201,6 +219,7 @@ test('get(manage), @2 save and anchor save answer the one manage view, secrets o
       { ...manageView, secrets: [{ slot: 'token', set: 'yes' }] },
       { ...manageView, gaps: [{ kind: 'secret', id: 'token', value: 'sk-live' }] },
       { ...manageView, extra: true },
+      { ...manageView, runtimes: [candidate] },
     ]);
   }
   assert.deepEqual(v2.operations.admit.result.$defs, shared);
@@ -217,6 +236,7 @@ test('@2 get(use): a free environment gives its sanitized spec, a preset one onl
   const sealed = { projection: 'use', record, revision, name: '写作', state: 'active', selectionMode: 'preset', presets: seats, defaultPresetId: 'editor' };
   cases('get result', get.result, [
     plain, { ...plain, setup: 'ready', spec: { name: '写作', selectionMode: 'free' } }, sealed, { ...sealed, icon: 'pencil', setup: 'incomplete' },
+    { ...plain, runtimes: [candidate, down] }, { ...plain, runtimes: [] }, { ...plain, state: 'retired', runtimes: [down] },
   ], [
     // neither, or both
     without(plain, 'spec'), { ...sealed, spec: free }, { ...plain, presets: seats, defaultPresetId: 'editor' },
@@ -233,6 +253,10 @@ test('@2 get(use): a free environment gives its sanitized spec, a preset one onl
     { ...sealed, presets: [{ presetId: 'writer', title: '写手', available: false }] },
     { ...sealed, selectionMode: 'free' }, { ...sealed, gaps: [] }, without(sealed, 'name'),
     without(plain, 'state'), { ...plain, gaps: [] },
+    // candidates: well formed, none available off an inactive environment, never on a preset row
+    ...badCandidates.map(bad => ({ ...plain, runtimes: [bad] })), { ...plain, runtimes: candidate },
+    { ...plain, state: 'disabled', runtimes: [candidate] },
+    { ...sealed, runtimes: [candidate] }, { ...sealed, runtimes: [] },
   ]);
 });
 

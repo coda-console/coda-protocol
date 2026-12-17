@@ -1,8 +1,11 @@
 // The host compiles each schema of a protocol on its own, so a result schema cannot $ref the record's spec or another
 // result. One copy of the shared definitions sits in $defs of each schema that needs them: the spec's own $defs, the spec
 // and status themselves, and what get's result defines (record, manage, presetChoice). Run after editing any of these.
+// The Agent candidates (runtimeChoice) come from client/common.schema.json with their $refs inlined; the anchor's list
+// result carries that one definition too. Run after editing runtimeChoice there as well.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import common from '../client/common.schema.json' with { type: 'json' };
 
 const OWN = ['record', 'manage', 'presetChoice'];
 export const files = {
@@ -10,9 +13,15 @@ export const files = {
   manager: new URL('../schemas/protocol/v1/environment-manager.json', import.meta.url),
 };
 
+const resolve = value => Array.isArray(value) ? value.map(resolve)
+  : value === null || typeof value !== 'object' ? value
+  : value.$ref ? resolve(common.$defs[value.$ref.slice('#/$defs/'.length)])
+  : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolve(item)]));
+export const runtimeChoice = resolve(common.$defs.runtimeChoice);
+
 export function sharedDefs(v2) {
   const { $defs, ...spec } = v2.spec, own = v2.operations.get.result.$defs;
-  return { ...Object.fromEntries(OWN.map(key => [key, own[key]])), ...$defs, spec, status: v2.status };
+  return { ...Object.fromEntries(OWN.map(key => [key, own[key]])), ...$defs, spec, status: v2.status, runtimeChoice };
 }
 
 // The schemas carrying the copy: get, save and admit results of @2, save result of the anchor.
@@ -39,6 +48,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const { $defs, ...rest } = operation.result;
     operation.result = { $defs: shared, ...rest };
   }
+  const { $defs, ...list } = manager.operations.list.result;
+  manager.operations.list.result = { $defs: { runtimeChoice }, ...list };
   writeFileSync(files.v2, format(v2) + '\n');
   writeFileSync(files.manager, format(manager) + '\n');
 }
