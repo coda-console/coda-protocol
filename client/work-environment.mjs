@@ -35,6 +35,10 @@ function compile() {
     binding: ajv.compile(read('../schemas/protocol/v1/local-sealed-binding.json')),
     runtime: ajv.compile(read('../schemas/protocol/v1/agent-runtime.json').spec),
     blueprint: ajv.compile(read('../schemas/protocol/v1/work-environment-blueprint.json')),
+    // Compiled as the host compiles a protocol's schemas.
+    ...(({ spec, status }, host) => ({ v2Spec: host.compile(spec), v2Status: host.compile(status) }))(
+      read('../schemas/protocol/v1/work-environment-v2.json'),
+      new Ajv({ allErrors: true, addUsedSchema: false, strict: true, strictTypes: false, strictRequired: false, allowUnionTypes: true })),
     // What one record can hold once every slot of a blueprint is bound.
     capacity: {
       operations: common.$defs.environmentSpec.properties.allowedOperations.maxItems,
@@ -396,6 +400,48 @@ function recordProblem(spec, status, holder) {
 export function workEnvironmentRecordProblem({ spec, status, workEnvironment }, context = {}) {
   return shape('environmentSpec', spec) || (status !== undefined && shape('environmentStatus', status)) ||
     recordProblem(spec, status, context.holder ?? workEnvironment?.holder);
+}
+
+// What workEnvironmentRecordProblem checks of @1, on the layout of coda/work-environment@2: settings sit apart from
+// plugins, bindings in local, the approval ceiling in local.approved. A secret slot is never bound in the record.
+function v2RecordProblem(spec, holder) {
+  const { plugins = [], slots = [], settings = {}, capabilities = {}, origin, local = {} } = spec;
+  if (new Set(plugins.map(item => item.plugin)).size !== plugins.length) return '重复的环境插件 ID';
+  if ([...plugins.map(item => item.source), origin].some(source => source?.kind === 'git' && !URL.canParse(source.repo))) return 'Git 仓库地址无效';
+  if (Object.keys(settings).some(id => !pluginOf(spec, id))) return '设置引用了未声明的插件';
+  const problem = declarationProblem({ ...spec, plugins: plugins.map(({ plugin }) => ({ plugin, settings: settings[plugin] })) });
+  if (problem) return problem;
+  if (slots.some(slot => slot.setting && Object.hasOwn(settings[slot.plugin] ?? {}, slot.setting))) return '设置槽位的取值只在 local.slots';
+  const bindings = local.slots ?? [], seats = local.presets ?? [];
+  if (new Set(bindings.map(item => item.slot)).size !== bindings.length || new Set(seats.map(item => item.presetId)).size !== seats.length)
+    return '重复的绑定目标';
+  for (const item of bindings) {
+    const slot = slots.find(candidate => candidate.id === item.slot);
+    if (!slot) return '绑定的槽位不存在';
+    if (slot.field) return '密文槽位不能绑定，值只经只写通道';
+    if (Object.hasOwn(item, 'record') !== Boolean(slot.kind)) return '槽位绑定与槽位类型不符';
+    if (item.record && holder !== undefined && (item.record.holder ?? holder) !== holder) return '记录槽位只能绑定本机持有的记录';
+  }
+  if (!seats.every(item => spec.presets?.some(preset => preset.presetId === item.presetId))) return '绑定的席位不存在';
+  const granted = new Set((capabilities.allowedOperations ?? []).map(item => key(item.protocol, item.operation, item.recordId)));
+  const bound = derived(slots.map(slot => ({ ...slot, record: bindings.find(item => item.slot === slot.id)?.record })));
+  if ([...bound].some(item => !granted.has(item))) return '已绑定的记录槽位未物化进 allowedOperations';
+  if (origin?.kind !== 'git') return null;
+  if (granted.size !== bound.size) return 'Git 来源环境的 allowedOperations 只能来自记录槽位绑定';
+  const grants = capabilities.grants ?? [];
+  if (grants.some(grant => grant.recordId)) return 'Git 来源环境的插件授权不能指定 recordId';
+  const { approved } = local;
+  if (!approved) return 'Git 来源环境缺少批准上限';
+  const needed = { grants: grants.map(({ plugin, protocol, operation }) => ({ plugin, protocol, operation })), slots: requested({ slots }).slots };
+  if (!within(needed, approved) || plugins.some(({ plugin, scope, source }) => scope === 'private' &&
+      !approved.plugins.some(item => item.plugin === plugin && equal(item.source, source)))) return '采用的配方超出机主批准上限';
+  return null;
+}
+
+// A stored or returned coda/work-environment@2 record: shape against the definition, then v2RecordProblem. The holder
+// comes from context; without it, a bound record's holder is not checked.
+export function workEnvironmentV2RecordProblem({ spec, status }, context = {}) {
+  return shape('v2Spec', spec) || (status !== undefined && shape('v2Status', status)) || v2RecordProblem(spec, context.holder);
 }
 
 const derived = slots => new Set((slots ?? []).filter(slot => slot.record)

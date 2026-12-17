@@ -1,0 +1,44 @@
+// The host compiles each schema of a protocol on its own, so a result schema cannot $ref the record's spec or another
+// result. One copy of the shared definitions sits in $defs of each schema that needs them: the spec's own $defs, the spec
+// and status themselves, and what get's result defines (record, manage, presetChoice). Run after editing any of these.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const OWN = ['record', 'manage', 'presetChoice'];
+export const files = {
+  v2: new URL('../schemas/protocol/v1/work-environment-v2.json', import.meta.url),
+  manager: new URL('../schemas/protocol/v1/environment-manager.json', import.meta.url),
+};
+
+export function sharedDefs(v2) {
+  const { $defs, ...spec } = v2.spec, own = v2.operations.get.result.$defs;
+  return { ...Object.fromEntries(OWN.map(key => [key, own[key]])), ...$defs, spec, status: v2.status };
+}
+
+// The schemas carrying the copy: get, save and admit results of @2, save result of the anchor.
+export const targets = (v2, manager) =>
+  [v2.operations.get, v2.operations.save, v2.operations.admit, manager.operations.save];
+
+// Small values on one line, the rest two-space indented.
+const inline = value => Array.isArray(value) ? `[${value.map(inline).join(', ')}]`
+  : value !== null && typeof value === 'object' ? `{${Object.entries(value).map(([key, item]) => `${JSON.stringify(key)}: ${inline(item)}`).join(', ')}}`
+  : JSON.stringify(value);
+function format(value, indent = '') {
+  const flat = inline(value);
+  if (value === null || typeof value !== 'object' || indent.length + flat.length <= 150) return flat;
+  const inner = indent + '  ', array = Array.isArray(value);
+  const items = array ? value.map(item => inner + format(item, inner))
+    : Object.entries(value).map(([key, item]) => `${inner}${JSON.stringify(key)}: ${format(item, inner)}`);
+  return `${array ? '[' : '{'}\n${items.join(',\n')}\n${indent}${array ? ']' : '}'}`;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const v2 = JSON.parse(readFileSync(files.v2, 'utf8')), manager = JSON.parse(readFileSync(files.manager, 'utf8'));
+  const shared = sharedDefs(v2);
+  for (const operation of targets(v2, manager)) {
+    const { $defs, ...rest } = operation.result;
+    operation.result = { $defs: shared, ...rest };
+  }
+  writeFileSync(files.v2, format(v2) + '\n');
+  writeFileSync(files.manager, format(manager) + '\n');
+}
