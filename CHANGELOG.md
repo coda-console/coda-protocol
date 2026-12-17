@@ -2,6 +2,10 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.77.0 — 2026-12-18
+
+- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 的 incoming-discovery 与 accept-discovery 可原样传递 Forward。新增 checkOwner 和持有机 checkRelay，保留单跳委托。记录与 wire schema 不变。
+
 ## 6.76.0 — 2026-12-17
 
 - [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 在原 incoming-discovery 冻结跨根宿主只读互认，在原 manage 冻结机主单行回读。新增仅发现的 `discovery/1`、校验和跨语言向量。记录、流、签名域与稳定面不变，未开通运行时。

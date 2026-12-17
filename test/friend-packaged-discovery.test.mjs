@@ -7,7 +7,7 @@ import f from '@coda-console/protocol/vectors/friend-packaged-discovery-v1.json'
 import {
   canonical, digest, decode, decodeStream, signingBytes, checkGatewayAddress, decodeGatewayQuery, checkGatewayProof,
   checkLocalBinding, decodeMutualQuery, checkMutualQuery, checkMutualProof, decodeManageRead, checkManageStatus,
-  checkManage, checkForward, checkSelected, checkIncoming, checkTarget, checkReply, checkRequest,
+  checkManage, checkForward, checkRelay, checkSelected, checkIncoming, checkTarget, checkReply, checkRequest,
 } from '@coda-console/protocol/friend-packaged-access-v1';
 import { signature, sha256 } from './signed-vectors.mjs';
 
@@ -142,4 +142,32 @@ test('fixed cross-language failures with fresh signatures on altered messages', 
     }
     assert.throws(() => checks[at](input), { message: error }, at + '.' + path);
   }
+});
+
+test('relay binds both signatures to discover and the authenticated sender, without a local space comparison', () => {
+  const { discover: request, discoverOwner: owner, relay } = f;
+  const packet = { owner, request };
+  const context = { audience: keys.a, p: keys.p, sender: relay.sender, now };
+  const accept = { ...post, kind: records.host.name, name: 'accept-discovery', search: relay.search };
+  assert.equal(digest(packet), relay.hash);
+  for (const stream of [incoming, accept]) {
+    const forward = decodeStream(stream, bytes(packet));
+    assert.deepEqual(forward, packet);
+    checkRelay(forward, context);
+    assert.throws(() => decodeStream(stream, bytes({ ...packet, owner: null })));
+  }
+  assert.throws(() => decodeStream({ ...accept, search: '?requestHash=' + relay.hash }, bytes(packet)));
+  for (const change of [{ sender: relay.wrongSender }, { p: keys.r }, { audience: keys.b }, { now: owner.exp }])
+    assert.throws(() => checkRelay(packet, { ...context, ...change }));
+  for (const change of [{ dCert: relay.wrongCert }, { d: keys.c }, { requestHash: relay.hash }, { space: owner.space + 'x' }])
+    assert.throws(() => checkRelay({ request, owner: { ...owner, ...change } }, context));
+  const resign = change => {
+    const value = { ...owner, ...change };
+    return { request, owner: { ...value, sig: signature(v.seeds.d, signingBytes('Owner', value)) } };
+  };
+  checkRelay(resign({ space: owner.space + 'x' }), context);
+  assert.throws(() => checkRelay(resign({ iat: now + 1, exp: request.exp + 1 }), { ...context, now: now + 1 }), /invalid/);
+  assert.throws(() => checkRelay(resign({ dCert: relay.wrongCert }), context), /certificate/);
+  assert.throws(() => checkRelay({ owner, request: { ...request, sig: owner.sig } }, context), /signature/);
+  assert.throws(() => checkRelay({ owner: f.locateOwner, request: f.locate }, { ...context, audience: keys.b }), /binding/);
 });
