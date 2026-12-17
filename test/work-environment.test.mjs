@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import {
   AGENT_RUNTIME_PROTOCOL as runtime, CORE_PROTOCOLS, LOCAL_SEALED_BINDING, RUNTIME_CATALOG_FIELDS,
-  WORK_ENVIRONMENT_PROTOCOL as environment, definitionProblem, invocationRequestProblem, invocationResponseProblem,
+  WORK_ENVIRONMENT_PROTOCOL as environment, WORK_ENVIRONMENT_V2_PROTOCOL as v2, definitionProblem, invocationRequestProblem, invocationResponseProblem,
 } from '@coda-console/protocol/protocol';
 import { workEnvironmentCallProblem } from '@coda-console/protocol/validate';
 import common from '../client/common.schema.json' with { type: 'json' };
@@ -68,7 +68,8 @@ test('standalone client fields match their protocol sources (node scripts/sync-w
   assert.equal(defs.agentRef.pattern, `^coda://agents/${uuid}$`);
   assert.equal(defs.environmentComposer.pattern, `^new-work:${uuid}:${uuid}$`);
   assert.equal(defs.runtimeRef.properties.kind.const, runtime.name);
-  assert.equal(defs.workEnvironmentRef.properties.kind.const, environment.name);
+  assert.equal(defs.workEnvironmentV1Ref.properties.kind.const, environment.name);
+  assert.deepEqual(defs.workEnvironmentRef.properties.kind.enum, [environment.name, v2.name]);
 });
 
 test('environment and native calls: closed records, revision on updates, no credentials or weaker isolation', () => {

@@ -2,9 +2,30 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
-## 6.73.0 — 2026-12-17
+## 6.76.0 — 2026-12-17
 
 - [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 在原 incoming-discovery 冻结跨根宿主只读互认，在原 manage 冻结机主单行回读。新增仅发现的 `discovery/1`、校验和跨语言向量。记录、流、签名域与稳定面不变，未开通运行时。
+
+## 6.75.0 — 2026-12-17
+
+- `coda/environment-manager@1` 的 `list` 环境行与 `coda/work-environment@2` 的 `get(use)` 无预设分支新增可选 `runtimes`：首投时的 Agent 候选，形状同 `environmentRow` 的 `runtimes`，由宿主按环境的有效要求和运行时就绪状态填写，插件不填；环境非 active 时全部不可用。预设环境（`get(use)` 预设分支、带 presets 的 list 行）照 `presetEnvironmentRow` 不带候选，`manage` 管理态不带。
+- 候选定义 `runtimeChoice` 由 `scripts/sync-work-environment-v2.mjs` 从 `client/common.schema.json` 展开引用后复制进各结果 schema 的 `$defs`，测试核对一致。其他字段与操作、`@1`、`stable/` 不变。
+
+## 6.74.0 — 2026-12-17
+
+- 会话首投、会话记录与会话传输里的环境引用 `workEnvironmentRef` 改为同时接受 `coda/work-environment@1` 和 `@2`：成品席位与自由选型的首投目标、提交记录、输入框、会话行与详情、推送载荷。`@1` 引用的行为不变，其他种类（如 `coda/environment-manager@1`）照旧拒绝。
+- 新增只收 `@1` 的 `workEnvironmentV1Ref`。`coda/machine@1` 的环境管理操作、`environmentRow`、`presetEnvironmentRow` 与 `localSealedExecutionProblem` 改用它，接受面不变。
+- 机主 `/v1/health` 新增可选的封闭对象 `environmentManager`：`{enabled, record?: {kind: "coda/environment-manager@1", id}}`，报告插件环境开关与本机锚点引用。五种状态与客户端分流见 [client/README.md](client/README.md#管理与选择) 的「插件环境锚点」。
+- 向量 `work-environment` 新增 `environmentKinds`（接受与拒绝的引用种类），`list`、`get`、`update` 反例补 `@2` 引用。`@1`、`@2`、锚点的定义与操作不变，`stable/` 不变。
+
+## 6.73.0 — 2026-12-17
+
+- 新增 [`coda/work-environment@2`](docs/protocol.md#codawork-environment2) 与锚点种类 [`coda/environment-manager@1`](docs/protocol.md#codaenvironment-manager1)，导出为 `WORK_ENVIRONMENT_V2_PROTOCOL`、`ENVIRONMENT_MANAGER_PROTOCOL`。不进 `CORE_PROTOCOLS`，`local`、`nativeOnly` 等宿主标记由宿主登记时加。
+- `@2` 的 spec 只有 `name` 必填，一次定齐文件来源、插件、能力、设置、角色与指令、自带项、席位、导入来源、迁移来源与本机部分；status 是状态、配置是否齐全、草稿摘要与发布结果。密文只声明键名。
+- 锚点操作 `list`、`draft`、`save`，`@2` 操作 `get`、`draft`、`save`、`bind`、`configure`、`retire`、`admit`。写操作输入带 `requestId`，`save`、`bind`、`configure`、`retire` 带 `expectedRevision`。除 `admit` 外每个操作各声明一项 `resourceCapabilities`。
+- 锚点 `save`、`@2` `save` 与 `get(manage)` 回同一份管理态，密文只回 `{slot,set}`。`get(use)` 分两支：无预设环境给不含本机部分与席位的 spec，预设环境只给席位摘要与默认席位。`save` 给 spec 或草稿二选一，不能混搭。`admit` 的有效定义与记录 spec 同形。
+- `bind` 的输入只核形状，点名的席位与槽位是否存在、种类是否相符、密文槽位不可绑定，由实现方按目标记录核对。记录级跨字段规则用新的 `workEnvironmentV2RecordProblem` 检查。
+- `coda/work-environment@1` 及其客户端生成物不变，`stable/` 不变。
 
 ## 6.72.0 — 2026-12-17
 

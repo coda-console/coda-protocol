@@ -731,6 +731,56 @@ spec、status 都是封闭对象，仅表中标明可选的字段可省略，不
 
 本机会话仍由宿主定义 `coda/thread@1`。spec 的 project 与 workEnvironment 恰一。opened、退出、额度及其恢复事件中的 projectId 与 workEnvironment 同样恰一，含嵌套的原事件。无目录时 worktree 和 onDisk 为 false，workspace 查询返回协议错误 `unsupported`，不返回 gone。旧目录会话、目录查询结果和外部会话不变。
 
+## coda/work-environment@2
+
+[定义](../schemas/protocol/v1/work-environment-v2.json)导出为 `WORK_ENVIRONMENT_V2_PROTOCOL`，与 `@1` 并存，`@1` 不变。一条记录是一个环境的正本，由环境管理插件持有。宿主登记时自己加 `local`、`nativeOnly` 等标记，不开 spaceProjection，`admit` 由宿主标为只限 Coda 调；协议定义里没有这些键，也没有 permissions、friendCapabilities。修订号用记录信封的 revision（`<sequence>:<version>`）。
+
+| spec 段 | 约束 |
+| --- | --- |
+| name、icon | name 必填，其余各段都可选 |
+| fileSource | 缺省为无目录；`{kind:"directory",project}` 引用本机目录；`{kind:"composition",project}` 引用多仓入口目录 |
+| plugins | 按 plugin 唯一：`{plugin,scope,source?}`，scope 为 `machine` 用机器安装，为 `private` 须带来源锁；或 `{plugin,sharedFrom}` 选用某台机器分享的插件 |
+| capabilities | `mode` 必填：`directory` 时生效结果按目录现算、本段只读，`explicit` 时按本段生效。可选 `disabled`（skills、mcpServers、tools、commands，各为 `{plugin,name}`）、`allowedOperations`（同 `@1`）、`grants`（私有实例授权 `{plugin,protocol,operation,recordId?}`） |
+| settings | 插件 ID → 设置键 → 值，只存非敏感值 |
+| role、instructions | 角色正文；额外指令按序 `{kind:"text",text}` 或 `{kind:"file",path}`（文件来源下的相对路径） |
+| harness | `minimumIsolation`，`disabled` 列可删的自带项 |
+| requires、preferredAgents | 同 `@1` |
+| slots | 同 `@1` 的三类槽位，记录槽位不带绑定。密文槽位只声明 `field`，任何槽位都不收值 |
+| presets、selectionMode、defaultPresetId | 席位不带 binding，`agent` 只限定 Agent：`implementations`、`model`、`effort`、`options`，不含 agentRef 或运行时引用。`selectionMode: "preset"` 时须带非空 presets 与 defaultPresetId |
+| origin | `{kind:"git",repo,path,ref,adoptedCommit}` 或 `{kind:"directory",path,adoptedDigest}`，只供拉取 |
+| legacy | `{environmentId}` 或 `{project}` 恰一，可带迁移基准 `base:{legacy,migrated}` |
+| local | 本机部分，`use` 投影不出现：席位执行绑定 `presets[]{presetId,binding:{agentRef,model?,effort?,options?}}`、槽位绑定 `slots[]`（记录槽位 `{slot,record}`、设置槽位 `{slot,value}`，密文槽位不能绑定）、批准上限 `approved{plugins,grants,slots}` |
+
+status：`state` 必填（`active`、`disabled`、`retired`），可选 `setup`（`ready`、`incomplete`）、`drafts`（`{draftId,digest,source,base?,createdAt}`，source 为 `editor`、`agent`、`pull`）、`publication`（`{commit,publishedAt}`）。
+
+| 操作 | 输入 | 结果 | 资源能力 |
+| --- | --- | --- | --- |
+| `get`（safe） | `projection`：`use` 或 `manage` | manage：管理态 `{projection,record,revision,spec,status,gaps,secrets}`，secrets 每项只有 `{slot,set}`。use 二选一：无预设环境 `{projection,record,revision,state,setup?,spec,runtimes?}`，spec 不含 local、presets、defaultPresetId，selectionMode 只能是 free，runtimes 见下；预设环境 `{projection,record,revision,name,icon?,state,setup?,selectionMode:"preset",presets,defaultPresetId}`，presets 只是席位摘要 `{presetId,title,icon?,summary?,available,reason?}`，不给 spec | `read-environment` |
+| `draft` | `requestId`、`base`、`spec` | `{draftId,digest,changes}`，记录不变 | `draft-environment` |
+| `save` | `requestId`、`expectedRevision`，加 `spec`（不带 draftId、digest），或 `draftId`+`digest`（不带 spec） | 管理态 | `save-environment` |
+| `bind` | `requestId`、`expectedRevision`，`presets[]{presetId,binding\|null}`、`slots[]` 至少一项，null 为解绑。输入只核形状，点名的席位与槽位是否存在、种类是否相符、密文槽位不可绑定，由实现方按目标记录核对 | `{revision}` | `bind-environment` |
+| `configure` | `requestId`、`expectedRevision`、`state`（`active` 或 `disabled`） | `{revision,state}` | `configure-environment` |
+| `retire` | `requestId`、`expectedRevision` | `{revision,state:"retired"}` | `retire-environment` |
+| `admit`（safe） | `requestId`、`entry`（`first`、`continue`、`restore`、`switch`、`child`、`workflow`）、`session`、`participant{agentRef,runtime?,model?,effort?,options?}`、`principal`（`{kind:"owner"}` 或 `{kind:"origin",root}`）、`preset?` | `{decision:"allow",revision,effective}` 或 `{decision:"deny",reason}`。effective 的 fileSource、plugins、capabilities、harness、requires、preferredAgents、settings、role、instructions 与记录 spec 同形，各自可省；预设会话另带 `binding`（同 local 的执行绑定，须有 agentRef），reason 为 `retired`、`disabled`、`setup-incomplete`、`not-permitted`、`invalid`。调不通按暂不可用处理，不是 deny | 无 |
+
+`runtimes` 是首投时的 Agent 候选，形状同客户端 `environmentRow` 的 `runtimes`（`client/common.schema.json#/$defs/runtimeChoice`），由宿主按环境的有效要求和运行时就绪状态填写，插件不填；环境非 active 时全部不可用。只在 use 投影的无预设环境出现，预设环境与 manage 不给。
+
+draft、save 的 `spec` 在输入里只限为对象，由实现方按上面的 spec 校验。管理态、记录 spec 与 status 在锚点 save、`@2` save、get、admit 四个结果 schema 的 `$defs` 里各有一份同样的副本：宿主逐个编译 schema，不能跨 schema 引用。正本是 spec、status 与 get 结果里的 record、manage、presetChoice，以及 `client/common.schema.json` 的 `runtimeChoice`（展开引用后复制，锚点 list 结果也带一份），改后跑 `node scripts/sync-work-environment-v2.mjs`，测试核对副本一致。
+
+跨字段规则用 `workEnvironmentV2RecordProblem({spec, status}, {holder?})`（`@coda-console/protocol/validate`）检查，对应 `@1` 的 `workEnvironmentRecordProblem`：插件 ID 唯一、Git 地址可解析；设置只给已声明的插件；槽位 ID 唯一，设置与密文槽位引用已声明的插件，同一字段只被一个槽位引用；密文字段不写进 settings，设置槽位的取值只在 local.slots；free 不带席位，preset 的席位 ID 唯一、默认席位存在、席位工具子集在环境范围内；local 的绑定目标存在、种类相符、密文槽位不可绑定、记录槽位只绑本机记录；已绑定的记录槽位已物化进 allowedOperations；Git 来源的 allowedOperations 只来自槽位，grants 不带 recordId，须有 local.approved，需求与私有插件锁都在其内。
+
+## coda/environment-manager@1
+
+[定义](../schemas/protocol/v1/environment-manager.json)导出为 `ENVIRONMENT_MANAGER_PROTOCOL`。每台持有机一条，由同一插件持有，spec、status 都是空对象，只承载集合操作。
+
+锚点是本机专有记录，不在 `/v1/resources` 与快照里。机主客户端从持有机的 `health.environmentManager` 取它的 `{kind,id}`，开关与五种状态见[插件环境锚点](../client/README.md#管理与选择)。会话里的环境引用 `workEnvironmentRef` 同时接受 `@1` 与 `@2`，不接受锚点。
+
+| 操作 | 输入 | 结果 | 资源能力 |
+| --- | --- | --- | --- |
+| `list`（safe） | `projection`，可选 `fileSource{kind,project?}` 过滤，kind 为 `none`、`directory`、`composition` | `environments[]{record,revision,name,icon?,state,setup?,fileSource?,presets?,runtimes?}`，use 下的预设环境只给席位行；`runtimes` 同 `@2` get(use)，只在 use 下的无预设环境行出现，带 presets 的行不能带 | `list-environments` |
+| `draft` | `requestId`、`spec` | `{draftId,digest,changes}` | `draft-new-environment` |
+| `save` | `requestId`、`expectedRevision: null`，加 `spec` 或 `draftId`+`digest`，不能混搭 | 管理态，同 `@2` | `create-environment` |
+
 ## coda/agent-runtime@1
 
 [定义](../schemas/protocol/v1/agent-runtime.json)导出为 `AGENT_RUNTIME_PROTOCOL`。宿主用 name 作 kind，替换原本机定义。唯一权限组 runtime 仍为 trial，含读记录、三条帧流 runtime-out、runtime-in、runtime-result 和幂等 forget。资源列依次为 title、agent、platform。展示不授予调用权。nativeAgent 是本机 Agent 实例 UUID，与中转的 transit 互斥。settlementOwner 标记代结算方。网关仍由宿主定义。

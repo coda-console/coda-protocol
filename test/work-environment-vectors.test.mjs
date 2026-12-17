@@ -518,3 +518,61 @@ test('preferred agents still need both isolation floors, reload, prompt, individ
     assert.ok(localSealedExecutionProblem(binding, ctx), label);
   }
 });
+
+test('session references take @1 and @2 alike, any other kind is refused; @1 management and local execution stay @1', () => {
+  const { accepted, rejected } = vectors.environmentKinds;
+  const owner = ({ holder, workEnvironment }) => ({ ...holder && { holder }, ...workEnvironment && { workEnvironment } });
+  const retag = (value, kind) => JSON.parse(JSON.stringify(value).replaceAll('"coda/work-environment@1"', JSON.stringify(kind)));
+  const pending = operation('submission-read').examples[0].response.body;
+  const preset = post(vectors.presets.requests.first).request.body;
+  const [message, card] = ['message', 'request'].map(kind =>
+    push.workEnvironments.find(({ payload }) => (payload.reply.kind ?? 'message') === kind).payload);
+  const recordCheck = (request, context) => value => submissionRecordProblem(value, { ...context, request }) ??
+    submissionRecordProblem(value, { ...context, requestId: value.id }) ??
+    composerListingProblem(listing(value, retag(composer, value.spec.workEnvironment.kind)), owner(context));
+  // [name, sample carrying a reference, trusted context, check(value, context)]
+  const bases = [
+    ['first', first.request.body, selection, submissionRequestProblem],
+    ['preset first', preset, { ...vectors.presets.context, threadId: null }, submissionRequestProblem],
+    ['done', first.response.body, selection, (value, context) => recordCheck(retag(first.request.body, value.spec.workEnvironment.kind), context)(value)],
+    ['continued', next.response.body, thread, (value, context) => recordCheck(next.request.body, context)(value)],
+    ['pending', pending, selection, (value, context) => submissionRecordProblem(value, { ...context, requestId: value.id })],
+    ['composer', composer, { holder, workEnvironment }, (value, context) =>
+      composerListingProblem(listing(retag(first.response.body, value.spec.workEnvironment.kind), value), context)],
+    ['row', detail.thread, thread, threadRowProblem],
+    ['detail', detail, thread, threadDetailProblem],
+    ['message', message, {}, pushPayloadProblem],
+    ['card', card, {}, pushPayloadProblem],
+  ];
+  for (const [name, base, context, check] of bases) {
+    assert.ok(JSON.stringify(base).includes('"coda/work-environment@1"'), name + ' carries a reference');
+    for (const kind of accepted) {
+      const value = retag(base, kind), trusted = retag(context, kind);
+      assert.equal(check(value, trusted), null, `${name} ${kind}`);
+      assert.equal(check(value, {}), null, `${name} ${kind} without context`);
+    }
+    for (const kind of rejected) {
+      const value = retag(base, kind);
+      assert.equal(typeof check(value, retag(context, kind)), 'string', `${name} ${kind}`);
+      assert.equal(typeof check(value, {}), 'string', `${name} ${kind} without context`);
+    }
+  }
+  // An @1 session cannot pass as @2 nor the other way round under a trusted reference.
+  const v2 = retag(thread, 'coda/work-environment@2');
+  assert.equal(typeof threadRowProblem(detail.thread, v2), 'string');
+  assert.equal(typeof threadRowProblem(retag(detail.thread, 'coda/work-environment@2'), thread), 'string');
+  for (const kind of accepted) {
+    assert.ok(recordSchema(retag(first.response.body, kind)), kind);
+    assert.ok(listSchema(listing(retag(first.response.body, kind), retag(composer, kind))), kind);
+  }
+  for (const kind of rejected) {
+    assert.ok(!recordSchema(retag(first.response.body, kind)), kind);
+    assert.ok(!listSchema(listing(retag(first.response.body, kind), retag(composer, kind))), kind);
+  }
+  // coda/machine@1 calls and local sealed execution keep taking @1 only.
+  assert.equal(localSealedExecutionProblem(binding, execution), null);
+  for (const kind of ['coda/work-environment@2', ...rejected]) {
+    assert.equal(typeof localSealedExecutionProblem(binding, retag(execution, kind)), 'string', kind);
+    assert.equal(typeof workEnvironmentCallProblem(retag(get.request.body, kind), retag(get.response.body, kind), { holder }), 'string', kind);
+  }
+});
