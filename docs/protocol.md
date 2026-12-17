@@ -771,6 +771,8 @@ draft、save 的 `spec` 在输入里只限为对象，由实现方按上面的 s
 
 [定义](../schemas/protocol/v1/environment-manager.json)导出为 `ENVIRONMENT_MANAGER_PROTOCOL`。每台持有机一条，由同一插件持有，spec、status 都是空对象，只承载集合操作。
 
+锚点是本机专有记录，不在 `/v1/resources` 与快照里。机主客户端从持有机的 `health.environmentManager` 取它的 `{kind,id}`，开关与五种状态见[插件环境锚点](../client/README.md#管理与选择)。会话里的环境引用 `workEnvironmentRef` 同时接受 `@1` 与 `@2`，不接受锚点。
+
 | 操作 | 输入 | 结果 | 资源能力 |
 | --- | --- | --- | --- |
 | `list`（safe） | `projection`，可选 `fileSource{kind,project?}` 过滤，kind 为 `none`、`directory`、`composition` | `environments[]{record,revision,name,icon?,state,setup?,fileSource?,presets?}`，use 下的预设环境只给席位行 | `list-environments` |

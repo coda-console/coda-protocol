@@ -46,9 +46,19 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 可选的 `spec.allowedOperations` 逐项指定本机记录和协议操作，缺省无额外授权。禁授 `coda/*` 和 `remote-exec/machine` 的所有版本。持有机须按 `(protocol, recordId)` 查本机记录（记录实际 `kind` 必须等于 `protocol`）并核对 `operation` 属于该协议已声明的 `operations`，不符则该条授权无效，不得仅凭裸 `recordId` 反查记录绕开禁授协议。
 
-- `workEnvironmentRef` 和 `runtimeRef` 都是 `{kind,holder,id}`，kind 分别固定为 `coda/work-environment@1` 和 `coda/agent-runtime@1`。两种 ID 和机器 ID 都用小写 UUID。持有机同时持有会话、环境、Agent 和运行时。后端逐一核对，客户端不得在别台机器上按裸 ID 找替代品。
+- `workEnvironmentRef` 和 `runtimeRef` 都是 `{kind,holder,id}`。会话首投、会话记录、会话行与推送里的 `workEnvironmentRef` 的 kind 是 `coda/work-environment@1` 或 `@2`，`runtimeRef` 的 kind 固定为 `coda/agent-runtime@1`。本节 `coda/machine@1` 的环境操作和 `environmentRow` 只收 `@1`（`workEnvironmentV1Ref`）。两种 ID 和机器 ID 都用小写 UUID。持有机同时持有会话、环境、Agent 和运行时。后端逐一核对，客户端不得在别台机器上按裸 ID 找替代品。
 - `environmentRow` 带 `workEnvironment`、记录的 `spec/status/revision`、`workspaceMounted:false`、草稿的 `sideViews` 和 `runtimes`。每项候选给 `agentRef`（实例 URI）、`runtime`（运行时引用）、`title` 和 `available`，不可用时必须有脱敏的 `reason`。只允许选 active 环境中的可用项。候选可分别带 `models`、`defaultModel`、`efforts`，与运行时记录同形，模型可给自己的 efforts。仅当候选可用且 `models` 和 `defaultModel` 均非空时，默认模型必须命中目录中的 id。空串表示没有默认模型，不可用候选可保留与旧目录不匹配的默认值。探测等未就绪状态可给 `models: []` 和 `defaultModel: ""`。候选是当时的投影，提交与恢复时由持有机重验。
 - 侧栏以当前环境的 `sideViews`（草稿）或 `views`（会话）为准。条目沿用 `{plugin,id,title,icon?}`，1A 无视图给 `[]`。缺失或不可读不回退全局插件。换环境清掉原选择与视图。
+
+**插件环境锚点**　机主 `health.environmentManager` 报告此持有机的插件环境（`coda/work-environment@2`）开关与本机锚点 `coda/environment-manager@1` 的引用 `{kind, id}`。锚点是本机专有记录，不在 `/v1/resources` 与快照里，只从这里取。客户端按五种状态分流：
+
+| `environmentManager` | 含义 | 客户端 |
+| --- | --- | --- |
+| 缺省 | 不支持插件环境 | 照旧只用 `@1` |
+| `{enabled: false}` | 宿主开关关闭 | 新建空白环境仍走 `configure-work-environment` |
+| `{enabled: true}` | 锚点尚未就绪 | 显示「环境暂不可用」 |
+| `{enabled: true, record}` | 已就绪 | 对 `record` 调 `list`、`draft`、`save` |
+| `{enabled: false, record}` | 开关已关，此前建过环境 | `@2` 只读，只放行 `configure` 停用与 `retire` |
 
 ### 配方、同步与绑定
 
@@ -270,7 +280,7 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 | 版本 | 在哪里 | 什么时候变 | 客户端怎么判断 |
 | --- | --- | --- | --- |
 | 插件 API Level | 快照的 `apiLevel`（整数，这个提交里是 61） | 后端给插件、页面或客户端加了按 Level 区分的能力时加一 | 读快照的 `apiLevel`；没有这个字段的后端低于任何有它的后端。例：会话 `file` 流的 `item` 参数要 Level ≥ 45 |
-| HTTP `/v1` | 路径前缀；门房另有 `porter.protocol`（现在是 1） | 不随功能变：`/v1` 之内只加路由、加可选参数和应答字段，不改已有的含义 | 新能力看 `health` 的字段（`immediateChanges`、`listing`、`ephemeralCompositions`、`workEnvironments`、`workEnvironmentPlugins`、`workEnvironmentSwitching`、`workEnvironmentBlueprints`、`workEnvironmentPresets`）或快照的 `apiLevel`；旧后端没有的路由回 404 `not_found`，客户端把它当作「不支持」，不当作断线 |
+| HTTP `/v1` | 路径前缀；门房另有 `porter.protocol`（现在是 1） | 不随功能变：`/v1` 之内只加路由、加可选参数和应答字段，不改已有的含义 | 新能力看 `health` 的字段（`immediateChanges`、`listing`、`ephemeralCompositions`、`workEnvironments`、`workEnvironmentPlugins`、`workEnvironmentSwitching`、`workEnvironmentBlueprints`、`workEnvironmentPresets`、`environmentManager`）或快照的 `apiLevel`；旧后端没有的路由回 404 `not_found`，客户端把它当作「不支持」，不当作断线 |
 | 列表版本 | `health.listing`；快照与变化应答的 `listing` | 列表的形状改了才加（第 2 版去掉厚字段、只列首屏的行；第 3 版另加成品席位会话的脱敏投影） | `health.listing >= 2` 才请求 `listing=2`；`health.workEnvironmentPresets` 为 true 才请求 `listing=3`；手里列表带 `listing: 2` 或 `3` 时变化轮询也带同一版本；应答的 `listing` 与手里的不同就整份重读 |
 
 三者各自独立：API Level 变了列表版本不一定变，列表版本只在 `/v1` 里协商。

@@ -27,6 +27,24 @@
             "workEnvironments": { "description": "此持有机向机主原生客户端开放本机无目录环境与首投。缺省不支持。", "const": true },
             "workEnvironmentBlueprints": { "description": "此持有机支持从 Git 或本机目录导入工作环境配方、刷新与批准候选、绑定槽位与成品席位（import、refresh、approve、bind-work-environment）及其记录字段。缺省不支持。", "const": true },
             "workEnvironmentPresets": { "description": "此持有机对当前机主原生客户端开放成品席位使用态，且本机开关已开启：list、get-work-environment 可带 projection: use，会话读面可请求 listing=3，推送注册可声明 listing: 3，成品席位环境与会话经 /v1/submissions 只收席位形态。缺省不支持：旧客户端看不到成品席位环境与会话。", "const": true },
+            "environmentManager": {
+              "description": "此持有机的插件环境（coda/work-environment@2）开关与本机锚点 coda/environment-manager@1 的引用，只在机主 health 里报告；锚点是本机专有记录，不在 /v1/resources 与快照里。客户端按五种状态分流：缺省，此持有机不支持插件环境；{enabled: false}，宿主开关关闭，新建空白环境仍走 coda/machine@1 的 configure-work-environment；{enabled: true}，锚点尚未就绪，显示「环境暂不可用」；{enabled: true, record}，已就绪，对这条记录调 list、draft、save；{enabled: false, record}，开关已关但此前建过环境，@2 环境只读，只放行 configure 停用与 retire。",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled"],
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "record": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "id"],
+                  "properties": {
+                    "kind": { "const": "coda/environment-manager@1" },
+                    "id": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/localId" }
+                  }
+                }
+              }
+            },
             "ephemeralCompositions": { "description": "有这个字段（true）才允许在 POST /v1/submissions 的新建会话默认目标里带 members 现场合成匿名临时组合；没有的旧后端不展示多选组合入口。", "const": true },
             "listing": { "description": "给得出的最高列表版本；没有这个字段只有第 1 版。", "type": "integer", "minimum": 1 },
             "serviceID": { "description": "这台后端的身份，用来认出几个入口是不是同一台。", "type": "string", "minLength": 1 },
@@ -57,6 +75,19 @@
             "headers": { "Server-Timing": "app;dur=0.4", "Cache-Control": "no-store" },
             "body": {
               "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "workEnvironments": true, "workEnvironmentPlugins": true, "workEnvironmentBlueprints": true, "workEnvironmentPresets": true, "workEnvironmentSwitching": true, "listing": 2,
+              "serviceID": "11111111-2222-4333-8444-555555555555", "name": "example", "platform": "darwin", "arch": "arm64",
+              "release": "0.0.0", "commit": "0000000000000000000000000000000000000000", "schema": 254, "conditions": []
+            }
+          }
+        },
+        {
+          "name": "插件环境已开启且锚点就绪的后端",
+          "request": { "method": "GET", "path": "/v1/health", "headers": { "Authorization": "Bearer <令牌>" } },
+          "response": {
+            "status": 200,
+            "body": {
+              "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "workEnvironments": true, "listing": 2,
+              "environmentManager": { "enabled": true, "record": { "kind": "coda/environment-manager@1", "id": "3f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d91" } },
               "serviceID": "11111111-2222-4333-8444-555555555555", "name": "example", "platform": "darwin", "arch": "arm64",
               "release": "0.0.0", "commit": "0000000000000000000000000000000000000000", "schema": 254, "conditions": []
             }
@@ -1450,7 +1481,7 @@
                 "input": {
                   "type": "object",
                   "required": ["workEnvironment"],
-                  "properties": {"workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"}, "projection": {"$ref": "#/$defs/projection"}},
+                  "properties": {"workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentV1Ref"}, "projection": {"$ref": "#/$defs/projection"}},
                   "additionalProperties": false
                 }
               }
@@ -1475,7 +1506,7 @@
                       "type": "object",
                       "required": ["workEnvironment", "expectedRevision", "spec", "status"],
                       "properties": {
-                        "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"},
+                        "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentV1Ref"},
                         "expectedRevision": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRevision"},
                         "secrets": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSecrets"},
                         "clearSecrets": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentClearSecrets"},
@@ -1523,7 +1554,7 @@
                   "type": "object",
                   "required": ["workEnvironment", "expectedRevision"],
                   "properties": {
-                    "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"},
+                    "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentV1Ref"},
                     "expectedRevision": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRevision"}
                   },
                   "additionalProperties": false
@@ -1538,7 +1569,7 @@
                   "type": "object",
                   "required": ["workEnvironment", "expectedRevision", "commit"],
                   "properties": {
-                    "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"},
+                    "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentV1Ref"},
                     "expectedRevision": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRevision"},
                     "commit": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentStatus/properties/sync/properties/commit"}
                   },
@@ -1554,7 +1585,7 @@
                   "type": "object",
                   "required": ["workEnvironment", "expectedRevision"],
                   "properties": {
-                    "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"},
+                    "workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentV1Ref"},
                     "expectedRevision": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRevision"},
                     "slots": {
                       "description": "记录槽位给 record {recordId, holder?}，首版只收本机持有的记录，派生授权不得与手写授权重合；设置槽位给一段文本 value；null 解绑。密文槽位不走这里。",

@@ -2,6 +2,13 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.74.0 — 2026-12-17
+
+- 会话首投、会话记录与会话传输里的环境引用 `workEnvironmentRef` 改为同时接受 `coda/work-environment@1` 和 `@2`：成品席位与自由选型的首投目标、提交记录、输入框、会话行与详情、推送载荷。`@1` 引用的行为不变，其他种类（如 `coda/environment-manager@1`）照旧拒绝。
+- 新增只收 `@1` 的 `workEnvironmentV1Ref`。`coda/machine@1` 的环境管理操作、`environmentRow`、`presetEnvironmentRow` 与 `localSealedExecutionProblem` 改用它，接受面不变。
+- 机主 `/v1/health` 新增可选的封闭对象 `environmentManager`：`{enabled, record?: {kind: "coda/environment-manager@1", id}}`，报告插件环境开关与本机锚点引用。五种状态与客户端分流见 [client/README.md](client/README.md#管理与选择) 的「插件环境锚点」。
+- 向量 `work-environment` 新增 `environmentKinds`（接受与拒绝的引用种类），`list`、`get`、`update` 反例补 `@2` 引用。`@1`、`@2`、锚点的定义与操作不变，`stable/` 不变。
+
 ## 6.73.0 — 2026-12-17
 
 - 新增 [`coda/work-environment@2`](docs/protocol.md#codawork-environment2) 与锚点种类 [`coda/environment-manager@1`](docs/protocol.md#codaenvironment-manager1)，导出为 `WORK_ENVIRONMENT_V2_PROTOCOL`、`ENVIRONMENT_MANAGER_PROTOCOL`。不进 `CORE_PROTOCOLS`，`local`、`nativeOnly` 等宿主标记由宿主登记时加。

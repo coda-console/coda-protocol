@@ -4,7 +4,7 @@
   "title": "本机工作环境归属、授权与运行时切换向量",
   "description": "每个 invalid 分组的键是相对于该组正例的 JSON Pointer。逐条独立添加或替换一个字段，必须拒绝。基准样例及上下文见 vectors/README.md。",
   "type": "object",
-  "required": ["composer", "binding", "runtime", "agent", "allowedOperations", "invalidOperations", "requirements", "probing", "switches", "invalid", "invalidEdits", "presets"],
+  "required": ["composer", "binding", "runtime", "agent", "allowedOperations", "invalidOperations", "requirements", "probing", "switches", "invalid", "invalidEdits", "environmentKinds", "presets"],
   "additionalProperties": false,
   "$defs": {
     "pointers": {"type": "object", "minProperties": 1, "propertyNames": {"type": "string", "pattern": "^/.+"}},
@@ -183,6 +183,14 @@
           "remove": {"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","pattern":"^/.+"}},
           "set": {"type":"object","minProperties":1,"propertyNames":{"type":"string","pattern":"^/.+"}}
         }
+      }
+    },
+    "environmentKinds": {
+      "description": "会话首投、会话记录与会话传输里环境引用的 kind。把 bases 里每处 coda/work-environment@1 引用（含可信上下文）整体换成同一个 kind：accepted 的须通过，rejected 的须拒绝。coda/machine@1 的环境管理操作与本机执行核对只收 @1。",
+      "type": "object", "additionalProperties": false, "required": ["accepted", "rejected"],
+      "properties": {
+        "accepted": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef/properties/kind"}},
+        "rejected": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "not": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef/properties/kind"}}}
       }
     },
     "invalid": {
