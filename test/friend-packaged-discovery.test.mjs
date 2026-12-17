@@ -7,7 +7,7 @@ import f from '@coda-console/protocol/vectors/friend-packaged-discovery-v1.json'
 import {
   canonical, digest, decode, decodeStream, signingBytes, checkGatewayAddress, decodeGatewayQuery, checkGatewayProof,
   checkLocalBinding, decodeMutualQuery, checkMutualQuery, checkMutualProof, decodeManageRead, checkManageStatus,
-  checkManage, checkForward, checkRelay, checkSelected, checkIncoming, checkTarget, checkReply, checkRequest,
+  checkManage, checkForward, checkOwner, checkRelay, checkSelected, checkIncoming, checkTarget, checkReply, checkRequest,
 } from '@coda-console/protocol/friend-packaged-access-v1';
 import { signature, sha256 } from './signed-vectors.mjs';
 
@@ -170,4 +170,24 @@ test('relay binds both signatures to discover and the authenticated sender, with
   assert.throws(() => checkRelay(resign({ dCert: relay.wrongCert }), context), /certificate/);
   assert.throws(() => checkRelay({ owner, request: { ...request, sig: owner.sig } }, context), /signature/);
   assert.throws(() => checkRelay({ owner: f.locateOwner, request: f.locate }, { ...context, audience: keys.b }), /binding/);
+});
+
+test('relay path is fixed to discovery/1: validly signed full-profile Request and Owner are refused', () => {
+  const full = v.owner.profile;
+  assert.notEqual(full, profile);
+  const unsigned = { ...f.discover, profile: full };
+  const request = { ...unsigned, sig: signature(v.seeds.r, signingBytes('Request', unsigned)) };
+  const bare = { ...f.discoverOwner, profile: full, requestHash: digest(request) };
+  const owner = { ...bare, sig: signature(v.seeds.d, signingBytes('Owner', bare)) };
+  const packet = { owner, request };
+  checkRequest(request, now);
+  checkOwner(packet, now);
+  const accept = { ...post, kind: records.host.name, name: 'accept-discovery', search: '?requestHash=' + digest(request) };
+  for (const stream of [incoming, accept]) {
+    decodeStream({ ...stream, profile: full }, bytes(request));
+    for (const given of [full, profile, undefined])
+      assert.throws(() => decodeStream({ ...stream, profile: given }, bytes(packet)), /unsupported/);
+  }
+  const context = { audience: keys.a, p: keys.p, sender: f.relay.sender, now };
+  for (const given of [{}, { profile: full }]) assert.throws(() => checkRelay(packet, { ...context, ...given }), /unsupported/);
 });

@@ -8,6 +8,8 @@ import records from './schemas/friend-packaged-access/records-v1.json' with { ty
 const ajv = new Ajv({ strict: true, ownProperties: true }).addSchema(graph).addSchema(wire);
 const requireThat = (ok, code = 'invalid') => { if (!ok) throw new TypeError(code); };
 const full = wire.$defs.Full.const;
+// The raw device envelope (Forward on a discovery stream, checkRelay) exists only for this profile.
+const discovery = 'discovery/1';
 const checkProfile = (value, { profile = full }) => requireThat(value.profile === profile, 'unsupported');
 const limit = type => type === 'Reply' ? 524288 : 65536;
 
@@ -51,6 +53,8 @@ export function decodeStream({ kind, name, method, suffix, search, profile }, by
   const type = { manage: 'Manage', route: 'Route', hint: 'Hint', select: 'Select', forward: 'Forward' }[hop] ?? 'Request';
   const value = decodeBytes(type, bytes, name === 'incoming-discovery' || name === 'accept-discovery');
   const request = value.owner ? value.request : value;
+  // Fixed, not taken from the caller: a full-profile Request must keep the per-request mutual and delegation path.
+  if (value.owner) requireThat(value.owner.profile === discovery, 'unsupported');
   checkProfile(value.owner ?? value, { profile });
   if (value.owner) checkProfile(value.request, value.owner);
   if (scope) requireThat(scopeOf(request) === scope, 'binding');
@@ -323,11 +327,12 @@ export function checkOwner({ owner, request }, now) {
 // sender must be the gateway key the holder independently matched to the authenticated
 // connection, current space membership and a live, unrevoked certificate issued by p.
 // For a local handoff (B=A), verify the local membership and certificate the same way.
-export function checkRelay(forward, { audience, p, sender, now, profile = 'discovery/1' }) {
+// discovery/1 only, never taken from the caller; checkOwner then pins Owner.profile to the request.
+export function checkRelay(forward, { audience, p, sender, now }) {
   checkShape('Forward', forward);
   const { request } = forward;
   checkRequest(request, now);
-  checkProfile(request, { profile });
+  checkProfile(request, { profile: discovery });
   requireThat(request.command.action === 'discover' && request.audience === audience
     && request.p === p && request.b === sender, 'binding');
   checkOwner(forward, now);

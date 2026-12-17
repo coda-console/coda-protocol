@@ -31,11 +31,13 @@ R 是使用人根，P 是提供人根。小写 d/c/b 和 a 或 audience 均为�
 
 ### 发现封套（discovery/1）
 
-这两条流按顶层 owner 是否存在一次选定 Forward 或原 Request，失败不回落。scope 和 accept 的唯一查询串 `?requestHash=` 加 H(完整已签 Request) 均按内层请求计算。选路仍互认。转送封套时 C 宿主在本空间核 checkForward 后直接开好友流，B 在当前绑定和轮次上核 checkIncoming 与 `checkOwner(forward,now)`，不需要 mutual 条目。双方不经插件交接，不改字节、不重签。B 按 audience 定向交本空间成员 A，无委托头。B 和收方均用 checkReply 复核成功答复。
+这两条流按顶层 owner 是否存在一次选定 Forward 或原 Request，失败不回落。封套只用于 `discovery/1`：`decodeStream` 在这两条流的 Forward 分支、`checkRelay` 在内部都固定只收该档，与调用方传入的 profile 无关。完整档 `root-lock-revoke-receipt-view/1` 的 Request 与 Owner 即使签名都有效，也拒 unsupported，只能走旧 Request 路径的逐请求互认与单跳委托。scope 和 accept 的唯一查询串 `?requestHash=` 加 H(完整已签 Request) 均按内层请求计算。选路仍互认。转送封套时 C 宿主在本空间核 checkForward 后直接开好友流，B 在当前绑定和轮次上核 checkIncoming 与 `checkOwner(forward,now)`，不需要 mutual 条目。双方不经插件交接，不改字节、不重签。B 只在通过下述转发前持有机门禁后，才按 audience 定向交给 A，无委托头。B 和收方均用 checkReply 复核成功答复。
+
+**转发前的持有机门禁（封套与旧委托两条路径共用）。** B 按当前 R/P 与轮次定位 A，并在写出封套或委托的任何字节之前，从与 A 的真实连接核对：受众机钥 audience 就是该连接对端的机钥；该机是当前同空间成员，持有 P 签发、仍有效且未撤销的成员证书，即 P 当前认可的持有机。仅能定向到同空间某台机器、仅凭请求中的 audience 或目录候选均不足为凭。任一项不满足即在写出前拒绝，不得先把原始请求、dCert、Owner 或 Owner.space 交给收件方再靠 A 验签或拒收补救。B=A 时核本机成员记录与本机钥的同一证书。交付和等待答复期间持续复核，失效立即中止。本刀 B 至少按上述 P 认证成员门禁拒绝非持有机收件方；按有效提示或 offer 精确限定目标 A（见下文准入与发现第 5 步）尚未接线，随第 4 刀恢复，在此之前不得视为已按提示限定。
 
 A 必须先从真实连接独立核实 B 是 P 当前认可的同空间网关。按认证发件机身份核对当前成员记录和唯一机钥，验证证书由本机管理根 P 签发、仍有效且未撤销，证书公钥与该连接对应的机钥一致。仅有同空间连接或请求中的 b 均不足为凭。B=A 时仅允许从当次已认证的好友入站本机交接，仍须核本机成员记录、管理根 P 和本机钥的有效未撤证书。持续复核至答复写完，失效立即中止。
 
-通过上述核验后，A 才能把已核实的同 P 成员机钥作为 sender 传给 `checkRelay(forward,{audience,p,sender,now,profile})`，受众和 P 取本机。只收 discover，核 R 直签及时效、b=sender、R 签发给 d 的有效 dCert、D 签 Owner 及时效、profile、r/p/roundId/d/c、请求摘要及 Owner.exp 不晚于证书和请求截止。Owner.space 保留原格式跨空间传递，仅 C 核其归属。A 独立核禁用名单、当前轮次，持久消费证明，按本机原账投影。无授权签空页。
+通过上述核验后，A 才能把已核实的同 P 成员机钥作为 sender 传给 `checkRelay(forward,{audience,p,sender,now})`，受众和 P 取本机。只收 discover，核 R 直签及时效、b=sender、R 签发给 d 的有效 dCert、D 签 Owner 及时效、profile 固定为 `discovery/1`、r/p/roundId/d/c、请求摘要及 Owner.exp 不晚于证书和请求截止。Owner.space 保留原格式跨空间传递，仅 C 核其归属。A 独立核禁用名单、当前轮次，持久消费证明，按本机原账投影。无授权签空页。
 
 下文涉及只传 Request、按请求挑战及单跳委托的规定适用于旧路径。
 
@@ -121,7 +123,7 @@ Mac 仅在同一本机认证请求内取答复，调 `checkManageStatus(status,r
 2. A 对每个 R、轮次和合格 B 聚合登记 offer，30 秒续租，最后一行关闭发 withdraw。B 核 A 当前同空间同 P 成员、认证源钥匙等于 a、本机为 b，验 `checkHint(hint,{profile,r,p,roundId,b},now)`、A 证书和有效轮次。按 (r,p,roundId,b,a) 只记内存最新 iat 与有效提示，旧时间或同时间异内容拒绝，撤回保留水位至旧租期结束。HintAck.hintHash 为 H(Hint)。过期即清，重启靠 A 重报。无账、目录、会话副本，访客不触发登记。
 3. 好友页只看本地提示。进入或手动刷新时，原生端固定 R、P、轮次与当前空间，优先上次成功的在线同 R 的 C。D 在任何目录探测或转送前核当前本机机主人证（同管理入口，签给 D）、发起设备、非受限原生来历与请求 R。拒绝派生、来历丢失、插件、受限视角。对 Route 和每个 Request 一次一签 Owner。只向 C 发 {request,owner}，不传产品人证。C 核当前同空间成员、真实发送机 D 与本机 C、双方 R 证书、当前锚及生效轮次，调 `checkForward(packet,stream,{profile,r,p,roundId,d,c,space,b},now)`（select 不需 b）。space 为认证的完整空间 scope。D=C 也走同一来历门禁。
 4. C 只在本地有效认证绑定中按 P 选 B，Selected 回显 Route 的一次随机 nonce，带双方证书并由 C 签。D 调 `checkSelected(selected,route,now)`，确认 C 和 P 对 B 的认证。C、B 在拨号、入站、派发与等待期间各自重核 node/link 互认、端点、范围、根、证书时限、冲突、封禁与当前同轮事实。未同步、裸机器或已关轮均拒。B 调 `checkIncoming(request,stream,expected,now)`。认证 friend.machine=C，author=bindingAuthor=rootAuthor=R。旧路径的 D 来历证明止于 C。
-5. R 直签 locate 给 B，B 核最终受众并消费证明后只回该 R 的有效 offer，最多 16 个，超出报 limit。空集仅表示暂不能确认。D 验 B 答复、每份 A 证书与提示，再逐个签 discover 给提示中的 A。B 只向提示命中的 A 委托，A 再核原账。按 (R,P,A,grantId) 去重，不按名称合并。发现候选不授使用权，点开从 list 重验。禁按缓存放行或扫描全空间授权。
+5. R 直签 locate 给 B，B 核最终受众并消费证明后只回该 R 的有效 offer，最多 16 个，超出报 limit。空集仅表示暂不能确认。D 验 B 答复、每份 A 证书与提示，再逐个签 discover 给提示中的 A。B 只向提示命中的 A 委托，写出前先过上文转发前持有机门禁，A 再核原账。封套路径无委托，同样先过该门禁。按 (R,P,A,grantId) 去重，不按名称合并。发现候选不授使用权，点开从 list 重验。禁按缓存放行或扫描全空间授权。
 
 ## 固定动作
 

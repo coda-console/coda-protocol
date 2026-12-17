@@ -4,7 +4,7 @@
 
 ## 6.77.0 — 2026-12-18
 
-- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 的 incoming-discovery 与 accept-discovery 可原样传递 Forward。新增 checkOwner 和持有机 checkRelay，保留单跳委托。A 须先从真实连接独立核实 B 是 P 当前认可的同空间网关，核对成员机钥和 P 签发的有效未撤证书，再以该机钥作为 checkRelay 的 sender。B=A 的本机交接同样须核验。记录与 wire schema 不变。
+- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 的 incoming-discovery 与 accept-discovery 可原样传递 Forward。新增 checkOwner 和持有机 checkRelay，保留单跳委托。A 须先从真实连接独立核实 B 是 P 当前认可的同空间网关，核对成员机钥和 P 签发的有效未撤证书，再以该机钥作为 checkRelay 的 sender。B=A 的本机交接同样须核验。封套路径固定只收 `discovery/1`：两条发现流的 Forward 解码与 checkRelay 内部均不随调用方传入的 profile 放宽，checkRelay 去掉 profile 参数，完整档 Request 与 Owner 即使签名有效也拒 unsupported。B 在写出封套或委托前须过两条路径共用的持有机门禁：受众机钥即真实连接对端机钥，且该机持有 P 签发的有效未撤成员证书，否则写出前拒绝；按提示精确限定目标随第 4 刀恢复。记录与 wire schema 不变。
 
 ## 6.76.0 — 2026-12-17
 
