@@ -1,6 +1,6 @@
 {
   "name": "@coda-console/protocol",
-  "version": "6.68.0",
+  "version": "6.69.0",
   "description": "Coda 的协议：插件清单的类型（JSON Schema）、通用校验器、协议定义与调用信封、流程方言与 Agent 接入协议",
   "type": "module",
   "license": "MIT",
@@ -23,6 +23,7 @@
     "frames.mjs",
     "blob.mjs",
     "accord.mjs",
+    "friend-packaged-access-v1.mjs",
     "accord.d.mts",
     "vectors",
     "client",
@@ -41,6 +42,7 @@
     "./protocol": "./protocol.mjs",
     "./frames": "./frames.mjs",
     "./blob": "./blob.mjs",
+    "./friend-packaged-access-v1": "./friend-packaged-access-v1.mjs",
     "./accord": {
       "types": "./accord.d.mts",
       "default": "./accord.mjs"

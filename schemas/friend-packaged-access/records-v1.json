@@ -1,0 +1,55 @@
+{
+  "host": {
+    "name": "coda/packaged-access@1",
+    "title": "封装助手接入",
+    "spec": {"type": "object", "additionalProperties": false},
+    "status": {"type": "object", "additionalProperties": false},
+    "operations": {},
+    "streams": {
+      "manage": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
+      "route": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
+      "start-discovery": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
+      "start-use": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
+      "accept-discovery": {
+        "shape": "http",
+        "subprotocol": "friend-packaged-access/1",
+        "input": {
+          "type": "object",
+          "properties": {"requestHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}},
+          "required": ["requestHash"],
+          "additionalProperties": false
+        }
+      },
+      "accept-use": {
+        "shape": "http",
+        "subprotocol": "friend-packaged-access/1",
+        "input": {
+          "type": "object",
+          "properties": {"requestHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}},
+          "required": ["requestHash"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "permissions": {
+      "accept-discovery": {"title": "委托发现封装助手", "streams": ["accept-discovery"], "trial": true},
+      "accept-use": {"title": "委托使用已启用的封装助手", "streams": ["accept-use"], "trial": true}
+    }
+  },
+  "gateway": {
+    "name": "friends/packaged-access@1",
+    "title": "好友封装助手网关",
+    "spec": {"type": "object", "additionalProperties": false},
+    "status": {"type": "object", "additionalProperties": false},
+    "operations": {},
+    "streams": {
+      "select": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
+      "forward-discovery": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
+      "forward-use": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
+      "hint": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
+      "incoming-discovery": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
+      "incoming-use": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}}
+    }
+  },
+  "friendStreams": [{"kind": "friends/packaged-access@1", "streams": ["incoming-discovery", "incoming-use"]}]
+}

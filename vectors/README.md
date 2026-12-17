@@ -273,3 +273,9 @@ header 恰好是 11 个字段。
 **来源**为 coda-plugins 的 friends 0.35.1（`8e634cb5`）下 `test/plugins/friends/fixtures/friend-graph-v1.json` 和 coda-client 的 `Tests/CodaCoreTests/Fixtures/friend-graph-v1.json`。
 
 **接入**时依照[好友事实与同步](../docs/friend-graph.md)，按 `seeds` 与 `authors` 复算 [Record](../schemas/accord/friend-graph-v1.json) 的个人根签名。`hSigningBytesSha256` 覆盖记录 h 含域的签名字节。按 `cases` 查表展开记录、作者与轮次。steps 和 extra 的四列依次为记录、来源、逐项结果、已用槽数。见 `test/friend-graph.test.mjs`。
+
+## friend-packaged-access-v1
+
+[固定样本](friend-packaged-access-v1.json) 由 Python 按[字节约定](../docs/friend-packaged-access-v1.md) 序列化、OpenSSL Ed25519 签名，测试不重新生成文件。seeds 仅为合成测试私钥种子。固定时钟 now，keys 是对应公钥。按 manage、route 与 selectionOwner、selected、hint、locate 与 located、discover 与 discovered、request 与 owner、delegation、reply 的顺序核对。target 是测试注入的可信上下文。expected.signingText 逐项取 UTF-8（含域与 LF），cert 对应 hint.aCert。复核 requestJCS、摘要、委托查询和业务指纹。examples 补齐其余动作与应答形状。
+
+reject 每项独立复制 at 指定的对象（clock 初始为 {now}），按点分 path 替换，数组用数字下标。value 为 {repeat,count} 时将 repeat 重复 count 次。error 是预期校验失败原因，不能直接回传内部诊断。stateful 按顺序在同一模拟账本运行，第一次接纳后即使重启也应拒绝旧证明，retry 换路径与实例、conflict 换正文、lookup 只查结果。receipt 为查询的签名答复。真实持久化、连接、撤销和提交互斥由宿主联验。

@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { definitionProblem, CORE_PROTOCOLS } from '../protocol.mjs';
+import records from '@coda-console/protocol/schemas/friend-packaged-access/records-v1.json' with { type: 'json' };
+import v from '@coda-console/protocol/vectors/friend-packaged-access-v1.json' with { type: 'json' };
+import {
+  canonical, digest, decode, decodeStream, checkShape, checkManage, checkSelected, checkForward, checkIncoming, checkTarget,
+  checkHint, checkRequest, checkReply, checkDelegation, delegationTarget, fingerprint, signingBytes,
+} from '@coda-console/protocol/friend-packaged-access-v1';
+import { signature, signingText } from './signed-vectors.mjs';
+
+const { request, now, expected, target, keys, route, reply, owner, delegation } = v;
+const atC = { ...route, space: owner.space, b: keys.b };
+const row = { ...keys, grantId: target.grantId, revision: 3 };
+
+test('standalone records, only the two B streams exposed, no core registration', () => {
+  for (const record of [records.host, records.gateway]) {
+    assert.equal(definitionProblem(record), null);
+    assert.ok(!Object.hasOwn(CORE_PROTOCOLS, record.name));
+    assert.equal(record.friendCapabilities, undefined);
+  }
+  assert.deepEqual(records.friendStreams, [{ kind: records.gateway.name, streams: ['incoming-discovery', 'incoming-use'] }]);
+  assert.deepEqual(Object.values(records.host.permissions).map(p => p.streams), [['accept-discovery'], ['accept-use']]);
+});
+
+test('fixed canonical bytes, Ed25519 signatures, hashes and streamSubject', () => {
+  assert.deepEqual(decode('Request', Buffer.from(expected.requestJCS)), request);
+  assert.equal(canonical(request), expected.requestJCS);
+  for (const [name, type, signer, value] of [
+    ['request', 'Request', 'r', request], ['owner', 'Owner', 'd', owner], ['reply', 'Reply', 'a', reply],
+    ['hint', 'Hint', 'a', v.hint], ['selected', 'Selected', 'c', v.selected], ['cert', 'Cert', 'p', v.hint.aCert],
+  ]) {
+    const text = expected.signingText[name];
+    assert.equal(signingBytes(type, value).toString(), text);
+    assert.equal(signature(v.seeds[signer], text), value.sig);
+  }
+  assert.equal(digest(request.command.body), expected.bodyHash);
+  assert.equal(digest(request), expected.requestHash);
+  assert.equal(digest(reply.result), expected.resultHash);
+  const { signature: sig, ...unsigned } = delegation;
+  assert.equal(signingText('coda:friend-delegation:1\n', unsigned), expected.signingText.delegation);
+  assert.equal(signature(v.seeds.b, expected.signingText.delegation), sig);
+  const hop = delegationTarget(request, target.receiver);
+  assert.deepEqual(hop.subject, delegation.subject);
+  assert.equal(hop.search, expected.search);
+});
+
+test('single-row toggle, C selection, A hint, locate at B, discover and use at A', () => {
+  checkManage(v.manage, row);
+  const { provider, receiver, ...off } = v.manage;
+  checkManage({ ...off, enabled: false }, row);
+  assert.throws(() => checkManage(v.manage, { ...row, revision: 4 }), /conflict/);
+  assert.throws(() => checkManage({ ...v.manage, provider: receiver }, row));
+  assert.throws(() => checkManage({ ...v.manage, receiver: { ...receiver, version: 8 } }, row), /signature/);
+  checkForward({ request: route, owner: v.selectionOwner }, 'select', atC, now);
+  checkSelected(v.selected, route, now);
+  checkHint(v.hint, atC, now);
+  checkTarget(v.locate, { ...target, audience: keys.b, stream: 'incoming-discovery', search: '' }, now);
+  checkReply(v.located, v.locate, now);
+  checkIncoming(v.discover, 'incoming-discovery', target, now);
+  checkTarget(v.discover, { ...target, stream: 'accept-discovery', search: '?requestHash=' + digest(v.discover) }, now);
+  checkReply(v.discovered, v.discover, now);
+  checkForward({ request, owner }, 'forward-use', atC, now);
+  checkIncoming(request, 'incoming-use', target, now);
+  checkDelegation(delegation, request, target, now);
+  checkReply(reply, request, now);
+  checkReply(v.receipt, v.lookup, now);
+  assert.throws(() => checkHint(v.hint, { ...atC, a: keys.b }, now), /binding/);
+  assert.throws(() => checkForward({ request, owner }, 'forward-use', { ...atC, space: target.space }, now), /binding/);
+  assert.throws(() => checkIncoming(request, 'incoming-use', { ...target, friend: { ...target.friend, rootAuthor: undefined } }, now));
+  assert.throws(() => checkDelegation(delegation, request, { ...target, friend: { ...target.friend, channel: 'link:other' } }, now));
+  assert.throws(() => checkDelegation(delegation, request, target, delegation.expires), /expired/);
+  assert.throws(() => checkForward({ request, owner }, 'forward-discovery', atC, now));
+  assert.throws(() => checkIncoming(request, 'incoming-discovery', target, now));
+  assert.throws(() => checkDelegation(delegation, v.retry, target, now));
+  assert.throws(() => checkReply(reply, v.retry, now));
+  assert.throws(() => checkSelected(v.selected, route, now + 30000), /expired/);
+  assert.throws(() => checkHint(v.hint, atC, now + 60000), /expired/);
+});
+
+test('closed command and response pairs, no execution or generic service arguments', () => {
+  for (const { command, result } of v.examples) {
+    checkShape('Command', command);
+    checkShape('Result', result);
+    assert.throws(() => checkShape('Command', { ...command, path: '/v1' }));
+    assert.throws(() => checkShape('Result', { ...result, data: { ...result.data, author: keys.r } }));
+    const q = { ...request, command };
+    q.sig = signature(v.seeds.r, signingBytes('Request', q));
+    const answer = { ...reply, result, requestHash: digest(q) };
+    answer.sig = signature(v.seeds.a, signingBytes('Reply', answer));
+    checkReply(answer, q, now);
+  }
+  assert.throws(() => checkShape('Command', { ...v.examples[2].command, waitMs: 10001 }));
+  assert.throws(() => checkShape('Failure', { error: 'timeout', effects: 'none' }));
+});
+
+test('fixed rejections, including re-signed machine substitutions and changed trusted context', () => {
+  const checks = {
+    request: q => checkRequest(q, now), target: t => checkTarget(request, t, now),
+    owner: o => checkForward({ request, owner: o }, 'forward-use', atC, now),
+    delegation: d => checkDelegation(d, request, target, now), hint: h => checkHint(h, atC, now),
+    reply: r => checkReply(r, request, now), clock: t => checkRequest(request, t.now),
+  };
+  for (const { at, path, value, error } of v.reject) {
+    const input = structuredClone(at === 'clock' ? { now } : v[at]);
+    const parts = path.split('.'), field = parts.pop();
+    parts.reduce((obj, key) => obj[key], input)[field] = value.count ? value.repeat.repeat(value.count) : value;
+    assert.throws(() => checks[at](input), { message: error }, at + '.' + path);
+  }
+});
+
+test('reject noncanonical wire and byte overflows before accepting a payload', () => {
+  for (const text of [expected.requestJCS + ' ', '{"v":1,' + expected.requestJCS.slice(1), expected.requestJCS.replace('"v":1', '"v":1.0')])
+    assert.throws(() => decode('Request', Buffer.from(text)));
+  assert.throws(() => canonical('\ud800'));
+  assert.throws(() => decode('Request', Buffer.alloc(65537)), /limit/);
+  assert.throws(() => decode('Reply', Buffer.alloc(524289)), /limit/);
+});
+
+// Model the required state transitions. The wire verifier cannot consume a durable nonce or transact a write.
+test('replayed proof, fresh proof after path and instance change, conflict and readback', () => {
+  assert.equal(fingerprint(request), expected.fingerprint);
+  assert.equal(fingerprint(v.retry), expected.fingerprint);
+  assert.equal(fingerprint(v.conflict), expected.conflictFingerprint);
+  assert.notEqual(expected.fingerprint, expected.conflictFingerprint);
+  const proofs = new Set(), writes = new Map();
+  function decide(q) {
+    checkRequest(q, now);
+    const proof = canonical([q.audience, q.r, q.proofId]);
+    if (proofs.has(proof)) return 'replay';
+    proofs.add(proof);
+    const lookup = q.command.action === 'receipt';
+    const key = canonical([q.r, q.command.grantId, q.command.generation, lookup ? q.command.originalId : q.requestId]);
+    const hash = lookup ? q.command.fingerprint : fingerprint(q);
+    if (writes.has(key)) return writes.get(key) === hash ? 'existing' : 'conflict';
+    if (lookup) return 'unknown';
+    writes.set(key, hash);
+    return 'commit';
+  }
+  for (const { attempt, expect } of v.stateful) assert.equal(decide(v[attempt]), expect);
+  assert.equal(writes.size, 1);
+});
+
+test('actual POST targets, exact raw search and empty suffix at every hop', () => {
+  const bytes = Buffer.from(expected.requestJCS);
+  const start = { kind: records.host.name, name: 'start-use', method: 'POST', suffix: '', search: '' };
+  const accept = { ...start, name: 'accept-use', search: expected.search };
+  const incoming = { ...start, kind: records.gateway.name, name: 'incoming-use' };
+  for (const entry of [start, accept, incoming]) assert.deepEqual(decodeStream(entry, bytes), request);
+  for (const wrong of [{ name: 'start-discovery' }, { kind: records.gateway.name }, { method: 'GET' }, { suffix: '/' }, { search: '?x=1' }])
+    assert.throws(() => decodeStream({ ...start, ...wrong }, bytes));
+  assert.throws(() => decodeStream(accept, Buffer.from(canonical(v.retry))));
+  assert.throws(() => decodeStream({ ...accept, search: expected.search + '&' + expected.search.slice(1) }, bytes));
+  assert.throws(() => decodeStream({ ...incoming, name: 'forward-use' }, bytes));
+});
