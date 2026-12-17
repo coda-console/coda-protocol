@@ -7,6 +7,8 @@ import records from './schemas/friend-packaged-access/records-v1.json' with { ty
 
 const ajv = new Ajv({ strict: true, ownProperties: true }).addSchema(graph).addSchema(wire);
 const requireThat = (ok, code = 'invalid') => { if (!ok) throw new TypeError(code); };
+const full = wire.$defs.Full.const;
+const checkProfile = (value, { profile = full }) => requireThat(value.profile === profile, 'unsupported');
 const limit = type => type === 'Reply' ? 524288 : 65536;
 
 export function canonical(value) {
@@ -37,12 +39,14 @@ export function decode(type, bytes) {
 }
 
 // Call after matching the held record. HTTP-shaped streams leave the raw suffix and search to the receiver.
-export function decodeStream({ kind, name, method, suffix, search }, bytes) {
+export function decodeStream({ kind, name, method, suffix, search, profile }, bytes) {
   const record = [records.host, records.gateway].find(r => r.name === kind);
   requireThat(record && Object.hasOwn(record.streams, name) && method === 'POST' && suffix === '');
   const [hop, scope] = name.split('-');
   const type = { manage: 'Manage', route: 'Route', hint: 'Hint', select: 'Select', forward: 'Forward' }[hop] ?? 'Request';
   const value = decode(type, bytes);
+  checkProfile(value.owner ?? value, { profile });
+  if (value.owner) checkProfile(value.request, value.owner);
   if (scope) requireThat(scopeOf(hop === 'forward' ? value.request : value) === scope, 'binding');
   if (hop === 'accept') requireThat(value.command.action !== 'locate', 'binding');
   requireThat(search === (hop === 'accept' ? '?requestHash=' + digest(value) : ''), 'binding');
@@ -90,8 +94,26 @@ export function checkCert(cert, root, machine, now) {
   signed('Cert', cert, root);
 }
 
-export function checkManage(value, { r, p, grantId, revision }) {
+// Keep reads out of the toggle decoder, including on an older host.
+export function decodeManageRead({ kind, name, method, suffix, search }, bytes) {
+  requireThat(kind === records.host.name && name === 'manage' && method === 'POST' && suffix === '' && search === '');
+  return decode('ManageRead', bytes);
+}
+
+export function checkManageStatus(status, read, expected) {
+  checkShape('ManageRead', read);
+  checkShape('ManageStatus', status);
+  checkProfile(read, expected);
+  checkProfile(status, read);
+  const { current, holder, grant, revision } = expected;
+  requireThat(current === true && grant.id === read.grantId && grant.packaged && status.grantHash === digest({ holder, grant })
+    && status.revision === revision && status.requestHash === digest(read), 'binding');
+}
+
+export function checkManage(value, expected) {
+  const { r, p, grantId, revision } = expected;
   checkShape('Manage', value);
+  checkProfile(value, expected);
   requireThat(value.grantId === grantId && value.expectedRevision === revision, 'conflict');
   if (!value.enabled) return;
   const { receiver, provider } = value;
@@ -114,6 +136,14 @@ export function decodeGatewayQuery({ kind, id, name, method, suffix, search }, b
   return query;
 }
 
+// Only after admission on the actual friend connection. Never used by the Request handler.
+export function decodeMutualQuery({ kind, id, name, method, suffix, search }, bytes) {
+  requireThat(kind === records.gateway.name && name === 'incoming-discovery' && method === 'POST' && suffix === '' && search === '');
+  const query = decode('MutualQuery', bytes);
+  requireThat(id === query.recordId, 'binding');
+  return query;
+}
+
 // The host supplies a unique, live local record (localGateway), never a directory projection.
 function checkService(record, owner, machine, id) {
   checkShape('UUID', owner);
@@ -126,30 +156,47 @@ function checkService(record, owner, machine, id) {
       record.streams[name]?.shape === stream.shape && record.streams[name].subprotocol === stream.subprotocol), 'unsupported');
 }
 
+function checkChallenge(query, machine, now) {
+  const { senderCert, root, iat, exp } = query;
+  checkCert(senderCert, root, machine, now);
+  requireThat(senderCert.from <= iat && exp <= senderCert.until, 'binding');
+  live('GatewayQuery', query, now, machine);
+}
+
 function checkQuery(query, expected, now) {
   checkShape('GatewayQuery', query);
   same(query, expected, ['role', 'space', 'root', 'sender', 'receiver', 'audience', 'recordId']);
-  const { root, senderCert, audience, sender, receiver, iat, exp } = query;
-  checkCert(senderCert, root, expected.machine, now);
-  requireThat(expected.current === true && audience !== root && (sender === receiver) === (expected.machine === audience)
-    && senderCert.from <= iat && exp <= senderCert.until, 'binding');
-  live('GatewayQuery', query, now, expected.machine);
+  checkProfile(query, expected);
+  requireThat(expected.current === true && query.audience !== query.root
+    && (query.sender === query.receiver) === (expected.machine === query.audience), 'binding');
+  checkChallenge(query, expected.machine, now);
 }
 
 export function checkGatewayQuery(query, expected, now) {
   checkQuery(query, expected, now);
+  if (Object.hasOwn(expected, 'senderCert'))
+    requireThat(canonical(query.senderCert) === canonical(expected.senderCert), 'binding');
   checkCert(expected.cert, query.root, query.audience, now);
+  checkProfile(expected.record, query);
   checkService(expected.record, query.receiver, query.audience, query.recordId);
 }
 
 export function checkGatewayProof(proof, query, expected, now) {
   checkQuery(query, expected, now);
+  requireThat(proof.serviceID === query.receiver, 'binding');
+  const discovery = query.profile === 'discovery/1' && query.sender !== query.receiver;
+  if (discovery) requireThat(canonical(query.senderCert) === canonical(expected.senderCert), 'binding');
+  checkProof(proof, query, expected, query.root, now, discovery && !Object.hasOwn(expected, 'cert'));
+}
+
+function checkProof(proof, query, expected, root, now, firstContact = false) {
   checkShape('GatewayProof', proof);
+  checkProfile(proof, query);
   same(proof, query, ['role', 'recordId']);
-  requireThat(proof.requestHash === digest(query) && proof.audience === expected.machine && proof.serviceID === query.receiver
+  requireThat(proof.requestHash === digest(query) && proof.audience === expected.machine
     && proof.iat >= query.iat && proof.exp <= query.exp && proof.cert.from <= proof.iat && proof.exp <= proof.cert.until, 'binding');
-  checkCert(proof.cert, query.root, query.audience, now);
-  requireThat(canonical(proof.cert) === canonical(expected.cert), 'binding');
+  checkCert(proof.cert, root, query.audience, now);
+  requireThat(firstContact || canonical(proof.cert) === canonical(expected.cert), 'binding');
   live('GatewayProof', proof, now, query.audience);
   requireThat(expected.pending === proof.requestHash, 'replay');
 }
@@ -174,14 +221,44 @@ export function checkLocalBinding({ local, peer, endpoint, direction, record }, 
     && !['.', '..'].includes(peer.scope) && (peer.channel.startsWith('link:') || peer.channel === 'node:' + peer.endpoint), 'binding');
   checkCert(local.cert, local.root, local.key, now);
   checkCert(peer.cert, peer.rootAuthor, peer.machine, now);
+  checkProfile(record, expected);
   checkService(record, local.id, local.key, expected.recordId);
+}
+
+// Each host has only its own guarded snapshot and the peer's verified directory candidate.
+function checkMutual(query, snapshot, expected, direction, now) {
+  checkShape('MutualQuery', query);
+  checkLocalBinding(snapshot, expected, now);
+  checkProfile(query, expected);
+  const { local, peer, endpoint, record } = snapshot;
+  const here = { root: local.root, cert: local.cert, endpoint, id: record.id };
+  const there = { root: peer.rootAuthor, cert: peer.cert, endpoint: peer.endpoint, id: expected.peerRecordId };
+  const [c, b] = direction === 'incoming' ? [there, here] : [here, there];
+  requireThat(snapshot.direction === direction && expected.round?.state === 'active'
+    && expected.round.roundId === query.roundId && query.scope === peer.scope
+    && query.root === c.root && query.provider === b.root
+    && query.senderEndpoint === c.endpoint && query.receiverEndpoint === b.endpoint
+    && query.senderRecordId === c.id && query.recordId === b.id
+    && query.audience === b.cert.key && query.exp <= b.cert.until
+    && canonical(query.senderCert) === canonical(c.cert), 'binding');
+  checkChallenge(query, c.cert.key, now);
+}
+
+export function checkMutualQuery(query, snapshot, expected, now) {
+  checkMutual(query, snapshot, expected, 'incoming', now);
+}
+
+export function checkMutualProof(proof, query, snapshot, expected, now) {
+  checkMutual(query, snapshot, expected, 'outgoing', now);
+  requireThat(query.sender === snapshot.local.id && query.requestHash === expected.requestHash, 'binding');
+  checkProof(proof, query, { machine: snapshot.local.key, cert: snapshot.peer.cert, pending: expected.pending }, query.provider, now);
 }
 
 const routeFields = ['r', 'p', 'roundId', 'd', 'c'];
 export function checkSelected(value, route, now) {
   checkShape('Selected', value);
   checkShape('Route', route);
-  same(value, route, [...routeFields, 'nonce']);
+  same(value, route, [...routeFields, 'nonce', 'profile']);
   requireThat(value.r !== value.p && value.exp <= Math.min(value.cCert.until, value.bCert.until));
   checkCert(value.cCert, route.r, route.c, now);
   checkCert(value.bCert, route.p, value.b, now);
@@ -190,6 +267,7 @@ export function checkSelected(value, route, now) {
 
 export function checkHint(hint, expected, now) {
   checkShape('Hint', hint);
+  checkProfile(hint, expected);
   same(hint, expected, ['r', 'p', 'roundId', 'b']);
   if (expected.a !== undefined) same(hint, expected, ['a']);
   requireThat(hint.p !== hint.r && hint.a !== hint.r);
@@ -220,7 +298,9 @@ export function checkForward(packet, stream, expected, now) {
     checkRequest(request, now);
     requireThat(stream === 'forward-' + scopeOf(request) && request.b === expected.b, 'binding');
   }
+  checkProfile(request, expected);
   same(request, expected, routeFields);
+  checkProfile(owner, request);
   same(owner, request, routeFields);
   requireThat(owner.space === expected.space && owner.requestHash === digest(request), 'binding');
   requireThat(owner.exp <= owner.dCert.until && (select || owner.exp <= request.exp));
@@ -238,6 +318,7 @@ function checkChannel(request, friend) {
 export function checkIncoming(request, stream, expected, now) {
   checkRequest(request, now);
   requireThat(stream === 'incoming-' + scopeOf(request), 'binding');
+  checkProfile(request, expected);
   same(request, expected, ['r', 'p', 'roundId', 'c', 'b']);
   checkChannel(request, expected.friend);
 }
@@ -245,6 +326,7 @@ export function checkIncoming(request, stream, expected, now) {
 // Final audience: compare independently authenticated context, before consuming the proof.
 export function checkTarget(request, expected, now) {
   checkRequest(request, now);
+  checkProfile(request, expected);
   same(request, expected, ['r', 'p', 'roundId', 'c', 'b', 'audience']);
   const { command } = request;
   checkChannel(request, expected.friend);
@@ -289,7 +371,7 @@ export function fingerprint({ r, p, audience, command }) {
 export function checkReply(reply, request, now) {
   checkRequest(request, now);
   checkShape('Reply', reply);
-  same(reply, request, ['r', 'audience']);
+  same(reply, request, ['r', 'audience', 'profile']);
   const { command } = request, { result } = reply;
   requireThat(reply.requestHash === digest(request) && reply.generation === (command.generation ?? null)
     && reply.iat >= request.iat && reply.exp <= request.exp, 'binding');

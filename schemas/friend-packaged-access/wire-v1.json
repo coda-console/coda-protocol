@@ -4,6 +4,8 @@
   "anyOf": [
     {"$ref": "#/$defs/Manage"},
     {"$ref": "#/$defs/Managed"},
+    {"$ref": "#/$defs/ManageRead"},
+    {"$ref": "#/$defs/ManageStatus"},
     {"$ref": "#/$defs/Route"},
     {"$ref": "#/$defs/Selected"},
     {"$ref": "#/$defs/Hint"},
@@ -12,6 +14,7 @@
     {"$ref": "#/$defs/Select"},
     {"$ref": "#/$defs/GatewayQuery"},
     {"$ref": "#/$defs/GatewayProof"},
+    {"$ref": "#/$defs/MutualQuery"},
     {"$ref": "#/$defs/Forward"},
     {"$ref": "#/$defs/Reply"},
     {"$ref": "#/$defs/Failure"}
@@ -27,7 +30,8 @@
     "Uint": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
     "Text": {"type": "string", "minLength": 1, "maxLength": 16384},
     "Title": {"type": "string", "minLength": 1, "maxLength": 200},
-    "Profile": {"const": "root-lock-revoke-receipt-view/1"},
+    "Full": {"const": "root-lock-revoke-receipt-view/1"},
+    "Profile": {"oneOf": [{"$ref": "#/$defs/Full"}, {"const": "discovery/1"}]},
     "Cert": {
       "type": "object",
       "properties": {
@@ -37,6 +41,45 @@
         "sig": {"$ref": "#/$defs/Sig"}
       },
       "required": ["key", "from", "until", "sig"],
+      "additionalProperties": false
+    },
+    "ManageRead": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "action": {"const": "status"},
+        "grantId": {"$ref": "#/$defs/UUID"},
+        "nonce": {"$ref": "#/$defs/Nonce"}
+      },
+      "required": ["v", "profile", "action", "grantId", "nonce"],
+      "additionalProperties": false
+    },
+    "ManageStatus": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "requestHash": {"$ref": "#/$defs/Hash"},
+        "grantHash": {"$ref": "#/$defs/Hash"},
+        "revision": {"$ref": "#/$defs/Uint"},
+        "locks": {"type": "string", "maxLength": 16384, "pattern": "\\S"},
+        "entry": {
+          "oneOf": [
+            {"const": null},
+            {
+              "type": "object",
+              "properties": {
+                "roundId": {"$ref": "#/$defs/Nonce"},
+                "generation": {"$ref": "#/$defs/Nonce"}
+              },
+              "required": ["roundId", "generation"],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": ["v", "profile", "requestHash", "grantHash", "revision", "locks", "entry"],
       "additionalProperties": false
     },
     "Manage": {
@@ -364,6 +407,8 @@
     },
     "Request": {
       "type": "object",
+      "if": {"properties": {"profile": {"const": "discovery/1"}}},
+      "then": {"properties": {"command": {"type": "object", "properties": {"action": {"enum": ["locate", "discover"]}}}}},
       "properties": {
         "v": {"const": 1},
         "profile": {"$ref": "#/$defs/Profile"},
@@ -428,12 +473,38 @@
       "required": ["v", "profile", "role", "space", "root", "sender", "senderCert", "receiver", "audience", "recordId", "nonce", "iat", "exp", "sig"],
       "additionalProperties": false
     },
+    "MutualQuery": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "role": {"const": "mutual"},
+        "root": {"$ref": "#/$defs/Key"},
+        "provider": {"$ref": "#/$defs/Key"},
+        "roundId": {"$ref": "#/$defs/Nonce"},
+        "sender": {"$ref": "#/$defs/UUID"},
+        "senderCert": {"$ref": "#/$defs/Cert"},
+        "senderRecordId": {"$ref": "#/$defs/UUID"},
+        "audience": {"$ref": "#/$defs/Key"},
+        "recordId": {"$ref": "#/$defs/UUID"},
+        "senderEndpoint": {"$ref": "#/$defs/Text"},
+        "receiverEndpoint": {"$ref": "#/$defs/Text"},
+        "scope": {"$ref": "#/$defs/Text"},
+        "requestHash": {"$ref": "#/$defs/Hash"},
+        "nonce": {"$ref": "#/$defs/Nonce"},
+        "iat": {"$ref": "#/$defs/Uint"},
+        "exp": {"$ref": "#/$defs/Uint"},
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["v", "profile", "role", "root", "provider", "roundId", "sender", "senderCert", "senderRecordId", "audience", "recordId", "senderEndpoint", "receiverEndpoint", "scope", "requestHash", "nonce", "iat", "exp", "sig"],
+      "additionalProperties": false
+    },
     "GatewayProof": {
       "type": "object",
       "properties": {
         "v": {"const": 1},
         "profile": {"$ref": "#/$defs/Profile"},
-        "role": {"$ref": "#/$defs/GatewayRole"},
+        "role": {"oneOf": [{"$ref": "#/$defs/GatewayRole"}, {"const": "mutual"}]},
         "requestHash": {"$ref": "#/$defs/Hash"},
         "audience": {"$ref": "#/$defs/Key"},
         "cert": {"$ref": "#/$defs/Cert"},
@@ -721,6 +792,24 @@
     },
     "Reply": {
       "type": "object",
+      "if": {"properties": {"profile": {"const": "discovery/1"}}},
+      "then": {
+        "properties": {
+          "generation": {"const": null},
+          "result": {
+            "type": "object",
+            "properties": {
+              "action": {"enum": ["locate", "discover"]},
+              "data": {
+                "type": "object",
+                "properties": {
+                  "items": {"type": "array", "items": {"type": "object", "properties": {"supported": {"const": false}}}}
+                }
+              }
+            }
+          }
+        }
+      },
       "properties": {
         "v": {"const": 1},
         "profile": {"$ref": "#/$defs/Profile"},

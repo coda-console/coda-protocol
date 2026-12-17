@@ -288,3 +288,5 @@ header 恰好是 11 个字段。
 reject 每项独立复制 at 指定的对象（clock 初始为 {now}），按点分 path 替换，数组用数字下标。value 为 {repeat,count} 时将 repeat 重复 count 次。error 是预期校验失败原因，不能直接回传内部诊断。stateful 按顺序在同一模拟账本运行，第一次接纳后即使重启也应拒绝旧证明，retry 换路径与实例、conflict 换正文、lookup 只查结果。receipt 为查询的签名答复。真实持久化、连接、撤销和提交互斥由宿主联验。
 
 [同根定位向量](friend-packaged-location-v1.json) 复用上述 now、keys 和 seeds。receiver 用 D/C 签，provider 用 A/B 签。queryBytesHash、proofBytesHash 是含域和 LF 的待签字节 SHA-256。reject 逐条替换 provider 验答上下文的 field。channel 和 steps 仅模拟 C、B 分别核本机通道，unbound 拒绝，local-only 无法证明对端。见 `test/friend-packaged-location.test.mjs` 的同机、重签替换、旧端和断线测试。
+
+[跨根互认、管理回读和仅发现向量](friend-packaged-discovery-v1.json) 复用前两份样本的测试身份和通道。按[互验说明](../docs/friend-packaged-access-v1.md#互验与运行时边界)逐次核挑战、签答、请求与回读。reject 中已签对象改值后须重签。见 `test/friend-packaged-discovery.test.mjs`。

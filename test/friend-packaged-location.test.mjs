@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import records from '@coda-console/protocol/schemas/friend-packaged-access/records-v1.json' with { type: 'json' };
 import v from '@coda-console/protocol/vectors/friend-packaged-access-v1.json' with { type: 'json' };
+import discovery from '@coda-console/protocol/vectors/friend-packaged-discovery-v1.json' with { type: 'json' };
 import location from '@coda-console/protocol/vectors/friend-packaged-location-v1.json' with { type: 'json' };
 import {
   canonical, decode, decodeStream, digest, signingBytes, decodeGatewayQuery, checkGatewayQuery, checkGatewayProof,
@@ -51,6 +52,48 @@ for (const [role, fixture, from, to] of [['receiver', receiver, 'd', 'c'], ['pro
     assert.throws(() => decodeStream(stream, bytes(query)));
     for (const change of [{ name: 'hint' }, { name: 'incoming-discovery' }, { id: ctx.receiver }, { search: '?x' }])
       assert.throws(() => decodeGatewayQuery({ ...stream, ...change }, bytes(query)));
+  });
+
+  test(from + '→' + to + ' discovery checks each peer against the local root and member key without a remote certificate', () => {
+    const { cert, ...member } = context(role);
+    const { profile, sameRoot } = discovery;
+    const vector = sameRoot[role];
+    const query = decodeGatewayQuery({ ...path, id: member.recordId }, bytes(vector.query));
+    const proof = decode('GatewayProof', bytes(vector.proof));
+    const senderCert = from === 'd' ? v.selectionOwner.dCert : v.hint.aCert;
+    const held = { ...member, profile, cert, record: { ...service(member), profile } };
+    const pending = { ...member, profile, senderCert, pending: digest(query) };
+    assert.equal(sha256(signingBytes('GatewayQuery', query)), vector.queryBytesHash);
+    assert.equal(sha256(signingBytes('GatewayProof', proof)), vector.proofBytesHash);
+    checkGatewayQuery(query, held, now);
+    checkGatewayProof(proof, query, pending, now);
+
+    const root = role === 'receiver' ? 'r' : 'p', other = root === 'r' ? 'p' : 'r';
+    const challenge = senderCert => signed('GatewayQuery', from, { ...query, senderCert });
+    const answer = cert => signed('GatewayProof', to, { ...proof, cert });
+    assert.throws(() => checkGatewayQuery(challenge(signed('Cert', other, senderCert)), held, now), /signature/);
+    assert.throws(() => checkGatewayProof(answer(signed('Cert', other, cert)), query, pending, now), /signature/);
+    assert.throws(() => checkGatewayQuery(challenge(cert), held, now), /certificate/);
+    assert.throws(() => checkGatewayProof(answer(senderCert), query, pending, now), /certificate/);
+    const expired = signed('Cert', root, { ...cert, until: now });
+    assert.throws(() => checkGatewayProof(signed('GatewayProof', to, { ...proof, cert: expired, exp: now }), query, pending, now), /certificate/);
+    assert.throws(() => checkGatewayProof(signed('GatewayProof', from, proof), query, pending, now), /signature/);
+    const next = signed('GatewayQuery', from, { ...query, nonce: fixture.query.nonce });
+    assert.throws(() => checkGatewayProof(proof, next, { ...pending, pending: digest(next) }, now), /binding/);
+    assert.throws(() => checkGatewayQuery(query, { ...held, sender: member.recordId }, now), /binding/);
+    const renewed = value => signed('Cert', root, { ...value, until: value.until + 1 });
+    assert.throws(() => checkGatewayQuery(query, { ...held, senderCert: renewed(senderCert) }, now), /binding/);
+    assert.throws(() => checkGatewayProof(proof, query, { ...pending, senderCert: renewed(senderCert) }, now), /binding/);
+    assert.throws(() => checkGatewayProof(proof, query, { ...pending, cert: renewed(cert) }, now), /binding/);
+    assert.throws(() => checkGatewayQuery(query, { ...held, cert: undefined }, now));
+    assert.throws(() => checkGatewayProof(proof, query, { ...pending, senderCert: undefined }, now));
+    assert.throws(() => checkGatewayProof(proof, query, { ...pending, cert: null }, now));
+    assert.throws(() => checkGatewayProof(proof, query, { ...pending, pending: undefined }, now), /replay/);
+    assert.throws(() => checkGatewayProof(proof, query, { ...pending, current: false }, now), /binding/);
+    assert.throws(() => checkGatewayQuery(query, { ...held, current: false }, now), /binding/);
+    assert.throws(() => checkGatewayProof(fixture.proof, query, pending, now), /unsupported/);
+    assert.throws(() => checkGatewayProof(fixture.proof, fixture.query,
+      { ...member, senderCert, pending: digest(fixture.query) }, now));
   });
 
   test(from + '=' + to + ' keeps both roles and checks the actual gateway record', () => {

@@ -2,6 +2,10 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.76.0 — 2026-12-17
+
+- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 在原 incoming-discovery 冻结跨根宿主只读互认，在原 manage 冻结机主单行回读。新增仅发现的 `discovery/1`、校验和跨语言向量。记录、流、签名域与稳定面不变，未开通运行时。
+
 ## 6.75.0 — 2026-12-17
 
 - `coda/environment-manager@1` 的 `list` 环境行与 `coda/work-environment@2` 的 `get(use)` 无预设分支新增可选 `runtimes`：首投时的 Agent 候选，形状同 `environmentRow` 的 `runtimes`，由宿主按环境的有效要求和运行时就绪状态填写，插件不填；环境非 active 时全部不可用。预设环境（`get(use)` 预设分支、带 presets 的 list 行）照 `presetEnvironmentRow` 不带候选，`manage` 管理态不带。
