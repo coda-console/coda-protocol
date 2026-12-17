@@ -755,7 +755,7 @@ status：`state` 必填（`active`、`disabled`、`retired`），可选 `setup`�
 
 | 操作 | 输入 | 结果 | 资源能力 |
 | --- | --- | --- | --- |
-| `get`（safe） | `projection`：`use` 或 `manage` | manage：管理态 `{projection,record,revision,spec,status,gaps,secrets}`，secrets 每项只有 `{slot,set}`。use 二选一：无预设环境 `{projection,record,revision,state,setup?,spec}`，spec 不含 local、presets、defaultPresetId，selectionMode 只能是 free；预设环境 `{projection,record,revision,name,icon?,state,setup?,selectionMode:"preset",presets,defaultPresetId}`，presets 只是席位摘要 `{presetId,title,icon?,summary?,available,reason?}`，不给 spec | `read-environment` |
+| `get`（safe） | `projection`：`use` 或 `manage` | manage：管理态 `{projection,record,revision,spec,status,gaps,secrets}`，secrets 每项只有 `{slot,set}`。use 二选一：无预设环境 `{projection,record,revision,state,setup?,spec,runtimes?}`，spec 不含 local、presets、defaultPresetId，selectionMode 只能是 free，runtimes 见下；预设环境 `{projection,record,revision,name,icon?,state,setup?,selectionMode:"preset",presets,defaultPresetId}`，presets 只是席位摘要 `{presetId,title,icon?,summary?,available,reason?}`，不给 spec | `read-environment` |
 | `draft` | `requestId`、`base`、`spec` | `{draftId,digest,changes}`，记录不变 | `draft-environment` |
 | `save` | `requestId`、`expectedRevision`，加 `spec`（不带 draftId、digest），或 `draftId`+`digest`（不带 spec） | 管理态 | `save-environment` |
 | `bind` | `requestId`、`expectedRevision`，`presets[]{presetId,binding\|null}`、`slots[]` 至少一项，null 为解绑。输入只核形状，点名的席位与槽位是否存在、种类是否相符、密文槽位不可绑定，由实现方按目标记录核对 | `{revision}` | `bind-environment` |
@@ -763,7 +763,9 @@ status：`state` 必填（`active`、`disabled`、`retired`），可选 `setup`�
 | `retire` | `requestId`、`expectedRevision` | `{revision,state:"retired"}` | `retire-environment` |
 | `admit`（safe） | `requestId`、`entry`（`first`、`continue`、`restore`、`switch`、`child`、`workflow`）、`session`、`participant{agentRef,runtime?,model?,effort?,options?}`、`principal`（`{kind:"owner"}` 或 `{kind:"origin",root}`）、`preset?` | `{decision:"allow",revision,effective}` 或 `{decision:"deny",reason}`。effective 的 fileSource、plugins、capabilities、harness、requires、preferredAgents、settings、role、instructions 与记录 spec 同形，各自可省；预设会话另带 `binding`（同 local 的执行绑定，须有 agentRef），reason 为 `retired`、`disabled`、`setup-incomplete`、`not-permitted`、`invalid`。调不通按暂不可用处理，不是 deny | 无 |
 
-draft、save 的 `spec` 在输入里只限为对象，由实现方按上面的 spec 校验。管理态、记录 spec 与 status 在锚点 save、`@2` save、get、admit 四个结果 schema 的 `$defs` 里各有一份同样的副本：宿主逐个编译 schema，不能跨 schema 引用。正本是 spec、status 与 get 结果里的 record、manage、presetChoice，改后跑 `node scripts/sync-work-environment-v2.mjs`，测试核对副本一致。
+`runtimes` 是首投时的 Agent 候选，形状同客户端 `environmentRow` 的 `runtimes`（`client/common.schema.json#/$defs/runtimeChoice`），由宿主按环境的有效要求和运行时就绪状态填写，插件不填；环境非 active 时全部不可用。只在 use 投影的无预设环境出现，预设环境与 manage 不给。
+
+draft、save 的 `spec` 在输入里只限为对象，由实现方按上面的 spec 校验。管理态、记录 spec 与 status 在锚点 save、`@2` save、get、admit 四个结果 schema 的 `$defs` 里各有一份同样的副本：宿主逐个编译 schema，不能跨 schema 引用。正本是 spec、status 与 get 结果里的 record、manage、presetChoice，以及 `client/common.schema.json` 的 `runtimeChoice`（展开引用后复制，锚点 list 结果也带一份），改后跑 `node scripts/sync-work-environment-v2.mjs`，测试核对副本一致。
 
 跨字段规则用 `workEnvironmentV2RecordProblem({spec, status}, {holder?})`（`@coda-console/protocol/validate`）检查，对应 `@1` 的 `workEnvironmentRecordProblem`：插件 ID 唯一、Git 地址可解析；设置只给已声明的插件；槽位 ID 唯一，设置与密文槽位引用已声明的插件，同一字段只被一个槽位引用；密文字段不写进 settings，设置槽位的取值只在 local.slots；free 不带席位，preset 的席位 ID 唯一、默认席位存在、席位工具子集在环境范围内；local 的绑定目标存在、种类相符、密文槽位不可绑定、记录槽位只绑本机记录；已绑定的记录槽位已物化进 allowedOperations；Git 来源的 allowedOperations 只来自槽位，grants 不带 recordId，须有 local.approved，需求与私有插件锁都在其内。
 
@@ -775,7 +777,7 @@ draft、save 的 `spec` 在输入里只限为对象，由实现方按上面的 s
 
 | 操作 | 输入 | 结果 | 资源能力 |
 | --- | --- | --- | --- |
-| `list`（safe） | `projection`，可选 `fileSource{kind,project?}` 过滤，kind 为 `none`、`directory`、`composition` | `environments[]{record,revision,name,icon?,state,setup?,fileSource?,presets?}`，use 下的预设环境只给席位行 | `list-environments` |
+| `list`（safe） | `projection`，可选 `fileSource{kind,project?}` 过滤，kind 为 `none`、`directory`、`composition` | `environments[]{record,revision,name,icon?,state,setup?,fileSource?,presets?,runtimes?}`，use 下的预设环境只给席位行；`runtimes` 同 `@2` get(use)，只在 use 下的无预设环境行出现，带 presets 的行不能带 | `list-environments` |
 | `draft` | `requestId`、`spec` | `{draftId,digest,changes}` | `draft-new-environment` |
 | `save` | `requestId`、`expectedRevision: null`，加 `spec` 或 `draftId`+`digest`，不能混搭 | 管理态，同 `@2` | `create-environment` |
 
