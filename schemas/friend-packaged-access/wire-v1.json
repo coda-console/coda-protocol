@@ -10,6 +10,8 @@
     {"$ref": "#/$defs/HintAck"},
     {"$ref": "#/$defs/Request"},
     {"$ref": "#/$defs/Select"},
+    {"$ref": "#/$defs/GatewayQuery"},
+    {"$ref": "#/$defs/GatewayProof"},
     {"$ref": "#/$defs/Forward"},
     {"$ref": "#/$defs/Reply"},
     {"$ref": "#/$defs/Failure"}
@@ -380,6 +382,48 @@
         "sig": {"$ref": "#/$defs/Sig"}
       },
       "required": ["v", "profile", "r", "p", "roundId", "d", "c", "b", "audience", "requestId", "proofId", "command", "iat", "exp", "sig"],
+      "additionalProperties": false
+    },
+    "GatewayRole": {"enum": ["receiver", "provider"]},
+    "GatewayQuery": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "role": {"$ref": "#/$defs/GatewayRole"},
+        "space": {"type": "string", "pattern": "^coda-space/.+", "maxLength": 256},
+        "root": {"$ref": "#/$defs/Key"},
+        "sender": {"$ref": "#/$defs/UUID"},
+        "senderCert": {"$ref": "#/$defs/Cert"},
+        "receiver": {"$ref": "#/$defs/UUID"},
+        "audience": {"$ref": "#/$defs/Key"},
+        "recordId": {"$ref": "#/$defs/UUID"},
+        "nonce": {"$ref": "#/$defs/Nonce"},
+        "iat": {"$ref": "#/$defs/Uint"},
+        "exp": {"$ref": "#/$defs/Uint"},
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["v", "profile", "role", "space", "root", "sender", "senderCert", "receiver", "audience", "recordId", "nonce", "iat", "exp", "sig"],
+      "additionalProperties": false
+    },
+    "GatewayProof": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "role": {"$ref": "#/$defs/GatewayRole"},
+        "requestHash": {"$ref": "#/$defs/Hash"},
+        "audience": {"$ref": "#/$defs/Key"},
+        "cert": {"$ref": "#/$defs/Cert"},
+        "serviceID": {"$ref": "#/$defs/UUID"},
+        "recordId": {"$ref": "#/$defs/UUID"},
+        "kind": {"const": "friends/packaged-access@1"},
+        "subprotocol": {"const": "friend-packaged-access/1"},
+        "iat": {"$ref": "#/$defs/Uint"},
+        "exp": {"$ref": "#/$defs/Uint"},
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["v", "profile", "role", "requestHash", "audience", "cert", "serviceID", "recordId", "kind", "subprotocol", "iat", "exp", "sig"],
       "additionalProperties": false
     },
     "Select": {

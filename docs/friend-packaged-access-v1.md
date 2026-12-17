@@ -1,6 +1,6 @@
 # 目录封装助手好友接入 v1
 
-对应 coda-env#162。仅冻结内部子协议 `friend-packaged-access/1`，默认关闭，尚未接通。包版本 6.69.0，发布后各仓精确锁定并核对安装产物。以下文件以 `@coda-console/protocol/` 为前缀，Swift 可直接读取 JSON。
+对应 coda-env#162。仅冻结内部子协议 `friend-packaged-access/1`，默认关闭，尚未接通。包版本 6.70.0，发布后各仓精确锁定并核对安装产物。以下文件以 `@coda-console/protocol/` 为前缀，Swift 可直接读取 JSON。
 
 - [records-v1.json](../schemas/friend-packaged-access/records-v1.json) 给出独立的 host、gateway 定义和唯一允许的 friendStreams 声明。没有注册进 CORE_PROTOCOLS。
 - [wire-v1.json](../schemas/friend-packaged-access/wire-v1.json) 按方向选 `#/$defs/名称`。JSON Schema 2020-12，先按 $id 在本地注册 [friend-graph-v1.json](../schemas/accord/friend-graph-v1.json)，不联网解引用。顶层联合只用来识别消息。
@@ -9,13 +9,14 @@
 
 ## 记录与流
 
-R 是使用人根，P 是提供人根。小写 d/c/b 和 a 或 audience 均为机器公钥。D 是 R 的本机宿主与原生端，C 是 R 空间网关，B 是 P 空间网关，A 是授权与会话持有机。host 由访问编排提供，每机一条，记录 ID 为该机 serviceID（UUID）。gateway 由 friends 提供，每机一条，取认证定位到的该机实际记录 UUID。所有者 ID 与钥匙须从当前成员和绑定独立核对。禁止接受请求指定的记录地址。记录 spec/status 均为空。
+R 是使用人根，P 是提供人根。小写 d/c/b 和 a 或 audience 均为机器公钥。D 是 R 的本机宿主与原生端，C 是 R 空间网关，B 是 P 空间网关，A 是授权与会话持有机。host 由访问编排提供，每机一条，记录 ID 为该机 serviceID（UUID）。gateway 由 friends 提供，每机一条，取认证定位到的该机实际记录 UUID。所有者 ID 与钥匙须从当前成员和绑定独立核对。寻址只认宿主核出的地址。签名内的记录号仅用于比对。记录 spec/status 均为空。
 
-沿用 `/v1/records/<kind>/<id>/streams/<name>`。仅 POST，`application/json`，无内容编码，suffix 为空，除 accept 两流外 search 为空。每流一个完整请求和一个完整应答，200 为下表应答，非 2xx 可携带 Failure。只传正文，逐跳新建必要传输头，不转发凭据、任意头或上游地址。流形状 http 允许双向有界字节，方法、原始后缀与查询须由接收端额外核对。处理器先限流读取再调 `decodeStream({kind,name,method,suffix,search}, bytes)`，其后核签和核权。答复调 `decode(type, bytes)`。单用 `checkShape(type, value)` 仅查解析后形状与规范长度。
+沿用 `/v1/records/<kind>/<id>/streams/<name>`。仅 POST，`application/json`，无内容编码，suffix 为空，除 accept 两流外 search 为空。每流一个完整请求和一个完整应答，200 为下表应答，非 2xx 可携带 Failure。只传正文，逐跳新建必要传输头，不转发凭据、任意头或上游地址。流形状 http 允许双向有界字节，方法、原始后缀与查询须由接收端额外核对。宿主只读定位用下节专用解码器。其余处理器先限流读取再调 `decodeStream({kind,name,method,suffix,search}, bytes)`，其后核签和核权。答复调 `decode(type, bytes)`。单用 `checkShape(type, value)` 仅查解析后形状与规范长度。
 
 | 收件记录与流 | 请求 → 成功答复 | 唯一来历 |
 | --- | --- | --- |
 | A host / manage | Manage → Managed | A 机主本机产品人证 |
+| C 或 B gateway / select（宿主只读定位） | GatewayQuery → GatewayProof | 同空间同根的 D 本人入口或 A 管理侧 |
 | B gateway / hint | Hint → HintAck | A 管理侧同空间定向送达 |
 | D host / route | Route → Selected | D 机主本机产品人证 |
 | C gateway / select | Select → Selected | D 机主来历机器证明 |
@@ -25,6 +26,27 @@ R 是使用人根，P 是提供人根。小写 d/c/b 和 a 或 audience 均为�
 | A host / accept-discovery、accept-use | Request → Reply | B 在当次入站内的单跳委托 |
 
 discovery 只收 locate 和 discover，locate 止于 B。use 只收下表其余动作。C 从 Forward 取原 Request，经本机 `coda/accord@1` 的 friend 流到 B。通道、范围、B 记录、固定流名均由认证状态和动作选出。仅 B 的两个 incoming 流声明 friendStreams。friends 出站只需既有 friend-streams 权限及专用 accept-discovery、accept-use 各自独立试行组，组本身不授访问权。其他流不开放插件组，不声明 friendCapabilities，不给页面、普通 backend、friend-client、代理或工作流直调。禁止复用会话只读、图谱同步、模型入口、通用借用、资源授权并集或新增业务 HTTP 和页面桥。
+
+### 首次定向与只读签答
+
+6.70.0 仅增加同根宿主在原 select 上的独立往返。[定位向量](../vectors/friend-packaged-location-v1.json) 与下表使用同一组角色。**跨根首次定位仍阻断**。下面的业务流程是必要条件，当前不能完成；即使 D=C、A=B 也不能跳过互认。
+
+| 跳 | 第一个可认证的地址 | 谁能应答 |
+| --- | --- | --- |
+| D→C，receiver | D 在本机 route 验完机主人证、原生来历、当前根 R 和 Route，按选定 c 定位同 R 成员 | C 宿主只签本机网关证明。随后原 Select 仍单独验 Owner、Route、轮次和通道 |
+| A→B，provider | A 只在本机已验管理上下文或该行启用后的管理任务内，按同 P 成员钥匙定位 B | B 宿主只签本机网关证明。成功前禁止发送 hint。访客、好友及派生操作不能触发管理定位 |
+| C→B | C 在本机按 P、已生效同轮和已绑定 node/link 取得对端机器、证书、scope、两端节点及实时拨号目标 | 只能定位到好友节点。缺 B 记录地址与当前反向证明，禁止开流或签 Selected |
+
+**同根取址。** 本机先核当前机主锚、机器钥匙和完整有效证书。目标钥匙只作筛选，须有同根直签机器证书并验签。机主原生端可从该机已有产品身份入口 `GET /v1/accord/cert` 核取，宿主不得冒充客户端。机器行只给 delegationKey，Accord 插件投影省略 sig。后端联验的 selector.cert 是注入值，若宿主尚无经核对的证书来源，拒绝。不得让页面送地址、凭普通空间身份视为同根或把证书加进 Route/Manage。
+
+按 `remoteCandidate` 的条件取当前唯一自有机器行（owner=id=author，节点、delegationKey 相符），用该 owner 定向查本地空间目录的 gateway 复数种类、该作者，至多取两行判唯一。核节点、作者、friends 提供方、空 spec/status 和 UUID 无歧义。此处才得到候选 recordId。重核 crossing.listBackends 中该 owner 唯一在线，用 crossing.openStream({owner}, {kind,id:recordId}, 'select', …) 定向发送。不遍历好友目录或探测授权，不要求 A、D 安装 friends。D=C、A=B 由宿主在同一来历内直接核本机唯一实记录并执行同一签验，不伪造远端请求。sender=receiver 当且仅当双方机器钥匙相同。
+
+**入站与签答。** 同根跨机只接受原节点签头核出的当前 backend 和空间，按 sender 反查唯一在线成员及机器钥匙。排除 friend、friend-client、插件、委托、派生、票据和代理头。严格比对本机实际路径，按 `packagedSelectionHeaders` 核唯一内容类型与原始字节。只在宿主截获的 select 内按封闭形状区分新旧请求，定位调 `decodeGatewayQuery({kind,id,name,method,suffix,search},bytes)`，原 Select 仍走原解码器。两种请求不能互换，失败不回落插件、不唤醒冷服务。
+
+- `checkGatewayQuery(query,expected,now)` 核签并比对角色、space、root、sender 与 receiver（两端 serviceID）、发送机器 machine 与 senderCert、受众机器 audience、本机 cert 和 recordId。角色只在本机许可的专项分支取值。expected.current 须来自本次持续有效的宿主检查。record 取 `localGateway` 当下唯一实记录，owner=本机 serviceID，id=实际记录 UUID，machine=本机钥匙。不得用 serviceID 推算 id。宿主须核本地目录归属、当前 friends 实现、精确六流定义、仅两条 incoming 对好友开放、runningStreams 仍在运行，缺一拒绝。签名只证明签发时的本机服务。
+- 仅宿主在该次已核调用内构造 GatewayProof。签入 H(完整含签名 GatewayQuery)、角色、受众发送机钥匙、当前证书、本机 serviceID、真实 recordId、kind、subprotocol、v、完整 profile 和时限。禁止透传自填签名原文。请求 nonce 每次独立随机。双方均不披露另一根、好友清单、授权、提示、路径或业务内容。只回本次请求，不缓存或记录原文。
+- 发送机用保存的 query 与当前可信上下文调用 `checkGatewayProof(proof,query,expected,now)`，cert 为已核对的目标证书，pending 为仍在等待的请求摘要。原始答复须先 decode('GatewayProof',bytes)。签发与采用各在宿主原子去重，收方按 (root,machine,audience,role,nonce) 保留至 exp，发方仅可消费一次 pending。静态校验不替宿主更新状态。最多 1024 个在期定位请求，满拒，重启不接受旧在途请求。寿命至多 30 秒，答复不超请求和证书，时钟不可信即拒绝。
+- 拨号前、开流前、签发及采用前重读成员、锚、证书、封禁、连接、当前目录与记录版本，各端监视本机适用的服务、来历及代次。变化、撤回、超时或断开即取消并废弃，业务入站另核本机实时服务。证明只供本次定向，不作为授权、本人签名、好友轮次或委托，不转发给页面。缺新校验器、旧端只回 Selected/HintAck、缺运行证据或证书一律停用，不能以原 profile 相同放行。
 
 ### 准入与发现
 
@@ -67,6 +89,8 @@ Command 所有字段必填，读操作也带 `body: {}`。下表使用 G 表示 
 | --- | --- | --- |
 | Cert | accord:cert:1 | 当前 R 对 D/C 或 P 对 B/A 签 {key,from,until} |
 | Claim | accord:record:1 | 个人根签 LiveClaim |
+| GatewayQuery | coda:packaged-gateway-query:1 | D 或 A 宿主机器签定向只读挑战 |
+| GatewayProof | coda:packaged-gateway-proof:1 | C 或 B 宿主机器签同根答复 |
 | Owner | coda:packaged-owner:1 | D 签，requestHash=H(Route 或完整已签 Request) |
 | Selected | coda:packaged-selected:1 | C 签 |
 | Hint | coda:packaged-hint:1 | A 签 |
@@ -99,15 +123,14 @@ D 调 `checkReply(reply,request,now)` 验最终受众签名、原请求全摘要
 
 ## 对现有入口的核查与阻断
 
-只读核对 coda 3f9ee067c 的 backend/src、coda-plugins 68788a0d 的 plugins/friends、coda-client f0b307e1c 的 Sources/CodaCore。以下是接收仓待决条件，本包不改变其权限。
+核对 backend 2730f14a、plugins cba066f0。以下限制优先于业务流程。
 
-| 现有依据 | 可承载部分与缺口 |
-| --- | --- |
-| FriendSessionGateway.swift、FriendSessionShare.swift、ProductAPI.swift | 可按同根筛选、要求产品人证、取消请求。旧 read 是 GET，不能复用其重试与 local 别名。Mac 仍需专项直签、签名验回、禁降级和禁正文日志。 |
-| transport/http.mjs 的 streamGate、domain/action-ticket.mjs | **阻断**。带人证的 POST 记录流在读体前被拒。D 发起和 A 管理需要获准的本机限长读完整体验人证入口。不能去掉人证、改走 URL 或裸 loopback。 |
-| transport/record-streams.mjs、components/protocols/calls.mjs、adapters/plugin-modules.mjs、crossing/index.mjs | POST 字节、原始 search、signal 能逐跳传递，close 可中断。principal 只在本机可用，跨机 toldOrigin 只有 plugin/parent。D 的机主判断须在定位前完成。ProtocolCalls.open 与 components/protocols/mirror.mjs 要求本机认识目标种类。不能假定未装 friends 的 D 或 A 已能解析 gateway，须先解决定义可见性与定向定位，不要求第二台安装插件。friends 新记录无 session-share 的 local 特例，C 必须取得 B 经认证的真实记录 ID，当前绑定不能直接提供。 |
-| kernel/accord-protocol.mjs、components/network/friends.mjs、domain/accord.mjs | **阻断**。现有 cert 可验，插件投影无完整证书签名，sign 只签 Accord 记录。C/B 插件不能直接签 Selected/Reply 或取得所需同根证明。普通 friendOpening 不走 runtime 严验，boundFriend 不给 rootAuthor，普通出站也只要求机器绑定。需获准的宿主专项验源和签答，禁开放通用签名。 |
-| lib/session-read.mjs、components/plugins/plugin-host.mjs、domain/friend-delegation.mjs | delegateFriend 绑定当次上下文，跨机签目标不签正文，可借 search 补绑。friend 载荷只有 machine、bindingAuthor、author、rootAuthor、channel、scope，无完整端点证书。B=A 的 source.local() 不签 subject。不能独立核实所需端点或本机等价校验时拒绝。 |
-| application/assembly.mjs 的 delegatedRecord、components/access/grants.mjs | **阻断**。宿主记录现要求 friendCapabilities 和资源授权。专用组不能越过它，原访客账也没有启用条件。需要专项受理门禁、兼容账本与撤销互斥，禁止加通用白名单、双账或套用模型路径。 |
+- `transport/record-streams.mjs` 已有 answerPackaged 本机验源入口。兼容构建不安装处理器。跨机 select 仅能把有界 POST 交给宿主，当前成功分支仍抛 unsupported。四机测试证明未装 friends 的 D 可定向到 C，`withPackagedSelection` 可核 D，但没有实测新签答。backend 还需在原入口识别定位、返回限定答复、保持取消和去重。无新增记录、流、路由或通用签名能力。
+- `withPackagedBinding` 出站从本机已绑定通道查实时节点，入站重读 nodeCaller 原认证头，拒绝未接纳、待绑定、冲突、拉黑、过期、裸机器。双方都要 boundFriend(runtime=true)、packagedEndpoint 以及当前轮次。仅在各自宿主内调 `checkLocalBinding(snapshot,expected,now)` 比对实时 direction、endpoint、本机 root/key/serviceID/recordId 和 peer 的 machine/rootAuthor/channel/scope/endpoint。current 由宿主复核，不能自报。node 对应对端节点；link 用本侧 linkId 和已绑定 peerNode，不能假定两侧 linkId 相同。此快照不在线上传递，不能合成 mutual。
+- `backend/test/friend-four-machine.test.mjs` 中 B 接纳 C 前入站拒绝，接纳后两端本地检查通过，C 读到的 binding 前后深等，peer.id 仍缺失。`friends.bindingFor` 按范围和本端节点签 AIP-02，没有本次挑战、反向接纳或记录。PUT 会改变绑定。`friendDirectoryPolicy` 对好友只给限定受众的签名记录，普通 gateway 行不可用。crossing.openFriendStream 经 streamPath 先拼 kind/id，friendOpening 也要先找已持有的记录。无已知 UUID 就无法先问 incoming-discovery；local 别名、猜号、用 locate 或 hint 试探均禁止。
+- `packaged-receiver.mjs` 与 `packaged-provider.mjs` 的 matchesPeer 要求当前 mutual、在线、对应通道和对端实际记录。未取得证据时禁止签答和交付，不能让插件补齐。signSelected 只准对当次已验 Owner 的 Route 与宿主核出的 B、证书和时限签 Selected。signLocated 只准对已消费的当次本人 locate 签原 Reply，逐条复核同 R/P、轮次、租期、A 签名与撤回。两者都须由宿主独立重建待签对象，按原域签，复核 signal。原 checkSelected、checkReply 和 Located 结果不变，均不能补证。B→A 最终仍须核本机或跨机委托、原行及撤权串行化。
+- **待另批，未定义跨根消息。** 最小候选是 backend 给既有 binding GET 增加一个只读定向挑战分支及独立限定答复，改变 crossing 与接收端的收发契约。须先核节点签头和双方当前绑定、证书、两端节点、范围和轮次，绑定本次挑战与受众，限制真实服务和记录仅向已接纳对端披露；还须解决 B 如何验证 C 的当前服务。预算为一处既有入口扩面、一对专项消息及宿主接口版本与快照审查，不申请新路由、通用权限、授权表或新业务流。protocol 待批准才定形，backend 负责认证与服务检查，friends 仅消费宿主核验结果。当前不改变 GET 或 AIP-02，不假设可转发新头。C→B 业务始终只有两条 incoming。
 
-宿主登记上述 host 定义会涉及协议依赖、API Level 和 api-surface 快照。新增身份原语、封闭面或预算变化须先报维护者。本包未核准此类变化。待访客账正式迁移且语义等价后只替换 A 查询与通知来源。实际封装提供方仍需独立验证访客隔离、资产、逐项操作、事务、取消和不离机。
+原有交付门禁仍适用。Mac 必须专项直签、验答、取消、禁正文日志，不能照搬会话 GET 的重试或 local 别名。普通跨机来历不能证明机主，普通 friendOpening 也不能替代 runtime 严验。delegateFriend 只带六项 friend，跨机不签正文，本机 source.local() 不签 subject。缺端点证据或本机等价核验即拒绝。宿主记录仍须专项受理门禁、兼容读账与撤销互斥，不能以权限组绕过或开通用白名单。待访客账正式迁移且语义等价后只替换 A 查询与通知来源。
+
+宿主 API Level 和快照由 backend 在获批范围内更新，本包不注册核心协议。原扫码、会话只读和模型路径不变。实际封装提供方仍须独立验证访客隔离、资产、逐项操作、事务、取消和不离机。

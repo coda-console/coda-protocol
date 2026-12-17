@@ -51,6 +51,7 @@ export function decodeStream({ kind, name, method, suffix, search }, bytes) {
 
 const domains = {
   Cert: 'accord:cert:1', Claim: 'accord:record:1', Owner: 'coda:packaged-owner:1',
+  GatewayQuery: 'coda:packaged-gateway-query:1', GatewayProof: 'coda:packaged-gateway-proof:1',
   Selected: 'coda:packaged-selected:1', Hint: 'coda:packaged-hint:1',
   Request: 'coda:packaged-request:1', Reply: 'coda:packaged-reply:1',
 };
@@ -103,6 +104,69 @@ export function checkManage(value, { r, p, grantId, revision }) {
 }
 
 const same = (value, expected, fields) => requireThat(fields.every(field => value[field] === expected[field]), 'binding');
+
+// Host-only preflight. Keep decodeStream('select') restricted to the original Owner packet.
+export function decodeGatewayQuery({ kind, id, name, method, suffix, search }, bytes) {
+  requireThat(kind === records.gateway.name && name === 'select' && method === 'POST' && suffix === '' && search === '');
+  const query = decode('GatewayQuery', bytes);
+  requireThat(id === query.recordId, 'binding');
+  return query;
+}
+
+// The host supplies a unique, live local record (localGateway), never a directory projection.
+function checkService(record, owner, machine, id) {
+  checkShape('UUID', owner);
+  checkShape('UUID', id);
+  checkShape('Profile', record.profile);
+  requireThat(record.enabled === true && record.owner === owner && record.machine === machine
+    && record.kind === records.gateway.name && record.id === id
+    && Object.keys(record.streams).length === Object.keys(records.gateway.streams).length
+    && Object.entries(records.gateway.streams).every(([name, stream]) =>
+      record.streams[name]?.shape === stream.shape && record.streams[name].subprotocol === stream.subprotocol), 'unsupported');
+}
+
+function checkQuery(query, expected, now) {
+  checkShape('GatewayQuery', query);
+  same(query, expected, ['role', 'space', 'root', 'sender', 'receiver', 'audience', 'recordId']);
+  const { root, senderCert, audience, sender, receiver, iat, exp } = query;
+  checkCert(senderCert, root, expected.machine, now);
+  requireThat(expected.current === true && audience !== root && (sender === receiver) === (expected.machine === audience)
+    && senderCert.from <= iat && exp <= senderCert.until, 'binding');
+  live('GatewayQuery', query, now, expected.machine);
+}
+
+export function checkGatewayQuery(query, expected, now) {
+  checkQuery(query, expected, now);
+  checkCert(expected.cert, query.root, query.audience, now);
+  checkService(expected.record, query.receiver, query.audience, query.recordId);
+}
+
+export function checkGatewayProof(proof, query, expected, now) {
+  checkQuery(query, expected, now);
+  checkShape('GatewayProof', proof);
+  same(proof, query, ['role', 'recordId']);
+  requireThat(proof.requestHash === digest(query) && proof.audience === expected.machine && proof.serviceID === query.receiver
+    && proof.iat >= query.iat && proof.exp <= query.exp && proof.cert.from <= proof.iat && proof.exp <= proof.cert.until, 'binding');
+  checkCert(proof.cert, query.root, query.audience, now);
+  requireThat(canonical(proof.cert) === canonical(expected.cert), 'binding');
+  live('GatewayProof', proof, now, query.audience);
+  requireThat(expected.pending === proof.requestHash, 'replay');
+}
+
+// One host's withPackagedBinding snapshot only. This cannot establish reciprocal admission.
+export function checkLocalBinding({ local, peer, endpoint, direction, record }, expected, now) {
+  requireThat(direction === expected.direction && ['incoming', 'outgoing'].includes(direction)
+    && expected.current === true && endpoint && endpoint === expected.endpoint && peer.endpoint && endpoint !== peer.endpoint
+    && local.root === expected.root && local.key === expected.key && local.id === expected.serviceID, 'binding');
+  same(peer, expected.peer, ['machine', 'rootAuthor', 'endpoint', 'channel', 'scope']);
+  checkChannel({ c: peer.machine, r: peer.rootAuthor }, peer);
+  requireThat(new Set([local.root, local.key, peer.rootAuthor, peer.machine]).size === 4
+    && !['.', '..'].includes(peer.scope) && (peer.channel.startsWith('link:') || peer.channel === 'node:' + peer.endpoint), 'binding');
+  checkCert(local.cert, local.root, local.key, now);
+  checkCert(peer.cert, peer.rootAuthor, peer.machine, now);
+  checkService(record, local.id, local.key, expected.recordId);
+}
+
 const routeFields = ['r', 'p', 'roundId', 'd', 'c'];
 export function checkSelected(value, route, now) {
   checkShape('Selected', value);
