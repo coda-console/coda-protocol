@@ -223,6 +223,7 @@ header 恰好是 11 个字段。
 | row、detail | thread-detail 的「明确无工作区」中 thread 和完整响应体，以原会话与环境为准 |
 | message、card | push 的 workEnvironments 两条 payload |
 | binding、runtime、agent | 本向量三个本机样例，配 get 的环境执行。运行时探测中、缺凭据等可以上报，但不能执行 |
+| environmentKinds | 首投请求（自由选型与成品席位）、done、continued、pending、composer、row、detail、message、card 各自起点。把样例与可信上下文里每处 `coda/work-environment@1` 整体换成同一个 kind：`accepted`（`@1`、`@2`）带可信上下文和不带上下文都须通过，`rejected`（如 `coda/environment-manager@1`）都须拒绝。list、get、update 与 binding 只收 `@1`，`@2` 引用须拒绝 |
 
 **成品席位（`presets`）**　依据[成品席位使用态](../client/README.md#成品席位使用态)。`context` 是可信上下文：多席位环境 `88888888-…`（席位 reviewer、editor、labeler）及其会话 `t-preset`，`single` 是单席位环境 `cdcdcdcd-…`。`refusal` 是硬拒应答（400、`invalid_input`、`reason: "preset_sealed"`、`effects: "none"` 与固定文案），`submissionRequestProblem` 命中时返回同一文案。
 

@@ -15,7 +15,7 @@ function compile() {
   const calls = operation('work-environments');
   return {
     submissionRecord: def('submissionRecord'), message: def('environmentMessageTarget'), agentRef: def('agentRef'),
-    workEnvironmentRef: def('workEnvironmentRef'),
+    workEnvironmentRef: def('workEnvironmentRef'), workEnvironmentV1Ref: def('workEnvironmentV1Ref'),
     environmentSpec: def('environmentSpec'), environmentStatus: def('environmentStatus'),
     threadRow: def('threadRow'), threadDetail: ajv.compile(operation('thread-detail').response.schema),
     changes: ajv.compile(operation('changes').response.schema),
@@ -717,7 +717,7 @@ export function localSealedExecutionProblem(binding, context = {}) {
   if (problem) return problem;
   const { spec, provider } = runtime;
   const ref = environment.workEnvironment ?? { kind: environment.kind, id: environment.id, holder };
-  if (shape('workEnvironmentRef', ref) || ownerProblem(ref, context) ||
+  if (shape('workEnvironmentV1Ref', ref) || ownerProblem(ref, context) ||
       (environment.id !== undefined && environment.id !== ref.id) ||
       (environment.kind !== undefined && environment.kind !== ref.kind) || binding.provider.machine !== holder ||
       binding.target !== runtime.id || binding.provider.plugin !== provider ||

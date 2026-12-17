@@ -123,6 +123,13 @@
       "additionalProperties": false
     },
     "workEnvironmentRef": {
+      "description": "会话首投、会话记录与会话传输里的环境引用：coda/work-environment@1 或 @2。",
+      "allOf": [{"$ref": "#/$defs/localResourceRef"}],
+      "type": "object",
+      "properties": {"kind": {"enum": ["coda/work-environment@1", "coda/work-environment@2"]}}
+    },
+    "workEnvironmentV1Ref": {
+      "description": "只指 coda/work-environment@1 的环境引用，用于 coda/machine@1 的环境管理操作与其环境行。",
       "allOf": [{"$ref": "#/$defs/localResourceRef"}],
       "type": "object",
       "properties": {"kind": {"const": "coda/work-environment@1"}}
@@ -1189,7 +1196,7 @@
       "required": ["workEnvironment", "revision", "spec", "status", "workspaceMounted", "sideViews", "runtimes"],
       "properties": {
         "project": false, "projectId": false, "checkout": false, "thread": false, "environments": false,
-        "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
+        "workEnvironment": {"$ref": "#/$defs/workEnvironmentV1Ref"},
         "revision": {"$ref": "#/$defs/environmentRevision"},
         "spec": {"$ref": "#/$defs/environmentSpec"},
         "status": {"$ref": "#/$defs/environmentStatus"},
@@ -1321,7 +1328,7 @@
       "additionalProperties": false,
       "required": ["workEnvironment", "revision", "name", "status", "sideViews", "selectionMode", "presets", "defaultPresetId"],
       "properties": {
-        "workEnvironment": {"$ref": "#/$defs/workEnvironmentRef"},
+        "workEnvironment": {"$ref": "#/$defs/workEnvironmentV1Ref"},
         "revision": {"$ref": "#/$defs/environmentRevision"},
         "name": {"$ref": "#/$defs/environmentSpec/properties/name"},
         "status": {

@@ -95,6 +95,10 @@
     {"base":"card","remove":["/reply/workEnvironment"],"set":{"/reply/projectId":"p"}},
     {"base":"create","remove":["/response/body/result/status"]}
   ],
+  "environmentKinds": {
+    "accepted": ["coda/work-environment@1", "coda/work-environment@2"],
+    "rejected": ["coda/environment-manager@1", "coda/agent-runtime@1", "coda/machine@1", "coda/work-environment@3"]
+  },
   "invalid": {
     "plugins": {
       "/request/body/input/spec/plugins/0/source/version": "latest",
@@ -150,11 +154,13 @@
     "list": {
       "/request/body/input/spec": {},
       "/response/body/result/environments/0/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
-      "/response/body/result/environments/0/projectId": "p"
+      "/response/body/result/environments/0/projectId": "p",
+      "/response/body/result/environments/0/workEnvironment/kind": "coda/work-environment@2"
     },
     "get": {
       "/request/body/input/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
       "/request/body/input/expectedRevision": "1:1",
+      "/request/body/input/workEnvironment/kind": "coda/work-environment@2",
       "/response/body/result/environments": [],
       "/response/body/result/workEnvironment/id": "99999999-9999-9999-9999-999999999999",
       "/response/body/result/runtimes/0/runtime/holder": "99999999-9999-9999-9999-999999999999",
@@ -174,7 +180,9 @@
       "/request/body/input/expectedRevision": "1",
       "/request/body/input/status/state": "disabled",
       "/request/body/input/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
-      "/response/body/result/workEnvironment/id": "99999999-9999-9999-9999-999999999999"
+      "/request/body/input/workEnvironment/kind": "coda/work-environment@2",
+      "/response/body/result/workEnvironment/id": "99999999-9999-9999-9999-999999999999",
+      "/response/body/result/workEnvironment/kind": "coda/work-environment@2"
     },
     "first": {
       "/composer": "new:p",
