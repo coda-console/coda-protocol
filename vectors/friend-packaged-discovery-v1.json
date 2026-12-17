@@ -1,0 +1,674 @@
+{
+  "profile": "discovery/1",
+  "route": {
+    "v": 1,
+    "profile": "discovery/1",
+    "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+    "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+    "roundId": "00000000000000000000000000000001",
+    "d": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+    "c": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+    "nonce": "00000000000000000000000000000004"
+  },
+  "selectionOwner": {
+    "v": 1,
+    "profile": "discovery/1",
+    "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+    "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+    "roundId": "00000000000000000000000000000001",
+    "d": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+    "c": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+    "space": "coda-space/f142b86b-9c20-4011-874e-000000000005",
+    "dCert": {
+      "key": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+      "from": 1799999999000,
+      "until": 1800003600000,
+      "sig": "5ee9c91ec523f59c5569cd6c5ab29dedec7f3486fab0e84cb45f110e1dd6d156a6e074bbc0036273d20ebc0d69b0a270304e65044e1bbffb1144cf41daae110e"
+    },
+    "requestHash": "9dc08e3529498b08a37c4f14522bf962ace7b319d2e31d85252be98f0079b0d1",
+    "iat": 1800000000000,
+    "exp": 1800000030000,
+    "sig": "cb0e170d02ec5994cbf56a5e8da63c2fd1dc59b1c2a42d1920c17a2104fc9dbd3127e3237494bb6a02afa327499ec8bd2d8a253424203c54788385e70590cd0f"
+  },
+  "selection": {
+    "query": {
+      "v": 1,
+      "profile": "discovery/1",
+      "role": "mutual",
+      "root": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "provider": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+      "roundId": "00000000000000000000000000000001",
+      "sender": "f142b86b-9c20-4011-874e-000000000005",
+      "senderCert": {
+        "key": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+        "from": 1799999999000,
+        "until": 1800003600000,
+        "sig": "41be15c90e08d2355b9622224be27a79ce88f85cfd95adc32b364af3252668c6c285546e5500498c213f92aea991606d2de4eae77f73c7698f6ebe3b09aeca0b"
+      },
+      "senderRecordId": "f142b86b-9c20-4011-874e-000000000031",
+      "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "recordId": "f142b86b-9c20-4011-874e-000000000032",
+      "senderEndpoint": "receiver",
+      "receiverEndpoint": "provider",
+      "scope": "coda-space/f142b86b-9c20-4011-874e-000000000009",
+      "requestHash": "9dc08e3529498b08a37c4f14522bf962ace7b319d2e31d85252be98f0079b0d1",
+      "nonce": "55555555555555555555555555555555",
+      "iat": 1800000000000,
+      "exp": 1800000030000,
+      "sig": "b13713e9ce194958e4003b8706459e14d3b5b3f729ea07c415c4641306bcf5f9d8c265a3fb89307aac1f433fd923abff2d7abce32e5d74b232e42ab020e0fd03"
+    },
+    "proof": {
+      "v": 1,
+      "profile": "discovery/1",
+      "role": "mutual",
+      "requestHash": "09c681b9aed37b3c8bf37c773b7bdcd636acd731af6d8f9b842a75080cd72e03",
+      "audience": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+      "cert": {
+        "key": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+        "from": 1799999999000,
+        "until": 1800003600000,
+        "sig": "33385ad85ddb2896e6cd09ecab0d28a65a48c14c8ed55ac7d2a5ce457f8dde7180da6a93e7cce670691a436a826a3e90cef38e5167d2bf07bd3e1514c06ba406"
+      },
+      "serviceID": "f142b86b-9c20-4011-874e-000000000009",
+      "recordId": "f142b86b-9c20-4011-874e-000000000032",
+      "kind": "friends/packaged-access@1",
+      "subprotocol": "friend-packaged-access/1",
+      "iat": 1800000000000,
+      "exp": 1800000030000,
+      "sig": "c2f804c3219d0d5ad44df29e634d188cdb4aacd08f0095a694cce71a3405e82b1ab2c8d82ca95c278dd7399088f3756f6c7a4def12a6f4238d06227b32f7380e"
+    },
+    "queryBytesHash": "157abfed472cd1757c61ab3e3c56650b3357b9daa3c4e80466ce42d62d4faad5",
+    "proofBytesHash": "1490ca2dbaa9d8ca2a061c4ab6a40b0ff0e974689affb3235012f6fb96e8f6dd"
+  },
+  "selected": {
+    "v": 1,
+    "profile": "discovery/1",
+    "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+    "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+    "roundId": "00000000000000000000000000000001",
+    "d": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+    "c": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+    "nonce": "00000000000000000000000000000004",
+    "b": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+    "bCert": {
+      "key": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "from": 1799999999000,
+      "until": 1800003600000,
+      "sig": "33385ad85ddb2896e6cd09ecab0d28a65a48c14c8ed55ac7d2a5ce457f8dde7180da6a93e7cce670691a436a826a3e90cef38e5167d2bf07bd3e1514c06ba406"
+    },
+    "cCert": {
+      "key": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+      "from": 1799999999000,
+      "until": 1800003600000,
+      "sig": "41be15c90e08d2355b9622224be27a79ce88f85cfd95adc32b364af3252668c6c285546e5500498c213f92aea991606d2de4eae77f73c7698f6ebe3b09aeca0b"
+    },
+    "iat": 1800000000000,
+    "exp": 1800000030000,
+    "sig": "a60ffd5722124d9f30d84faf0cb17ea004fae92a973245b083d32d0adf2b8e912de9015d92f41371cb5a8bf2a5711a96f6e4a69acb36edcdee20da1f83bf7d0e"
+  },
+  "holder": {
+    "owner": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+    "service": "f142b86b-9c20-4011-874e-000000000008",
+    "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+    "space": "coda-space/f142b86b-9c20-4011-874e-000000000009"
+  },
+  "grant": {
+    "id": "f142b86b-9c20-4011-874e-000000000001",
+    "subject": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+    "projectId": "f142b86b-9c20-4011-874e-000000000021",
+    "agentRef": "coda://agents/f142b86b-9c20-4011-874e-000000000022",
+    "packaged": "sample/label",
+    "model": "sample-model",
+    "effort": null,
+    "options": null,
+    "name": "样本",
+    "label": "本机备注",
+    "createdAt": 1799999999000
+  },
+  "read": {
+    "v": 1,
+    "profile": "discovery/1",
+    "action": "status",
+    "grantId": "f142b86b-9c20-4011-874e-000000000001",
+    "nonce": "ffffffffffffffffffffffffffffffff"
+  },
+  "off": {
+    "v": 1,
+    "profile": "discovery/1",
+    "requestHash": "d8197a4ec5172257bf81a520aa5a21b41b8991ba962cf96197569cc37784542e",
+    "grantHash": "48e86f5d7bb3595020e6ae683b19d03ff2c3abd8e770f9caa321757f36411fe3",
+    "revision": 3,
+    "locks": "sample-model · full",
+    "entry": null
+  },
+  "reread": {
+    "v": 1,
+    "profile": "discovery/1",
+    "action": "status",
+    "grantId": "f142b86b-9c20-4011-874e-000000000001",
+    "nonce": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "on": {
+    "v": 1,
+    "profile": "discovery/1",
+    "requestHash": "51526d5979dcf6c1a25cbb75819cc8bfc87aecebcea205e4ccfc4671b2fe9bc0",
+    "grantHash": "48e86f5d7bb3595020e6ae683b19d03ff2c3abd8e770f9caa321757f36411fe3",
+    "revision": 4,
+    "locks": "sample-model · full",
+    "entry": {
+      "roundId": "00000000000000000000000000000001",
+      "generation": "00000000000000000000000000000002"
+    }
+  },
+  "locate": {
+    "v": 1,
+    "profile": "discovery/1",
+    "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+    "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+    "roundId": "00000000000000000000000000000001",
+    "d": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+    "c": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+    "b": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+    "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+    "requestId": "f142b86b-9c20-4011-874e-000000000006",
+    "proofId": "00000000000000000000000000000006",
+    "command": {
+      "action": "locate",
+      "body": {}
+    },
+    "iat": 1800000000000,
+    "exp": 1800000030000,
+    "sig": "6f9515489bd97f25ce8a2ef92f0e8e0bd5bcee3070d38a6867fb57f0ee50a62ec84c2deca1e7f0673bd00da3c25ce1dc11437d28d3b46dd6fe579f995c113507"
+  },
+  "locateOwner": {
+    "v": 1,
+    "profile": "discovery/1",
+    "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+    "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+    "roundId": "00000000000000000000000000000001",
+    "d": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+    "c": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+    "space": "coda-space/f142b86b-9c20-4011-874e-000000000005",
+    "dCert": {
+      "key": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+      "from": 1799999999000,
+      "until": 1800003600000,
+      "sig": "5ee9c91ec523f59c5569cd6c5ab29dedec7f3486fab0e84cb45f110e1dd6d156a6e074bbc0036273d20ebc0d69b0a270304e65044e1bbffb1144cf41daae110e"
+    },
+    "requestHash": "ab815becb5060c1d0ef1d2a8328faa0e44b19fb5a9000a81717032196e35f24d",
+    "iat": 1800000000000,
+    "exp": 1800000030000,
+    "sig": "c324cb3ca23fdcb32758b1c3c9f784ea3b93ca852e45cf5af6de0e3e22e4108aec6227a46ac3035320a89ed2a796369e7ca9b5d494d97c1e924fb8995d208503"
+  },
+  "locating": {
+    "query": {
+      "v": 1,
+      "profile": "discovery/1",
+      "role": "mutual",
+      "root": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "provider": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+      "roundId": "00000000000000000000000000000001",
+      "sender": "f142b86b-9c20-4011-874e-000000000005",
+      "senderCert": {
+        "key": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+        "from": 1799999999000,
+        "until": 1800003600000,
+        "sig": "41be15c90e08d2355b9622224be27a79ce88f85cfd95adc32b364af3252668c6c285546e5500498c213f92aea991606d2de4eae77f73c7698f6ebe3b09aeca0b"
+      },
+      "senderRecordId": "f142b86b-9c20-4011-874e-000000000031",
+      "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "recordId": "f142b86b-9c20-4011-874e-000000000032",
+      "senderEndpoint": "receiver",
+      "receiverEndpoint": "provider",
+      "scope": "coda-space/f142b86b-9c20-4011-874e-000000000009",
+      "requestHash": "ab815becb5060c1d0ef1d2a8328faa0e44b19fb5a9000a81717032196e35f24d",
+      "nonce": "66666666666666666666666666666666",
+      "iat": 1800000000000,
+      "exp": 1800000030000,
+      "sig": "08fcc07f0dcafe67f9da0ee37afa0b760b9eb8116adb68aacccbfb1dd6ad6fd9b1b521710e9d88ccbe1f6eea7eb79452624f7fbb160d6d516e67779f9dc75204"
+    },
+    "proof": {
+      "v": 1,
+      "profile": "discovery/1",
+      "role": "mutual",
+      "requestHash": "d6706a1c13765357e9935e9af8b12f33cd1f5fad7d94521f1f13551984aca9bf",
+      "audience": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+      "cert": {
+        "key": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+        "from": 1799999999000,
+        "until": 1800003600000,
+        "sig": "33385ad85ddb2896e6cd09ecab0d28a65a48c14c8ed55ac7d2a5ce457f8dde7180da6a93e7cce670691a436a826a3e90cef38e5167d2bf07bd3e1514c06ba406"
+      },
+      "serviceID": "f142b86b-9c20-4011-874e-000000000009",
+      "recordId": "f142b86b-9c20-4011-874e-000000000032",
+      "kind": "friends/packaged-access@1",
+      "subprotocol": "friend-packaged-access/1",
+      "iat": 1800000000000,
+      "exp": 1800000030000,
+      "sig": "9766c2597d075aa4939c62d2c2f6e6153a5fd76aa59bbe60fb511d442afbd4d09a46fb656a0bb714bb75fc242d4265d63f82ab1e64c527265e9ef84dab074e0b"
+    },
+    "queryBytesHash": "d49e8d80fa842d5db546504879671766ad50c3fa1e8395c041592ee4a4f4486a",
+    "proofBytesHash": "475c3af29446db129433bd75a579d80e5a25d491f1035a6b478df632fb9030eb"
+  },
+  "located": {
+    "v": 1,
+    "profile": "discovery/1",
+    "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+    "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+    "generation": null,
+    "requestHash": "ab815becb5060c1d0ef1d2a8328faa0e44b19fb5a9000a81717032196e35f24d",
+    "result": {
+      "action": "locate",
+      "data": {
+        "hints": [
+          {
+            "v": 1,
+            "profile": "discovery/1",
+            "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+            "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+            "roundId": "00000000000000000000000000000001",
+            "b": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+            "a": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+            "aCert": {
+              "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+              "from": 1799999999000,
+              "until": 1800003600000,
+              "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
+            },
+            "state": "offer",
+            "iat": 1800000000000,
+            "exp": 1800000060000,
+            "sig": "3f62d05d3b33b4d87bf60bfc4ec271ce5b1a1f6b265e2a6f6a9067d88d64d1c2aded45578707f19f5ae09a09ea2ecd8a7210d6dfdefffb47c9d32ade3e2fbc0a"
+          }
+        ]
+      }
+    },
+    "iat": 1800000000000,
+    "exp": 1800000030000,
+    "sig": "e8659e22a80688107eb7b698a63956b2d76e5fcf143151adcc0b16009e380cf97c46bd0e8862bd545838115f0f5e6211378bcac3a1385fe53d21c723f3059806"
+  },
+  "discover": {
+    "v": 1,
+    "profile": "discovery/1",
+    "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+    "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+    "roundId": "00000000000000000000000000000001",
+    "d": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+    "c": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+    "b": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+    "audience": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+    "requestId": "f142b86b-9c20-4011-874e-000000000007",
+    "proofId": "00000000000000000000000000000007",
+    "command": {
+      "action": "discover",
+      "cursor": null,
+      "body": {}
+    },
+    "iat": 1800000000000,
+    "exp": 1800000030000,
+    "sig": "c345b0856a1985835740dc287623be3d621b8686027ae40c8be20ee3f91ca445ff761af512c5a7b0809ee3da95cb4e81fa79da7d6b909b1fba8701f2f8460f08"
+  },
+  "discoverOwner": {
+    "v": 1,
+    "profile": "discovery/1",
+    "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+    "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+    "roundId": "00000000000000000000000000000001",
+    "d": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+    "c": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+    "space": "coda-space/f142b86b-9c20-4011-874e-000000000005",
+    "dCert": {
+      "key": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+      "from": 1799999999000,
+      "until": 1800003600000,
+      "sig": "5ee9c91ec523f59c5569cd6c5ab29dedec7f3486fab0e84cb45f110e1dd6d156a6e074bbc0036273d20ebc0d69b0a270304e65044e1bbffb1144cf41daae110e"
+    },
+    "requestHash": "d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
+    "iat": 1800000000000,
+    "exp": 1800000030000,
+    "sig": "a0c879352d7bd13c6a66a13d35ce81e7f03045bcaf6a62c07f697e9cc546eec3dad3039cb865b3b0da5249a8cc090b4cd34b5966878267c8d2a46c5ba5d13306"
+  },
+  "discovering": {
+    "query": {
+      "v": 1,
+      "profile": "discovery/1",
+      "role": "mutual",
+      "root": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "provider": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+      "roundId": "00000000000000000000000000000001",
+      "sender": "f142b86b-9c20-4011-874e-000000000005",
+      "senderCert": {
+        "key": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+        "from": 1799999999000,
+        "until": 1800003600000,
+        "sig": "41be15c90e08d2355b9622224be27a79ce88f85cfd95adc32b364af3252668c6c285546e5500498c213f92aea991606d2de4eae77f73c7698f6ebe3b09aeca0b"
+      },
+      "senderRecordId": "f142b86b-9c20-4011-874e-000000000031",
+      "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "recordId": "f142b86b-9c20-4011-874e-000000000032",
+      "senderEndpoint": "receiver",
+      "receiverEndpoint": "provider",
+      "scope": "coda-space/f142b86b-9c20-4011-874e-000000000009",
+      "requestHash": "d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
+      "nonce": "77777777777777777777777777777777",
+      "iat": 1800000000000,
+      "exp": 1800000030000,
+      "sig": "29a7021396bb86874a99a838ae48c0f95b3634cccbb8f223849c9d09fbb83c9406234aeb4adbf189048ac002686bfa1fb07364b0f83c2fdc00b74d4b46fc5409"
+    },
+    "proof": {
+      "v": 1,
+      "profile": "discovery/1",
+      "role": "mutual",
+      "requestHash": "e1a65c93e92bf143b7b57e3ef66573e16f6d25406c7070fe3955dcedb944cf0e",
+      "audience": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+      "cert": {
+        "key": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+        "from": 1799999999000,
+        "until": 1800003600000,
+        "sig": "33385ad85ddb2896e6cd09ecab0d28a65a48c14c8ed55ac7d2a5ce457f8dde7180da6a93e7cce670691a436a826a3e90cef38e5167d2bf07bd3e1514c06ba406"
+      },
+      "serviceID": "f142b86b-9c20-4011-874e-000000000009",
+      "recordId": "f142b86b-9c20-4011-874e-000000000032",
+      "kind": "friends/packaged-access@1",
+      "subprotocol": "friend-packaged-access/1",
+      "iat": 1800000000000,
+      "exp": 1800000030000,
+      "sig": "6256d91747fea98f8ad3b112461f721e6b9a7e6376379977c1ed159197d80a562c805ef86fb961e27d185437a3bcdd088b0c23bbcb359c0e2aa6588409af8a05"
+    },
+    "queryBytesHash": "49a245cb8630e17c34397017f74d24babeb2ffbece7c7b45104d9b834fe10202",
+    "proofBytesHash": "1b79ae564f71334bdb7c063562c2af5ffe1c062279b36dc7530fc5f564c8df76"
+  },
+  "discovered": {
+    "v": 1,
+    "profile": "discovery/1",
+    "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+    "audience": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+    "generation": null,
+    "requestHash": "d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
+    "result": {
+      "action": "discover",
+      "data": {
+        "items": [
+          {
+            "grantId": "f142b86b-9c20-4011-874e-000000000001",
+            "generation": "00000000000000000000000000000002",
+            "name": "样本",
+            "supported": false
+          }
+        ],
+        "cursor": null
+      }
+    },
+    "iat": 1800000000000,
+    "exp": 1800000030000,
+    "sig": "0fcb94fe339a75061e6a79a28fae145742f3b85401c2005fd36a025a5bdf1d9d5da78c8c827daa624ecbb6fd7bb45215ca8c417eceb2846d8f5b888dbfe6b60b"
+  },
+  "reject": [
+    {
+      "at": "query",
+      "path": "audience",
+      "value": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+      "error": "binding"
+    },
+    {
+      "at": "query",
+      "path": "senderCert",
+      "value": {
+        "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+        "from": 1799999999000,
+        "until": 1800003600000,
+        "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
+      },
+      "error": "binding"
+    },
+    {
+      "at": "query",
+      "path": "scope",
+      "value": "coda-tailnet/other",
+      "error": "binding"
+    },
+    {
+      "at": "query",
+      "path": "senderEndpoint",
+      "value": "other",
+      "error": "binding"
+    },
+    {
+      "at": "query",
+      "path": "receiverEndpoint",
+      "value": "other",
+      "error": "binding"
+    },
+    {
+      "at": "query",
+      "path": "provider",
+      "value": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "error": "binding"
+    },
+    {
+      "at": "query",
+      "path": "senderRecordId",
+      "value": "f142b86b-9c20-4011-874e-000000000033",
+      "error": "binding"
+    },
+    {
+      "at": "query",
+      "path": "recordId",
+      "value": "f142b86b-9c20-4011-874e-000000000033",
+      "error": "binding"
+    },
+    {
+      "at": "query",
+      "path": "command",
+      "value": {
+        "action": "locate",
+        "body": {}
+      },
+      "error": "invalid"
+    },
+    {
+      "at": "query",
+      "path": "role",
+      "value": "receiver",
+      "error": "invalid"
+    },
+    {
+      "at": "proof",
+      "path": "audience",
+      "value": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+      "error": "binding"
+    },
+    {
+      "at": "proof",
+      "path": "requestHash",
+      "value": "d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
+      "error": "binding"
+    },
+    {
+      "at": "proof",
+      "path": "cert",
+      "value": {
+        "key": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+        "from": 1799999999000,
+        "until": 1800003600000,
+        "sig": "41be15c90e08d2355b9622224be27a79ce88f85cfd95adc32b364af3252668c6c285546e5500498c213f92aea991606d2de4eae77f73c7698f6ebe3b09aeca0b"
+      },
+      "error": "certificate"
+    },
+    {
+      "at": "proof",
+      "path": "role",
+      "value": "provider",
+      "error": "binding"
+    },
+    {
+      "at": "proof",
+      "path": "profile",
+      "value": "root-lock-revoke-receipt-view/1",
+      "error": "unsupported"
+    },
+    {
+      "at": "proof",
+      "path": "recordId",
+      "value": "f142b86b-9c20-4011-874e-000000000033",
+      "error": "binding"
+    },
+    {
+      "at": "outgoing",
+      "path": "round.state",
+      "value": "closed",
+      "error": "binding"
+    },
+    {
+      "at": "outgoing",
+      "path": "round.roundId",
+      "value": "00000000000000000000000000000002",
+      "error": "binding"
+    },
+    {
+      "at": "outgoing",
+      "path": "current",
+      "value": false,
+      "error": "binding"
+    },
+    {
+      "at": "outgoing",
+      "path": "peerRecordId",
+      "value": null,
+      "error": "binding"
+    },
+    {
+      "at": "outgoing",
+      "path": "root",
+      "value": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+      "error": "binding"
+    },
+    {
+      "at": "outgoing",
+      "path": "pending",
+      "value": null,
+      "error": "replay"
+    },
+    {
+      "at": "outgoing",
+      "path": "requestHash",
+      "value": "d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
+      "error": "binding"
+    },
+    {
+      "at": "incoming",
+      "path": "profile",
+      "value": "root-lock-revoke-receipt-view/1",
+      "error": "unsupported"
+    },
+    {
+      "at": "incoming",
+      "path": "peerRecordId",
+      "value": null,
+      "error": "binding"
+    },
+    {
+      "at": "on",
+      "path": "entry.generation",
+      "value": null,
+      "error": "invalid"
+    },
+    {
+      "at": "on",
+      "path": "revision",
+      "value": 3,
+      "error": "binding"
+    },
+    {
+      "at": "on",
+      "path": "locks",
+      "value": "",
+      "error": "invalid"
+    },
+    {
+      "at": "on",
+      "path": "requestHash",
+      "value": "d8197a4ec5172257bf81a520aa5a21b41b8991ba962cf96197569cc37784542e",
+      "error": "binding"
+    },
+    {
+      "at": "read",
+      "path": "enabled",
+      "value": false,
+      "error": "invalid"
+    },
+    {
+      "at": "discovered",
+      "path": "result.data.items.0.supported",
+      "value": true,
+      "error": "invalid"
+    },
+    {
+      "at": "discovered",
+      "path": "profile",
+      "value": "root-lock-revoke-receipt-view/1",
+      "error": "binding"
+    },
+    {
+      "at": "discover",
+      "path": "command",
+      "value": {
+        "action": "apply",
+        "grantId": "f142b86b-9c20-4011-874e-000000000001",
+        "generation": "00000000000000000000000000000002",
+        "threadId": "f142b86b-9c20-4011-874e-000000000002",
+        "viewId": "panel",
+        "instanceId": "00000000000000000000000000000003",
+        "operation": "submit",
+        "objectId": "item_7",
+        "version": 3,
+        "body": {
+          "text": "好「🙂」\né"
+        }
+      },
+      "error": "invalid"
+    },
+    {
+      "at": "clock",
+      "path": "now",
+      "value": 1800000030000,
+      "error": "expired"
+    },
+    {
+      "at": "outgoing",
+      "path": "peerRecordId",
+      "value": "f142b86b-9c20-4011-874e-000000000033",
+      "error": "binding"
+    },
+    {
+      "at": "incoming",
+      "path": "peer.rootAuthor",
+      "value": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+      "error": "binding"
+    },
+    {
+      "at": "incoming",
+      "path": "round.state",
+      "value": "closed",
+      "error": "binding"
+    },
+    {
+      "at": "on",
+      "path": "entry.roundId",
+      "value": null,
+      "error": "invalid"
+    },
+    {
+      "at": "on",
+      "path": "grantHash",
+      "value": "51526d5979dcf6c1a25cbb75819cc8bfc87aecebcea205e4ccfc4671b2fe9bc0",
+      "error": "binding"
+    },
+    {
+      "at": "discovered",
+      "path": "result.data.items.0.label",
+      "value": "private",
+      "error": "invalid"
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import records from '@coda-console/protocol/schemas/friend-packaged-access/records-v1.json' with { type: 'json' };
+import v from '@coda-console/protocol/vectors/friend-packaged-access-v1.json' with { type: 'json' };
+import location from '@coda-console/protocol/vectors/friend-packaged-location-v1.json' with { type: 'json' };
+import f from '@coda-console/protocol/vectors/friend-packaged-discovery-v1.json' with { type: 'json' };
+import {
+  canonical, digest, decode, decodeStream, signingBytes, checkGatewayAddress, decodeGatewayQuery, checkGatewayProof,
+  checkLocalBinding, decodeMutualQuery, checkMutualQuery, checkMutualProof, decodeManageRead, checkManageStatus,
+  checkManage, checkForward, checkSelected, checkIncoming, checkTarget, checkReply, checkRequest,
+} from '@coda-console/protocol/friend-packaged-access-v1';
+import { signature, sha256 } from './signed-vectors.mjs';
+
+const { now, keys, target } = v;
+const { channel, addresses } = location;
+const { profile, route, selection, holder, grant, read, reread, off, on } = f;
+const bytes = value => Buffer.from(canonical(value));
+const post = { method: 'POST', suffix: '', search: '', profile };
+const incoming = { ...post, kind: records.gateway.name, name: 'incoming-discovery', id: addresses.b.body.id };
+const manage = { ...post, kind: records.host.name, name: 'manage', id: holder.service };
+
+function binding(atB, link) {
+  const self = atB ? 'b' : 'c', other = atB ? 'c' : 'b';
+  const root = atB ? keys.p : keys.r, author = atB ? keys.r : keys.p;
+  const id = addresses[self].body.id, key = keys[self], machine = keys[other];
+  const serviceID = (atB ? location.provider : location.receiver).proof.serviceID;
+  const local = { root, key, id: serviceID, cert: v.selected[self + 'Cert'] };
+  const record = { kind: records.gateway.name, owner: serviceID, id, machine: key, profile, enabled: true, streams: records.gateway.streams };
+  const peer = { machine, author, rootAuthor: author, bindingAuthor: author, cert: v.selected[other + 'Cert'],
+    channel: link ? 'link:' + link : 'node:' + channel[other], endpoint: channel[other], scope: channel.scope };
+  const endpoint = channel[self], direction = atB ? 'incoming' : 'outgoing';
+  const peerRecordId = checkGatewayAddress(addresses[other], { author: machine, audience: key, current: true, version: now });
+  const expected = { profile, current: true, direction, endpoint, root, key, serviceID, peer: { ...peer }, recordId: id, peerRecordId,
+    round: { state: 'active', roundId: target.roundId } };
+  return { snapshot: { local, peer, endpoint, direction, record }, expected };
+}
+
+function exchange(fixture, request, c, b) {
+  checkLocalBinding(c.snapshot, c.expected, now);
+  checkLocalBinding(b.snapshot, b.expected, now);
+  const query = decodeMutualQuery(incoming, bytes(fixture.query));
+  checkMutualQuery(query, b.snapshot, b.expected, now);
+  const proof = decode('GatewayProof', bytes(fixture.proof));
+  for (const [type, value, key, hash] of [['GatewayQuery', query, 'c', fixture.queryBytesHash], ['GatewayProof', proof, 'b', fixture.proofBytesHash]]) {
+    assert.equal(sha256(signingBytes(type, value)), hash);
+    assert.equal(signature(v.seeds[key], signingBytes(type, value)), value.sig);
+  }
+  const pending = { ...c.expected, requestHash: digest(request), pending: digest(query) };
+  checkMutualProof(proof, query, c.snapshot, pending, now);
+  delete pending.pending;
+  assert.throws(() => checkMutualProof(proof, query, c.snapshot, pending, now), /replay/);
+}
+
+test('C and B prove live bindings before selection without a grant, using local channel names', () => {
+  checkForward({ owner: f.selectionOwner, request: route }, 'select', { ...route, space: v.owner.space }, now);
+  for (const [c, b] of [['left', null], [null, 'right'], ['left', 'right']])
+    exchange(selection, route, binding(false, c), binding(true, b));
+  checkSelected(f.selected, route, now);
+});
+
+test('separate challenges for signed locate and discover, only a disabled candidate, no use', () => {
+  const expected = { ...target, profile };
+  for (const [request, owner, challenge, reply] of [
+    [f.locate, f.locateOwner, f.locating, f.located], [f.discover, f.discoverOwner, f.discovering, f.discovered],
+  ]) {
+    checkForward({ owner, request }, 'forward-discovery', { ...route, b: keys.b, space: v.owner.space }, now);
+    exchange(challenge, request, binding(false, 'left'), binding(true));
+    checkIncoming(decodeStream(incoming, bytes(request)), incoming.name, expected, now);
+    const locate = request === f.locate;
+    checkTarget(request, { ...expected, audience: locate ? keys.b : keys.a, stream: locate ? incoming.name : 'accept-discovery',
+      search: locate ? '' : '?requestHash=' + digest(request) }, now);
+    checkReply(reply, request, now);
+  }
+  assert.deepEqual(f.discovered.result.data.items, [{ grantId: grant.id, generation: on.entry.generation, name: grant.name, supported: false }]);
+  assert.throws(() => checkIncoming(v.request, 'incoming-use', expected, now), /unsupported/);
+  assert.throws(() => checkIncoming(f.discover, incoming.name, target, now), /unsupported/);
+  assert.throws(() => checkSelected(v.selected, route, now));
+  assert.throws(() => decodeStream({ ...incoming, profile: undefined }, bytes(f.locate)), /unsupported/);
+  assert.throws(() => checkForward({ owner: v.selectionOwner, request: route }, 'select', { ...route, space: v.owner.space }, now), /unsupported/);
+});
+
+test('read only a matching owner row, before and after an independent change', () => {
+  const expected = { current: true, profile, holder, grant, revision: 3 };
+  for (const [query, status, revision] of [[read, off, 3], [reread, on, 4]]) {
+    const row = { ...expected, revision };
+    checkManageStatus(decode('ManageStatus', bytes(status)), decodeManageRead(manage, bytes(query)), row);
+    assert.throws(() => decodeStream(manage, bytes(query)));
+    assert.throws(() => checkManage(query, { ...row, grantId: grant.id }));
+    assert.throws(() => decodeManageRead(incoming, bytes(query)));
+    for (const change of [{ current: false }, { holder: { ...holder, key: keys.b } }, { grant: { ...grant, agentRef: 'other' } }])
+      assert.throws(() => checkManageStatus(status, query, { ...row, ...change }), /binding/);
+  }
+  const toggle = { ...v.manage, profile };
+  assert.throws(() => decodeManageRead(manage, bytes(toggle)));
+  checkManage(toggle, { profile, ...keys, grantId: grant.id, revision: 3 });
+  checkManage({ v: 1, profile, grantId: grant.id, expectedRevision: 4, enabled: false }, { profile, grantId: grant.id, revision: 4 });
+});
+
+test('host-only purposes cannot mix with same-root select, addresses or personal traffic', () => {
+  const { query, proof } = selection;
+  const select = { ...incoming, name: 'select' };
+  for (const value of [location.provider.query, location.provider.proof, addresses.b, f.selected, f.discover, proof, read, { ...query, mutual: true }])
+    assert.throws(() => decodeMutualQuery(incoming, bytes(value)));
+  for (const change of [{ id: addresses.c.body.id }, { name: 'incoming-use' }, select, { search: '?x' }, { method: 'GET' }, { suffix: '/' }])
+    assert.throws(() => decodeMutualQuery({ ...incoming, ...change }, bytes(query)));
+  assert.throws(() => decodeGatewayQuery(select, bytes(query)));
+  assert.throws(() => decodeStream(incoming, bytes(query)));
+  assert.throws(() => checkGatewayProof(proof, query, {}, now), /invalid/);
+  const b = binding(true);
+  assert.throws(() => checkMutualQuery({ ...query, sig: proof.sig }, b.snapshot, b.expected, now), /signature/);
+  const c = binding(false);
+  const ctx = { ...c.expected, pending: digest(query), requestHash: digest(route) };
+  assert.throws(() => checkMutualProof({ ...proof, sig: query.sig }, query, c.snapshot, ctx, now), /signature/);
+  assert.throws(() => checkMutualProof(f.locating.proof, query, c.snapshot, ctx, now), /binding/);
+  for (const record of [{ ...b.snapshot.record, enabled: false }, { ...b.snapshot.record, id: addresses.replacement.body.id }])
+    assert.throws(() => checkMutualQuery(query, { ...b.snapshot, record }, b.expected, now), /unsupported/);
+});
+
+test('fixed cross-language failures with fresh signatures on altered messages', () => {
+  const c = binding(false, 'local'), b = binding(true);
+  const { query, proof } = selection;
+  const outgoing = { ...c.expected, requestHash: digest(route), pending: digest(query) };
+  const checks = {
+    clock: t => checkMutualProof(proof, query, c.snapshot, outgoing, t.now),
+    query: q => checkMutualQuery(q, b.snapshot, b.expected, now),
+    proof: p => checkMutualProof(p, query, c.snapshot, outgoing, now),
+    outgoing: ctx => checkMutualProof(proof, query, c.snapshot, ctx, now),
+    incoming: ctx => checkMutualQuery(query, b.snapshot, ctx, now),
+    read: q => decodeManageRead(manage, bytes(q)),
+    on: status => checkManageStatus(status, reread, { profile, grant, holder, revision: 4, current: true }),
+    discovered: reply => checkReply(reply, f.discover, now),
+    discover: request => checkRequest(request, now),
+  };
+  const signers = { query: ['GatewayQuery', 'c'], proof: ['GatewayProof', 'b'], discovered: ['Reply', 'a'], discover: ['Request', 'r'] };
+  for (const { at, path, value, error } of f.reject) {
+    const input = structuredClone(({ query, proof, outgoing, incoming: b.expected, clock: { now } })[at] ?? f[at]);
+    const parts = path.split('.'), field = parts.pop();
+    parts.reduce((obj, key) => obj[key], input)[field] = value;
+    if (signers[at]) {
+      const [type, key] = signers[at];
+      input.sig = signature(v.seeds[key], signingBytes(type, input));
+    }
+    assert.throws(() => checks[at](input), { message: error }, at + '.' + path);
+  }
+});

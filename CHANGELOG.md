@@ -2,6 +2,10 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.73.0 — 2026-12-17
+
+- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 在原 incoming-discovery 冻结跨根宿主只读互认，在原 manage 冻结机主单行回读。新增仅发现的 `discovery/1`、校验和跨语言向量。记录、流、签名域与稳定面不变，未开通运行时。
+
 ## 6.72.0 — 2026-12-17
 
 - [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 冻结 friends 定向 Accord 网关候选及撤回形状、验签和向量。候选只给记录 UUID。跨根互验仍阻断，流、授权及稳定面不变。
