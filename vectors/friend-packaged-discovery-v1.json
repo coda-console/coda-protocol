@@ -1,5 +1,97 @@
 {
   "profile": "discovery/1",
+  "sameRoot": {
+    "receiver": {
+      "query": {
+        "v": 1,
+        "profile": "discovery/1",
+        "role": "receiver",
+        "space": "coda-space/f142b86b-9c20-4011-874e-000000000005",
+        "root": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+        "sender": "f142b86b-9c20-4011-874e-000000000004",
+        "senderCert": {
+          "key": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+          "from": 1799999999000,
+          "until": 1800003600000,
+          "sig": "5ee9c91ec523f59c5569cd6c5ab29dedec7f3486fab0e84cb45f110e1dd6d156a6e074bbc0036273d20ebc0d69b0a270304e65044e1bbffb1144cf41daae110e"
+        },
+        "receiver": "f142b86b-9c20-4011-874e-000000000005",
+        "audience": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+        "recordId": "f142b86b-9c20-4011-874e-000000000031",
+        "nonce": "00000000000000000000000000000081",
+        "iat": 1800000000000,
+        "exp": 1800000015000,
+        "sig": "b629e09107ef882529b2c00880a7d9fc3a3f56effc7945c17c87140c7cdc9e56192984bbb0d6fb47783fb1bf6cd1cf79e2c303939a539aebf411b906e4e5960f"
+      },
+      "proof": {
+        "v": 1,
+        "profile": "discovery/1",
+        "role": "receiver",
+        "requestHash": "6026b6da9f1078288d987d8ca5e08874f16f8f4d8647d73d8535f9b86f027c3c",
+        "audience": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+        "cert": {
+          "key": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+          "from": 1799999999000,
+          "until": 1800003600000,
+          "sig": "41be15c90e08d2355b9622224be27a79ce88f85cfd95adc32b364af3252668c6c285546e5500498c213f92aea991606d2de4eae77f73c7698f6ebe3b09aeca0b"
+        },
+        "serviceID": "f142b86b-9c20-4011-874e-000000000005",
+        "recordId": "f142b86b-9c20-4011-874e-000000000031",
+        "kind": "friends/packaged-access@1",
+        "subprotocol": "friend-packaged-access/1",
+        "iat": 1800000000000,
+        "exp": 1800000015000,
+        "sig": "94246e91f21d39d8e7dd2d66e8786898c1e50594b836246c080cd4524c0c454c796e186948b9856bf8a5572dac18ca74796d1071c31145e248bf127d82b65c05"
+      },
+      "queryBytesHash": "1000fe8d119699283b1573f06c9b345d0bfde4ba7477c0d27f6496ce13776161",
+      "proofBytesHash": "28c89f201ad0501a5c72aebb06a5701931ad9e593d57df828f8e759169cb5e21"
+    },
+    "provider": {
+      "query": {
+        "v": 1,
+        "profile": "discovery/1",
+        "role": "provider",
+        "space": "coda-space/f142b86b-9c20-4011-874e-000000000009",
+        "root": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+        "sender": "f142b86b-9c20-4011-874e-000000000008",
+        "senderCert": {
+          "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+          "from": 1799999999000,
+          "until": 1800003600000,
+          "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
+        },
+        "receiver": "f142b86b-9c20-4011-874e-000000000009",
+        "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+        "recordId": "f142b86b-9c20-4011-874e-000000000032",
+        "nonce": "00000000000000000000000000000082",
+        "iat": 1800000000000,
+        "exp": 1800000015000,
+        "sig": "148997b7edb0d80fde23b47467b8518313b0f45d475fd55d28cc6f6afee4f61d908ac7b857ad67d4a5d9b57f4e65c3c32910ee6ad0ceff75c5e7c296b6b8c303"
+      },
+      "proof": {
+        "v": 1,
+        "profile": "discovery/1",
+        "role": "provider",
+        "requestHash": "ca9b08b276675a71ca30143410a2cac03723fa5dfc949e9a74f329d07b880121",
+        "audience": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+        "cert": {
+          "key": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+          "from": 1799999999000,
+          "until": 1800003600000,
+          "sig": "33385ad85ddb2896e6cd09ecab0d28a65a48c14c8ed55ac7d2a5ce457f8dde7180da6a93e7cce670691a436a826a3e90cef38e5167d2bf07bd3e1514c06ba406"
+        },
+        "serviceID": "f142b86b-9c20-4011-874e-000000000009",
+        "recordId": "f142b86b-9c20-4011-874e-000000000032",
+        "kind": "friends/packaged-access@1",
+        "subprotocol": "friend-packaged-access/1",
+        "iat": 1800000000000,
+        "exp": 1800000015000,
+        "sig": "e441630e87f2b67c665f101138fcf6af81b647c3793459b7ba51e277a437e5286cc6c03998bacb735bc4357dea129607d7efae5c8a061c08da3561162bcf710c"
+      },
+      "queryBytesHash": "a7a76c3aafdba072dcf868c3cf1618098f1fc466abe6b0549cfffd2d4dc19b87",
+      "proofBytesHash": "9e8b4558076407ed0f0cc795ab80512fbe7382a62b08ba2e62167d41c8e7512f"
+    }
+  },
   "route": {
     "v": 1,
     "profile": "discovery/1",

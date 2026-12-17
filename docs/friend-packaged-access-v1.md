@@ -17,7 +17,7 @@ R 是使用人根，P 是提供人根。小写 d/c/b 和 a 或 audience 均为�
 | --- | --- | --- |
 | A host / manage（只读） | ManageRead → ManageStatus | A 机主本机产品人证 |
 | A host / manage | Manage → Managed | A 机主本机产品人证 |
-| C 或 B gateway / select（宿主只读定位） | GatewayQuery → GatewayProof | 同空间同根的 D 本人入口或 A 管理侧 |
+| C 或 B gateway / select（宿主只读定位） | GatewayQuery → GatewayProof | 已验机主的 D 本人入口或 A 管理侧，限同空间定向核同根 |
 | B gateway / hint | Hint → HintAck | A 管理侧同空间定向送达 |
 | D host / route | Route → Selected | D 机主本机产品人证 |
 | C gateway / select | Select → Selected | D 机主来历机器证明 |
@@ -35,20 +35,35 @@ R 是使用人根，P 是提供人根。小写 d/c/b 和 a 或 audience 均为�
 
 | 跳 | 第一个可认证的地址 | 谁能应答 |
 | --- | --- | --- |
-| D→C，receiver | D 在本机 route 验完机主人证、原生来历、当前根 R 和 Route，按选定 c 定位同 R 成员 | C 宿主只签本机网关证明。随后原 Select 仍单独验 Owner、Route、轮次和通道 |
-| A→B，provider | A 只在本机已验管理上下文或该行启用后的管理任务内，按同 P 成员钥匙定位 B | B 宿主只签本机网关证明。成功前禁止发送 hint。访客、好友及派生操作不能触发管理定位 |
+| D→C，receiver | D 在本机 route 验完机主人证、原生来历、当前根 R 和 Route，按选定 c 定位候选，核同 R | C 宿主只签本机网关证明。随后原 Select 仍单独验 Owner、Route、轮次和通道 |
+| A→B，provider | A 只在本机已验管理上下文或该行启用后的管理任务内，按选定成员钥匙定位 B，核同 P | B 宿主只签本机网关证明。成功前禁止发送 hint。访客、好友及派生操作不能触发管理定位 |
 | C→B | C 在本机按 P、已生效同轮和已绑定 node/link 取得对端机器、证书、scope、两端节点及实时拨号目标 | B 宿主先验实际入站，再签当次反向接纳和本机服务证明 |
 
-**同根取址。** 本机先核当前机主锚、机器钥匙和完整有效证书。目标钥匙只作筛选，须有同根直签机器证书并验签。机主原生端可从该机已有产品身份入口 `GET /v1/accord/cert` 核取，宿主不得冒充客户端。机器行只给 delegationKey，Accord 插件投影省略 sig。后端联验的 selector.cert 是注入值，若宿主尚无经核对的证书来源，拒绝。不得让页面送地址、凭普通空间身份视为同根或把证书加进 Route/Manage。
+**挑战准入与同根确认分开。** 完整档仍须预验远端同根直签证书。仅显式固定 `discovery/1` 的跨机定位可用本次 GatewayQuery.senderCert 与 GatewayProof.cert 取证。允许发一次无业务挑战只说明目标可定向，双方各自验完才确认同根。缺下述准入、隐私或持续失效保障时，发包前即拒绝。D=C、A=B 仍在同一来历内直接核本机唯一实记录，双向验签且两端证书已知，不伪造远端请求。sender=receiver 当且仅当双方机器钥匙相同。
 
-按 `remoteCandidate` 的条件取当前唯一自有机器行（owner=id=author，节点、delegationKey 相符），用该 owner 定向查本地空间目录的 gateway 复数种类、该作者，至多取两行判唯一。核节点、作者、friends 提供方、空 spec/status 和 UUID 无歧义。此处才得到候选 recordId。重核 crossing.listBackends 中该 owner 唯一在线，用 crossing.openStream({owner}, {kind,id:recordId}, 'select', …) 定向发送。不遍历好友目录或探测授权，不要求 A、D 安装 friends。D=C、A=B 由宿主在同一来历内直接核本机唯一实记录并执行同一签验，不伪造远端请求。sender=receiver 当且仅当双方机器钥匙相同。
+1. D/A 先由 `takePackagedSource`、`packagedOwner` 核原生机主来历、本机 host 和上表限定的 Route 或管理行及修订。按 `here`、`anchored` 独立取本机 serviceID、friendScope、adminRoot、delegationKey、certInfo 的完整证书，核当前机主、根直签、机钥、有效期与自有机器行。任一不明、被封禁或冲突均拒绝。机器目录仅给 delegationKey，Accord 插件投影省略 sig。宿主不得冒领原生 GET、让页面给地址或向 Route/Manage 添证。
+2. 按 `member`、`remoteCandidate` 的目录条件核选定钥匙唯一归属。当前自有机器行 owner=id=author，远端节点等于 owner，delegationKey 双向唯一。只查本地空间目录 gateway 复数种类、该作者，至多取两行判唯一。核节点、作者、friends 提供方、空 spec/status 和全目录无歧义的实际记录 UUID，得到候选 recordId。双方须在 crossing.listBackends 各唯一在线，并核真实认证同空间连接。不得按显示名、页面或任意机钥试探、枚举或广播。已知错根、错机、撤回、封禁或身份、成员、记录有疑义时不得发包。不要求 A、D 安装 friends。
+3. 只沿该连接用 `crossing.openStream({owner}, {kind,id:recordId}, 'select', …)`。挑战在目标验根之前即向该定向宿主暴露本方根公钥、机钥与完整公开直签（含期限、sig）的关联，以及空间、两端标识、角色与目标记录。签名不加密，不能据事后拒绝推定未披露。须已允许该可见范围且能限定至该认证路径与目标宿主，否则停用。禁带人证、另一根、好友、授权、提示、路径或业务内容，禁止转发给页面、插件、日志或缓存。每次独立随机 nonce，截止取上游、本机证书、已知对端证书和发起后 30 秒的最早值。
 
-**入站与签答。** 同根跨机只接受原节点签头核出的当前 backend 和空间，按 sender 反查唯一在线成员及机器钥匙。排除 friend、friend-client、插件、委托、派生、票据和代理头。严格比对本机实际路径，按 `packagedSelectionHeaders` 核唯一内容类型与原始字节。只在宿主截获的 select 内按封闭形状区分新旧请求，定位调 `decodeGatewayQuery({kind,id,name,method,suffix,search},bytes)`，原 Select 仍走原解码器。两种请求不能互换，失败不回落插件、不唤醒冷服务。
+**入站与签答。** C/B 在宿主截获的 select 上先核 `packagedSelectionHeaders`、原节点签头 `nodeCaller` 的 backend 与本机空间，排除 friend、friend-client、插件、委托、派生、票据和代理头。由认证 backend 反查唯一在线成员和机钥，不能先按包中证书选人。按上述本机来源独立核锚与证书。用 `localGateway` 核本机目录归属、唯一实记录、当前 friends 实现、精确六流、仅两条 incoming 对好友开放及 runningStreams 正在运行。核实际路径、唯一内容类型与原始字节，按封闭形状调 `decodeGatewayQuery({kind,id,name,method,suffix,search},bytes)`。原 Select 仍走原解码器，失败不回落、不唤醒冷服务。
 
-- `checkGatewayQuery(query,expected,now)` 核签并比对角色、space、root、sender 与 receiver（两端 serviceID）、发送机器 machine 与 senderCert、受众机器 audience、本机 cert 和 recordId。角色只在本机许可的专项分支取值。expected.current 须来自本次持续有效的宿主检查。record 取 `localGateway` 当下唯一实记录，owner=本机 serviceID，id=实际记录 UUID，machine=本机钥匙。不得用 serviceID 推算 id。宿主须核本地目录归属、当前 friends 实现、精确六流定义、仅两条 incoming 对好友开放、runningStreams 仍在运行，缺一拒绝。签名只证明签发时的本机服务。
-- 仅宿主在该次已核调用内构造 GatewayProof。签入 H(完整含签名 GatewayQuery)、角色、受众发送机钥匙、当前证书、本机 serviceID、真实 recordId、kind、subprotocol、v、本次 profile 和时限。禁止透传自填签名原文。请求 nonce 每次独立随机。双方均不披露另一根、好友清单、授权、提示、路径或业务内容。只回本次请求，不缓存或记录原文。
-- 发送机用保存的 query 与当前可信上下文调用 `checkGatewayProof(proof,query,expected,now)`，cert 为已核对的目标证书，pending 为仍在等待的请求摘要。原始答复须先 decode('GatewayProof',bytes)。签发与采用各在宿主原子去重，收方按 (root,machine,audience,role,nonce) 保留至 exp，发方仅可消费一次 pending。静态校验不替宿主更新状态。最多 1024 个在期定位请求，满拒，重启不接受旧在途请求。寿命至多 30 秒，答复不超请求和证书，时钟不可信即拒绝。
-- 拨号前、开流前、签发及采用前重读成员、锚、证书、封禁、连接、当前目录与记录版本，各端监视本机适用的服务、来历及代次。变化、撤回、超时或断开即取消并废弃，业务入站另核本机实时服务。证明只供本次定向，不作为授权、本人签名、好友轮次或委托，不转发给页面。缺新校验器、旧端只回 Selected/HintAck、缺运行证据或证书一律停用，不能以原 profile 相同放行。
+两端 expected 的 profile、role 均取本机许可分支，root、space 取本机锚与空间。sender/machine 和 receiver/audience 分别为发起机与应答机的 serviceID/机钥，取本机身份和已核对端归属。recordId 在发起端取唯一候选，在应答端取本机实记录，不能从 serviceID 推算。current 仅在持续核验成立时为 true。不得从待验包抄入 expected。已有独立证书必须先核有效，传入并按规范字节比对，已有可信版本或部分投影须由宿主同时核对其绑定、期限、状态及版本，不能因冲突或读取失败改作首次取证。
+
+- C/B 调 `checkGatewayQuery(query,expected,now)`，record 为本机实记录，cert 必传本机证书，已有独立发送机证书则传 senderCert。以本机根和认证成员机钥验完整 senderCert、挑战签名、时限与受众。按 (root,machine,audience,role,nonce) 原子占用至 exp，等待后重核并再次验包才签 GatewayProof。禁止透传自填签名原文。只签 H(完整含签名 GatewayQuery)、角色、受众发送机钥匙、当前本机证书、serviceID、实际 recordId、kind、subprotocol、v、本次 profile 和时限。答复不超请求与证书期限。
+- D/A 发包前保留原签名挑战及摘要 pending。答复先 `decode('GatewayProof',bytes)`，采用前重核并调 `checkGatewayProof(proof,query,expected,now)`。发现档跨机必传当前本机 senderCert，仅首次无独立目标证书时可省略 cert（不能传 null 或 undefined）。用本机根与候选机钥核完整 cert、答复签名、原挑战摘要、角色、受众、记录与时限。失败或取消也销毁等待。原子消费 pending 后才可在本次有效上下文内使用已验证书。每端在期最多 1024 个，满拒，重启拒旧请求，时钟不可信即拒绝。
+- 仅双方验证后才能递送 Owner/Select、Hint 或其他业务。业务另核实时服务、证书、来历、轮次和权限。证明只用于本次定向，不授予权限。缺新校验器、混装、旧端只回 Selected/HintAck 或缺运行证据一律停用。
+
+**运行时拒绝用例。** 静态向量见[发现向量](../vectors/friend-packaged-discovery-v1.json)的 sameRoot.receiver、sameRoot.provider，分别以 d/c、a/b 验挑战与答复。两端各只预置自己的证书。静态验签不能产生 current、证明目录唯一或消费 nonce。以下两条路径均须由宿主联验。
+
+| 变化 | 必须观察到的结果 |
+| --- | --- |
+| 同名异人、成员换钥、重复 delegationKey、重复候选 | 发前拒绝，入站不签 |
+| 撤证再恢复、同钥换证、成员离开再加入、网关重登记 | 旧代次永久取消，即使最终快照相同也丢弃晚答 |
+| 断连再连、管理行撤回、切根、超时或并发重放 | 取消在途、删除 pending，不重新采用或派发，重试用新挑战 |
+
+拨号前、开流前、签发及采用前重读上述依据和版本。沿 `guarded` 合并上游与流的取消信号，用本机 watchPackaged、管理行 onChange、目录 moving（机器和网关）、服务 live.watch/current 和入站 current 监视变化。任一依赖变化即取消，不能靠超时、缓存或两次在线快照保活。
+
+**backend 5f2723a5 仍须拒绝跨机首次定位。** `packaged-location.mjs` 的 member 仍要求 memberCert/watchMember，guarded 在 work 返回后移除监听。`friend-four-machine.test.mjs` 的 pair 直接读对端对象的 certInfo 并挂其 watchPackaged。末例在签完、交付前 clearCert 再恢复同证，连接、机钥、目录和签答字节均可不变。本机信号和 listBackends 无法区分这两次执行。最小缺口是能证明现有认证连接在挑战发出至采用期间随对端相关代次失效而及时取消，覆盖已签在途答复。未证实前不能置 current 或删除运行时门禁，不能假定有远端撤证订阅。
 
 ### 跨根候选地址（仅 Accord 目录）
 

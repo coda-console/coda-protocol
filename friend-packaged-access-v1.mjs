@@ -174,6 +174,8 @@ function checkQuery(query, expected, now) {
 
 export function checkGatewayQuery(query, expected, now) {
   checkQuery(query, expected, now);
+  if (Object.hasOwn(expected, 'senderCert'))
+    requireThat(canonical(query.senderCert) === canonical(expected.senderCert), 'binding');
   checkCert(expected.cert, query.root, query.audience, now);
   checkProfile(expected.record, query);
   checkService(expected.record, query.receiver, query.audience, query.recordId);
@@ -182,17 +184,19 @@ export function checkGatewayQuery(query, expected, now) {
 export function checkGatewayProof(proof, query, expected, now) {
   checkQuery(query, expected, now);
   requireThat(proof.serviceID === query.receiver, 'binding');
-  checkProof(proof, query, expected, query.root, now);
+  const discovery = query.profile === 'discovery/1' && query.sender !== query.receiver;
+  if (discovery) requireThat(canonical(query.senderCert) === canonical(expected.senderCert), 'binding');
+  checkProof(proof, query, expected, query.root, now, discovery && !Object.hasOwn(expected, 'cert'));
 }
 
-function checkProof(proof, query, expected, root, now) {
+function checkProof(proof, query, expected, root, now, firstContact = false) {
   checkShape('GatewayProof', proof);
   checkProfile(proof, query);
   same(proof, query, ['role', 'recordId']);
   requireThat(proof.requestHash === digest(query) && proof.audience === expected.machine
     && proof.iat >= query.iat && proof.exp <= query.exp && proof.cert.from <= proof.iat && proof.exp <= proof.cert.until, 'binding');
   checkCert(proof.cert, root, query.audience, now);
-  requireThat(canonical(proof.cert) === canonical(expected.cert), 'binding');
+  requireThat(firstContact || canonical(proof.cert) === canonical(expected.cert), 'binding');
   live('GatewayProof', proof, now, query.audience);
   requireThat(expected.pending === proof.requestHash, 'replay');
 }
