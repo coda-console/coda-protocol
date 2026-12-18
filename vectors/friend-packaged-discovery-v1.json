@@ -1,10 +1,10 @@
 {
-  "profile": "discovery/1",
+  "profile": "discovery/2",
   "sameRoot": {
     "receiver": {
       "query": {
         "v": 1,
-        "profile": "discovery/1",
+        "profile": "discovery/2",
         "role": "receiver",
         "space": "coda-space/f142b86b-9c20-4011-874e-000000000005",
         "root": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
@@ -21,13 +21,13 @@
         "nonce": "00000000000000000000000000000081",
         "iat": 1800000000000,
         "exp": 1800000015000,
-        "sig": "b629e09107ef882529b2c00880a7d9fc3a3f56effc7945c17c87140c7cdc9e56192984bbb0d6fb47783fb1bf6cd1cf79e2c303939a539aebf411b906e4e5960f"
+        "sig": "09a8d01f5e5d441c5726b56533f3ac63f432c4903b5869ab99c517492d1a0b1666a38e4a635b26a47f9d4c5e1a11fa6cbd7c9f4706a6b3ba9377cf53a8b43106"
       },
       "proof": {
         "v": 1,
-        "profile": "discovery/1",
+        "profile": "discovery/2",
         "role": "receiver",
-        "requestHash": "6026b6da9f1078288d987d8ca5e08874f16f8f4d8647d73d8535f9b86f027c3c",
+        "requestHash": "145e916e03f35979667bb058920a08cdaba7c5839be9697c62ebd37b77a018c2",
         "audience": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
         "cert": {
           "key": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
@@ -41,60 +41,60 @@
         "subprotocol": "friend-packaged-access/1",
         "iat": 1800000000000,
         "exp": 1800000015000,
-        "sig": "94246e91f21d39d8e7dd2d66e8786898c1e50594b836246c080cd4524c0c454c796e186948b9856bf8a5572dac18ca74796d1071c31145e248bf127d82b65c05"
+        "sig": "2379d63c0ed48be71166f541db1505dadb27461c048395d20261ed26f5413348bbcef8a1343e70b6b4294fbe290d0ba1f0a1c406525e2cf7f5750a97a3e7bd07"
       },
-      "queryBytesHash": "1000fe8d119699283b1573f06c9b345d0bfde4ba7477c0d27f6496ce13776161",
-      "proofBytesHash": "28c89f201ad0501a5c72aebb06a5701931ad9e593d57df828f8e759169cb5e21"
+      "queryBytesHash": "4c3259c079f749f762382f788264fac32f0d912dac0b6f8d4ec07b169b6b3cdb",
+      "proofBytesHash": "79dc18724cdf424d2b3eb4f275e22fe140754676065c2bb4db2ca1c45d74e100"
     },
     "provider": {
       "query": {
         "v": 1,
-        "profile": "discovery/1",
+        "profile": "discovery/2",
         "role": "provider",
         "space": "coda-space/f142b86b-9c20-4011-874e-000000000009",
         "root": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
-        "sender": "f142b86b-9c20-4011-874e-000000000008",
+        "sender": "f142b86b-9c20-4011-874e-000000000009",
         "senderCert": {
-          "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
-          "from": 1799999999000,
-          "until": 1800003600000,
-          "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
-        },
-        "receiver": "f142b86b-9c20-4011-874e-000000000009",
-        "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
-        "recordId": "f142b86b-9c20-4011-874e-000000000032",
-        "nonce": "00000000000000000000000000000082",
-        "iat": 1800000000000,
-        "exp": 1800000015000,
-        "sig": "148997b7edb0d80fde23b47467b8518313b0f45d475fd55d28cc6f6afee4f61d908ac7b857ad67d4a5d9b57f4e65c3c32910ee6ad0ceff75c5e7c296b6b8c303"
-      },
-      "proof": {
-        "v": 1,
-        "profile": "discovery/1",
-        "role": "provider",
-        "requestHash": "ca9b08b276675a71ca30143410a2cac03723fa5dfc949e9a74f329d07b880121",
-        "audience": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
-        "cert": {
           "key": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
           "from": 1799999999000,
           "until": 1800003600000,
           "sig": "33385ad85ddb2896e6cd09ecab0d28a65a48c14c8ed55ac7d2a5ce457f8dde7180da6a93e7cce670691a436a826a3e90cef38e5167d2bf07bd3e1514c06ba406"
         },
-        "serviceID": "f142b86b-9c20-4011-874e-000000000009",
-        "recordId": "f142b86b-9c20-4011-874e-000000000032",
+        "receiver": "f142b86b-9c20-4011-874e-000000000008",
+        "audience": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+        "recordId": "f142b86b-9c20-4011-874e-000000000034",
+        "nonce": "00000000000000000000000000000082",
+        "iat": 1800000000000,
+        "exp": 1800000015000,
+        "sig": "c9a99bb5ee98bba60bc98de5eb969f7e4863d2965652821f654e05286ad96657f2aa4de9cc9e422290bbeab32106313f2506a12d231392d73240b558c9c84102"
+      },
+      "proof": {
+        "v": 1,
+        "profile": "discovery/2",
+        "role": "provider",
+        "requestHash": "16b806bc5defc9d14b13c5a7281c6b5b1a9ca829769eb78d335dea3b4acc2e31",
+        "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+        "cert": {
+          "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+          "from": 1799999999000,
+          "until": 1800003600000,
+          "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
+        },
+        "serviceID": "f142b86b-9c20-4011-874e-000000000008",
+        "recordId": "f142b86b-9c20-4011-874e-000000000034",
         "kind": "friends/packaged-access@1",
         "subprotocol": "friend-packaged-access/1",
         "iat": 1800000000000,
         "exp": 1800000015000,
-        "sig": "e441630e87f2b67c665f101138fcf6af81b647c3793459b7ba51e277a437e5286cc6c03998bacb735bc4357dea129607d7efae5c8a061c08da3561162bcf710c"
+        "sig": "233fea840f94a3c520a8b5514ff275892a9fff5e72938fb62358c82b799791511efe9da18969e50469a0d53acf6cdcfb51a878e84daf0afc6a7fe28efb9d6d04"
       },
-      "queryBytesHash": "a7a76c3aafdba072dcf868c3cf1618098f1fc466abe6b0549cfffd2d4dc19b87",
-      "proofBytesHash": "9e8b4558076407ed0f0cc795ab80512fbe7382a62b08ba2e62167d41c8e7512f"
+      "queryBytesHash": "e29a1a2e6e939241815f69ee71a31fadc190e88f803fb9a7c813889c98bbf94a",
+      "proofBytesHash": "d40d0d9f3a9175e396cf0b906ac772c2d0373d2e56c4b7ac03e84937cadb19cb"
     }
   },
   "route": {
     "v": 1,
-    "profile": "discovery/1",
+    "profile": "discovery/2",
     "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
     "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
     "roundId": "00000000000000000000000000000001",
@@ -104,7 +104,7 @@
   },
   "selectionOwner": {
     "v": 1,
-    "profile": "discovery/1",
+    "profile": "discovery/2",
     "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
     "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
     "roundId": "00000000000000000000000000000001",
@@ -117,15 +117,15 @@
       "until": 1800003600000,
       "sig": "5ee9c91ec523f59c5569cd6c5ab29dedec7f3486fab0e84cb45f110e1dd6d156a6e074bbc0036273d20ebc0d69b0a270304e65044e1bbffb1144cf41daae110e"
     },
-    "requestHash": "9dc08e3529498b08a37c4f14522bf962ace7b319d2e31d85252be98f0079b0d1",
+    "requestHash": "ea4a4e8c80e678cba447366d42ae982bdbf6164c20121559078282d217cdd669",
     "iat": 1800000000000,
     "exp": 1800000030000,
-    "sig": "cb0e170d02ec5994cbf56a5e8da63c2fd1dc59b1c2a42d1920c17a2104fc9dbd3127e3237494bb6a02afa327499ec8bd2d8a253424203c54788385e70590cd0f"
+    "sig": "9d584463ef7953c709960fb31a9a22316a7559f7eea14f638d3780a68bfe3d0ad9654b93e43beff1e1ee8cc7ee3dc084a1eee855b38aac9f9d8fbad482b52304"
   },
   "selection": {
     "query": {
       "v": 1,
-      "profile": "discovery/1",
+      "profile": "discovery/2",
       "role": "mutual",
       "root": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
       "provider": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
@@ -143,17 +143,17 @@
       "senderEndpoint": "receiver",
       "receiverEndpoint": "provider",
       "scope": "coda-space/f142b86b-9c20-4011-874e-000000000009",
-      "requestHash": "9dc08e3529498b08a37c4f14522bf962ace7b319d2e31d85252be98f0079b0d1",
+      "requestHash": "ea4a4e8c80e678cba447366d42ae982bdbf6164c20121559078282d217cdd669",
       "nonce": "55555555555555555555555555555555",
       "iat": 1800000000000,
       "exp": 1800000030000,
-      "sig": "b13713e9ce194958e4003b8706459e14d3b5b3f729ea07c415c4641306bcf5f9d8c265a3fb89307aac1f433fd923abff2d7abce32e5d74b232e42ab020e0fd03"
+      "sig": "7ccebcecd9f89895dfb5e923150c2dea665087dcf706fc59762101418283ed4464a1307de7fb34dcaf0a6ba965ad4de4827c5ff72d07c111659c5c1d01d47c05"
     },
     "proof": {
       "v": 1,
-      "profile": "discovery/1",
+      "profile": "discovery/2",
       "role": "mutual",
-      "requestHash": "09c681b9aed37b3c8bf37c773b7bdcd636acd731af6d8f9b842a75080cd72e03",
+      "requestHash": "06656c69f1a6fbd8a1dfbdd7910ebfb99261cc4cdae8022a49fa5c69b96a2ec6",
       "audience": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
       "cert": {
         "key": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
@@ -167,14 +167,14 @@
       "subprotocol": "friend-packaged-access/1",
       "iat": 1800000000000,
       "exp": 1800000030000,
-      "sig": "c2f804c3219d0d5ad44df29e634d188cdb4aacd08f0095a694cce71a3405e82b1ab2c8d82ca95c278dd7399088f3756f6c7a4def12a6f4238d06227b32f7380e"
+      "sig": "bc6c0bd6ec94df6f2321b5f05e827140c6987464f1f54339b2b199575ecfe9f0c95939d20b28b144732f2d4f1ea902c99e3ee30684837d5ba47b557c37c51808"
     },
-    "queryBytesHash": "157abfed472cd1757c61ab3e3c56650b3357b9daa3c4e80466ce42d62d4faad5",
-    "proofBytesHash": "1490ca2dbaa9d8ca2a061c4ab6a40b0ff0e974689affb3235012f6fb96e8f6dd"
+    "queryBytesHash": "a5889176b7f8a486c5c75326124e89670050c0718092da30bcd695487c691638",
+    "proofBytesHash": "db933321a6f32e8af328f11d773260884ba17208b90a67e87dbcecac508bdcec"
   },
   "selected": {
     "v": 1,
-    "profile": "discovery/1",
+    "profile": "discovery/2",
     "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
     "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
     "roundId": "00000000000000000000000000000001",
@@ -196,7 +196,7 @@
     },
     "iat": 1800000000000,
     "exp": 1800000030000,
-    "sig": "a60ffd5722124d9f30d84faf0cb17ea004fae92a973245b083d32d0adf2b8e912de9015d92f41371cb5a8bf2a5711a96f6e4a69acb36edcdee20da1f83bf7d0e"
+    "sig": "a317c3aa3fb8d5df842cea56df27271978936fb009ca0f0ca80f737c637a8f85bcf956abd8c7231b50f0b3849195f1a1ee658c474ba0cac5f751aae9a53ab302"
   },
   "holder": {
     "owner": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
@@ -219,15 +219,15 @@
   },
   "read": {
     "v": 1,
-    "profile": "discovery/1",
+    "profile": "discovery/2",
     "action": "status",
     "grantId": "f142b86b-9c20-4011-874e-000000000001",
     "nonce": "ffffffffffffffffffffffffffffffff"
   },
   "off": {
     "v": 1,
-    "profile": "discovery/1",
-    "requestHash": "d8197a4ec5172257bf81a520aa5a21b41b8991ba962cf96197569cc37784542e",
+    "profile": "discovery/2",
+    "requestHash": "8dca3c2eeaf4980242634266b16a30be440c18422b5e60a3a04e6fa7544cb22c",
     "grantHash": "48e86f5d7bb3595020e6ae683b19d03ff2c3abd8e770f9caa321757f36411fe3",
     "revision": 3,
     "locks": "sample-model · full",
@@ -235,15 +235,15 @@
   },
   "reread": {
     "v": 1,
-    "profile": "discovery/1",
+    "profile": "discovery/2",
     "action": "status",
     "grantId": "f142b86b-9c20-4011-874e-000000000001",
     "nonce": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
   },
   "on": {
     "v": 1,
-    "profile": "discovery/1",
-    "requestHash": "51526d5979dcf6c1a25cbb75819cc8bfc87aecebcea205e4ccfc4671b2fe9bc0",
+    "profile": "discovery/2",
+    "requestHash": "5e9e3cae01033c6463558667d141ee74dccfd4f0bbc7d108d21bd181ca62637c",
     "grantHash": "48e86f5d7bb3595020e6ae683b19d03ff2c3abd8e770f9caa321757f36411fe3",
     "revision": 4,
     "locks": "sample-model · full",
@@ -254,14 +254,14 @@
   },
   "locate": {
     "v": 1,
-    "profile": "discovery/1",
+    "profile": "discovery/2",
     "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
     "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
     "roundId": "00000000000000000000000000000001",
     "d": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
     "c": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
     "b": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
-    "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+    "audience": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
     "requestId": "f142b86b-9c20-4011-874e-000000000006",
     "proofId": "00000000000000000000000000000006",
     "command": {
@@ -270,11 +270,11 @@
     },
     "iat": 1800000000000,
     "exp": 1800000030000,
-    "sig": "6f9515489bd97f25ce8a2ef92f0e8e0bd5bcee3070d38a6867fb57f0ee50a62ec84c2deca1e7f0673bd00da3c25ce1dc11437d28d3b46dd6fe579f995c113507"
+    "sig": "264f034b550e2a0e4d452689be7d87870fb6a8a031cfc3e9e3f28866f2ef699e411ddc3d45b9347f692b33b5f0cdf7978e6a6c0267746decd40655261074e104"
   },
   "locateOwner": {
     "v": 1,
-    "profile": "discovery/1",
+    "profile": "discovery/2",
     "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
     "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
     "roundId": "00000000000000000000000000000001",
@@ -287,101 +287,50 @@
       "until": 1800003600000,
       "sig": "5ee9c91ec523f59c5569cd6c5ab29dedec7f3486fab0e84cb45f110e1dd6d156a6e074bbc0036273d20ebc0d69b0a270304e65044e1bbffb1144cf41daae110e"
     },
-    "requestHash": "ab815becb5060c1d0ef1d2a8328faa0e44b19fb5a9000a81717032196e35f24d",
+    "requestHash": "f7999d0dc6ab100549382fd2ad8299c4963169a4cbfe20be0f06aa9b468eb8a9",
     "iat": 1800000000000,
     "exp": 1800000030000,
-    "sig": "c324cb3ca23fdcb32758b1c3c9f784ea3b93ca852e45cf5af6de0e3e22e4108aec6227a46ac3035320a89ed2a796369e7ca9b5d494d97c1e924fb8995d208503"
+    "sig": "be15f5001fdb7e1e7934508ca9db9002947941499752e0de96fe550bfd2ae303b71d83e614a8d0a9688ca4909c002e894ac073a8ef392af2dc909cbd16b78504"
   },
-  "locating": {
-    "query": {
-      "v": 1,
-      "profile": "discovery/1",
-      "role": "mutual",
-      "root": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
-      "provider": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
-      "roundId": "00000000000000000000000000000001",
-      "sender": "f142b86b-9c20-4011-874e-000000000005",
-      "senderCert": {
-        "key": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
-        "from": 1799999999000,
-        "until": 1800003600000,
-        "sig": "41be15c90e08d2355b9622224be27a79ce88f85cfd95adc32b364af3252668c6c285546e5500498c213f92aea991606d2de4eae77f73c7698f6ebe3b09aeca0b"
-      },
-      "senderRecordId": "f142b86b-9c20-4011-874e-000000000031",
-      "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
-      "recordId": "f142b86b-9c20-4011-874e-000000000032",
-      "senderEndpoint": "receiver",
-      "receiverEndpoint": "provider",
-      "scope": "coda-space/f142b86b-9c20-4011-874e-000000000009",
-      "requestHash": "ab815becb5060c1d0ef1d2a8328faa0e44b19fb5a9000a81717032196e35f24d",
-      "nonce": "66666666666666666666666666666666",
-      "iat": 1800000000000,
-      "exp": 1800000030000,
-      "sig": "08fcc07f0dcafe67f9da0ee37afa0b760b9eb8116adb68aacccbfb1dd6ad6fd9b1b521710e9d88ccbe1f6eea7eb79452624f7fbb160d6d516e67779f9dc75204"
-    },
-    "proof": {
-      "v": 1,
-      "profile": "discovery/1",
-      "role": "mutual",
-      "requestHash": "d6706a1c13765357e9935e9af8b12f33cd1f5fad7d94521f1f13551984aca9bf",
-      "audience": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
-      "cert": {
-        "key": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
-        "from": 1799999999000,
-        "until": 1800003600000,
-        "sig": "33385ad85ddb2896e6cd09ecab0d28a65a48c14c8ed55ac7d2a5ce457f8dde7180da6a93e7cce670691a436a826a3e90cef38e5167d2bf07bd3e1514c06ba406"
-      },
-      "serviceID": "f142b86b-9c20-4011-874e-000000000009",
-      "recordId": "f142b86b-9c20-4011-874e-000000000032",
-      "kind": "friends/packaged-access@1",
-      "subprotocol": "friend-packaged-access/1",
-      "iat": 1800000000000,
-      "exp": 1800000030000,
-      "sig": "9766c2597d075aa4939c62d2c2f6e6153a5fd76aa59bbe60fb511d442afbd4d09a46fb656a0bb714bb75fc242d4265d63f82ab1e64c527265e9ef84dab074e0b"
-    },
-    "queryBytesHash": "d49e8d80fa842d5db546504879671766ad50c3fa1e8395c041592ee4a4f4486a",
-    "proofBytesHash": "475c3af29446db129433bd75a579d80e5a25d491f1035a6b478df632fb9030eb"
-  },
-  "located": {
+  "gathered": {
     "v": 1,
-    "profile": "discovery/1",
-    "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
-    "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
-    "generation": null,
-    "requestHash": "ab815becb5060c1d0ef1d2a8328faa0e44b19fb5a9000a81717032196e35f24d",
-    "result": {
-      "action": "locate",
-      "data": {
-        "hints": [
-          {
-            "v": 1,
-            "profile": "discovery/1",
-            "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
-            "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
-            "roundId": "00000000000000000000000000000001",
-            "b": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
-            "a": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
-            "aCert": {
-              "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
-              "from": 1799999999000,
-              "until": 1800003600000,
-              "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
-            },
-            "state": "offer",
-            "iat": 1800000000000,
-            "exp": 1800000060000,
-            "sig": "3f62d05d3b33b4d87bf60bfc4ec271ce5b1a1f6b265e2a6f6a9067d88d64d1c2aded45578707f19f5ae09a09ea2ecd8a7210d6dfdefffb47c9d32ade3e2fbc0a"
-          }
-        ]
+    "profile": "discovery/2",
+    "located": [
+      {
+        "v": 1,
+        "profile": "discovery/2",
+        "requestHash": "f7999d0dc6ab100549382fd2ad8299c4963169a4cbfe20be0f06aa9b468eb8a9",
+        "a": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+        "aCert": {
+          "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+          "from": 1799999999000,
+          "until": 1800003600000,
+          "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
+        },
+        "iat": 1800000000000,
+        "exp": 1800000030000,
+        "sig": "3cf51dcffbba4efa024de53693a0fff5dc980deb2024726f4c41eac7760d64b1c2035d7c0fd9ab1052ffa5cc4e583e2366625f9753207c8880744ae77ca5b504"
+      },
+      {
+        "v": 1,
+        "profile": "discovery/2",
+        "requestHash": "f7999d0dc6ab100549382fd2ad8299c4963169a4cbfe20be0f06aa9b468eb8a9",
+        "a": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+        "aCert": {
+          "key": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+          "from": 1799999999000,
+          "until": 1800003600000,
+          "sig": "33385ad85ddb2896e6cd09ecab0d28a65a48c14c8ed55ac7d2a5ce457f8dde7180da6a93e7cce670691a436a826a3e90cef38e5167d2bf07bd3e1514c06ba406"
+        },
+        "iat": 1800000000000,
+        "exp": 1800000030000,
+        "sig": "167b51032d479d20632edba3107b41521b1937cda65b061689e42983fcaabd72bf8918c1b7d8e43798816f756a5bee80e01e672913c0077515748b8ed8b7f505"
       }
-    },
-    "iat": 1800000000000,
-    "exp": 1800000030000,
-    "sig": "e8659e22a80688107eb7b698a63956b2d76e5fcf143151adcc0b16009e380cf97c46bd0e8862bd545838115f0f5e6211378bcac3a1385fe53d21c723f3059806"
+    ]
   },
   "discover": {
     "v": 1,
-    "profile": "discovery/1",
+    "profile": "discovery/2",
     "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
     "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
     "roundId": "00000000000000000000000000000001",
@@ -398,11 +347,11 @@
     },
     "iat": 1800000000000,
     "exp": 1800000030000,
-    "sig": "c345b0856a1985835740dc287623be3d621b8686027ae40c8be20ee3f91ca445ff761af512c5a7b0809ee3da95cb4e81fa79da7d6b909b1fba8701f2f8460f08"
+    "sig": "053066a922584d692bab3b05e656616a2323fdc34e6e9b6dd49c1f7e3ae77d92f3d815d92e4de4a524b51dd9a0f4a7d84240f7634ecf85b92581dec40b1f650f"
   },
   "discoverOwner": {
     "v": 1,
-    "profile": "discovery/1",
+    "profile": "discovery/2",
     "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
     "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
     "roundId": "00000000000000000000000000000001",
@@ -415,68 +364,18 @@
       "until": 1800003600000,
       "sig": "5ee9c91ec523f59c5569cd6c5ab29dedec7f3486fab0e84cb45f110e1dd6d156a6e074bbc0036273d20ebc0d69b0a270304e65044e1bbffb1144cf41daae110e"
     },
-    "requestHash": "d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
+    "requestHash": "3263c8ecd57272fd1128b116ca679080c62be943b20bc340418ad5ed995169ff",
     "iat": 1800000000000,
     "exp": 1800000030000,
-    "sig": "a0c879352d7bd13c6a66a13d35ce81e7f03045bcaf6a62c07f697e9cc546eec3dad3039cb865b3b0da5249a8cc090b4cd34b5966878267c8d2a46c5ba5d13306"
-  },
-  "discovering": {
-    "query": {
-      "v": 1,
-      "profile": "discovery/1",
-      "role": "mutual",
-      "root": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
-      "provider": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
-      "roundId": "00000000000000000000000000000001",
-      "sender": "f142b86b-9c20-4011-874e-000000000005",
-      "senderCert": {
-        "key": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
-        "from": 1799999999000,
-        "until": 1800003600000,
-        "sig": "41be15c90e08d2355b9622224be27a79ce88f85cfd95adc32b364af3252668c6c285546e5500498c213f92aea991606d2de4eae77f73c7698f6ebe3b09aeca0b"
-      },
-      "senderRecordId": "f142b86b-9c20-4011-874e-000000000031",
-      "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
-      "recordId": "f142b86b-9c20-4011-874e-000000000032",
-      "senderEndpoint": "receiver",
-      "receiverEndpoint": "provider",
-      "scope": "coda-space/f142b86b-9c20-4011-874e-000000000009",
-      "requestHash": "d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
-      "nonce": "77777777777777777777777777777777",
-      "iat": 1800000000000,
-      "exp": 1800000030000,
-      "sig": "29a7021396bb86874a99a838ae48c0f95b3634cccbb8f223849c9d09fbb83c9406234aeb4adbf189048ac002686bfa1fb07364b0f83c2fdc00b74d4b46fc5409"
-    },
-    "proof": {
-      "v": 1,
-      "profile": "discovery/1",
-      "role": "mutual",
-      "requestHash": "e1a65c93e92bf143b7b57e3ef66573e16f6d25406c7070fe3955dcedb944cf0e",
-      "audience": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
-      "cert": {
-        "key": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
-        "from": 1799999999000,
-        "until": 1800003600000,
-        "sig": "33385ad85ddb2896e6cd09ecab0d28a65a48c14c8ed55ac7d2a5ce457f8dde7180da6a93e7cce670691a436a826a3e90cef38e5167d2bf07bd3e1514c06ba406"
-      },
-      "serviceID": "f142b86b-9c20-4011-874e-000000000009",
-      "recordId": "f142b86b-9c20-4011-874e-000000000032",
-      "kind": "friends/packaged-access@1",
-      "subprotocol": "friend-packaged-access/1",
-      "iat": 1800000000000,
-      "exp": 1800000030000,
-      "sig": "6256d91747fea98f8ad3b112461f721e6b9a7e6376379977c1ed159197d80a562c805ef86fb961e27d185437a3bcdd088b0c23bbcb359c0e2aa6588409af8a05"
-    },
-    "queryBytesHash": "49a245cb8630e17c34397017f74d24babeb2ffbece7c7b45104d9b834fe10202",
-    "proofBytesHash": "1b79ae564f71334bdb7c063562c2af5ffe1c062279b36dc7530fc5f564c8df76"
+    "sig": "133495522145fe66b53568a98b9b4a8b010d27c4cd01f803b5ca06041446a883218d502ab8df4f7b6b00f10da96b5bf41a12dc16e7edb6461f4d49a275100e0e"
   },
   "discovered": {
     "v": 1,
-    "profile": "discovery/1",
+    "profile": "discovery/2",
     "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
     "audience": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
     "generation": null,
-    "requestHash": "d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
+    "requestHash": "3263c8ecd57272fd1128b116ca679080c62be943b20bc340418ad5ed995169ff",
     "result": {
       "action": "discover",
       "data": {
@@ -493,7 +392,7 @@
     },
     "iat": 1800000000000,
     "exp": 1800000030000,
-    "sig": "0fcb94fe339a75061e6a79a28fae145742f3b85401c2005fd36a025a5bdf1d9d5da78c8c827daa624ecbb6fd7bb45215ca8c417eceb2846d8f5b888dbfe6b60b"
+    "sig": "2f567c096ab9b5ece1a0ecd05ee77e4c0876f3c0995f95d001f1ca133358fad9533e9f26c1f54e86d4263d2d90e1e87806147d78e8f50359f0a4b4b30e37750f"
   },
   "reject": [
     {
@@ -573,7 +472,7 @@
     {
       "at": "proof",
       "path": "requestHash",
-      "value": "d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
+      "value": "3263c8ecd57272fd1128b116ca679080c62be943b20bc340418ad5ed995169ff",
       "error": "binding"
     },
     {
@@ -644,7 +543,7 @@
     {
       "at": "outgoing",
       "path": "requestHash",
-      "value": "d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
+      "value": "3263c8ecd57272fd1128b116ca679080c62be943b20bc340418ad5ed995169ff",
       "error": "binding"
     },
     {
@@ -680,7 +579,7 @@
     {
       "at": "on",
       "path": "requestHash",
-      "value": "d8197a4ec5172257bf81a520aa5a21b41b8991ba962cf96197569cc37784542e",
+      "value": "8dca3c2eeaf4980242634266b16a30be440c18422b5e60a3a04e6fa7544cb22c",
       "error": "binding"
     },
     {
@@ -753,7 +652,7 @@
     {
       "at": "on",
       "path": "grantHash",
-      "value": "51526d5979dcf6c1a25cbb75819cc8bfc87aecebcea205e4ccfc4671b2fe9bc0",
+      "value": "5e9e3cae01033c6463558667d141ee74dccfd4f0bbc7d108d21bd181ca62637c",
       "error": "binding"
     },
     {
@@ -763,39 +662,163 @@
       "error": "invalid"
     },
     {
-      "at": "located",
-      "path": "result.data.hints.0.sig",
+      "at": "discover",
+      "path": "audience",
+      "value": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+      "error": "binding"
+    },
+    {
+      "at": "discovered",
+      "path": "result",
+      "value": {
+        "action": "discover",
+        "data": {
+          "items": [],
+          "cursor": null
+        }
+      },
+      "error": "invalid"
+    },
+    {
+      "at": "discovered",
+      "path": "result",
+      "value": {
+        "error": "forbidden"
+      },
+      "error": "invalid"
+    },
+    {
+      "at": "gathered",
+      "path": "located.0.sig",
       "value": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
       "error": "signature"
     },
     {
-      "at": "located",
-      "path": "result.data.hints.0.aCert.sig",
-      "value": "41be15c90e08d2355b9622224be27a79ce88f85cfd95adc32b364af3252668c6c285546e5500498c213f92aea991606d2de4eae77f73c7698f6ebe3b09aeca0b",
+      "at": "gathered",
+      "path": "located.0.sig",
+      "value": "167b51032d479d20632edba3107b41521b1937cda65b061689e42983fcaabd72bf8918c1b7d8e43798816f756a5bee80e01e672913c0077515748b8ed8b7f505",
       "error": "signature"
     },
     {
-      "at": "located",
-      "path": "result.data.hints.0.b",
+      "at": "gathered",
+      "path": "located.0.aCert",
+      "value": {
+        "key": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+        "from": 1799999999000,
+        "until": 1800003600000,
+        "sig": "41be15c90e08d2355b9622224be27a79ce88f85cfd95adc32b364af3252668c6c285546e5500498c213f92aea991606d2de4eae77f73c7698f6ebe3b09aeca0b"
+      },
+      "signer": "a",
+      "error": "certificate"
+    },
+    {
+      "at": "gathered",
+      "path": "located.0.aCert",
+      "value": {
+        "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+        "from": 1799999999000,
+        "until": 1800003600000,
+        "sig": "0945c4b4cc943f8f3ce3110ca2d9c1b84a9e9192b31907cedd0b7e96ed6ea12342a3da391de989e290730a82c795c5cfbd06d858d4484f5d60d0a5454d42a207"
+      },
+      "signer": "a",
+      "error": "signature"
+    },
+    {
+      "at": "gathered",
+      "path": "located.0.a",
       "value": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+      "signer": "c",
+      "error": "certificate"
+    },
+    {
+      "at": "gathered",
+      "path": "located.0.requestHash",
+      "value": "3263c8ecd57272fd1128b116ca679080c62be943b20bc340418ad5ed995169ff",
+      "signer": "a",
       "error": "binding"
     },
     {
-      "at": "located",
-      "path": "audience",
-      "value": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+      "at": "gathered",
+      "path": "located.0.exp",
+      "value": 1800000030001,
+      "signer": "a",
       "error": "binding"
     },
     {
-      "at": "located",
-      "path": "requestHash",
-      "value": "d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
+      "at": "gathered",
+      "path": "located.0.iat",
+      "value": 1799999999999,
+      "signer": "a",
       "error": "binding"
+    },
+    {
+      "at": "gathered",
+      "path": "located.1",
+      "value": {
+        "v": 1,
+        "profile": "discovery/2",
+        "requestHash": "f7999d0dc6ab100549382fd2ad8299c4963169a4cbfe20be0f06aa9b468eb8a9",
+        "a": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+        "aCert": {
+          "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+          "from": 1799999999000,
+          "until": 1800003600000,
+          "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
+        },
+        "iat": 1800000000000,
+        "exp": 1800000030000,
+        "sig": "3cf51dcffbba4efa024de53693a0fff5dc980deb2024726f4c41eac7760d64b1c2035d7c0fd9ab1052ffa5cc4e583e2366625f9753207c8880744ae77ca5b504"
+      },
+      "error": "binding"
+    },
+    {
+      "at": "gathered",
+      "path": "located.0.profile",
+      "value": "root-lock-revoke-receipt-view/1",
+      "signer": "a",
+      "error": "unsupported"
+    },
+    {
+      "at": "gathered",
+      "path": "profile",
+      "value": "root-lock-revoke-receipt-view/1",
+      "error": "unsupported"
+    },
+    {
+      "at": "gathered",
+      "path": "located.1",
+      "value": {
+        "v": 1,
+        "profile": "root-lock-revoke-receipt-view/1",
+        "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+        "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+        "roundId": "00000000000000000000000000000001",
+        "b": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+        "a": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+        "aCert": {
+          "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+          "from": 1799999999000,
+          "until": 1800003600000,
+          "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
+        },
+        "state": "offer",
+        "iat": 1800000000000,
+        "exp": 1800000060000,
+        "sig": "050afaa0d8293c52b957da9e7073f41164fd7eabeefdf39c4e986b5a91591df5bf491dd9444ec6e9ae02d79780341be1bf5d6319383ba560ad4dcbf42dfffd02"
+      },
+      "error": "invalid"
+    },
+    {
+      "at": "gathered",
+      "path": "signature",
+      "value": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "error": "invalid"
     }
   ],
   "relay": {
-    "hash": "ffee909de6e2d821c2ba7fd389a4cc5f88d8b6b16526debdf5ae5c50276710f0",
-    "search": "?requestHash=d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
+    "hash": "d733d74021ba5987040513bf1fd9722897427be2b9259ab5447955228ff86546",
+    "search": "?requestHash=3263c8ecd57272fd1128b116ca679080c62be943b20bc340418ad5ed995169ff",
+    "locateSearch": "?requestHash=f7999d0dc6ab100549382fd2ad8299c4963169a4cbfe20be0f06aa9b468eb8a9",
     "sender": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
     "wrongSender": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
     "wrongCert": {
@@ -803,12 +826,104 @@
       "from": 1799999999000,
       "until": 1800003600000,
       "sig": "41be15c90e08d2355b9622224be27a79ce88f85cfd95adc32b364af3252668c6c285546e5500498c213f92aea991606d2de4eae77f73c7698f6ebe3b09aeca0b"
-    }
+    },
+    "reject": [
+      {
+        "at": "context",
+        "path": "p",
+        "value": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+        "error": "binding"
+      },
+      {
+        "at": "context",
+        "path": "sender",
+        "value": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+        "error": "binding"
+      },
+      {
+        "at": "context",
+        "path": "roundId",
+        "value": "00000000000000000000000000000042",
+        "error": "binding"
+      },
+      {
+        "at": "context",
+        "path": "now",
+        "value": 1800000030000,
+        "error": "expired"
+      },
+      {
+        "at": "request",
+        "path": "p",
+        "value": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+        "signer": "r",
+        "error": "invalid"
+      },
+      {
+        "at": "request",
+        "path": "audience",
+        "value": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+        "signer": "r",
+        "error": "binding"
+      },
+      {
+        "at": "request",
+        "path": "roundId",
+        "value": "00000000000000000000000000000042",
+        "signer": "r",
+        "error": "binding"
+      },
+      {
+        "at": "request",
+        "path": "profile",
+        "value": "discovery/1",
+        "signer": "r",
+        "error": "invalid"
+      },
+      {
+        "at": "request",
+        "path": "profile",
+        "value": "root-lock-revoke-receipt-view/1",
+        "signer": "r",
+        "error": "unsupported"
+      },
+      {
+        "at": "owner",
+        "path": "dCert",
+        "value": {
+          "key": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+          "from": 1799999999000,
+          "until": 1800003600000,
+          "sig": "41be15c90e08d2355b9622224be27a79ce88f85cfd95adc32b364af3252668c6c285546e5500498c213f92aea991606d2de4eae77f73c7698f6ebe3b09aeca0b"
+        },
+        "signer": "d",
+        "error": "certificate"
+      },
+      {
+        "at": "owner",
+        "path": "dCert",
+        "value": {
+          "key": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+          "from": 1799999999000,
+          "until": 1800003600000,
+          "sig": "545f9d3a29a6aadda53864e05aed6143de51526b5f2d00af25a704e7cce918de9cc0cae51f0c4953876c9ddea3b973c83237506962f4e1ca11e736ce35826504"
+        },
+        "signer": "d",
+        "error": "signature"
+      },
+      {
+        "at": "owner",
+        "path": "requestHash",
+        "value": "3263c8ecd57272fd1128b116ca679080c62be943b20bc340418ad5ed995169ff",
+        "signer": "d",
+        "error": "binding"
+      }
+    ]
   },
   "arrival": {
     "discover": {
       "v": 1,
-      "profile": "discovery/1",
+      "profile": "discovery/2",
       "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
       "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
       "roundId": "00000000000000000000000000000001",
@@ -825,11 +940,11 @@
       },
       "iat": 1800000000000,
       "exp": 1800000030000,
-      "sig": "23367ccd0ea72c2265d8922f7903fee2d9fc7ce962443b2dbdef50520141e1a01dd5323b919b9135dca3f993acfc79246e196fd3030d671b3b023f8500d6f904"
+      "sig": "b1289dcaedb70deea2b7c702a281b3943beec609f65fffa293d1106a869fbf3fa425cb0190338488faed1cdd18d972bcae9eae3efbde4cdf124f6b2121e0c40f"
     },
     "discoverOwner": {
       "v": 1,
-      "profile": "discovery/1",
+      "profile": "discovery/2",
       "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
       "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
       "roundId": "00000000000000000000000000000001",
@@ -842,16 +957,15 @@
         "until": 1800003600000,
         "sig": "5ee9c91ec523f59c5569cd6c5ab29dedec7f3486fab0e84cb45f110e1dd6d156a6e074bbc0036273d20ebc0d69b0a270304e65044e1bbffb1144cf41daae110e"
       },
-      "requestHash": "f4e40e3df6c67173316285f84119cdd95bfc9993a8a651f3b8e766e831abc141",
+      "requestHash": "d30963994411b2b12d8f9a3cdd7302cbda55b7ed28988d07e55e7289ffd61901",
       "iat": 1800000000000,
       "exp": 1800000030000,
-      "sig": "1e86738ab0f40a962b764897264fecb94733daf23fe8126b10f6522e14fe4cae69ac083eb4f8b813e64f90579a95be7ab2e1acaaed8c3585f27eb1f7a77db609"
+      "sig": "ed886ab971f1927153b50568cb60692770fb3a278b3703377b287f45b9c76129d22ff50830061ce84aed564fa6233c3a74574e7a326d99395f4a1f2c0e7ffe08"
     },
-    "search": "?requestHash=ab815becb5060c1d0ef1d2a8328faa0e44b19fb5a9000a81717032196e35f24d",
     "reject": [
       {
         "at": "context",
-        "path": "audience",
+        "path": "b",
         "value": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
         "error": "binding"
       },
@@ -922,7 +1036,7 @@
       {
         "at": "owner",
         "path": "requestHash",
-        "value": "d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
+        "value": "3263c8ecd57272fd1128b116ca679080c62be943b20bc340418ad5ed995169ff",
         "signer": "d",
         "error": "binding"
       },
@@ -993,7 +1107,7 @@
         "path": "request",
         "value": {
           "v": 1,
-          "profile": "discovery/1",
+          "profile": "discovery/2",
           "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
           "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
           "roundId": "00000000000000000000000000000001",
@@ -1002,7 +1116,112 @@
           "nonce": "00000000000000000000000000000004"
         },
         "error": "invalid"
+      },
+      {
+        "at": "request",
+        "path": "profile",
+        "value": "discovery/1",
+        "signer": "r",
+        "error": "invalid"
       }
     ]
+  },
+  "retired": {
+    "locate": {
+      "v": 1,
+      "profile": "discovery/1",
+      "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+      "roundId": "00000000000000000000000000000001",
+      "d": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+      "c": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+      "b": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "requestId": "f142b86b-9c20-4011-874e-000000000006",
+      "proofId": "00000000000000000000000000000006",
+      "command": {
+        "action": "locate",
+        "body": {}
+      },
+      "iat": 1800000000000,
+      "exp": 1800000030000,
+      "sig": "6f9515489bd97f25ce8a2ef92f0e8e0bd5bcee3070d38a6867fb57f0ee50a62ec84c2deca1e7f0673bd00da3c25ce1dc11437d28d3b46dd6fe579f995c113507"
+    },
+    "locateOwner": {
+      "v": 1,
+      "profile": "discovery/1",
+      "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+      "roundId": "00000000000000000000000000000001",
+      "d": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+      "c": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+      "space": "coda-space/f142b86b-9c20-4011-874e-000000000005",
+      "dCert": {
+        "key": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
+        "from": 1799999999000,
+        "until": 1800003600000,
+        "sig": "5ee9c91ec523f59c5569cd6c5ab29dedec7f3486fab0e84cb45f110e1dd6d156a6e074bbc0036273d20ebc0d69b0a270304e65044e1bbffb1144cf41daae110e"
+      },
+      "requestHash": "ab815becb5060c1d0ef1d2a8328faa0e44b19fb5a9000a81717032196e35f24d",
+      "iat": 1800000000000,
+      "exp": 1800000030000,
+      "sig": "c324cb3ca23fdcb32758b1c3c9f784ea3b93ca852e45cf5af6de0e3e22e4108aec6227a46ac3035320a89ed2a796369e7ca9b5d494d97c1e924fb8995d208503"
+    },
+    "located": {
+      "v": 1,
+      "profile": "discovery/1",
+      "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "generation": null,
+      "requestHash": "ab815becb5060c1d0ef1d2a8328faa0e44b19fb5a9000a81717032196e35f24d",
+      "result": {
+        "action": "locate",
+        "data": {
+          "hints": [
+            {
+              "v": 1,
+              "profile": "discovery/1",
+              "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+              "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+              "roundId": "00000000000000000000000000000001",
+              "b": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+              "a": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+              "aCert": {
+                "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+                "from": 1799999999000,
+                "until": 1800003600000,
+                "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
+              },
+              "state": "offer",
+              "iat": 1800000000000,
+              "exp": 1800000060000,
+              "sig": "3f62d05d3b33b4d87bf60bfc4ec271ce5b1a1f6b265e2a6f6a9067d88d64d1c2aded45578707f19f5ae09a09ea2ecd8a7210d6dfdefffb47c9d32ade3e2fbc0a"
+            }
+          ]
+        }
+      },
+      "iat": 1800000000000,
+      "exp": 1800000030000,
+      "sig": "e8659e22a80688107eb7b698a63956b2d76e5fcf143151adcc0b16009e380cf97c46bd0e8862bd545838115f0f5e6211378bcac3a1385fe53d21c723f3059806"
+    },
+    "hint": {
+      "v": 1,
+      "profile": "discovery/1",
+      "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+      "roundId": "00000000000000000000000000000001",
+      "b": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "a": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+      "aCert": {
+        "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+        "from": 1799999999000,
+        "until": 1800003600000,
+        "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
+      },
+      "state": "offer",
+      "iat": 1800000000000,
+      "exp": 1800000060000,
+      "sig": "3f62d05d3b33b4d87bf60bfc4ec271ce5b1a1f6b265e2a6f6a9067d88d64d1c2aded45578707f19f5ae09a09ea2ecd8a7210d6dfdefffb47c9d32ade3e2fbc0a"
+    }
   }
 }

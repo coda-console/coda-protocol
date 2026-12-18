@@ -46,7 +46,6 @@
       "select": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
       "forward-discovery": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
       "forward-use": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
-      "hint": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
       "incoming-discovery": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}},
       "incoming-use": {"shape": "http", "subprotocol": "friend-packaged-access/1", "input": {"type": "object", "additionalProperties": false}}
     }

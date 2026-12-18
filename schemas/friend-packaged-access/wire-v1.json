@@ -8,14 +8,14 @@
     {"$ref": "#/$defs/ManageStatus"},
     {"$ref": "#/$defs/Route"},
     {"$ref": "#/$defs/Selected"},
-    {"$ref": "#/$defs/Hint"},
-    {"$ref": "#/$defs/HintAck"},
     {"$ref": "#/$defs/Request"},
     {"$ref": "#/$defs/Select"},
     {"$ref": "#/$defs/GatewayQuery"},
     {"$ref": "#/$defs/GatewayProof"},
     {"$ref": "#/$defs/MutualQuery"},
     {"$ref": "#/$defs/Forward"},
+    {"$ref": "#/$defs/Located"},
+    {"$ref": "#/$defs/Gathered"},
     {"$ref": "#/$defs/Reply"},
     {"$ref": "#/$defs/Failure"}
   ],
@@ -31,7 +31,7 @@
     "Text": {"type": "string", "minLength": 1, "maxLength": 16384},
     "Title": {"type": "string", "minLength": 1, "maxLength": 200},
     "Full": {"const": "root-lock-revoke-receipt-view/1"},
-    "Profile": {"oneOf": [{"$ref": "#/$defs/Full"}, {"const": "discovery/1"}]},
+    "Profile": {"oneOf": [{"$ref": "#/$defs/Full"}, {"const": "discovery/2"}]},
     "Cert": {
       "type": "object",
       "properties": {
@@ -177,31 +177,6 @@
         "sig": {"$ref": "#/$defs/Sig"}
       },
       "required": ["v", "profile", "r", "p", "roundId", "d", "c", "space", "dCert", "requestHash", "iat", "exp", "sig"],
-      "additionalProperties": false
-    },
-    "Hint": {
-      "type": "object",
-      "properties": {
-        "v": {"const": 1},
-        "profile": {"$ref": "#/$defs/Profile"},
-        "r": {"$ref": "#/$defs/Key"},
-        "p": {"$ref": "#/$defs/Key"},
-        "roundId": {"$ref": "#/$defs/Nonce"},
-        "b": {"$ref": "#/$defs/Key"},
-        "a": {"$ref": "#/$defs/Key"},
-        "aCert": {"$ref": "#/$defs/Cert"},
-        "state": {"enum": ["offer", "withdraw"]},
-        "iat": {"$ref": "#/$defs/Uint"},
-        "exp": {"$ref": "#/$defs/Uint"},
-        "sig": {"$ref": "#/$defs/Sig"}
-      },
-      "required": ["v", "profile", "r", "p", "roundId", "b", "a", "aCert", "state", "iat", "exp", "sig"],
-      "additionalProperties": false
-    },
-    "HintAck": {
-      "type": "object",
-      "properties": {"v": {"const": 1}, "profile": {"$ref": "#/$defs/Profile"}, "hintHash": {"$ref": "#/$defs/Hash"}},
-      "required": ["v", "profile", "hintHash"],
       "additionalProperties": false
     },
     "Receipt": {
@@ -407,7 +382,7 @@
     },
     "Request": {
       "type": "object",
-      "if": {"properties": {"profile": {"const": "discovery/1"}}},
+      "if": {"properties": {"profile": {"const": "discovery/2"}}},
       "then": {"properties": {"command": {"type": "object", "properties": {"action": {"enum": ["locate", "discover"]}}}}},
       "properties": {
         "v": {"const": 1},
@@ -531,22 +506,33 @@
       "required": ["owner", "request"],
       "additionalProperties": false
     },
+    "Located": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "requestHash": {"$ref": "#/$defs/Hash"},
+        "a": {"$ref": "#/$defs/Key"},
+        "aCert": {"$ref": "#/$defs/Cert"},
+        "iat": {"$ref": "#/$defs/Uint"},
+        "exp": {"$ref": "#/$defs/Uint"},
+        "sig": {"$ref": "#/$defs/Sig"}
+      },
+      "required": ["v", "profile", "requestHash", "a", "aCert", "iat", "exp", "sig"],
+      "additionalProperties": false
+    },
+    "Gathered": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "profile": {"$ref": "#/$defs/Profile"},
+        "located": {"type": "array", "items": {"$ref": "#/$defs/Located"}, "maxItems": 16}
+      },
+      "required": ["v", "profile", "located"],
+      "additionalProperties": false
+    },
     "Result": {
       "oneOf": [
-        {
-          "type": "object",
-          "properties": {
-            "action": {"const": "locate"},
-            "data": {
-              "type": "object",
-              "properties": {"hints": {"type": "array", "items": {"$ref": "#/$defs/Hint"}, "maxItems": 16}},
-              "required": ["hints"],
-              "additionalProperties": false
-            }
-          },
-          "required": ["action", "data"],
-          "additionalProperties": false
-        },
         {
           "type": "object",
           "properties": {
@@ -792,21 +778,22 @@
     },
     "Reply": {
       "type": "object",
-      "if": {"properties": {"profile": {"const": "discovery/1"}}},
+      "if": {"properties": {"profile": {"const": "discovery/2"}}},
       "then": {
         "properties": {
           "generation": {"const": null},
           "result": {
             "type": "object",
             "properties": {
-              "action": {"enum": ["locate", "discover"]},
+              "action": {"const": "discover"},
               "data": {
                 "type": "object",
                 "properties": {
-                  "items": {"type": "array", "items": {"type": "object", "properties": {"supported": {"const": false}}}}
+                  "items": {"type": "array", "minItems": 1, "items": {"type": "object", "properties": {"supported": {"const": false}}}}
                 }
               }
-            }
+            },
+            "required": ["action"]
           }
         }
       },
@@ -827,6 +814,8 @@
     },
     "Failure": {
       "type": "object",
+      "if": {"properties": {"profile": {"const": "discovery/2"}}},
+      "then": {"properties": {"error": {"not": {"const": "holder_offline"}}}},
       "properties": {
         "v": {"const": 1},
         "profile": {"$ref": "#/$defs/Profile"},

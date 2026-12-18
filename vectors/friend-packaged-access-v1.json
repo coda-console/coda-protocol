@@ -101,25 +101,6 @@
     "exp": 1800000030000,
     "sig": "242a98f58f61f94a0e6c3043be7a44662f182f8803e1e824fd7e792b6261cff6471682b1e9db615df5c96c31b2722133eb260c5bd0577a88efe6fc92e523ff0a"
   },
-  "hint": {
-    "v": 1,
-    "profile": "root-lock-revoke-receipt-view/1",
-    "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
-    "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
-    "roundId": "00000000000000000000000000000001",
-    "b": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
-    "a": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
-    "aCert": {
-      "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
-      "from": 1799999999000,
-      "until": 1800003600000,
-      "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
-    },
-    "state": "offer",
-    "iat": 1800000000000,
-    "exp": 1800000060000,
-    "sig": "050afaa0d8293c52b957da9e7073f41164fd7eabeefdf39c4e986b5a91591df5bf491dd9444ec6e9ae02d79780341be1bf5d6319383ba560ad4dcbf42dfffd02"
-  },
   "locate": {
     "v": 1,
     "profile": "root-lock-revoke-receipt-view/1",
@@ -129,7 +110,7 @@
     "d": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
     "c": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
     "b": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
-    "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+    "audience": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
     "requestId": "f142b86b-9c20-4011-874e-000000000006",
     "proofId": "00000000000000000000000000000006",
     "command": {
@@ -138,44 +119,28 @@
     },
     "iat": 1800000000000,
     "exp": 1800000030000,
-    "sig": "af5ecb9c2dfdeba1b3a000617e7fac5b8e0f17936de9096d69d23c75aae6deaf09f95db2ce4c9d852680910de7c81719495dc367aab8f1d3def9adee4e20760c"
+    "sig": "7e1951c1e18dd396745af7ffc21294d390bd64a92b241690e1f2feddb5976b9340920e0c78b54a5ec6893b77d17650e6c97c7731a54b816904d1c0075928d308"
   },
-  "located": {
+  "gathered": {
     "v": 1,
     "profile": "root-lock-revoke-receipt-view/1",
-    "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
-    "audience": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
-    "generation": null,
-    "requestHash": "b8391f16c117a426534bc4de8159f602a52ea20243825d3c8b18b146c376e23e",
-    "result": {
-      "action": "locate",
-      "data": {
-        "hints": [
-          {
-            "v": 1,
-            "profile": "root-lock-revoke-receipt-view/1",
-            "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
-            "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
-            "roundId": "00000000000000000000000000000001",
-            "b": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
-            "a": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
-            "aCert": {
-              "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
-              "from": 1799999999000,
-              "until": 1800003600000,
-              "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
-            },
-            "state": "offer",
-            "iat": 1800000000000,
-            "exp": 1800000060000,
-            "sig": "050afaa0d8293c52b957da9e7073f41164fd7eabeefdf39c4e986b5a91591df5bf491dd9444ec6e9ae02d79780341be1bf5d6319383ba560ad4dcbf42dfffd02"
-          }
-        ]
+    "located": [
+      {
+        "v": 1,
+        "profile": "root-lock-revoke-receipt-view/1",
+        "requestHash": "b2fd65856915a7e844ad171f641a38d2b2836cfb8cc85e3ee789038f3b9a52cf",
+        "a": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+        "aCert": {
+          "key": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
+          "from": 1799999999000,
+          "until": 1800003600000,
+          "sig": "ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e"
+        },
+        "iat": 1800000000000,
+        "exp": 1800000030000,
+        "sig": "d4736fb321eec3aeb1c3c6969011bc17a544d5282001c78019d4910656d5fd1aa73a6b500f67050d3f83d917317ec3c96e88d298fc9c18a2144c139250d8f40c"
       }
-    },
-    "iat": 1800000000000,
-    "exp": 1800000030000,
-    "sig": "96c815522f1b4a80ef8b6cf2c1b72ed487a0d1d1ae05c5fec7fe26d98c76962648d3a9686b20f226047605d2d60cfd4bb95f37ebee4e6d5c713ded5a1538c00b"
+    ]
   },
   "discover": {
     "v": 1,
@@ -397,7 +362,7 @@
     "signingText": {
       "cert": "accord:cert:1\n{\"from\":1799999999000,\"key\":\"ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4\",\"until\":1800003600000}",
       "selected": "coda:packaged-selected:1\n{\"b\":\"ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa\",\"bCert\":{\"from\":1799999999000,\"key\":\"ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa\",\"sig\":\"33385ad85ddb2896e6cd09ecab0d28a65a48c14c8ed55ac7d2a5ce457f8dde7180da6a93e7cce670691a436a826a3e90cef38e5167d2bf07bd3e1514c06ba406\",\"until\":1800003600000},\"c\":\"ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5\",\"cCert\":{\"from\":1799999999000,\"key\":\"ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5\",\"sig\":\"41be15c90e08d2355b9622224be27a79ce88f85cfd95adc32b364af3252668c6c285546e5500498c213f92aea991606d2de4eae77f73c7698f6ebe3b09aeca0b\",\"until\":1800003600000},\"d\":\"ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d\",\"exp\":1800000030000,\"iat\":1800000000000,\"nonce\":\"00000000000000000000000000000004\",\"p\":\"ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7\",\"profile\":\"root-lock-revoke-receipt-view/1\",\"r\":\"ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"roundId\":\"00000000000000000000000000000001\",\"v\":1}",
-      "hint": "coda:packaged-hint:1\n{\"a\":\"ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4\",\"aCert\":{\"from\":1799999999000,\"key\":\"ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4\",\"sig\":\"ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e\",\"until\":1800003600000},\"b\":\"ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa\",\"exp\":1800000060000,\"iat\":1800000000000,\"p\":\"ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7\",\"profile\":\"root-lock-revoke-receipt-view/1\",\"r\":\"ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"roundId\":\"00000000000000000000000000000001\",\"state\":\"offer\",\"v\":1}",
+      "located": "coda:packaged-located:1\n{\"a\":\"ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4\",\"aCert\":{\"from\":1799999999000,\"key\":\"ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4\",\"sig\":\"ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e\",\"until\":1800003600000},\"exp\":1800000030000,\"iat\":1800000000000,\"profile\":\"root-lock-revoke-receipt-view/1\",\"requestHash\":\"b2fd65856915a7e844ad171f641a38d2b2836cfb8cc85e3ee789038f3b9a52cf\",\"v\":1}",
       "request": "coda:packaged-request:1\n{\"audience\":\"ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4\",\"b\":\"ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa\",\"c\":\"ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5\",\"command\":{\"action\":\"apply\",\"bodyHash\":\"4baf0f49b575cb95d3721a918c3d5578ccbc6a428c64595fd58059349bbb355d\",\"generation\":\"00000000000000000000000000000002\",\"grantId\":\"f142b86b-9c20-4011-874e-000000000001\",\"instanceId\":\"00000000000000000000000000000003\",\"objectId\":\"item_7\",\"operation\":\"submit\",\"threadId\":\"f142b86b-9c20-4011-874e-000000000002\",\"version\":3,\"viewId\":\"panel\"},\"d\":\"ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d\",\"exp\":1800000030000,\"iat\":1800000000000,\"p\":\"ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7\",\"profile\":\"root-lock-revoke-receipt-view/1\",\"proofId\":\"0000000000000000000000000000000a\",\"r\":\"ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"requestId\":\"f142b86b-9c20-4011-874e-00000000000a\",\"roundId\":\"00000000000000000000000000000001\",\"v\":1}",
       "reply": "coda:packaged-reply:1\n{\"audience\":\"ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4\",\"exp\":1800000030000,\"generation\":\"00000000000000000000000000000002\",\"iat\":1800000000000,\"profile\":\"root-lock-revoke-receipt-view/1\",\"r\":\"ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"requestHash\":\"80602e787b5720e47692e2d8ae0101bc61277a9c5b7d24ffcbfbfc7fce077a5f\",\"resultHash\":\"a1b2200f74a92d3ff48aab552ae3280116316a872b554092fd71b554ee1ec629\",\"v\":1}",
       "owner": "coda:packaged-owner:1\n{\"c\":\"ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5\",\"d\":\"ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d\",\"dCert\":{\"from\":1799999999000,\"key\":\"ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d\",\"sig\":\"5ee9c91ec523f59c5569cd6c5ab29dedec7f3486fab0e84cb45f110e1dd6d156a6e074bbc0036273d20ebc0d69b0a270304e65044e1bbffb1144cf41daae110e\",\"until\":1800003600000},\"exp\":1800000030000,\"iat\":1800000000000,\"p\":\"ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7\",\"profile\":\"root-lock-revoke-receipt-view/1\",\"r\":\"ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"requestHash\":\"80602e787b5720e47692e2d8ae0101bc61277a9c5b7d24ffcbfbfc7fce077a5f\",\"roundId\":\"00000000000000000000000000000001\",\"space\":\"coda-space/f142b86b-9c20-4011-874e-000000000005\",\"v\":1}"
@@ -740,6 +705,12 @@
       "error": "invalid"
     },
     {
+      "at": "request",
+      "path": "audience",
+      "value": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+      "error": "binding"
+    },
+    {
       "at": "target",
       "path": "roundId",
       "value": "00000000000000000000000000000062",
@@ -786,12 +757,6 @@
       "path": "requestHash",
       "value": "5ce5a14bb09be274b650b472ef8944cf3ec6fd584b0ab209bf11cc50fa2ea068",
       "error": "binding"
-    },
-    {
-      "at": "hint",
-      "path": "aCert.sig",
-      "value": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-      "error": "signature"
     },
     {
       "at": "reply",

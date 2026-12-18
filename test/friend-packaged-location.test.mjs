@@ -12,14 +12,16 @@ import { signature, sha256 } from './signed-vectors.mjs';
 
 const { now, keys, selected, target } = v;
 const { receiver, provider } = location;
+const aCert = v.gathered.located[0].aCert;
 const bytes = value => Buffer.from(canonical(value));
 const path = { kind: records.gateway.name, name: 'select', method: 'POST', suffix: '', search: '' };
 const streams = Object.fromEntries(Object.entries(records.gateway.streams)
   .map(([name, { shape, subprotocol }]) => [name, { shape, subprotocol }]));
+// receiver: D challenges C. provider: B challenges A, whose friends gateway record answers.
 function context(role) {
   if (role === 'provider') return {
-    role, current: true, root: keys.p, machine: keys.a, audience: keys.b, cert: selected.bCert, space: target.space,
-    sender: target.receiver, receiver: target.sender, recordId: 'f142b86b-9c20-4011-874e-000000000032',
+    role, current: true, root: keys.p, machine: keys.b, audience: keys.a, cert: aCert, space: target.space,
+    sender: target.sender, receiver: target.receiver, recordId: 'f142b86b-9c20-4011-874e-000000000034',
   };
   return {
     role, current: true, root: keys.r, machine: keys.d, audience: keys.c, cert: selected.cCert, space: v.selectionOwner.space,
@@ -34,7 +36,7 @@ function signed(type, key, value) {
   return { ...value, sig: signature(v.seeds[key], signingBytes(type, value)) };
 }
 
-for (const [role, fixture, from, to] of [['receiver', receiver, 'd', 'c'], ['provider', provider, 'a', 'b']]) {
+for (const [role, fixture, from, to] of [['receiver', receiver, 'd', 'c'], ['provider', provider, 'b', 'a']]) {
   test(role + ' host-only select preflight without a local friends implementation on the sender', () => {
     const ctx = context(role), stream = { ...path, id: ctx.recordId };
     const query = decodeGatewayQuery(stream, bytes(fixture.query)), proof = decode('GatewayProof', bytes(fixture.proof));
@@ -60,7 +62,7 @@ for (const [role, fixture, from, to] of [['receiver', receiver, 'd', 'c'], ['pro
     const vector = sameRoot[role];
     const query = decodeGatewayQuery({ ...path, id: member.recordId }, bytes(vector.query));
     const proof = decode('GatewayProof', bytes(vector.proof));
-    const senderCert = from === 'd' ? v.selectionOwner.dCert : v.hint.aCert;
+    const senderCert = from === 'd' ? v.selectionOwner.dCert : selected.bCert;
     const held = { ...member, profile, cert, record: { ...service(member), profile } };
     const pending = { ...member, profile, senderCert, pending: digest(query) };
     assert.equal(sha256(signingBytes('GatewayQuery', query)), vector.queryBytesHash);
@@ -114,27 +116,34 @@ test('stale context, valid signatures for other targets, mixed versions and old 
     assert.throws(() => checkGatewayProof(proof, query, { ...ctx, [field]: value }, now), { message: error });
   for (const change of [{ audience: keys.d }, { serviceID: ctx.recordId }, { recordId: ctx.receiver },
     { requestHash: receiver.proof.requestHash }, { role: 'receiver' }, { exp: query.exp + 1 }])
-    assert.throws(() => checkGatewayProof(signed('GatewayProof', 'b', { ...proof, ...change }), query, ctx, now), /binding/);
+    assert.throws(() => checkGatewayProof(signed('GatewayProof', 'a', { ...proof, ...change }), query, ctx, now), /binding/);
   assert.throws(() => checkGatewayProof(signed('GatewayProof', 'c', proof), query, ctx, now), /signature/);
   assert.throws(() => checkGatewayQuery(signed('GatewayQuery', 'd', query), { ...ctx, record: service(ctx) }, now), /signature/);
-  for (const old of [selected, v.located, { ...proof, subprotocol: 'friend-packaged-access/0' }, { ...proof, url: '/' }])
+  for (const old of [selected, v.gathered, { ...proof, subprotocol: 'friend-packaged-access/0' }, { ...proof, url: '/' }])
     assert.throws(() => checkGatewayProof(old, query, ctx, now));
+  // A gateway record that still declares the retired hint stream is not the current implementation.
   for (const change of [{ enabled: false }, { owner: ctx.sender }, { machine: keys.c }, { streams: {} },
-    { streams: { ...streams, hint: { shape: 'http', subprotocol: 'old' } } }])
+    { streams: { ...streams, hint: { shape: 'http', subprotocol: 'friend-packaged-access/1' } } }])
     assert.throws(() => checkGatewayQuery(query, { ...ctx, record: { ...service(ctx), ...change } }, now), /unsupported/);
 });
+
+// The two friend gateways: C on R's side, B on P's side, each with its own friends record.
+const gateways = {
+  C: { root: keys.r, key: keys.c, id: context('receiver').receiver, cert: selected.cCert, recordId: receiver.query.recordId },
+  B: { root: keys.p, key: keys.b, id: target.sender, cert: selected.bCert, recordId: location.addresses.b.body.id },
+};
 
 test('only C has the channel on R’s side, B must independently admit C, neither snapshot proves remote service', () => {
   const { channel, steps } = location;
   for (const { at, direction, channel: name, result } of steps) {
-    const atB = at === 'B', ctx = context(atB ? 'provider' : 'receiver');
-    const other = context(atB ? 'receiver' : 'provider');
-    const local = { root: ctx.root, key: ctx.audience, id: ctx.receiver, cert: ctx.cert };
+    const atB = at === 'B', here = gateways[at], there = gateways[atB ? 'C' : 'B'];
+    const local = { root: here.root, key: here.key, id: here.id, cert: here.cert };
     const peer = { endpoint: atB ? channel.c : channel.b, scope: channel.scope, channel: name,
-      rootAuthor: other.root, author: other.root, bindingAuthor: other.root, machine: other.audience, cert: other.cert };
+      rootAuthor: there.root, author: there.root, bindingAuthor: there.root, machine: there.key, cert: there.cert };
     const endpoint = atB ? channel.b : channel.c;
-    const expected = { direction, endpoint, peer, root: local.root, key: local.key, serviceID: local.id, recordId: ctx.recordId, current: true };
-    const snapshot = { direction, local, endpoint, peer, record: service(ctx) };
+    const expected = { direction, endpoint, peer, root: local.root, key: local.key, serviceID: local.id, recordId: here.recordId, current: true };
+    const held = { receiver: here.id, audience: here.key, recordId: here.recordId };
+    const snapshot = { direction, local, endpoint, peer, record: service(held) };
     if (result === 'unbound') {
       assert.throws(() => checkLocalBinding({ ...snapshot, peer: { ...peer, rootAuthor: null } }, expected, now));
       continue;
@@ -145,7 +154,7 @@ test('only C has the channel on R’s side, B must independently admit C, neithe
       // Before directory convergence the old signature still verifies. B must compare the actual held UUID.
       const { b, replacement } = location.addresses;
       const old = checkGatewayAddress(b, { author: keys.b, audience: keys.c, version: now, current: true });
-      const changed = { ...snapshot, record: service({ ...ctx, recordId: replacement.body.id }) };
+      const changed = { ...snapshot, record: service({ ...held, recordId: replacement.body.id }) };
       assert.throws(() => checkLocalBinding(changed, { ...expected, recordId: old }, now), /unsupported/);
     }
     const linked = { ...peer, channel: 'link:local-id' };
@@ -160,7 +169,7 @@ test('only C has the channel on R’s side, B must independently admit C, neithe
 test('only an original machine-signed Accord address for this one machine yields a candidate', () => {
   const { b, c, reject } = location.addresses;
   const expected = { author: keys.b, audience: keys.c, version: now, current: true };
-  assert.equal(checkGatewayAddress(b, expected), provider.query.recordId);
+  assert.equal(checkGatewayAddress(b, expected), discovery.selection.query.recordId);
   assert.equal(checkGatewayAddress(c, { ...expected, author: keys.c, audience: keys.b }), receiver.query.recordId);
   for (const { field, value } of reject)
     assert.throws(() => checkGatewayAddress(b, { ...expected, [field]: value }), /binding/);
