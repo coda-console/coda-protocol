@@ -2,6 +2,17 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.79.0 — 2026-12-19
+
+- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 的发现档由 `discovery/1` 换成 `discovery/2`。记录、流名、子协议 `friend-packaged-access/1` 与 `v=1` 不变。`discovery/1` 不再是合法 profile，解码即拒；完整档照旧拒 unsupported。不自动降档，不与旧档并行。
+- 删除提示层：`Hint`、`HintAck`、网关记录的 `hint` 流、`coda:packaged-hint:1` 签名域、`checkHint`、Hint 的 60 秒期限，以及 Result 里的 `locate`（`hints`）分支。B 不再终结 locate、不再签答。
+- locate 由持有机当场回答。R 把 locate 签给提供方根 P，`b` 仍绑定选定的 B。`checkRequest` 规定只有 locate 能用 P 作受众，discover 与 use 不能。B 把同一封套原样交给本空间至多 16 台候选 A，`acceptAddress` 与 accept-discovery 都收 locate，同一查询串。每台 A 以 `checkRelay` 核过、确对 R 开放了助手才签新增的 `Located`（新签名域 `coda:packaged-located:1`，绑定 requestHash 与 P 签发的 aCert）。B 只把有效答复放进不签名的 `Gathered`（至多 16 份，没有其他字段）回 C。新增 `checkLocated(located,request,now)` 与 `checkGathered(gathered,request,now)`，同一 a 重复、错请求摘要、伪造或替换的答复整份拒绝。
+- `checkArrival` 的上下文参数 `audience` 改名 `b`，不再只收 locate：它在网关转送 locate 或 discover 之前核通道、轮次与 Owner。`checkRelay` 新增 `roundId`，收 locate（受众须为 p）与 discover（受众须为本机），`b` 须等于 sender。`checkTarget` 对所有动作都要求 accept 流与查询串。
+- `discovery/2` 的 Reply 只能是至少一项的 discover 结果：未获授权的 A 回不签名的 Failure，不签空页或 Result.error，B 对 discover 统一回 `unconfirmed`。
+- 同根挑战的 provider 方向改为 B 发起、A 应答（A 须有 friends 网关记录），校验函数不变。成员核验放宽为 B 按本机可见目录事实转发、A 最终裁决，B 不必持续绑定远端成员代次。防重放改为持有机按（本机机钥, r, proofId）消费，B 不消费，B=A 只消费一次。
+- 向量：`friend-packaged-access-v1.json` 删 `hint`，locate 改签给 p，`located` 换成 `gathered`，signingText 的 `hint` 换成 `located`，补一条 use 受众为 p 的反例。`friend-packaged-location-v1.json` 的 provider 改为 B→A。`friend-packaged-discovery-v1.json` 全部换为 `discovery/2` 重签，删 `locating`、`discovering`，新增 `gathered`（a 与 b 两台持有机）、`relay.locateSearch`、`relay.reject`、`retired`（6.78.0 原样的旧封套、B 签答复与 Hint），`arrival` 改为网关侧反例。新签样本由 Node 24 生成，并用 Python 规范化与 OpenSSL Ed25519 复核。
+- 包内部面删改，按版本规矩升次版本。`stable/` 不变，未登记核心协议。backend、plugins、client 仍锁 6.78.0，迁移另行交付。
+
 ## 6.78.0 — 2026-12-18
 
 - [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 新增 B 侧组合校验 `checkArrival(forward,{stream,friend,p,roundId,audience,now})`：在 checkIncoming 与 checkOwner 之上只收 locate 且要求 request.audience 等于本机 B，固定只收 `discovery/1`。B 终结 locate 封套并以本机机钥签答。discover 一律转给 A，B=A 时转给本机 accept-discovery，由 checkRelay 裁决，sender 为本机。宿主与隔离处理器共用。checkRelay 仍只收 discover，A 的 accept-discovery 仍拒 locate。

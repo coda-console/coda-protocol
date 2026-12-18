@@ -8,8 +8,8 @@ import records from './schemas/friend-packaged-access/records-v1.json' with { ty
 const ajv = new Ajv({ strict: true, ownProperties: true }).addSchema(graph).addSchema(wire);
 const requireThat = (ok, code = 'invalid') => { if (!ok) throw new TypeError(code); };
 const full = wire.$defs.Full.const;
-// The raw device envelope (Forward on a discovery stream, checkRelay) exists only for this profile.
-const discovery = 'discovery/1';
+// The raw device envelope (Forward on a discovery stream, checkArrival, checkRelay) exists only for this profile.
+const discovery = 'discovery/2';
 const checkProfile = (value, { profile = full }) => requireThat(value.profile === profile, 'unsupported');
 const limit = type => type === 'Reply' ? 524288 : 65536;
 
@@ -50,7 +50,7 @@ export function decodeStream({ kind, name, method, suffix, search, profile }, by
   const record = [records.host, records.gateway].find(r => r.name === kind);
   requireThat(record && Object.hasOwn(record.streams, name) && method === 'POST' && suffix === '');
   const [hop, scope] = name.split('-');
-  const type = { manage: 'Manage', route: 'Route', hint: 'Hint', select: 'Select', forward: 'Forward' }[hop] ?? 'Request';
+  const type = { manage: 'Manage', route: 'Route', select: 'Select', forward: 'Forward' }[hop] ?? 'Request';
   const relay = name === 'incoming-discovery' || name === 'accept-discovery';
   const value = decodeBytes(type, bytes, relay);
   const request = value.owner ? value.request : value;
@@ -60,7 +60,6 @@ export function decodeStream({ kind, name, method, suffix, search, profile }, by
   checkProfile(value.owner ?? value, { profile });
   if (value.owner) checkProfile(value.request, value.owner);
   if (scope) requireThat(scopeOf(request) === scope, 'binding');
-  if (hop === 'accept') requireThat(request.command.action !== 'locate', 'binding');
   requireThat(search === (hop === 'accept' ? '?requestHash=' + digest(request) : ''), 'binding');
   return value;
 }
@@ -69,7 +68,7 @@ const domains = {
   Cert: 'accord:cert:1', Claim: 'accord:record:1',
   GatewayAddress: 'accord:record:1', Owner: 'coda:packaged-owner:1',
   GatewayQuery: 'coda:packaged-gateway-query:1', GatewayProof: 'coda:packaged-gateway-proof:1',
-  Selected: 'coda:packaged-selected:1', Hint: 'coda:packaged-hint:1',
+  Selected: 'coda:packaged-selected:1', Located: 'coda:packaged-located:1',
   Request: 'coda:packaged-request:1', Reply: 'coda:packaged-reply:1',
 };
 export function signingBytes(type, { sig, ...unsigned }) {
@@ -94,7 +93,7 @@ function signed(type, value, key) {
 }
 function live(type, value, now, key) {
   const { iat, exp } = value;
-  requireThat(Number.isSafeInteger(now) && iat <= now && now < exp && exp - iat <= (type === 'Hint' ? 60000 : 30000), 'expired');
+  requireThat(Number.isSafeInteger(now) && iat <= now && now < exp && exp - iat <= 30000, 'expired');
   signed(type, value, key);
 }
 export function checkCert(cert, root, machine, now) {
@@ -193,9 +192,9 @@ export function checkGatewayQuery(query, expected, now) {
 export function checkGatewayProof(proof, query, expected, now) {
   checkQuery(query, expected, now);
   requireThat(proof.serviceID === query.receiver, 'binding');
-  const discovery = query.profile === 'discovery/1' && query.sender !== query.receiver;
-  if (discovery) requireThat(canonical(query.senderCert) === canonical(expected.senderCert), 'binding');
-  checkProof(proof, query, expected, query.root, now, discovery && !Object.hasOwn(expected, 'cert'));
+  const firstContact = query.profile === discovery && query.sender !== query.receiver;
+  if (firstContact) requireThat(canonical(query.senderCert) === canonical(expected.senderCert), 'binding');
+  checkProof(proof, query, expected, query.root, now, firstContact && !Object.hasOwn(expected, 'cert'));
 }
 
 function checkProof(proof, query, expected, root, now, firstContact = false) {
@@ -274,17 +273,6 @@ export function checkSelected(value, route, now) {
   live('Selected', value, now, route.c);
 }
 
-export function checkHint(hint, expected, now) {
-  checkShape('Hint', hint);
-  checkProfile(hint, expected);
-  same(hint, expected, ['r', 'p', 'roundId', 'b']);
-  if (expected.a !== undefined) same(hint, expected, ['a']);
-  requireThat(hint.p !== hint.r && hint.a !== hint.r);
-  checkCert(hint.aCert, hint.p, hint.a, now);
-  requireThat(hint.exp <= hint.aCert.until);
-  live('Hint', hint, now, hint.a);
-}
-
 export function scopeOf({ command: { action } }) {
   return action === 'locate' || action === 'discover' ? 'discovery' : 'use';
 }
@@ -292,8 +280,9 @@ export function checkRequest(request, now) {
   checkShape('Request', request);
   const { r, p, d, c, b, audience, command } = request;
   requireThat(r !== p && ![r, p, b, audience].includes(d) && ![r, p, b, audience].includes(c)
-    && ![r, p].includes(b) && ![r, p].includes(audience));
-  if (command.action === 'locate') requireThat(audience === b, 'binding');
+    && ![r, p].includes(b) && audience !== r);
+  // Only locate is addressed to the provider root; every other action names one holder machine.
+  requireThat((audience === p) === (command.action === 'locate'), 'binding');
   if (command.body.text !== undefined) requireThat(command.body.text.trim().length > 0);
   live('Request', request, now, r);
 }
@@ -323,29 +312,52 @@ export function checkOwner({ owner, request }, now) {
   live('Owner', owner, now, owner.d);
 }
 
-// sender must be the gateway key the holder independently matched to the authenticated
-// connection, current space membership and a live, unrevoked certificate issued by p.
-// For a local handoff (B=A), verify the local membership and certificate the same way.
-// discovery/1 only, never taken from the caller; checkOwner then pins Owner.profile to the request.
-export function checkRelay(forward, { audience, p, sender, now }) {
+// Holder side, the final judge of locate and discover. audience is this machine's key, p and roundId
+// its own anchor and current round. sender is the forwarding machine's key as the holder resolved it
+// from the authenticated same-space connection; this machine's own key for B=A.
+// discovery/2 only, never taken from the caller; checkOwner then pins Owner.profile to the request.
+export function checkRelay(forward, { audience, p, roundId, sender, now }) {
   checkShape('Forward', forward);
   const { request } = forward;
   checkRequest(request, now);
   checkProfile(request, { profile: discovery });
-  requireThat(request.command.action === 'discover' && request.audience === audience
-    && request.p === p && request.b === sender, 'binding');
+  requireThat(request.audience === (request.command.action === 'locate' ? p : audience)
+    && request.p === p && request.roundId === roundId && request.b === sender, 'binding');
   checkOwner(forward, now);
 }
 
-// B ends only locate. A discover always goes on to A's accept-discovery, the local one when B=A.
-// friend is the authenticated C connection, p and roundId this gateway's current binding, audience its own machine key.
-// discovery/1 only, never taken from the caller.
-export function checkArrival(forward, { stream, friend, p, roundId, audience, now }) {
+// Gateway side, before passing an envelope on unchanged: locate to the candidate holders, discover to the one it names.
+// friend is the authenticated C connection, p and roundId this gateway's current binding, b its own machine key.
+// discovery/2 only, never taken from the caller.
+export function checkArrival(forward, { stream, friend, p, roundId, b, now }) {
   checkShape('Forward', forward);
   const { request } = forward;
-  checkIncoming(request, stream, { profile: discovery, r: friend.rootAuthor, p, roundId, c: friend.machine, b: audience, friend }, now);
-  requireThat(request.command.action === 'locate' && request.audience === audience, 'binding');
+  checkIncoming(request, stream, { profile: discovery, r: friend.rootAuthor, p, roundId, c: friend.machine, b, friend }, now);
   checkOwner(forward, now);
+}
+
+// One holder's signed answer to one locate. Only a holder that has something open for r signs one.
+export function checkLocated(located, request, now) {
+  checkShape('Located', located);
+  checkRequest(request, now);
+  checkProfile(located, request);
+  const { a, aCert } = located;
+  requireThat(request.command.action === 'locate' && located.requestHash === digest(request)
+    && located.iat >= request.iat && located.exp <= request.exp && located.exp <= aCert.until, 'binding');
+  checkCert(aCert, request.p, a, now);
+  live('Located', located, now, a);
+}
+
+// The gateway's unsigned collection: each answer stands on its own signature, one per holder.
+export function checkGathered(gathered, request, now) {
+  checkShape('Gathered', gathered);
+  checkProfile(gathered, request);
+  const holders = new Set();
+  for (const located of gathered.located) {
+    checkLocated(located, request, now);
+    requireThat(!holders.has(located.a), 'binding');
+    holders.add(located.a);
+  }
 }
 
 // Use the authenticated peer, never a principal decoded from the application body.
@@ -370,19 +382,16 @@ export function checkTarget(request, expected, now) {
   same(request, expected, ['r', 'p', 'roundId', 'c', 'b', 'audience']);
   const { command } = request;
   checkChannel(request, expected.friend);
-  const locate = command.action === 'locate';
-  requireThat(expected.stream === (locate ? 'incoming-' : 'accept-') + scopeOf(request), 'binding');
-  requireThat(expected.search === (locate ? '' : '?requestHash=' + digest(request)), 'binding');
+  requireThat(expected.stream === 'accept-' + scopeOf(request) && expected.search === '?requestHash=' + digest(request), 'binding');
   if (scopeOf(request) === 'use') {
     requireThat(expected.subject === request.r, 'binding');
     same(command, expected, ['grantId', 'generation']);
   }
 }
 
-// A's accept stream for a request B hands on. A never accepts locate.
+// A's accept stream for a request B hands on: the same locate to each candidate holder, discover to the one it names.
 export function acceptAddress(request, holderId) {
   checkShape('UUID', holderId);
-  requireThat(request.command.action !== 'locate', 'binding');
   const name = 'accept-' + scopeOf(request);
   return { record: { kind: records.host.name, id: holderId }, name, method: 'POST', suffix: '', search: '?requestHash=' + digest(request) };
 }
@@ -404,10 +413,6 @@ export function checkReply(reply, request, now) {
   if (result.error) return;
   const { action, data } = result;
   requireThat(action === command.action, 'binding');
-  if (action === 'locate') for (const hint of data.hints) {
-    checkHint(hint, request, now);
-    requireThat(hint.state === 'offer');
-  }
   if (data.threadId && command.threadId) requireThat(data.threadId === command.threadId, 'binding');
   if (action === 'apply') requireThat(data.state !== 'accepted' && (data.state !== 'committed' || data.version > command.version));
   if (action === 'send' || action === 'create') requireThat(data.state !== 'committed');

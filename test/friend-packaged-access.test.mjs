@@ -5,13 +5,14 @@ import records from '@coda-console/protocol/schemas/friend-packaged-access/recor
 import v from '@coda-console/protocol/vectors/friend-packaged-access-v1.json' with { type: 'json' };
 import {
   canonical, digest, decode, decodeStream, checkShape, checkManage, checkSelected, checkForward, checkIncoming, checkTarget,
-  checkHint, checkRequest, checkReply, acceptAddress, fingerprint, signingBytes,
+  checkGathered, checkRequest, checkReply, acceptAddress, fingerprint, signingBytes,
 } from '@coda-console/protocol/friend-packaged-access-v1';
 import { signature } from './signed-vectors.mjs';
 
 const { request, now, expected, target, keys, route, reply, owner } = v;
 const atC = { ...route, space: owner.space, b: keys.b };
 const row = { ...keys, grantId: target.grantId, revision: 3 };
+const [located] = v.gathered.located;
 
 test('standalone records, only the two B streams exposed, no core registration', () => {
   for (const record of [records.host, records.gateway]) {
@@ -28,7 +29,7 @@ test('fixed canonical bytes, Ed25519 signatures, hashes and the accept address',
   assert.equal(canonical(request), expected.requestJCS);
   for (const [name, type, signer, value] of [
     ['request', 'Request', 'r', request], ['owner', 'Owner', 'd', owner], ['reply', 'Reply', 'a', reply],
-    ['hint', 'Hint', 'a', v.hint], ['selected', 'Selected', 'c', v.selected], ['cert', 'Cert', 'p', v.hint.aCert],
+    ['located', 'Located', 'a', located], ['selected', 'Selected', 'c', v.selected], ['cert', 'Cert', 'p', located.aCert],
   ]) {
     const text = expected.signingText[name];
     assert.equal(signingBytes(type, value).toString(), text);
@@ -41,11 +42,14 @@ test('fixed canonical bytes, Ed25519 signatures, hashes and the accept address',
     record: { kind: records.host.name, id: target.receiver }, name: 'accept-use', method: 'POST', suffix: '', search: expected.search,
   });
   assert.equal(acceptAddress(v.discover, target.receiver).name, 'accept-discovery');
-  assert.throws(() => acceptAddress(v.locate, target.receiver), /binding/);
+  assert.deepEqual(acceptAddress(v.locate, target.receiver), {
+    record: { kind: records.host.name, id: target.receiver }, name: 'accept-discovery', method: 'POST', suffix: '',
+    search: '?requestHash=' + digest(v.locate),
+  });
   assert.throws(() => acceptAddress(request, keys.a), /invalid/);
 });
 
-test('single-row toggle, C selection, A hint, locate at B, discover and use at A', () => {
+test('single-row toggle, C selection, locate answered by A, discover and use at A', () => {
   checkManage(v.manage, row);
   const { provider, receiver, ...off } = v.manage;
   checkManage({ ...off, enabled: false }, row);
@@ -54,9 +58,8 @@ test('single-row toggle, C selection, A hint, locate at B, discover and use at A
   assert.throws(() => checkManage({ ...v.manage, receiver: { ...receiver, version: 8 } }, row), /signature/);
   checkForward({ request: route, owner: v.selectionOwner }, 'select', atC, now);
   checkSelected(v.selected, route, now);
-  checkHint(v.hint, atC, now);
-  checkTarget(v.locate, { ...target, audience: keys.b, stream: 'incoming-discovery', search: '' }, now);
-  checkReply(v.located, v.locate, now);
+  checkTarget(v.locate, { ...target, audience: keys.p, stream: 'accept-discovery', search: '?requestHash=' + digest(v.locate) }, now);
+  checkGathered(v.gathered, v.locate, now);
   checkIncoming(v.discover, 'incoming-discovery', target, now);
   checkTarget(v.discover, { ...target, stream: 'accept-discovery', search: '?requestHash=' + digest(v.discover) }, now);
   checkReply(v.discovered, v.discover, now);
@@ -64,14 +67,15 @@ test('single-row toggle, C selection, A hint, locate at B, discover and use at A
   checkIncoming(request, 'incoming-use', target, now);
   checkReply(reply, request, now);
   checkReply(v.receipt, v.lookup, now);
-  assert.throws(() => checkHint(v.hint, { ...atC, a: keys.b }, now), /binding/);
+  assert.throws(() => checkGathered(v.gathered, v.discover, now), /binding/);
+  assert.throws(() => checkTarget(v.locate, { ...target, audience: keys.p, stream: 'incoming-discovery', search: '' }, now), /binding/);
   assert.throws(() => checkForward({ request, owner }, 'forward-use', { ...atC, space: target.space }, now), /binding/);
   assert.throws(() => checkIncoming(request, 'incoming-use', { ...target, friend: { ...target.friend, rootAuthor: undefined } }, now));
   assert.throws(() => checkForward({ request, owner }, 'forward-discovery', atC, now));
   assert.throws(() => checkIncoming(request, 'incoming-discovery', target, now));
   assert.throws(() => checkReply(reply, v.retry, now));
   assert.throws(() => checkSelected(v.selected, route, now + 30000), /expired/);
-  assert.throws(() => checkHint(v.hint, atC, now + 60000), /expired/);
+  assert.throws(() => checkGathered(v.gathered, v.locate, now + 30000), /expired/);
 });
 
 test('closed command and response pairs, no execution or generic service arguments', () => {
@@ -94,7 +98,7 @@ test('fixed rejections, including re-signed machine substitutions and changed tr
   const checks = {
     request: q => checkRequest(q, now), target: t => checkTarget(request, t, now),
     owner: o => checkForward({ request, owner: o }, 'forward-use', atC, now),
-    hint: h => checkHint(h, atC, now),
+    gathered: g => checkGathered(g, v.locate, now),
     reply: r => checkReply(r, request, now), clock: t => checkRequest(request, t.now),
   };
   for (const { at, path, value, error } of v.reject) {
@@ -163,6 +167,6 @@ test('C-side select, forward-discovery and forward-use still decode full-profile
     const value = decodeStream(at(name), Buffer.from(canonical(packet)));
     assert.deepEqual(value, packet);
     checkForward(value, name, atC, now);
-    assert.throws(() => decodeStream({ ...at(name), profile: 'discovery/1' }, Buffer.from(canonical(packet))), /unsupported/);
+    assert.throws(() => decodeStream({ ...at(name), profile: 'discovery/2' }, Buffer.from(canonical(packet))), /unsupported/);
   }
 });
