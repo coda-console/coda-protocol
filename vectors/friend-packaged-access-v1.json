@@ -759,12 +759,6 @@
       "error": "binding"
     },
     {
-      "at": "gathered",
-      "path": "located.0.aCert.sig",
-      "value": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-      "error": "signature"
-    },
-    {
       "at": "reply",
       "path": "requestHash",
       "value": "5ce5a14bb09be274b650b472ef8944cf3ec6fd584b0ab209bf11cc50fa2ea068",

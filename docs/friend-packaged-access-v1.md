@@ -188,7 +188,7 @@ B 转送 locate 与 discover 时都调用 `acceptAddress(request, holderId)`，�
 
 `checkRequest(request,now)` 只验专项签名及静态限制。`checkTarget(request,expected,now)` 留给第 5 刀复核 accept-use 的最终受众，本版没有调用路径：B 用 checkArrival，A 用 checkRelay。它对所有动作都要求 accept 流与上述查询串。本仓测试和向量 target、reject 仍用它断言完整档样本的目标绑定。它的 expected 必须来自可信状态，含 profile、r、p、roundId、c、b、audience、实际 stream 和 search、认证 friend，使用再带原行 subject、grantId、generation。不能从待验 Request 自填 expected。静态校验无法证明证书当前有效性以外的成员关系、认证连接、关轮、来历或权限。
 
-D 调 `checkGathered(gathered,request,now)` 验 locate：逐份 `checkLocated`（A 签名、requestHash=H(该 locate)、P 签发给 a 的有效 aCert、有效期在请求与证书之内），同一 a 重复即拒，任一份不合格整份拒绝。D 调 `checkReply(reply,request,now)` 验 discover 等其他动作：最终受众签名、原请求全摘要、r、适用代次（非使用为 null）、动作和结果。答复有效期包含在请求期内，使用发送时保存的请求比对。原生端还需核本地访问代次、当前根、通道和实例仍有效，晚答丢弃。网关原样返回，不落正文、签名、凭据、重试队列，不回调。
+D 调 `checkGathered(gathered,request,now)` 验 locate：先核原请求本身，R 签名与时效有效、动作为 locate、档为 `discovery/2`，空结果也不例外，否则动作不对或迟到的空答复会被当成本次定位的合法结果。再逐份核 A 签名、requestHash=H(该 locate)、P 签发给 a 的有效 aCert、有效期在请求与证书之内（B 对单份答复调 `checkLocated`，同样先核原请求），同一 a 重复即拒，任一份不合格整份拒绝。D 调 `checkReply(reply,request,now)` 验 discover 等其他动作：最终受众签名、原请求全摘要、r、适用代次（非使用为 null）、动作和结果。答复有效期包含在请求期内，使用发送时保存的请求比对。原生端还需核本地访问代次、当前根、通道和实例仍有效，晚答丢弃。网关原样返回，不落正文、签名、凭据、重试队列，不回调。
 
 ## 协商、撤权和重试
 

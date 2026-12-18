@@ -283,7 +283,7 @@ header 恰好是 11 个字段。
 
 ## friend-packaged-access-v1
 
-[固定样本](friend-packaged-access-v1.json) 由 Python 按[字节约定](../docs/friend-packaged-access-v1.md) 序列化、OpenSSL Ed25519 签名，测试不重新生成文件。seeds 仅为合成测试私钥种子。此文件的已签样本全部为完整档。本版完整档暂停，这些样本只冻结字节、签名与校验器行为，不表示该档可协商。固定时钟 now，keys 是对应公钥。按 manage、route 与 selectionOwner、selected、locate 与 gathered、discover 与 discovered、request 与 owner、reply 的顺序核对。target 是测试注入的可信上下文。expected.signingText 逐项取 UTF-8（含域与 LF），located 对应 gathered 的唯一一份 Located，cert 对应其中的 aCert。6.79.0 起 locate 改签给 p，它与 gathered 由 Node 24 按同一字节约定重新生成（方法见下文发现向量），其余样本未变。复核 requestJCS、摘要、acceptAddress 的查询串和业务指纹。examples 补齐其余动作与应答形状。
+[固定样本](friend-packaged-access-v1.json) 由 Python 按[字节约定](../docs/friend-packaged-access-v1.md) 序列化、OpenSSL Ed25519 签名，测试不重新生成文件。seeds 仅为合成测试私钥种子。此文件的已签样本全部为完整档。本版完整档暂停，这些样本只冻结字节、签名与校验器行为，不表示该档可协商。固定时钟 now，keys 是对应公钥。按 manage、route 与 selectionOwner、selected、locate 与 gathered、discover 与 discovered、request 与 owner、reply 的顺序核对。target 是测试注入的可信上下文。expected.signingText 逐项取 UTF-8（含域与 LF），located 对应 gathered 的唯一一份 Located，cert 对应其中的 aCert。6.79.0 起 locate 改签给 p，它与 gathered 由 Node 24 按同一字节约定重新生成（方法见下文发现向量），其余样本未变。gathered 与其他样本一样是完整档，只冻结字节与签名，`checkGathered` 与 `checkLocated` 只收 `discovery/2` 的 locate，对它拒 unsupported。复核 requestJCS、摘要、acceptAddress 的查询串和业务指纹。examples 补齐其余动作与应答形状。
 
 reject 每项独立复制 at 指定的对象（clock 初始为 {now}），按点分 path 替换，数组用数字下标。value 为 {repeat,count} 时将 repeat 重复 count 次。error 是预期校验失败原因，不能直接回传内部诊断。stateful 按顺序在同一模拟账本运行，第一次接纳后即使重启也应拒绝旧证明，retry 换路径与实例、conflict 换正文、lookup 只查结果。receipt 为查询的签名答复。真实持久化、连接、撤销和提交互斥由宿主联验。
 

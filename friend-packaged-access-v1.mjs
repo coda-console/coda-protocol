@@ -336,25 +336,38 @@ export function checkArrival(forward, { stream, friend, p, roundId, b, now }) {
   checkOwner(forward, now);
 }
 
-// One holder's signed answer to one locate. Only a holder that has something open for r signs one.
-export function checkLocated(located, request, now) {
-  checkShape('Located', located);
+// The locate an answer is for: R's live signature, the locate action, discovery/2 only. Checked even with no answers.
+function checkLocate(request, now) {
   checkRequest(request, now);
+  requireThat(request.command.action === 'locate', 'binding');
+  checkProfile(request, { profile: discovery });
+}
+
+function checkAnswer(located, request, now) {
+  checkShape('Located', located);
   checkProfile(located, request);
   const { a, aCert } = located;
-  requireThat(request.command.action === 'locate' && located.requestHash === digest(request)
+  requireThat(located.requestHash === digest(request)
     && located.iat >= request.iat && located.exp <= request.exp && located.exp <= aCert.until, 'binding');
   checkCert(aCert, request.p, a, now);
   live('Located', located, now, a);
 }
 
+// One holder's signed answer to one locate. Only a holder that has something open for r signs one.
+export function checkLocated(located, request, now) {
+  checkLocate(request, now);
+  checkAnswer(located, request, now);
+}
+
 // The gateway's unsigned collection: each answer stands on its own signature, one per holder.
+// An empty collection is valid only for a valid locate.
 export function checkGathered(gathered, request, now) {
   checkShape('Gathered', gathered);
+  checkLocate(request, now);
   checkProfile(gathered, request);
   const holders = new Set();
   for (const located of gathered.located) {
-    checkLocated(located, request, now);
+    checkAnswer(located, request, now);
     requireThat(!holders.has(located.a), 'binding');
     holders.add(located.a);
   }

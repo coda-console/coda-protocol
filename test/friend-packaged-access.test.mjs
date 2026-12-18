@@ -59,7 +59,8 @@ test('single-row toggle, C selection, locate answered by A, discover and use at 
   checkForward({ request: route, owner: v.selectionOwner }, 'select', atC, now);
   checkSelected(v.selected, route, now);
   checkTarget(v.locate, { ...target, audience: keys.p, stream: 'accept-discovery', search: '?requestHash=' + digest(v.locate) }, now);
-  checkGathered(v.gathered, v.locate, now);
+  // Full-profile Located/Gathered only freeze the bytes; answers are taken for discovery/2 locates only.
+  assert.throws(() => checkGathered(v.gathered, v.locate, now), /unsupported/);
   checkIncoming(v.discover, 'incoming-discovery', target, now);
   checkTarget(v.discover, { ...target, stream: 'accept-discovery', search: '?requestHash=' + digest(v.discover) }, now);
   checkReply(v.discovered, v.discover, now);
@@ -98,7 +99,6 @@ test('fixed rejections, including re-signed machine substitutions and changed tr
   const checks = {
     request: q => checkRequest(q, now), target: t => checkTarget(request, t, now),
     owner: o => checkForward({ request, owner: o }, 'forward-use', atC, now),
-    gathered: g => checkGathered(g, v.locate, now),
     reply: r => checkReply(r, request, now), clock: t => checkRequest(request, t.now),
   };
   for (const { at, path, value, error } of v.reject) {

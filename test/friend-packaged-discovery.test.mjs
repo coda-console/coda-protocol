@@ -296,6 +296,23 @@ test('D takes only holder-signed answers for this locate, one per holder; B cann
   assert.deepEqual(decode('Gathered', bytes(f.gathered)), f.gathered);
 });
 
+// An empty answer is still bound to one valid discovery/2 locate: the request is checked before any answer.
+test('an empty Gathered stands only for a valid locate: another action, a bad signature, an expired or full-profile request are refused', () => {
+  const empty = { ...f.gathered, located: [] };
+  checkGathered(empty, f.locate, now);
+  for (const request of [f.discover, arrival.discover]) {
+    assert.throws(() => checkGathered(empty, request, now), /binding/);
+    assert.throws(() => checkLocated(f.gathered.located[0], request, now), /binding/);
+  }
+  assert.throws(() => checkGathered(empty, { ...f.locate, sig: f.discover.sig }, now), /signature/);
+  assert.throws(() => checkGathered(empty, f.locate, f.locate.exp), /expired/);
+  const full = resign('Request', 'r', { ...f.locate, profile: v.owner.profile });
+  assert.throws(() => checkGathered({ ...empty, profile: full.profile }, full, now), /unsupported/);
+  const answer = resign('Located', 'a', { ...f.gathered.located[0], profile: full.profile, requestHash: digest(full) });
+  assert.throws(() => checkLocated(answer, full, now), /unsupported/);
+  assert.throws(() => checkGathered({ ...empty, profile: full.profile, located: [answer] }, full, now), /unsupported/);
+});
+
 // Acceptance 8: nothing of discovery/1, its hints or the full profile is taken.
 test('retired discovery/1 envelopes, B-signed locate answers and hints are refused everywhere', () => {
   const { retired } = f;
