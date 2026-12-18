@@ -2,6 +2,15 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.78.0 — 2026-12-18
+
+- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 新增 B 侧组合校验 `checkArrival(forward,{stream,friend,p,roundId,audience,now})`：在 checkIncoming 与 checkOwner 之上只收 locate 且要求 request.audience 等于本机 B，固定只收 `discovery/1`。B 终结 locate 封套并以本机机钥签答。discover 一律转给 A，B=A 时转给本机 accept-discovery，由 checkRelay 裁决，sender 为本机。宿主与隔离处理器共用。checkRelay 仍只收 discover，A 的 accept-discovery 仍拒 locate。
+- 删除导出 `delegationTarget` 与 `checkDelegation`，及其 `subject` 与 `coda:friend-delegation:1` 委托签名。转送地址改用 `acceptAddress(request,holderId)`，只回 `{record,name,method,suffix,search}`，accept 流名与 `?requestHash=` 构造不变，locate 报 binding（原为 invalid）。
+- 向量：`friend-packaged-access-v1.json` 删除 `delegation`、`expected.signingText.delegation` 与两条 delegation 反例。`friend-packaged-discovery-v1.json` 新增 `arrival`（须被 B 拒绝的 B=A discover 与 Owner、locate 的 accept 查询串、22 条 B 侧反例）和 5 条 D 侧 locate 答复反例，由 Node 按同一 JCS 与 Ed25519 生成。
+- 完整档 `root-lock-revoke-receipt-view/1` 本版暂停，协商只接受 `discovery/1`，提议完整档一律拒 unsupported。start-use、forward-use、incoming-use、accept-use 暂不受理，第 5 刀以封套接回 accept-use；逐请求互认后转送裸 Request 的路径删除，互认只为 Route 选路。宿主须显式传 profile。checkTarget 本版无调用路径，保留给第 5 刀。校验器代码与 schema 不变。
+- 转发前持有机门禁改为现行规则：B 在开流前须按当前有效提示，以 (R,P,轮次,B,audience) 精确选出目标 A，无有效提示、已撤回或已失效即拒。
+- 记录与 wire schema、委托试行权限组、checkTarget、`DelegatedFriend` 与资源授权向量不变，`stable/` 不变。
+
 ## 6.77.0 — 2026-12-18
 
 - [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 的 incoming-discovery 与 accept-discovery 可原样传递 Forward。新增 checkOwner 和持有机 checkRelay，保留单跳委托。A 须先从真实连接独立核实 B 是 P 当前认可的同空间网关，核对成员机钥和 P 签发的有效未撤证书，再以该机钥作为 checkRelay 的 sender。B=A 的本机交接同样须核验。封套路径固定只收 `discovery/1`：两条发现流的 Forward 解码与 checkRelay 内部均不随调用方传入的 profile 放宽，checkRelay 去掉 profile 参数，完整档 Request 与 Owner 即使签名有效也拒 unsupported。B 在写出封套或委托前须过两条路径共用的持有机门禁：受众机钥即真实连接对端机钥，且该机持有 P 签发的有效未撤成员证书，否则写出前拒绝；按提示精确限定目标随第 4 刀恢复。记录与 wire schema 不变。

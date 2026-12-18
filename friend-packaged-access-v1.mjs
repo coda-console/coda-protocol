@@ -55,7 +55,7 @@ export function decodeStream({ kind, name, method, suffix, search, profile }, by
   const value = decodeBytes(type, bytes, relay);
   const request = value.owner ? value.request : value;
   // Only the Forward envelope chosen on these two discovery streams, fixed rather than taken from the caller:
-  // a full-profile Request must keep the per-request mutual and delegation path. C's own Owner entries are unaffected.
+  // a full-profile Request keeps the per-request mutual path. C's own Owner entries are unaffected.
   if (relay && value.owner) requireThat(value.owner.profile === discovery, 'unsupported');
   checkProfile(value.owner ?? value, { profile });
   if (value.owner) checkProfile(value.request, value.owner);
@@ -85,15 +85,12 @@ export function signingBytes(type, { sig, ...unsigned }) {
   return Buffer.from(domains[type] + '\n' + canonical(unsigned));
 }
 
-function verifyBytes(key, bytes, signature) {
-  checkShape('Key', key);
-  checkShape('Sig', signature);
-  const x = Buffer.from(key.slice(8), 'hex').toString('base64url');
-  requireThat(verify(null, bytes, { format: 'jwk', key: { kty: 'OKP', crv: 'Ed25519', x } },
-    Buffer.from(signature, 'hex')), 'signature');
-}
 function signed(type, value, key) {
-  verifyBytes(key, signingBytes(type, value), value.sig);
+  checkShape('Key', key);
+  checkShape('Sig', value.sig);
+  const x = Buffer.from(key.slice(8), 'hex').toString('base64url');
+  requireThat(verify(null, signingBytes(type, value), { format: 'jwk', key: { kty: 'OKP', crv: 'Ed25519', x } },
+    Buffer.from(value.sig, 'hex')), 'signature');
 }
 function live(type, value, now, key) {
   const { iat, exp } = value;
@@ -340,6 +337,17 @@ export function checkRelay(forward, { audience, p, sender, now }) {
   checkOwner(forward, now);
 }
 
+// B ends only locate. A discover always goes on to A's accept-discovery, the local one when B=A.
+// friend is the authenticated C connection, p and roundId this gateway's current binding, audience its own machine key.
+// discovery/1 only, never taken from the caller.
+export function checkArrival(forward, { stream, friend, p, roundId, audience, now }) {
+  checkShape('Forward', forward);
+  const { request } = forward;
+  checkIncoming(request, stream, { profile: discovery, r: friend.rootAuthor, p, roundId, c: friend.machine, b: audience, friend }, now);
+  requireThat(request.command.action === 'locate' && request.audience === audience, 'binding');
+  checkOwner(forward, now);
+}
+
 // Use the authenticated peer, never a principal decoded from the application body.
 function checkChannel(request, friend) {
   requireThat(friend.machine === request.c && friend.author === request.r && friend.bindingAuthor === request.r
@@ -371,27 +379,12 @@ export function checkTarget(request, expected, now) {
   }
 }
 
-export function delegationTarget(request, holderId) {
+// A's accept stream for a request B hands on. A never accepts locate.
+export function acceptAddress(request, holderId) {
   checkShape('UUID', holderId);
-  requireThat(request.command.action !== 'locate');
-  const name = 'accept-' + scopeOf(request), search = '?requestHash=' + digest(request);
-  const record = { kind: records.host.name, id: holderId };
-  return { record, name, method: 'POST', suffix: '', search,
-    subject: ['stream', record.kind, record.id, name, 'POST', digest(['', search]), 'friends'] };
-}
-
-// Cross-machine fixture and receiver check, in addition to the host's receiveDelegation.
-// expected comes from authenticated membership, actual path and channel evidence.
-export function checkDelegation(claim, request, expected, now) {
-  checkTarget(request, expected, now);
-  const { subject } = delegationTarget(request, expected.receiver);
-  const { signature, expires, ...bound } = claim;
-  const { space, sender, receiver, friend } = expected;
-  checkShape('UUID', sender);
-  requireThat(sender !== receiver && space && canonical(bound) === canonical({ space, sender, receiver, friend, subject }), 'binding');
-  const bytes = Buffer.from('coda:friend-delegation:1\n' + canonical({ ...bound, expires }));
-  verifyBytes(expected.b, bytes, signature);
-  requireThat(Number.isSafeInteger(expires) && now < expires && expires <= now + 30000, 'expired');
+  requireThat(request.command.action !== 'locate', 'binding');
+  const name = 'accept-' + scopeOf(request);
+  return { record: { kind: records.host.name, id: holderId }, name, method: 'POST', suffix: '', search: '?requestHash=' + digest(request) };
 }
 
 export function fingerprint({ r, p, audience, command }) {

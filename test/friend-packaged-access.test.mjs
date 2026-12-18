@@ -5,11 +5,11 @@ import records from '@coda-console/protocol/schemas/friend-packaged-access/recor
 import v from '@coda-console/protocol/vectors/friend-packaged-access-v1.json' with { type: 'json' };
 import {
   canonical, digest, decode, decodeStream, checkShape, checkManage, checkSelected, checkForward, checkIncoming, checkTarget,
-  checkHint, checkRequest, checkReply, checkDelegation, delegationTarget, fingerprint, signingBytes,
+  checkHint, checkRequest, checkReply, acceptAddress, fingerprint, signingBytes,
 } from '@coda-console/protocol/friend-packaged-access-v1';
-import { signature, signingText } from './signed-vectors.mjs';
+import { signature } from './signed-vectors.mjs';
 
-const { request, now, expected, target, keys, route, reply, owner, delegation } = v;
+const { request, now, expected, target, keys, route, reply, owner } = v;
 const atC = { ...route, space: owner.space, b: keys.b };
 const row = { ...keys, grantId: target.grantId, revision: 3 };
 
@@ -23,7 +23,7 @@ test('standalone records, only the two B streams exposed, no core registration',
   assert.deepEqual(Object.values(records.host.permissions).map(p => p.streams), [['accept-discovery'], ['accept-use']]);
 });
 
-test('fixed canonical bytes, Ed25519 signatures, hashes and streamSubject', () => {
+test('fixed canonical bytes, Ed25519 signatures, hashes and the accept address', () => {
   assert.deepEqual(decode('Request', Buffer.from(expected.requestJCS)), request);
   assert.equal(canonical(request), expected.requestJCS);
   for (const [name, type, signer, value] of [
@@ -37,12 +37,12 @@ test('fixed canonical bytes, Ed25519 signatures, hashes and streamSubject', () =
   assert.equal(digest(request.command.body), expected.bodyHash);
   assert.equal(digest(request), expected.requestHash);
   assert.equal(digest(reply.result), expected.resultHash);
-  const { signature: sig, ...unsigned } = delegation;
-  assert.equal(signingText('coda:friend-delegation:1\n', unsigned), expected.signingText.delegation);
-  assert.equal(signature(v.seeds.b, expected.signingText.delegation), sig);
-  const hop = delegationTarget(request, target.receiver);
-  assert.deepEqual(hop.subject, delegation.subject);
-  assert.equal(hop.search, expected.search);
+  assert.deepEqual(acceptAddress(request, target.receiver), {
+    record: { kind: records.host.name, id: target.receiver }, name: 'accept-use', method: 'POST', suffix: '', search: expected.search,
+  });
+  assert.equal(acceptAddress(v.discover, target.receiver).name, 'accept-discovery');
+  assert.throws(() => acceptAddress(v.locate, target.receiver), /binding/);
+  assert.throws(() => acceptAddress(request, keys.a), /invalid/);
 });
 
 test('single-row toggle, C selection, A hint, locate at B, discover and use at A', () => {
@@ -62,17 +62,13 @@ test('single-row toggle, C selection, A hint, locate at B, discover and use at A
   checkReply(v.discovered, v.discover, now);
   checkForward({ request, owner }, 'forward-use', atC, now);
   checkIncoming(request, 'incoming-use', target, now);
-  checkDelegation(delegation, request, target, now);
   checkReply(reply, request, now);
   checkReply(v.receipt, v.lookup, now);
   assert.throws(() => checkHint(v.hint, { ...atC, a: keys.b }, now), /binding/);
   assert.throws(() => checkForward({ request, owner }, 'forward-use', { ...atC, space: target.space }, now), /binding/);
   assert.throws(() => checkIncoming(request, 'incoming-use', { ...target, friend: { ...target.friend, rootAuthor: undefined } }, now));
-  assert.throws(() => checkDelegation(delegation, request, { ...target, friend: { ...target.friend, channel: 'link:other' } }, now));
-  assert.throws(() => checkDelegation(delegation, request, target, delegation.expires), /expired/);
   assert.throws(() => checkForward({ request, owner }, 'forward-discovery', atC, now));
   assert.throws(() => checkIncoming(request, 'incoming-discovery', target, now));
-  assert.throws(() => checkDelegation(delegation, v.retry, target, now));
   assert.throws(() => checkReply(reply, v.retry, now));
   assert.throws(() => checkSelected(v.selected, route, now + 30000), /expired/);
   assert.throws(() => checkHint(v.hint, atC, now + 60000), /expired/);
@@ -98,7 +94,7 @@ test('fixed rejections, including re-signed machine substitutions and changed tr
   const checks = {
     request: q => checkRequest(q, now), target: t => checkTarget(request, t, now),
     owner: o => checkForward({ request, owner: o }, 'forward-use', atC, now),
-    delegation: d => checkDelegation(d, request, target, now), hint: h => checkHint(h, atC, now),
+    hint: h => checkHint(h, atC, now),
     reply: r => checkReply(r, request, now), clock: t => checkRequest(request, t.now),
   };
   for (const { at, path, value, error } of v.reject) {
