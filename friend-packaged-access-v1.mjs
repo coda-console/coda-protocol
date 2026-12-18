@@ -348,7 +348,8 @@ function checkAnswer(located, request, now) {
   checkProfile(located, request);
   const { a, aCert } = located;
   requireThat(located.requestHash === digest(request)
-    && located.iat >= request.iat && located.exp <= request.exp && located.exp <= aCert.until, 'binding');
+    && located.iat >= request.iat && located.exp <= request.exp
+    && located.iat >= aCert.from && located.exp <= aCert.until, 'binding');
   checkCert(aCert, request.p, a, now);
   live('Located', located, now, a);
 }

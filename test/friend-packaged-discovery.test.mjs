@@ -313,6 +313,20 @@ test('an empty Gathered stands only for a valid locate: another action, a bad si
   assert.throws(() => checkGathered({ ...empty, profile: full.profile, located: [answer] }, full, now), /unsupported/);
 });
 
+// An answer lies inside both the request's and the holder certificate's validity, at both ends.
+test('a Located issued before its holder certificate starts is refused, even once the certificate is valid', () => {
+  const [mine] = f.gathered.located;
+  const later = resign('Cert', 'p', { ...mine.aCert, from: now + 1000 });
+  const early = resign('Located', 'a', { ...mine, aCert: later });
+  assert.equal(early.iat, f.locate.iat);
+  for (const check of [() => checkLocated(early, f.locate, now + 5000),
+    () => checkGathered({ ...f.gathered, located: [early] }, f.locate, now + 5000)])
+    assert.throws(check, /binding/);
+  const inside = resign('Located', 'a', { ...mine, aCert: later, iat: later.from });
+  checkLocated(inside, f.locate, now + 5000);
+  checkGathered({ ...f.gathered, located: [inside] }, f.locate, now + 5000);
+});
+
 // Acceptance 8: nothing of discovery/1, its hints or the full profile is taken.
 test('retired discovery/1 envelopes, B-signed locate answers and hints are refused everywhere', () => {
   const { retired } = f;
