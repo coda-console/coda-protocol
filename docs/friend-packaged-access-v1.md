@@ -25,7 +25,7 @@ R 是使用人根，P 是提供人根。小写 d/c/b 和 a 或 audience 均为�
 | B gateway / incoming-discovery（宿主只读） | MutualQuery → GatewayProof（role=mutual） | B 已接纳的认证好友 C 宿主 |
 | B gateway / incoming-discovery | Forward → Gathered（locate）、Reply（discover）或 Failure | 认证好友 C。B 不终结、不签答：locate 原样转给候选 A 并汇集正向答复，discover 原样转给它指名的 A，B=A 时转给本机 accept-discovery |
 | A host / accept-discovery | Forward → Located（locate）、Reply（discover）或 Failure | A 独立核实的同空间、同 P 网关 B，须持有 P 当前认可的机钥证书，B=A 同样要求 |
-| D host / start-use，C gateway / forward-use，B gateway / incoming-use，A host / accept-use | 暂不受理 | 随完整档暂停，第 5 刀以封套接回。流与权限组保留在记录定义中，收到即拒 |
+| D host / start-use，C gateway / forward-use，B gateway / incoming-use，A host / accept-use | 暂不受理 | 随完整档暂停，第 5 刀以封套接回。流与权限组保留在记录定义中，收到即拒。拒绝由宿主入口做，不靠校验器：`decodeStream` 省略 profile 时仍按完整档解码（见[协商](#协商撤权和重试)） |
 
 ### 发现封套（discovery/2）
 
@@ -202,7 +202,7 @@ Reply 至多 524288 字节，其余实体各至多 65536 字节，含包装，�
 - 写入按 (R,grantId,generation,requestId) 唯一，指纹为 H({r,p,audience,command})，仅去掉 command.instanceId。保留动作、目标、对象版本、正文和封装代次，排除路径与证明。相同 ID 异指纹 conflict。重签同内容也重核权，只回本人已有结果。receipt 用新请求号、原 originalId 与指纹，不重做。未知保持 unknown，失权不回旧结果。实例重开和两机并发仍须校验业务版本。无持久去重或无法在进程中断后查回的写禁用。
 - 接纳、派发、恢复、工具、事务提交和回包前重读同一行。A 按授权串行化撤权和插件提交，插件事务原子保存结果及指纹。提交前失权不写，提交后不回滚。原账变更唤醒等待，按行取消在途及排队工作、销毁实例，不按全账 revision 误杀。新授权默认关，重开后重新发现，旧证明、实例、回执和队列不复活。锚、钥匙或轮次变化须重开，已知关轮立即拒绝，跨机同步延迟时在 A 撤权。
 - 每跳把上游断开、超时、撤销和通道变化合并进 signal，下游开流和读写均接收它。断线或切根立即停签、遮蔽、禁写，按空间、R、P、A、G 隔离并销毁页面与缓存，切回也不收旧答复。在线用有界刷新，失去新鲜答复即停用。取消不能追回已送达的请求。
-- 完整档的最终受众可签 Result.error，错误集见 schema。`discovery/2` 的 A 只签正向结果：Located，以及至少一项的 discover Reply，其余一律回不签名的 Failure，只到 B。B 回 C 时 locate 只回 Gathered，discover 只回 A 的 Reply 或 Failure unconfirmed。中途 Failure 只作失败提示，不证明业务结果。无网关 gateway_unreachable，同一 R 已有 locate 在途 limit，空 Gathered 即暂不能确认。discover 失败不区分 A 离线与未授权，D 持有该 A 的 Located 时可在本机显示持有机离线。超时 timeout，取消 cancelled。仅确证未交付且无效果才能报 effects=none 并换路重签，拒绝、冲突、缺能力不得换路试权。写入一旦可能送达而无可信定论（含坏签名、断流、无答复）一律 unknown，只重签查回。禁自动重做或离线展示正文。
+- 完整档的最终受众可签 Result.error，错误集见 schema。`discovery/2` 的 A 只签正向结果：Located，以及至少一项的 discover Reply，其余一律回不签名的 Failure，只到 B。B 回 C 时 locate 只回 Gathered，discover 只回 A 的 Reply 或 Failure unconfirmed。对外关于 A 的非肯定结果只有 unconfirmed 这一类：好友分不出目录里没有这台机器、A 离线还是 A 拒绝，D 也只显示「不可确认」，即使手上有该 A 的 Located。`discovery/2` 不用 holder_offline，schema 拒之。其余 Failure 只说本人请求或通道：无网关 gateway_unreachable，同一 R 已有 locate 在途 limit，封套不合格 invalid，空 Gathered 即暂不能确认。中途 Failure 只作失败提示，不证明业务结果。超时 timeout，取消 cancelled。仅确证未交付且无效果才能报 effects=none 并换路重签，拒绝、冲突、缺能力不得换路试权。写入一旦可能送达而无可信定论（含坏签名、断流、无答复）一律 unknown，只重签查回。禁自动重做或离线展示正文。
 
 ## 互验与运行时边界
 

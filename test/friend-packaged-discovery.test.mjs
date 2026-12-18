@@ -327,6 +327,15 @@ test('a Located issued before its holder certificate starts is refused, even onc
   checkGathered({ ...f.gathered, located: [inside] }, f.locate, now + 5000);
 });
 
+// A failed discover never tells a friend whether the machine exists: only the non-affirmative unconfirmed.
+test('discovery/2 failures carry no holder_offline; unconfirmed and the gateway\'s own failures remain', () => {
+  const failure = error => ({ v: 1, profile, error, effects: 'none' });
+  for (const error of ['unconfirmed', 'gateway_unreachable', 'limit', 'invalid', 'timeout', 'cancelled'])
+    assert.deepEqual(decode('Failure', bytes(failure(error))), failure(error));
+  assert.throws(() => decode('Failure', bytes(failure('holder_offline'))), /invalid/);
+  decode('Failure', bytes({ ...failure('holder_offline'), profile: v.owner.profile }));
+});
+
 // Acceptance 8: nothing of discovery/1, its hints or the full profile is taken.
 test('retired discovery/1 envelopes, B-signed locate answers and hints are refused everywhere', () => {
   const { retired } = f;

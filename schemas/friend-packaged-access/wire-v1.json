@@ -814,6 +814,8 @@
     },
     "Failure": {
       "type": "object",
+      "if": {"properties": {"profile": {"const": "discovery/2"}}},
+      "then": {"properties": {"error": {"not": {"const": "holder_offline"}}}},
       "properties": {
         "v": {"const": 1},
         "profile": {"$ref": "#/$defs/Profile"},
