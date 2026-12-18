@@ -273,30 +273,6 @@
     "exp": 1800000030000,
     "sig": "782b0324f0db839f6f00970690622758e270c66534b2e945a14c2dc0fb5693e650eed0c56bcadc8b8d48a63b9953d8c689d98b2eb370727eff3c5f004916d30b"
   },
-  "delegation": {
-    "space": "coda-space/f142b86b-9c20-4011-874e-000000000009",
-    "sender": "f142b86b-9c20-4011-874e-000000000009",
-    "receiver": "f142b86b-9c20-4011-874e-000000000008",
-    "friend": {
-      "machine": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
-      "author": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
-      "bindingAuthor": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
-      "rootAuthor": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
-      "channel": "node:receiver",
-      "scope": "coda-space/f142b86b-9c20-4011-874e-000000000009"
-    },
-    "subject": [
-      "stream",
-      "coda/packaged-access@1",
-      "f142b86b-9c20-4011-874e-000000000008",
-      "accept-use",
-      "POST",
-      "d700cddfd4841d90e898c1c2b169b614b145d37b1ae358f805a30060890c8213",
-      "friends"
-    ],
-    "expires": 1800000020000,
-    "signature": "255d72fe9d5bfadaf9c1954ec2f10617aa9dbd2a26a1bf32058ba662aa93f5088d708308ddd54defdf027e0240ad42306e7ac63cc317eaa9a924b889e71e0403"
-  },
   "reply": {
     "v": 1,
     "profile": "root-lock-revoke-receipt-view/1",
@@ -424,7 +400,6 @@
       "hint": "coda:packaged-hint:1\n{\"a\":\"ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4\",\"aCert\":{\"from\":1799999999000,\"key\":\"ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4\",\"sig\":\"ec5330f156b42b1f5764c68409c51567df5be9af15732168279cb60e7fc4e5afd1d6460d56db0ca8519666849d13d0a799e35d2749a8dfb9330c552a213a030e\",\"until\":1800003600000},\"b\":\"ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa\",\"exp\":1800000060000,\"iat\":1800000000000,\"p\":\"ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7\",\"profile\":\"root-lock-revoke-receipt-view/1\",\"r\":\"ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"roundId\":\"00000000000000000000000000000001\",\"state\":\"offer\",\"v\":1}",
       "request": "coda:packaged-request:1\n{\"audience\":\"ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4\",\"b\":\"ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa\",\"c\":\"ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5\",\"command\":{\"action\":\"apply\",\"bodyHash\":\"4baf0f49b575cb95d3721a918c3d5578ccbc6a428c64595fd58059349bbb355d\",\"generation\":\"00000000000000000000000000000002\",\"grantId\":\"f142b86b-9c20-4011-874e-000000000001\",\"instanceId\":\"00000000000000000000000000000003\",\"objectId\":\"item_7\",\"operation\":\"submit\",\"threadId\":\"f142b86b-9c20-4011-874e-000000000002\",\"version\":3,\"viewId\":\"panel\"},\"d\":\"ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d\",\"exp\":1800000030000,\"iat\":1800000000000,\"p\":\"ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7\",\"profile\":\"root-lock-revoke-receipt-view/1\",\"proofId\":\"0000000000000000000000000000000a\",\"r\":\"ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"requestId\":\"f142b86b-9c20-4011-874e-00000000000a\",\"roundId\":\"00000000000000000000000000000001\",\"v\":1}",
       "reply": "coda:packaged-reply:1\n{\"audience\":\"ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4\",\"exp\":1800000030000,\"generation\":\"00000000000000000000000000000002\",\"iat\":1800000000000,\"profile\":\"root-lock-revoke-receipt-view/1\",\"r\":\"ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"requestHash\":\"80602e787b5720e47692e2d8ae0101bc61277a9c5b7d24ffcbfbfc7fce077a5f\",\"resultHash\":\"a1b2200f74a92d3ff48aab552ae3280116316a872b554092fd71b554ee1ec629\",\"v\":1}",
-      "delegation": "coda:friend-delegation:1\n{\"expires\":1800000020000,\"friend\":{\"author\":\"ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"bindingAuthor\":\"ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"channel\":\"node:receiver\",\"machine\":\"ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5\",\"rootAuthor\":\"ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"scope\":\"coda-space/f142b86b-9c20-4011-874e-000000000009\"},\"receiver\":\"f142b86b-9c20-4011-874e-000000000008\",\"sender\":\"f142b86b-9c20-4011-874e-000000000009\",\"space\":\"coda-space/f142b86b-9c20-4011-874e-000000000009\",\"subject\":[\"stream\",\"coda/packaged-access@1\",\"f142b86b-9c20-4011-874e-000000000008\",\"accept-use\",\"POST\",\"d700cddfd4841d90e898c1c2b169b614b145d37b1ae358f805a30060890c8213\",\"friends\"]}",
       "owner": "coda:packaged-owner:1\n{\"c\":\"ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5\",\"d\":\"ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d\",\"dCert\":{\"from\":1799999999000,\"key\":\"ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d\",\"sig\":\"5ee9c91ec523f59c5569cd6c5ab29dedec7f3486fab0e84cb45f110e1dd6d156a6e074bbc0036273d20ebc0d69b0a270304e65044e1bbffb1144cf41daae110e\",\"until\":1800003600000},\"exp\":1800000030000,\"iat\":1800000000000,\"p\":\"ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7\",\"profile\":\"root-lock-revoke-receipt-view/1\",\"r\":\"ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"requestHash\":\"80602e787b5720e47692e2d8ae0101bc61277a9c5b7d24ffcbfbfc7fce077a5f\",\"roundId\":\"00000000000000000000000000000001\",\"space\":\"coda-space/f142b86b-9c20-4011-874e-000000000005\",\"v\":1}"
     },
     "requestJCS": "{\"audience\":\"ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4\",\"b\":\"ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa\",\"c\":\"ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5\",\"command\":{\"action\":\"apply\",\"body\":{\"text\":\"好「🙂」\\né\"},\"generation\":\"00000000000000000000000000000002\",\"grantId\":\"f142b86b-9c20-4011-874e-000000000001\",\"instanceId\":\"00000000000000000000000000000003\",\"objectId\":\"item_7\",\"operation\":\"submit\",\"threadId\":\"f142b86b-9c20-4011-874e-000000000002\",\"version\":3,\"viewId\":\"panel\"},\"d\":\"ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d\",\"exp\":1800000030000,\"iat\":1800000000000,\"p\":\"ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7\",\"profile\":\"root-lock-revoke-receipt-view/1\",\"proofId\":\"0000000000000000000000000000000a\",\"r\":\"ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"requestId\":\"f142b86b-9c20-4011-874e-00000000000a\",\"roundId\":\"00000000000000000000000000000001\",\"sig\":\"d05c3da096df24ac13759bc79c5ee85bc80bf34e7ec8fed6b472496aad35f23eeaeeb112cffb2a83e40f4d91a32f2db8943e20097bc40a343d3a0152d9d1b508\",\"v\":1}",
@@ -805,18 +780,6 @@
       "path": "search",
       "value": "?requestHash=80602e787b5720e47692e2d8ae0101bc61277a9c5b7d24ffcbfbfc7fce077a5f&extra=x",
       "error": "binding"
-    },
-    {
-      "at": "delegation",
-      "path": "subject.5",
-      "value": "439083f38956ba51ece90631552c6ea23c5c29570d3d5710e408e77e01ba7375",
-      "error": "binding"
-    },
-    {
-      "at": "delegation",
-      "path": "signature",
-      "value": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-      "error": "signature"
     },
     {
       "at": "owner",

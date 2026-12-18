@@ -283,10 +283,10 @@ header 恰好是 11 个字段。
 
 ## friend-packaged-access-v1
 
-[固定样本](friend-packaged-access-v1.json) 由 Python 按[字节约定](../docs/friend-packaged-access-v1.md) 序列化、OpenSSL Ed25519 签名，测试不重新生成文件。seeds 仅为合成测试私钥种子。固定时钟 now，keys 是对应公钥。按 manage、route 与 selectionOwner、selected、hint、locate 与 located、discover 与 discovered、request 与 owner、delegation、reply 的顺序核对。target 是测试注入的可信上下文。expected.signingText 逐项取 UTF-8（含域与 LF），cert 对应 hint.aCert。复核 requestJCS、摘要、委托查询和业务指纹。examples 补齐其余动作与应答形状。
+[固定样本](friend-packaged-access-v1.json) 由 Python 按[字节约定](../docs/friend-packaged-access-v1.md) 序列化、OpenSSL Ed25519 签名，测试不重新生成文件。seeds 仅为合成测试私钥种子。固定时钟 now，keys 是对应公钥。按 manage、route 与 selectionOwner、selected、hint、locate 与 located、discover 与 discovered、request 与 owner、reply 的顺序核对。target 是测试注入的可信上下文。expected.signingText 逐项取 UTF-8（含域与 LF），cert 对应 hint.aCert。复核 requestJCS、摘要、acceptAddress 的查询串和业务指纹。examples 补齐其余动作与应答形状。
 
 reject 每项独立复制 at 指定的对象（clock 初始为 {now}），按点分 path 替换，数组用数字下标。value 为 {repeat,count} 时将 repeat 重复 count 次。error 是预期校验失败原因，不能直接回传内部诊断。stateful 按顺序在同一模拟账本运行，第一次接纳后即使重启也应拒绝旧证明，retry 换路径与实例、conflict 换正文、lookup 只查结果。receipt 为查询的签名答复。真实持久化、连接、撤销和提交互斥由宿主联验。
 
 [同根定位向量](friend-packaged-location-v1.json) 复用上述 now、keys 和 seeds。receiver 用 D/C 签，provider 用 A/B 签。queryBytesHash、proofBytesHash 是含域和 LF 的待签字节 SHA-256。reject 逐条替换 provider 验答上下文的 field。channel 和 steps 仅模拟 C、B 分别核本机通道，unbound 拒绝，local-only 无法证明对端。见 `test/friend-packaged-location.test.mjs` 的同机、重签替换、旧端和断线测试。
 
-[跨根互认、管理回读和仅发现向量](friend-packaged-discovery-v1.json) 复用前两份样本的测试身份和通道。按[互验说明](../docs/friend-packaged-access-v1.md#互验与运行时边界)逐次核挑战、签答、请求与回读。reject 中已签对象改值后须重签。见 `test/friend-packaged-discovery.test.mjs`。
+[跨根互认、管理回读和仅发现向量](friend-packaged-discovery-v1.json) 复用前两份样本的测试身份和通道。按[互验说明](../docs/friend-packaged-access-v1.md#互验与运行时边界)逐次核挑战、签答、请求与回读。reject 中已签对象改值后须重签，located 项覆盖 D 对 B 签的 locate 答复与其中提示。arrival 是 B 以 checkArrival 终结的封套：locate 与 B=A 的 discover 为正例，arrival.reject 覆盖错误受众、Owner 与 Request 不一致、篡改 Request、Owner 与 dCert、裸封套和混入字段，arrival.search 是 A 必须拒绝的 locate accept 查询串。见 `test/friend-packaged-discovery.test.mjs`。

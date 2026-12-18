@@ -7,7 +7,8 @@ import f from '@coda-console/protocol/vectors/friend-packaged-discovery-v1.json'
 import {
   canonical, digest, decode, decodeStream, signingBytes, checkGatewayAddress, decodeGatewayQuery, checkGatewayProof,
   checkLocalBinding, decodeMutualQuery, checkMutualQuery, checkMutualProof, decodeManageRead, checkManageStatus,
-  checkManage, checkForward, checkOwner, checkRelay, checkSelected, checkIncoming, checkTarget, checkReply, checkRequest,
+  checkManage, checkForward, checkOwner, checkRelay, checkArrival, checkSelected, checkIncoming, checkTarget, checkReply, checkRequest,
+  acceptAddress,
 } from '@coda-console/protocol/friend-packaged-access-v1';
 import { signature, sha256 } from './signed-vectors.mjs';
 
@@ -129,9 +130,11 @@ test('fixed cross-language failures with fresh signatures on altered messages', 
     read: q => decodeManageRead(manage, bytes(q)),
     on: status => checkManageStatus(status, reread, { profile, grant, holder, revision: 4, current: true }),
     discovered: reply => checkReply(reply, f.discover, now),
+    located: reply => checkReply(reply, f.locate, now),
     discover: request => checkRequest(request, now),
   };
-  const signers = { query: ['GatewayQuery', 'c'], proof: ['GatewayProof', 'b'], discovered: ['Reply', 'a'], discover: ['Request', 'r'] };
+  const signers = { query: ['GatewayQuery', 'c'], proof: ['GatewayProof', 'b'], discovered: ['Reply', 'a'], located: ['Reply', 'b'],
+    discover: ['Request', 'r'] };
   for (const { at, path, value, error } of f.reject) {
     const input = structuredClone(({ query, proof, outgoing, incoming: b.expected, clock: { now } })[at] ?? f[at]);
     const parts = path.split('.'), field = parts.pop();
@@ -190,4 +193,68 @@ test('relay path is fixed to discovery/1: validly signed full-profile Request an
   }
   const context = { audience: keys.a, p: keys.p, sender: f.relay.sender, now };
   for (const given of [{}, { profile: full }]) assert.throws(() => checkRelay(packet, { ...context, ...given }), /unsupported/);
+});
+
+const atB = { stream: incoming.name, friend: (({ cert, endpoint, ...friend }) => friend)(binding(true).snapshot.peer),
+  p: keys.p, roundId: target.roundId, audience: keys.b, now };
+const arrivals = { locate: { owner: f.locateOwner, request: f.locate }, discover: { owner: f.arrival.discoverOwner, request: f.arrival.discover } };
+
+test('B ends a locate envelope, and a discover only when it is the audience (B=A)', () => {
+  for (const packet of Object.values(arrivals)) {
+    const forward = decodeStream(incoming, bytes(packet));
+    assert.deepEqual(forward, packet);
+    checkArrival(forward, atB);
+  }
+  const relay = { owner: f.discoverOwner, request: f.discover };
+  assert.throws(() => checkArrival(relay, atB), /binding/);
+  checkRelay(relay, { audience: keys.a, p: keys.p, sender: keys.b, now });
+  // Only the full Owner: never a bare Request, and no field of another message beside it.
+  for (const bare of [f.locate, f.arrival.discover]) {
+    assert.equal(Object.hasOwn(decodeStream(incoming, bytes(bare)), 'owner'), false);
+    assert.throws(() => checkArrival(bare, atB), /invalid/);
+  }
+  for (const mixed of [{ ...arrivals.locate, role: 'mutual' }, { ...arrivals.locate, sig: f.locate.sig }, { ...arrivals.locate, owner: null }])
+    assert.throws(() => decodeStream(incoming, bytes(mixed)), /invalid/);
+});
+
+test('A never takes a locate envelope: accept-discovery, checkRelay and acceptAddress refuse it', () => {
+  const packet = arrivals.locate;
+  const accept = { ...post, kind: records.host.name, name: 'accept-discovery', search: f.arrival.search };
+  assert.throws(() => decodeStream(accept, bytes(packet)), /binding/);
+  assert.throws(() => decodeStream(accept, bytes(f.locate)), /binding/);
+  for (const audience of [keys.a, keys.b])
+    assert.throws(() => checkRelay(packet, { audience, p: keys.p, sender: keys.b, now }), /binding/);
+  assert.throws(() => acceptAddress(f.locate, holder.service), /binding/);
+  const address = acceptAddress(f.arrival.discover, holder.service);
+  assert.deepEqual(address, { record: { kind: records.host.name, id: holder.service }, name: 'accept-discovery', method: 'POST',
+    suffix: '', search: '?requestHash=' + digest(f.arrival.discover) });
+  assert.deepEqual(decodeStream({ ...accept, search: address.search }, bytes(arrivals.discover)), arrivals.discover);
+});
+
+test('fixed arrival failures: wrong audience, owner and request disagreeing, tampered request, owner and device certificate', () => {
+  const resign = { r: 'Request', d: 'Owner' };
+  for (const { packet, at, path, value, signer, error } of f.arrival.reject) {
+    const input = structuredClone({ packet: arrivals[packet], context: atB });
+    const object = at === 'packet' ? input.packet : at === 'context' ? input.context : input.packet[at];
+    const parts = path.split('.'), field = parts.pop();
+    parts.reduce((obj, key) => obj[key], object)[field] = value;
+    if (signer) object.sig = signature(v.seeds[signer], signingBytes(resign[signer], object));
+    if (at === 'packet') assert.throws(() => decodeStream(incoming, bytes(input.packet)), { message: error }, packet + '.' + path);
+    assert.throws(() => checkArrival(input.packet, input.context), { message: error }, [packet, at, path].join('.'));
+  }
+});
+
+test('D accepts B\'s signed locate answer and refuses a hint or answer not signed by its own key', () => {
+  checkReply(f.located, f.locate, now);
+  const unsigned = { ...f.located };
+  delete unsigned.sig;
+  assert.throws(() => checkReply({ ...unsigned, sig: signature(v.seeds.a, signingBytes('Reply', unsigned)) }, f.locate, now), /signature/);
+  const [hint] = f.located.result.data.hints;
+  const { sig, ...bare } = hint;
+  const withdrawn = { ...bare, state: 'withdraw' };
+  for (const [changed, error] of [[{ ...hint, sig: signature(v.seeds.b, signingBytes('Hint', hint)) }, /signature/],
+    [{ ...withdrawn, sig: signature(v.seeds.a, signingBytes('Hint', withdrawn)) }, /invalid/]]) {
+    const answer = { ...unsigned, result: { action: 'locate', data: { hints: [changed] } } };
+    assert.throws(() => checkReply({ ...answer, sig: signature(v.seeds.b, signingBytes('Reply', answer)) }, f.locate, now), error);
+  }
 });
