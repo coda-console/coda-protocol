@@ -337,14 +337,14 @@ export function checkRelay(forward, { audience, p, sender, now }) {
   checkOwner(forward, now);
 }
 
-// B ends an envelope addressed to itself: locate, or discover when B=A. friend is the authenticated C
-// connection, p and roundId this gateway's current binding, audience its own machine key.
+// B ends only locate. A discover always goes on to A's accept-discovery, the local one when B=A.
+// friend is the authenticated C connection, p and roundId this gateway's current binding, audience its own machine key.
 // discovery/1 only, never taken from the caller.
 export function checkArrival(forward, { stream, friend, p, roundId, audience, now }) {
   checkShape('Forward', forward);
   const { request } = forward;
   checkIncoming(request, stream, { profile: discovery, r: friend.rootAuthor, p, roundId, c: friend.machine, b: audience, friend }, now);
-  requireThat(request.audience === audience, 'binding');
+  requireThat(request.command.action === 'locate' && request.audience === audience, 'binding');
   checkOwner(forward, now);
 }
 

@@ -850,14 +850,12 @@
     "search": "?requestHash=ab815becb5060c1d0ef1d2a8328faa0e44b19fb5a9000a81717032196e35f24d",
     "reject": [
       {
-        "packet": "locate",
         "at": "context",
         "path": "audience",
         "value": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
         "error": "binding"
       },
       {
-        "packet": "discover",
         "at": "request",
         "path": "audience",
         "value": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
@@ -865,49 +863,42 @@
         "error": "binding"
       },
       {
-        "packet": "locate",
         "at": "context",
         "path": "p",
         "value": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
         "error": "binding"
       },
       {
-        "packet": "locate",
         "at": "context",
         "path": "roundId",
         "value": "00000000000000000000000000000042",
         "error": "binding"
       },
       {
-        "packet": "locate",
         "at": "context",
         "path": "stream",
         "value": "incoming-use",
         "error": "binding"
       },
       {
-        "packet": "locate",
         "at": "context",
         "path": "friend.rootAuthor",
         "value": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
         "error": "binding"
       },
       {
-        "packet": "locate",
         "at": "context",
         "path": "friend.machine",
         "value": "ed25519:2543b92ff1095511476adc8369db6ddc933665a11978dda1404ee1066ca9559d",
         "error": "binding"
       },
       {
-        "packet": "locate",
         "at": "context",
         "path": "now",
         "value": 1800000030000,
         "error": "expired"
       },
       {
-        "packet": "locate",
         "at": "owner",
         "path": "roundId",
         "value": "00000000000000000000000000000042",
@@ -915,7 +906,6 @@
         "error": "binding"
       },
       {
-        "packet": "locate",
         "at": "owner",
         "path": "c",
         "value": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
@@ -923,7 +913,13 @@
         "error": "binding"
       },
       {
-        "packet": "locate",
+        "at": "owner",
+        "path": "d",
+        "value": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
+        "signer": "d",
+        "error": "binding"
+      },
+      {
         "at": "owner",
         "path": "requestHash",
         "value": "d29f91c5c64cd005e009427b070f4e284c0ce574f7491409baba3af77db1aa4b",
@@ -931,15 +927,6 @@
         "error": "binding"
       },
       {
-        "packet": "discover",
-        "at": "owner",
-        "path": "requestHash",
-        "value": "ab815becb5060c1d0ef1d2a8328faa0e44b19fb5a9000a81717032196e35f24d",
-        "signer": "d",
-        "error": "binding"
-      },
-      {
-        "packet": "locate",
         "at": "request",
         "path": "proofId",
         "value": "00000000000000000000000000000042",
@@ -947,21 +934,12 @@
         "error": "binding"
       },
       {
-        "packet": "locate",
         "at": "request",
         "path": "proofId",
         "value": "00000000000000000000000000000042",
         "error": "signature"
       },
       {
-        "packet": "discover",
-        "at": "request",
-        "path": "command.body.cursor",
-        "value": "next",
-        "error": "invalid"
-      },
-      {
-        "packet": "locate",
         "at": "request",
         "path": "profile",
         "value": "root-lock-revoke-receipt-view/1",
@@ -969,28 +947,24 @@
         "error": "unsupported"
       },
       {
-        "packet": "locate",
         "at": "owner",
         "path": "space",
         "value": "coda-space/f142b86b-9c20-4011-874e-000000000005x",
         "error": "signature"
       },
       {
-        "packet": "discover",
         "at": "owner",
         "path": "exp",
         "value": 1800000029999,
         "error": "signature"
       },
       {
-        "packet": "locate",
         "at": "owner",
         "path": "dCert.until",
         "value": 1800003600001,
         "error": "signature"
       },
       {
-        "packet": "locate",
         "at": "owner",
         "path": "dCert",
         "value": {
@@ -1003,29 +977,18 @@
         "error": "certificate"
       },
       {
-        "packet": "locate",
-        "at": "owner",
-        "path": "d",
-        "value": "ed25519:174553b456dddfc6908ecab1c101fe6ab21e2baa0617795b7d43a63482993fd5",
-        "signer": "d",
-        "error": "binding"
-      },
-      {
-        "packet": "locate",
         "at": "packet",
         "path": "owner",
         "value": null,
         "error": "invalid"
       },
       {
-        "packet": "locate",
         "at": "packet",
         "path": "role",
         "value": "mutual",
         "error": "invalid"
       },
       {
-        "packet": "locate",
         "at": "packet",
         "path": "request",
         "value": {

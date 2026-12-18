@@ -4,9 +4,10 @@
 
 ## 6.78.0 — 2026-12-18
 
-- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 新增 B 侧组合校验 `checkArrival(forward,{stream,friend,p,roundId,audience,now})`：在 checkIncoming 与 checkOwner 之上要求 request.audience 等于本机 B，固定只收 `discovery/1`。B 终结 locate 封套并以本机机钥签答，B=A 时 discover 也可按同一规则终结。宿主与隔离处理器共用。checkRelay 仍只收 discover，A 的 accept-discovery 仍拒 locate。
+- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 新增 B 侧组合校验 `checkArrival(forward,{stream,friend,p,roundId,audience,now})`：在 checkIncoming 与 checkOwner 之上只收 locate 且要求 request.audience 等于本机 B，固定只收 `discovery/1`。B 终结 locate 封套并以本机机钥签答。discover 一律转给 A，B=A 时转给本机 accept-discovery，由 checkRelay 裁决，sender 为本机。宿主与隔离处理器共用。checkRelay 仍只收 discover，A 的 accept-discovery 仍拒 locate。
 - 删除导出 `delegationTarget` 与 `checkDelegation`，及其 `subject` 与 `coda:friend-delegation:1` 委托签名。转送地址改用 `acceptAddress(request,holderId)`，只回 `{record,name,method,suffix,search}`，accept 流名与 `?requestHash=` 构造不变，locate 报 binding（原为 invalid）。
-- 向量：`friend-packaged-access-v1.json` 删除 `delegation`、`expected.signingText.delegation` 与两条 delegation 反例。`friend-packaged-discovery-v1.json` 新增 `arrival`（B=A 的 discover 与 Owner、locate 的 accept 查询串、24 条 B 侧反例）和 5 条 D 侧 locate 答复反例。
+- 向量：`friend-packaged-access-v1.json` 删除 `delegation`、`expected.signingText.delegation` 与两条 delegation 反例。`friend-packaged-discovery-v1.json` 新增 `arrival`（须被 B 拒绝的 B=A discover 与 Owner、locate 的 accept 查询串、22 条 B 侧反例）和 5 条 D 侧 locate 答复反例，由 Node 按同一 JCS 与 Ed25519 生成。
+- 转发前持有机门禁改为现行规则：B 在开流前须按当前有效提示，以 (R,P,轮次,B,audience) 精确选出目标 A，无有效提示、已撤回或已失效即拒。
 - 记录与 wire schema、委托试行权限组、checkTarget、`DelegatedFriend` 与资源授权向量不变，`stable/` 不变。
 
 ## 6.77.0 — 2026-12-18

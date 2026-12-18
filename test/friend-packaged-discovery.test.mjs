@@ -197,28 +197,32 @@ test('relay path is fixed to discovery/1: validly signed full-profile Request an
 
 const atB = { stream: incoming.name, friend: (({ cert, endpoint, ...friend }) => friend)(binding(true).snapshot.peer),
   p: keys.p, roundId: target.roundId, audience: keys.b, now };
-const arrivals = { locate: { owner: f.locateOwner, request: f.locate }, discover: { owner: f.arrival.discoverOwner, request: f.arrival.discover } };
+const located = { owner: f.locateOwner, request: f.locate };
+const local = { owner: f.arrival.discoverOwner, request: f.arrival.discover };
 
-test('B ends a locate envelope, and a discover only when it is the audience (B=A)', () => {
-  for (const packet of Object.values(arrivals)) {
-    const forward = decodeStream(incoming, bytes(packet));
-    assert.deepEqual(forward, packet);
-    checkArrival(forward, atB);
+test('B ends only a locate envelope; every discover goes on to A, the local accept-discovery when B=A', () => {
+  const forward = decodeStream(incoming, bytes(located));
+  assert.deepEqual(forward, located);
+  checkArrival(forward, atB);
+  // B=A: the discover is addressed to this machine, still refused here and judged by checkRelay with itself as sender.
+  assert.equal(f.arrival.discover.audience, keys.b);
+  for (const relay of [local, { owner: f.discoverOwner, request: f.discover }]) {
+    assert.deepEqual(decodeStream(incoming, bytes(relay)), relay);
+    assert.throws(() => checkArrival(relay, atB), /binding/);
   }
-  const relay = { owner: f.discoverOwner, request: f.discover };
-  assert.throws(() => checkArrival(relay, atB), /binding/);
-  checkRelay(relay, { audience: keys.a, p: keys.p, sender: keys.b, now });
+  checkRelay(local, { audience: keys.b, p: keys.p, sender: keys.b, now });
+  checkRelay({ owner: f.discoverOwner, request: f.discover }, { audience: keys.a, p: keys.p, sender: keys.b, now });
   // Only the full Owner: never a bare Request, and no field of another message beside it.
   for (const bare of [f.locate, f.arrival.discover]) {
     assert.equal(Object.hasOwn(decodeStream(incoming, bytes(bare)), 'owner'), false);
     assert.throws(() => checkArrival(bare, atB), /invalid/);
   }
-  for (const mixed of [{ ...arrivals.locate, role: 'mutual' }, { ...arrivals.locate, sig: f.locate.sig }, { ...arrivals.locate, owner: null }])
+  for (const mixed of [{ ...located, role: 'mutual' }, { ...located, sig: f.locate.sig }, { ...located, owner: null }])
     assert.throws(() => decodeStream(incoming, bytes(mixed)), /invalid/);
 });
 
 test('A never takes a locate envelope: accept-discovery, checkRelay and acceptAddress refuse it', () => {
-  const packet = arrivals.locate;
+  const packet = located;
   const accept = { ...post, kind: records.host.name, name: 'accept-discovery', search: f.arrival.search };
   assert.throws(() => decodeStream(accept, bytes(packet)), /binding/);
   assert.throws(() => decodeStream(accept, bytes(f.locate)), /binding/);
@@ -228,19 +232,19 @@ test('A never takes a locate envelope: accept-discovery, checkRelay and acceptAd
   const address = acceptAddress(f.arrival.discover, holder.service);
   assert.deepEqual(address, { record: { kind: records.host.name, id: holder.service }, name: 'accept-discovery', method: 'POST',
     suffix: '', search: '?requestHash=' + digest(f.arrival.discover) });
-  assert.deepEqual(decodeStream({ ...accept, search: address.search }, bytes(arrivals.discover)), arrivals.discover);
+  assert.deepEqual(decodeStream({ ...accept, search: address.search }, bytes(local)), local);
 });
 
 test('fixed arrival failures: wrong audience, owner and request disagreeing, tampered request, owner and device certificate', () => {
   const resign = { r: 'Request', d: 'Owner' };
-  for (const { packet, at, path, value, signer, error } of f.arrival.reject) {
-    const input = structuredClone({ packet: arrivals[packet], context: atB });
+  for (const { at, path, value, signer, error } of f.arrival.reject) {
+    const input = structuredClone({ packet: located, context: atB });
     const object = at === 'packet' ? input.packet : at === 'context' ? input.context : input.packet[at];
     const parts = path.split('.'), field = parts.pop();
     parts.reduce((obj, key) => obj[key], object)[field] = value;
     if (signer) object.sig = signature(v.seeds[signer], signingBytes(resign[signer], object));
-    if (at === 'packet') assert.throws(() => decodeStream(incoming, bytes(input.packet)), { message: error }, packet + '.' + path);
-    assert.throws(() => checkArrival(input.packet, input.context), { message: error }, [packet, at, path].join('.'));
+    if (at === 'packet') assert.throws(() => decodeStream(incoming, bytes(input.packet)), { message: error }, path);
+    assert.throws(() => checkArrival(input.packet, input.context), { message: error }, at + '.' + path);
   }
 });
 
