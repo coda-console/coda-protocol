@@ -8,6 +8,8 @@ import records from './schemas/friend-packaged-access/records-v1.json' with { ty
 const ajv = new Ajv({ strict: true, ownProperties: true }).addSchema(graph).addSchema(wire);
 const requireThat = (ok, code = 'invalid') => { if (!ok) throw new TypeError(code); };
 const full = wire.$defs.Full.const;
+// The raw device envelope (Forward on a discovery stream, checkRelay) exists only for this profile.
+const discovery = 'discovery/1';
 const checkProfile = (value, { profile = full }) => requireThat(value.profile === profile, 'unsupported');
 const limit = type => type === 'Reply' ? 524288 : 65536;
 
@@ -30,9 +32,14 @@ export function checkShape(type, value) {
 
 // Exact wire bytes also reject duplicate keys, BOM, invalid UTF-8 and rounded numbers.
 export function decode(type, bytes) {
+  return decodeBytes(type, bytes, false);
+}
+
+function decodeBytes(type, bytes, relay) {
   requireThat(bytes.byteLength <= limit(type), 'limit');
   const raw = Buffer.from(bytes);
   const value = JSON.parse(raw.toString('utf8'));
+  if (relay && Object.hasOwn(value, 'owner')) type = 'Forward';
   checkShape(type, value);
   requireThat(raw.equals(Buffer.from(canonical(value))));
   return value;
@@ -44,12 +51,17 @@ export function decodeStream({ kind, name, method, suffix, search, profile }, by
   requireThat(record && Object.hasOwn(record.streams, name) && method === 'POST' && suffix === '');
   const [hop, scope] = name.split('-');
   const type = { manage: 'Manage', route: 'Route', hint: 'Hint', select: 'Select', forward: 'Forward' }[hop] ?? 'Request';
-  const value = decode(type, bytes);
+  const relay = name === 'incoming-discovery' || name === 'accept-discovery';
+  const value = decodeBytes(type, bytes, relay);
+  const request = value.owner ? value.request : value;
+  // Only the Forward envelope chosen on these two discovery streams, fixed rather than taken from the caller:
+  // a full-profile Request must keep the per-request mutual and delegation path. C's own Owner entries are unaffected.
+  if (relay && value.owner) requireThat(value.owner.profile === discovery, 'unsupported');
   checkProfile(value.owner ?? value, { profile });
   if (value.owner) checkProfile(value.request, value.owner);
-  if (scope) requireThat(scopeOf(hop === 'forward' ? value.request : value) === scope, 'binding');
-  if (hop === 'accept') requireThat(value.command.action !== 'locate', 'binding');
-  requireThat(search === (hop === 'accept' ? '?requestHash=' + digest(value) : ''), 'binding');
+  if (scope) requireThat(scopeOf(request) === scope, 'binding');
+  if (hop === 'accept') requireThat(request.command.action !== 'locate', 'binding');
+  requireThat(search === (hop === 'accept' ? '?requestHash=' + digest(request) : ''), 'binding');
   return value;
 }
 
@@ -289,7 +301,6 @@ export function checkRequest(request, now) {
   live('Request', request, now, r);
 }
 
-// C receives an owner assertion only from D. Never forward it over the friend channel.
 export function checkForward(packet, stream, expected, now) {
   const select = stream === 'select';
   checkShape(select ? 'Select' : 'Forward', packet);
@@ -300,12 +311,33 @@ export function checkForward(packet, stream, expected, now) {
   }
   checkProfile(request, expected);
   same(request, expected, routeFields);
+  requireThat(owner.space === expected.space, 'binding');
+  checkOwner(packet, now);
+}
+
+// Only C can compare the signed space to D's authenticated membership.
+export function checkOwner({ owner, request }, now) {
+  checkShape('Owner', owner);
   checkProfile(owner, request);
   same(owner, request, routeFields);
-  requireThat(owner.space === expected.space && owner.requestHash === digest(request), 'binding');
-  requireThat(owner.exp <= owner.dCert.until && (select || owner.exp <= request.exp));
+  requireThat(owner.requestHash === digest(request), 'binding');
+  requireThat(owner.exp <= owner.dCert.until && (!Object.hasOwn(request, 'command') || owner.exp <= request.exp));
   checkCert(owner.dCert, owner.r, owner.d, now);
   live('Owner', owner, now, owner.d);
+}
+
+// sender must be the gateway key the holder independently matched to the authenticated
+// connection, current space membership and a live, unrevoked certificate issued by p.
+// For a local handoff (B=A), verify the local membership and certificate the same way.
+// discovery/1 only, never taken from the caller; checkOwner then pins Owner.profile to the request.
+export function checkRelay(forward, { audience, p, sender, now }) {
+  checkShape('Forward', forward);
+  const { request } = forward;
+  checkRequest(request, now);
+  checkProfile(request, { profile: discovery });
+  requireThat(request.command.action === 'discover' && request.audience === audience
+    && request.p === p && request.b === sender, 'binding');
+  checkOwner(forward, now);
 }
 
 // Use the authenticated peer, never a principal decoded from the application body.
