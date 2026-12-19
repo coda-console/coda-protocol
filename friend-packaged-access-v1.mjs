@@ -9,10 +9,7 @@ const ajv = new Ajv({ strict: true, ownProperties: true }).addSchema(graph).addS
 const requireThat = (ok, code = 'invalid') => { if (!ok) throw new TypeError(code); };
 const full = wire.$defs.Full.const;
 const discovery = 'discovery/2';
-const checkProfile = (value, { profile = full }) => requireThat(value.profile === profile, 'unsupported');
-
-// null matches no wire profile and bypasses the legacy default without changing stream error precedence.
-const explicitProfile = profile => profile ?? null;
+const checkProfile = (value, { profile }) => requireThat(profile !== undefined && value.profile === profile, 'unsupported');
 
 const limit = type => type === 'Reply' ? 524288 : 65536;
 
@@ -59,7 +56,7 @@ export function decodeStream({ kind, name, method, suffix, search, profile }, by
   const value = decodeBytes(type, bytes, relay);
   const request = value.owner ? value.request : value;
   if (relay && value.owner) requireThat(value.owner.profile === discovery, 'unsupported');
-  checkProfile(request, { profile: useEnvelope ? explicitProfile(profile) : profile });
+  checkProfile(request, { profile });
   if (value.owner) checkProfile(value.owner, request);
   if (scope) requireThat(scopeOf(request) === scope, 'binding');
   requireThat(search === (hop === 'accept' ? '?requestHash=' + digest(request) : ''), 'binding');
@@ -322,7 +319,7 @@ export function checkRelay(forward, context) {
   const { request } = forward;
   checkRequest(request, now);
   requireThat(stream === 'accept-' + scopeOf(request), 'binding');
-  const profile = stream === 'accept-use' ? explicitProfile(context.profile) : discovery;
+  const profile = stream === 'accept-use' ? context.profile : discovery;
   checkProfile(request, { profile });
   requireThat(request.audience === (request.command.action === 'locate' ? p : audience)
     && request.p === p && request.roundId === roundId && request.b === sender, 'binding');
@@ -334,7 +331,7 @@ export function checkArrival(forward, context) {
   const { stream, friend, p, roundId, b, now } = context;
   checkShape('Forward', forward);
   const { request } = forward;
-  const profile = stream === 'incoming-use' ? explicitProfile(context.profile) : discovery;
+  const profile = stream === 'incoming-use' ? context.profile : discovery;
   checkIncoming(request, stream, { profile, r: friend.rootAuthor, p, roundId, c: friend.machine, b, friend }, now);
   checkOwner(forward, now);
 }
@@ -390,16 +387,6 @@ export function checkIncoming(request, stream, expected, now) {
   checkProfile(request, expected);
   same(request, expected, ['r', 'p', 'roundId', 'c', 'b']);
   checkChannel(request, expected.friend);
-}
-
-// Final audience: compare independently authenticated context, before consuming the proof.
-export function checkTarget(request, expected, now) {
-  checkRequest(request, now);
-  checkProfile(request, expected);
-  same(request, expected, ['r', 'p', 'roundId', 'c', 'b', 'audience']);
-  checkChannel(request, expected.friend);
-  requireThat(expected.stream === 'accept-' + scopeOf(request) && expected.search === '?requestHash=' + digest(request), 'binding');
-  if (scopeOf(request) === 'use') checkUseTarget(request, expected);
 }
 
 // After checkRelay, compare only the holder's own grant row. A cannot observe C's connection to B.

@@ -20,11 +20,11 @@ const streams = Object.fromEntries(Object.entries(records.gateway.streams)
 // receiver: D challenges C. provider: B challenges A, whose friends gateway record answers.
 function context(role) {
   if (role === 'provider') return {
-    role, current: true, root: keys.p, machine: keys.b, audience: keys.a, cert: aCert, space: target.space,
+    role, profile: v.route.profile, current: true, root: keys.p, machine: keys.b, audience: keys.a, cert: aCert, space: target.space,
     sender: target.sender, receiver: target.receiver, recordId: 'f142b86b-9c20-4011-874e-000000000034',
   };
   return {
-    role, current: true, root: keys.r, machine: keys.d, audience: keys.c, cert: selected.cCert, space: v.selectionOwner.space,
+    role, profile: v.route.profile, current: true, root: keys.r, machine: keys.d, audience: keys.c, cert: selected.cCert, space: v.selectionOwner.space,
     sender: 'f142b86b-9c20-4011-874e-000000000004', receiver: 'f142b86b-9c20-4011-874e-000000000005',
     recordId: 'f142b86b-9c20-4011-874e-000000000031',
   };
@@ -141,7 +141,7 @@ test('only C has the channel on R’s side, B must independently admit C, neithe
     const peer = { endpoint: atB ? channel.c : channel.b, scope: channel.scope, channel: name,
       rootAuthor: there.root, author: there.root, bindingAuthor: there.root, machine: there.key, cert: there.cert };
     const endpoint = atB ? channel.b : channel.c;
-    const expected = { direction, endpoint, peer, root: local.root, key: local.key, serviceID: local.id, recordId: here.recordId, current: true };
+    const expected = { profile: v.route.profile, direction, endpoint, peer, root: local.root, key: local.key, serviceID: local.id, recordId: here.recordId, current: true };
     const held = { receiver: here.id, audience: here.key, recordId: here.recordId };
     const snapshot = { direction, local, endpoint, peer, record: service(held) };
     if (result === 'unbound') {
@@ -149,6 +149,7 @@ test('only C has the channel on R’s side, B must independently admit C, neithe
       continue;
     }
     checkLocalBinding(snapshot, expected, now);
+    assert.throws(() => checkLocalBinding(snapshot, { ...expected, profile: undefined }, now), /unsupported/);
     assert.throws(() => checkLocalBinding(snapshot, expected, peer.cert.until), /certificate/);
     if (atB) {
       // Before directory convergence the old signature still verifies. B must compare the actual held UUID.

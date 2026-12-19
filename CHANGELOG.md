@@ -2,6 +2,11 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.81.0 — 2026-12-20
+
+- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 删除 `checkTarget`，取消默认完整档，调用方须显式指定档位。澄清发现答复的 `supported` 恒为 false，不作使用门禁，以及 `open` 的最近 64 条上限与 `refresh` 的增量游标。线上格式、向量数据和稳定面不变。
+- 补全插件 `views.register` 的类型。提供方至少实现 `open` 或 `transact` 之一。同步事务支持 `apply`、`receipt`（API Level 91 起）和只读 `messages`（API Level 92 起）。未识别的动作必须返回 `{ error: 'unsupported' }`，不得写入。
+
 ## 6.80.0 — 2026-12-19
 
 - [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 的 incoming-use、accept-use 只解 Forward，解码和验使用封套须显式指定完整档。`checkArrival` 与 `checkRelay` 按实际流验封套，A 在 `checkRelay` 后用 `checkUseTarget` 核原行的主体、提供方根、轮次、持有机、授权 ID 和代次，无需远端好友通道事实。旧校验器沿用默认档位，发现封套的到达与转送校验忽略调用方的档位。

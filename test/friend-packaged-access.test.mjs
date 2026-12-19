@@ -4,14 +4,15 @@ import { definitionProblem, CORE_PROTOCOLS } from '../protocol.mjs';
 import records from '@coda-console/protocol/schemas/friend-packaged-access/records-v1.json' with { type: 'json' };
 import v from '@coda-console/protocol/vectors/friend-packaged-access-v1.json' with { type: 'json' };
 import {
-  canonical, digest, decode, decodeStream, checkShape, checkManage, checkSelected, checkForward, checkIncoming, checkTarget,
+  canonical, digest, decode, decodeStream, checkShape, checkManage, checkSelected, checkForward, checkIncoming, checkRelay, checkUseTarget,
   checkGathered, checkRequest, checkReply, acceptAddress, fingerprint, signingBytes,
 } from '@coda-console/protocol/friend-packaged-access-v1';
 import { signature } from './signed-vectors.mjs';
 
-const { request, now, expected, target, keys, route, reply, owner } = v;
+const { request, now, expected, keys, route, reply, owner } = v;
 const atC = { ...route, space: owner.space, b: keys.b };
-const row = { ...keys, grantId: target.grantId, revision: 3 };
+const target = { ...v.target, profile: route.profile };
+const row = { ...keys, profile: route.profile, grantId: target.grantId, revision: 3 };
 const [located] = v.gathered.located;
 
 test('standalone records, only the two B streams exposed, no core registration', () => {
@@ -49,7 +50,7 @@ test('fixed canonical bytes, Ed25519 signatures, hashes and the accept address',
   assert.throws(() => acceptAddress(request, keys.a), /invalid/);
 });
 
-test('single-row toggle, C selection, locate answered by A, discover and use at A', () => {
+test('single-row toggle, C selection, discover and use requests and replies', () => {
   checkManage(v.manage, row);
   const { provider, receiver, ...off } = v.manage;
   checkManage({ ...off, enabled: false }, row);
@@ -58,19 +59,15 @@ test('single-row toggle, C selection, locate answered by A, discover and use at 
   assert.throws(() => checkManage({ ...v.manage, receiver: { ...receiver, version: 8 } }, row), /signature/);
   checkForward({ request: route, owner: v.selectionOwner }, 'select', atC, now);
   checkSelected(v.selected, route, now);
-  checkTarget(v.locate, { ...target, audience: keys.p, stream: 'accept-discovery', search: '?requestHash=' + digest(v.locate) }, now);
   // Full-profile Located/Gathered only freeze the bytes; answers are taken for discovery/2 locates only.
   assert.throws(() => checkGathered(v.gathered, v.locate, now), /unsupported/);
   checkIncoming(v.discover, 'incoming-discovery', target, now);
-  checkTarget(v.discover, { ...target, stream: 'accept-discovery', search: '?requestHash=' + digest(v.discover) }, now);
   checkReply(v.discovered, v.discover, now);
   checkForward({ request, owner }, 'forward-use', atC, now);
   checkIncoming(request, 'incoming-use', target, now);
-  checkTarget(request, target, now);
   checkReply(reply, request, now);
   checkReply(v.receipt, v.lookup, now);
   assert.throws(() => checkGathered(v.gathered, v.discover, now), /binding/);
-  assert.throws(() => checkTarget(v.locate, { ...target, audience: keys.p, stream: 'incoming-discovery', search: '' }, now), /binding/);
   assert.throws(() => checkForward({ request, owner }, 'forward-use', { ...atC, space: target.space }, now), /binding/);
   assert.throws(() => checkIncoming(request, 'incoming-use', { ...target, friend: { ...target.friend, rootAuthor: undefined } }, now));
   assert.throws(() => checkForward({ request, owner }, 'forward-discovery', atC, now));
@@ -98,10 +95,19 @@ test('closed command and response pairs, no execution or generic service argumen
 
 test('fixed rejections, including re-signed machine substitutions and changed trusted context', () => {
   const checks = {
-    request: q => checkRequest(q, now), target: t => checkTarget(request, t, now),
+    request: q => checkRequest(q, now),
+    // The old vector combines facts now checked at different hops.
+    target: t => {
+      checkIncoming(request, 'incoming-use', { ...t, profile: route.profile }, now);
+      checkRelay({ request, owner }, { stream: t.stream, profile: route.profile, audience: t.audience, p: t.p, roundId: t.roundId, sender: t.b, now });
+      checkUseTarget(request, t);
+      decodeStream({ ...acceptAddress(request, t.receiver), kind: records.host.name, profile: route.profile, search: t.search },
+        Buffer.from(canonical({ request, owner })));
+    },
     owner: o => checkForward({ request, owner: o }, 'forward-use', atC, now),
     reply: r => checkReply(r, request, now), clock: t => checkRequest(request, t.now),
   };
+  checks.target(v.target);
   for (const { at, path, value, error } of v.reject) {
     const input = structuredClone(at === 'clock' ? { now } : v[at]);
     const parts = path.split('.'), field = parts.pop();

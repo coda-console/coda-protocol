@@ -6,7 +6,7 @@ import discovery from '@coda-console/protocol/vectors/friend-packaged-discovery-
 import use from '@coda-console/protocol/vectors/friend-packaged-use-v1.json' with { type: 'json' };
 import {
   canonical, decodeStream, signingBytes, checkForward, checkArrival, checkIncoming, checkRelay,
-  checkTarget, checkUseTarget, checkReply, acceptAddress, fingerprint,
+  checkUseTarget, checkReply, acceptAddress, fingerprint,
 } from '@coda-console/protocol/friend-packaged-access-v1';
 import { signature } from './signed-vectors.mjs';
 
@@ -52,18 +52,29 @@ test('use requires Forward at C, B and A, Request at D', () => {
   assert.throws(() => checkRelay(apply.request, atA), /invalid/);
 });
 
-test('legacy use checks default to full but reject an explicitly wrong profile', () => {
-  const forward = packet(apply);
-  const { profile: omitted, ...route } = atC;
-  checkForward(forward, 'forward-use', route, now);
-  for (const [name, value] of [['start-use', apply.request], ['forward-use', forward]]) {
-    assert.deepEqual(decodeStream({ ...post(name), profile: undefined }, bytes(value)), value);
-    assert.throws(() => decodeStream({ ...post(name), profile: discovery.profile }, bytes(value)), /unsupported/);
-  }
-  const wrong = { ...v.target, profile: discovery.profile };
-  assert.throws(() => checkForward(forward, 'forward-use', { ...route, profile: discovery.profile }, now), /unsupported/);
-  assert.throws(() => checkIncoming(apply.request, 'incoming-use', wrong, now), /unsupported/);
-  assert.throws(() => checkTarget(apply.request, wrong, now), /unsupported/);
+test('the combined target validator is no longer exported', async () => {
+  const api = await import('@coda-console/protocol/friend-packaged-access-v1');
+  assert.equal(Object.hasOwn(api, 'checkTarget'), false);
+});
+
+for (const [name, value] of [['start-use', apply.request], ['forward-use', packet(apply)]]) {
+  test(name + ' decoding rejects an omitted or wrong profile', () => {
+    const { profile, ...entry } = post(name);
+    assert.throws(() => decodeStream(entry, bytes(value)), /unsupported/);
+    assert.throws(() => decodeStream({ ...entry, profile: discovery.profile }, bytes(value)), /unsupported/);
+  });
+}
+
+test('checkForward rejects an omitted or wrong use profile', () => {
+  const { profile, ...route } = atC;
+  assert.throws(() => checkForward(packet(apply), 'forward-use', route, now), /unsupported/);
+  assert.throws(() => checkForward(packet(apply), 'forward-use', { ...route, profile: discovery.profile }, now), /unsupported/);
+});
+
+test('checkIncoming rejects an omitted or wrong use profile', () => {
+  checkIncoming(apply.request, 'incoming-use', { ...v.target, profile }, now);
+  assert.throws(() => checkIncoming(apply.request, 'incoming-use', v.target, now), /unsupported/);
+  assert.throws(() => checkIncoming(apply.request, 'incoming-use', { ...v.target, profile: discovery.profile }, now), /unsupported/);
 });
 
 test('use envelopes at B and A require an explicit full profile', () => {

@@ -8,7 +8,7 @@ import {
   canonical, digest, decode, decodeStream, signingBytes, checkGatewayAddress, decodeGatewayQuery, checkGatewayProof,
   checkLocalBinding, decodeMutualQuery, checkMutualQuery, checkMutualProof, decodeManageRead, checkManageStatus,
   checkManage, checkForward, checkOwner, checkRelay, checkArrival, checkLocated, checkGathered, checkSelected, checkIncoming,
-  checkTarget, checkReply, checkRequest, acceptAddress,
+  checkReply, checkRequest, acceptAddress,
 } from '@coda-console/protocol/friend-packaged-access-v1';
 import { signature, sha256 } from './signed-vectors.mjs';
 
@@ -73,8 +73,6 @@ test('C forwards both envelopes unchanged; locate is gathered from holders, disc
   const expected = { ...target, profile };
   for (const packet of [located, discovered])
     checkForward(packet, 'forward-discovery', { ...route, b: keys.b, space: v.owner.space }, now);
-  checkTarget(f.locate, { ...expected, audience: keys.p, stream: 'accept-discovery', search: relay.locateSearch }, now);
-  checkTarget(f.discover, { ...expected, audience: keys.a, stream: 'accept-discovery', search: relay.search }, now);
   checkGathered(f.gathered, f.locate, now);
   checkReply(f.discovered, f.discover, now);
   assert.deepEqual(f.discovered.result.data.items, [{ grantId: grant.id, generation: on.entry.generation, name: grant.name, supported: false }]);
@@ -247,7 +245,6 @@ test('the provider root as audience is for locate only: discover and use address
   assert.throws(() => checkRelay(packet, { ...atA, audience: keys.p }), /binding/);
   const rootUse = resign('Request', 'r', { ...v.request, audience: keys.p });
   assert.throws(() => checkRequest(rootUse, now), /binding/);
-  assert.throws(() => checkTarget(rootUse, { ...v.target, audience: keys.p }, now), /binding/);
   const machineLocate = resign('Request', 'r', { ...f.locate, audience: keys.a });
   assert.throws(() => checkRequest(machineLocate, now), /binding/);
 });
