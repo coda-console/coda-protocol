@@ -17,7 +17,6 @@
   "relay": {
     "stream": "accept-use",
     "audience": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4",
-    "r": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
     "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
     "roundId": "00000000000000000000000000000001",
     "sender": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa"
@@ -25,7 +24,10 @@
   "target": {
     "subject": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
     "grantId": "f142b86b-9c20-4011-874e-000000000001",
-    "generation": "00000000000000000000000000000002"
+    "generation": "00000000000000000000000000000002",
+    "p": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
+    "roundId": "00000000000000000000000000000001",
+    "audience": "ed25519:4fd099ccd47d7893dfe9ec24414ecb0d9b5420232aad30d91c465be33cbe65c4"
   },
   "apply": {
     "request": {
@@ -230,18 +232,30 @@
     },
     {
       "at": "relay",
-      "path": "r",
-      "value": "ed25519:29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7",
-      "error": "binding"
-    },
-    {
-      "at": "relay",
       "path": "p",
       "value": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
       "error": "binding"
     },
     {
       "at": "relay",
+      "path": "roundId",
+      "value": "00000000000000000000000000000099",
+      "error": "binding"
+    },
+    {
+      "at": "target",
+      "path": "audience",
+      "value": "ed25519:cd14b37f956e953194ff7fb73b3d81dcc561d61a7538094b7c3e1a643ee5f3aa",
+      "error": "binding"
+    },
+    {
+      "at": "target",
+      "path": "p",
+      "value": "ed25519:03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "error": "binding"
+    },
+    {
+      "at": "target",
       "path": "roundId",
       "value": "00000000000000000000000000000099",
       "error": "binding"

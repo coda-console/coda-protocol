@@ -57,11 +57,11 @@ A 必须先从真实连接独立核实 B 是 P 当前认可的同空间网关。
 
 ### 使用封套（root-lock-revoke-receipt-view/1）
 
-D 直接点名发现答复里的 A，为使用动作另签 Request。每跳按实际流名解码，显式传入完整档。D 在 start-use 收 Request，签 Owner 后交给 C。C 在 forward-use 收 Forward，按下文 `checkForward` 核验。B 和 A 在 incoming-use 和 accept-use 只解 Forward，裸 Request、混档、缺档一律拒绝。accept-use 的查询串仍取内层已签 Request 的摘要。
+D 直接点名发现答复里的 A，为使用动作另签 Request。每跳按实际流名解码。D 在 start-use 收 Request，签 Owner 后交给 C。C 在 forward-use 收 Forward，按下文 `checkForward` 核验。B 和 A 在 incoming-use 和 accept-use 只解 Forward，裸 Request、混档、缺档一律拒绝。accept-use 的查询串仍取内层已签 Request 的摘要。
 
 1. B 调 `checkArrival(forward,{stream,profile,friend,p,roundId,b,now})`，stream 为 incoming-use。与发现一样，B 从真实 C 连接核 R、C 和通道，核本机 B、P、轮次、请求签名和 Owner。按上述成员条件只转给 audience 对应的 A。
-2. A 按上述成员核验口径确认 B，调 `checkRelay(forward,{stream,profile,audience,r,p,roundId,sender,now})`。stream 为 accept-use，audience 是本机钥，sender 是实际 B 机钥，r、p、roundId 来自本机当前好友关系。A 核 R 直签、请求受众与轮次，独立复核 Owner、dCert、摘要与期限。B 和 A 都用本机时钟。
-3. A 调 `checkUseTarget(request,{profile,subject,grantId,generation})`，将已验请求的 R、授权 ID、代次与本机原账同一行比对。调用方提供期望值，禁止从请求回填。A 无需 C↔B 通道事实。宿主仍须消费证明并逐次核权，答复由 A 签，D 用 `checkReply` 验。
+2. A 按上述成员核验口径确认 B，调 `checkRelay(forward,{stream,profile,audience,p,roundId,sender,now})`。stream 为 accept-use，audience 是本机钥，sender 是实际 B 机钥，p、roundId 来自本机当前好友关系。A 核 R 直签、请求受众与轮次，独立复核 Owner、dCert、摘要与期限。B 和 A 都用本机时钟。
+3. A 在 `checkRelay` 通过后调用 `checkUseTarget(request,{subject,p,roundId,audience,grantId,generation})`。它只核完整档使用请求与本机原账同一行，要求 subject 等于 R，提供方根 P、轮次、持有机钥 A、授权 ID 和代次逐项相同。即使当前关系有效，旧轮次或其他持有机的行也不能使用。它不验签，不读取原账行的 profile。调用方提供期望值，禁止从请求回填。A 无需 C↔B 通道事实。宿主仍须消费证明并逐次核权，答复由 A 签，D 用 `checkReply` 验。
 
 本版没有只传 Request 的转送路径。互认挑战只为 Route 选路和 B 与候选 A 的首次互认发起，D 的本人请求一律以封套经 C、B 到达 A。
 
@@ -205,7 +205,9 @@ D 调 `checkGathered(gathered,request,now)` 验 locate：先核原请求本身�
 
 每跳只接受 v=1。管理、互认、选路、定位与发现沿用 `discovery/2`，Located 和 Gathered 只答该档的 locate。使用请求单独采用 `root-lock-revoke-receipt-view/1`。同一请求从发起到答复的 profile 必须一致。宿主从已核实现和本次可信上下文取档，禁止从来包选档或自动降档。`discovery/1`、B 签的定位答复、Hint 与 HintAck 已退役，解码即拒。
 
-宿主显式传 profile 给 `decodeStream` 和各入口校验。使用流省略即拒。原发现调用可继续省略 `checkArrival`、`checkRelay` 的 profile 和 `checkRelay` 的 stream，此时仅按发现处理。各端须已核安装本次契约及宿主实现，档名和 Selected 本身不能证明已互认。核对所有应答（含 Managed、Located、Gathered 与 Failure）。缺版本、缺安全能力、旧端、混装或多字段均拒绝，隐藏或提示升级。
+宿主须在 incoming-use、accept-use 的 `decodeStream` 以及 `checkArrival` 和 `checkRelay` 的使用分支显式指定完整档，省略即拒。start-use、forward-use 的解码和旧校验器 `checkForward`、`checkIncoming`、`checkTarget` 保留省略 profile 时默认完整档的行为。发现流的 `checkArrival`、`checkRelay` 固定按 `discovery/2` 校验，忽略调用方的 profile。`checkRelay` 省略 stream 时仍按 accept-discovery 处理。
+
+各端须已核安装本次契约及宿主实现，档名和 Selected 本身不能证明已互认。核对所有应答（含 Managed、Located、Gathered 与 Failure）。缺版本、缺安全能力、旧端、混装或多字段均拒绝，隐藏或提示升级。
 
 仅支持发现的宿主仍须有管理、定位、互认、选路及本人发现所需全部核验、锁定、撤权、取消和防重放能力。网关五流仍须在运行，use 入口一律拒绝。只准 locate 和 discover。A 只返回已核 R 对应且当前启用、同 P/A 同轮、未撤销并能核锁的行，回包前复核。发现答复每项仍为 supported=false，不授使用权。仅支持发现的宿主只可显示名称和不可用状态，不进入 list、会话、侧栏或写入。
 

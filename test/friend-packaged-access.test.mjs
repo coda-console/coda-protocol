@@ -9,8 +9,7 @@ import {
 } from '@coda-console/protocol/friend-packaged-access-v1';
 import { signature } from './signed-vectors.mjs';
 
-const { request, now, expected, keys, route, reply, owner } = v;
-const target = { ...v.target, profile: route.profile };
+const { request, now, expected, target, keys, route, reply, owner } = v;
 const atC = { ...route, space: owner.space, b: keys.b };
 const row = { ...keys, grantId: target.grantId, revision: 3 };
 const [located] = v.gathered.located;
@@ -67,6 +66,7 @@ test('single-row toggle, C selection, locate answered by A, discover and use at 
   checkReply(v.discovered, v.discover, now);
   checkForward({ request, owner }, 'forward-use', atC, now);
   checkIncoming(request, 'incoming-use', target, now);
+  checkTarget(request, target, now);
   checkReply(reply, request, now);
   checkReply(v.receipt, v.lookup, now);
   assert.throws(() => checkGathered(v.gathered, v.discover, now), /binding/);
@@ -98,7 +98,7 @@ test('closed command and response pairs, no execution or generic service argumen
 
 test('fixed rejections, including re-signed machine substitutions and changed trusted context', () => {
   const checks = {
-    request: q => checkRequest(q, now), target: t => checkTarget(request, { ...t, profile: route.profile }, now),
+    request: q => checkRequest(q, now), target: t => checkTarget(request, t, now),
     owner: o => checkForward({ request, owner: o }, 'forward-use', atC, now),
     reply: r => checkReply(r, request, now), clock: t => checkRequest(request, t.now),
   };

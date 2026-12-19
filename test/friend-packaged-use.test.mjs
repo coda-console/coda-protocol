@@ -15,7 +15,7 @@ const { now, keys } = v;
 const atC = { ...discovery.route, profile, b: keys.b, space: v.owner.space };
 const atB = { ...use.arrival, profile, now };
 const atA = { ...use.relay, profile, now };
-const row = { ...use.target, profile };
+const row = use.target;
 const bytes = value => Buffer.from(canonical(value));
 const post = (name, search = '') => ({
   kind: (name.startsWith('start-') || name.startsWith('accept-') ? records.host : records.gateway).name,
@@ -52,21 +52,34 @@ test('use requires Forward at C, B and A, Request at D', () => {
   assert.throws(() => checkRelay(apply.request, atA), /invalid/);
 });
 
-test('use requires an explicit full profile at every entry', () => {
+test('legacy use checks default to full but reject an explicitly wrong profile', () => {
+  const forward = packet(apply);
+  const { profile: omitted, ...route } = atC;
+  checkForward(forward, 'forward-use', route, now);
+  for (const [name, value] of [['start-use', apply.request], ['forward-use', forward]]) {
+    assert.deepEqual(decodeStream({ ...post(name), profile: undefined }, bytes(value)), value);
+    assert.throws(() => decodeStream({ ...post(name), profile: discovery.profile }, bytes(value)), /unsupported/);
+  }
+  const wrong = { ...v.target, profile: discovery.profile };
+  assert.throws(() => checkForward(forward, 'forward-use', { ...route, profile: discovery.profile }, now), /unsupported/);
+  assert.throws(() => checkIncoming(apply.request, 'incoming-use', wrong, now), /unsupported/);
+  assert.throws(() => checkTarget(apply.request, wrong, now), /unsupported/);
+});
+
+test('use envelopes at B and A require an explicit full profile', () => {
   const forward = packet(apply);
   for (const profile of [undefined, discovery.profile]) {
-    for (const name of ['start-use', 'forward-use', 'incoming-use', 'accept-use']) {
-      const entry = post(name, name === 'accept-use' ? apply.expected.search : '');
-      assert.throws(() => decodeStream({ ...entry, profile }, bytes(name === 'start-use' ? apply.request : forward)), /unsupported/);
-    }
-    const target = { ...v.target, profile };
-    assert.throws(() => checkForward(forward, 'forward-use', { ...atC, profile }, now), /unsupported/);
-    assert.throws(() => checkIncoming(apply.request, 'incoming-use', target, now), /unsupported/);
+    for (const entry of [post('incoming-use'), post('accept-use', apply.expected.search)])
+      assert.throws(() => decodeStream({ ...entry, profile }, bytes(forward)), /unsupported/);
     assert.throws(() => checkArrival(forward, { ...atB, profile }), /unsupported/);
     assert.throws(() => checkRelay(forward, { ...atA, profile }), /unsupported/);
-    assert.throws(() => checkTarget(apply.request, target, now), /unsupported/);
-    assert.throws(() => checkUseTarget(apply.request, { ...row, profile }), /unsupported/);
   }
+});
+
+test('discovery arrival and relay ignore the caller profile even when it is full', () => {
+  const forward = { request: discovery.discover, owner: discovery.discoverOwner };
+  checkArrival(forward, { ...atB, stream: 'incoming-discovery' });
+  checkRelay(forward, { ...atA, stream: 'accept-discovery' });
 });
 
 test('discovery and use envelopes cannot cross streams even with matching signatures', () => {
@@ -87,12 +100,18 @@ test('discovery and use envelopes cannot cross streams even with matching signat
   fullDiscover.owner.sig = signature(v.seeds.d, signingBytes('Owner', fullDiscover.owner));
   assert.throws(() => checkArrival(fullDiscover, { ...atB, stream: 'incoming-discovery' }), /unsupported/);
   assert.throws(() => checkRelay(fullDiscover, { ...atA, stream: 'accept-discovery' }), /unsupported/);
-  assert.throws(() => checkUseTarget(v.discover, { profile, subject: row.subject }), /binding/);
-  assert.throws(() => checkUseTarget(discovery.discover, { ...row, profile: discovery.profile }), /binding/);
+  assert.throws(() => checkUseTarget(v.discover, { ...use.relay, subject: row.subject }), /binding/);
+  assert.throws(() => checkUseTarget({ ...apply.request, profile: discovery.profile }, row), /binding/);
   const mixed = { request: apply.request, owner: discovery.discoverOwner };
   assert.throws(() => decodeStream(post('incoming-use'), bytes(mixed)), /unsupported/);
   assert.throws(() => checkArrival(mixed, atB), /unsupported/);
   assert.throws(() => checkRelay(mixed, atA), /unsupported/);
+});
+
+test('after relay validation the original grant row needs no profile or remote channel', () => {
+  checkRelay(packet(apply), atA);
+  checkUseTarget(apply.request, row);
+  checkUseTarget(apply.request, { ...row, profile: discovery.profile });
 });
 
 test('use binds the authenticated channel at B, actual relay at A and local grant row', () => {
@@ -105,8 +124,11 @@ test('use binds the authenticated channel at B, actual relay at A and local gran
     parts.reduce((obj, key) => obj[key], input[at])[field] = value;
     if (signer) input.owner.sig = signature(v.seeds[signer], signingBytes('Owner', input.owner));
     const rejects = check => assert.throws(check, { message: error }, at + '.' + path);
-    if (at === 'target') rejects(() => checkUseTarget(input.request, input.target));
-    else {
+    if (at === 'target') {
+      // The current relationship matches even when the row belongs to an old round or another holder.
+      checkRelay(packet(input), input.relay);
+      rejects(() => checkUseTarget(input.request, input.target));
+    } else {
       if (at !== 'relay') rejects(() => checkArrival(packet(input), input.arrival));
       if (at !== 'arrival') rejects(() => checkRelay(packet(input), input.relay));
     }

@@ -2,9 +2,9 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
-## 6.80.0 — 2026-12-20
+## 6.80.0 — 2026-12-19
 
-- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 的使用流须显式指定完整档。incoming-use、accept-use 只解 Forward。`checkArrival` 与 `checkRelay` 按实际流验封套，A 在 `checkRelay` 后用 `checkUseTarget` 核本机授权，无需远端好友通道事实。保留 `checkTarget`。
+- [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 的 incoming-use、accept-use 只解 Forward，解码和验使用封套须显式指定完整档。`checkArrival` 与 `checkRelay` 按实际流验封套，A 在 `checkRelay` 后用 `checkUseTarget` 核原行的主体、提供方根、轮次、持有机、授权 ID 和代次，无需远端好友通道事实。旧校验器沿用默认档位，发现封套的到达与转送校验忽略调用方的档位。
 - 新增 [apply 与 open 四跳向量](vectors/friend-packaged-use-v1.json)。发现仍为 `discovery/2`。记录、流名、签名域及稳定面不变，未启用运行时。
 
 ## 6.79.0 — 2026-12-19
