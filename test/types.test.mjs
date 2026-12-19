@@ -1,6 +1,7 @@
 // The plugin types (plugin.d.mts, `@coda-console/protocol/types`): which are there, that they are shipped and exported, and that
 // nothing of a test host is in them.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -19,11 +20,14 @@ test('the public types of a plugin are all declared', () => {
     'ManifestContributions', 'AgentDeclaration', 'PackagedAgentDeclaration']) assert.ok(declared.includes(name), `${name} 没有导出`);
 });
 
-test('views.register accepts open and synchronous transact providers for packaged views', () => {
+test('views.register requires open, synchronous transact or both', () => {
+  execFileSync(process.execPath, [
+    fileURLToPath(import.meta.resolve('typescript/bin/tsc')),
+    '--strict', '--noEmit', '--skipLibCheck', '--module', 'nodenext',
+    fileURLToPath(new URL('./views-register.mts', import.meta.url)),
+  ], { stdio: 'inherit' });
   const views = /views: Readonly<\{([\s\S]*?)\n  \}>;/.exec(source)[1];
   assert.match(source, /Provide at least one of `open` and `transact`/);
-  assert.match(views, /register\(id: string, provider: \{\s+open\?\(view: ViewInstance\): void \| Promise<void>;/);
-  assert.match(views, /transact\?\(input: TransactInput, scope: TransactScope\): TransactResult;\s+\}\): \{ dispose\(\): void \};/);
   assert.match(views, /unrecognized action\s+\* return `\{ error: 'unsupported' \}` and never write/);
 });
 

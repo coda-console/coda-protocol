@@ -681,14 +681,14 @@ export interface Coda {
   }>;
   /** Trial. Register a declared view (`contributes.views`). Provide at least one of `open` and `transact`. */
   views: Readonly<{
-    register(id: string, provider: {
-      open?(view: ViewInstance): void | Promise<void>;
-      /**
-       * Synchronous. Match the action before doing any work. For an unrecognized action
-       * return `{ error: 'unsupported' }` and never write. The host freezes both arguments.
-       */
-      transact?(input: TransactInput, scope: TransactScope): TransactResult;
-    }): { dispose(): void };
+    /**
+     * `transact` is synchronous. Match the action before doing any work. For an unrecognized action
+     * return `{ error: 'unsupported' }` and never write. The host freezes both arguments.
+     */
+    register(id: string, provider:
+      | { open: ViewOpen; transact?: ViewTransact }
+      | { open?: ViewOpen; transact: ViewTransact }
+    ): { dispose(): void };
   }>;
   /** Trial. Protocol contributions: a contributor to another protocol's records, and an upload of this machine's. */
   protocols: Readonly<{
@@ -871,6 +871,9 @@ export interface ProtocolObject {
 
 /** What a contributor adds: only the fields the protocol declares as contributions, each of the value the protocol says (an object, not a list or a scalar); `null` adds nothing. */
 export type Contribution = { [field: string]: Json };
+
+type ViewOpen = (view: ViewInstance) => void | Promise<void>;
+type ViewTransact = (input: TransactInput, scope: TransactScope) => TransactResult;
 
 type TransactPage = {
   readonly threadId: string;
