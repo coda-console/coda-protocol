@@ -32,7 +32,7 @@ R 是使用人根，P 是提供人根。小写 d/c/b 和 a 或 audience 均为�
 
 ### 发现封套（discovery/2）
 
-incoming-discovery 和 accept-discovery 按顶层 owner 是否存在一次选定 Forward 或原 Request，失败不回落。B 与 A 只收封套，解出裸 Request 即拒。发现封套只用于 `discovery/2`：`decodeStream` 在这两条流的 Forward 分支、`checkArrival` 与 `checkRelay` 在内部都固定只收该档，与调用方传入的 profile 无关。`discovery/1` 不再是合法 profile，解码即拒 invalid。完整档的 Request 与 Owner 即使签名都有效，也拒 unsupported。scope 和 accept 的唯一查询串 `?requestHash=` 加 H(完整已签 Request) 均按内层请求计算。选路仍互认。转送封套时 C 宿主在本空间核 checkForward 后直接开好友流，不需要 mutual 条目。各跳不经插件交接，不改字节、不重签。
+incoming-discovery 和 accept-discovery 按顶层 owner 是否存在一次选定 Forward 或原 Request，失败不回落。B 与 A 只收封套，解出裸 Request 即拒。发现封套只用于 `discovery/2`。调用 `decodeStream` 时须显式指定该档。`checkArrival` 与 `checkRelay` 在发现分支固定只收该档，忽略调用方传入的 profile。`discovery/1` 不再是合法 profile，解码即拒 invalid。完整档的 Request 与 Owner 即使签名都有效，也拒 unsupported。scope 和 accept 的唯一查询串 `?requestHash=` 加 H(完整已签 Request) 均按内层请求计算。选路仍互认。转送封套时 C 宿主在本空间核 checkForward 后直接开好友流，不需要 mutual 条目。各跳不经插件交接，不改字节、不重签。
 
 locate 与 discover 都由持有机 A 裁决，只有 A 签名。B 不终结、不签答、不保存，宿主与隔离处理器用同一条规则，B=A 不另设分支。
 
@@ -158,8 +158,8 @@ locate 与 discover 走发现流，其余动作走使用流。Command 所有字�
 | locate | 无 | 无 Reply：各 A 签 Located，B 汇集为 Gathered |
 | discover | cursor | items 至少一项，每项仅 G、name、supported，下一 cursor |
 | list | G、cursor | threads 每项仅 threadId、title，下一 cursor |
-| open | T | threadId、最多 64 条本人对话消息、最多 8 个 views、cursor |
-| refresh | T、cursor、waitMs | 同 open，仅返回增量和当前 views，等待至多 10000 ms |
+| open | T | threadId、按时间顺序排列的最近至多 64 条本人可读对话消息、最多 8 个 views、cursor |
+| refresh | T、cursor、waitMs | 同 open，仅返回游标之后的增量（至多 64 条）及当前 views，waitMs 至多 10000 ms |
 | create | G、body.text | 明确新建一次，回 Receipt |
 | send | T、body.text | 只续发本会话，回 Receipt |
 | receipt | G、originalId、fingerprint | 原写入的本人 Receipt |
@@ -169,7 +169,7 @@ locate 与 discover 走发现流，其余动作走使用流。Command 所有字�
 | messages | I、cursor | 下一 cursor 及至多 32 条 objectId、version、text、allowed |
 | apply | I、operation、objectId、version、body.text | 本机事务 Receipt |
 
-- 游标首取 null，discover/list 每页至多 32 项，返回 null 表示结束，discover 只在还有下一项时给非空游标。open 从当前可读对话起点开始，refresh 续取。messages 从初始化到增量。游标不透明，绑定 R、P、A、G（发现绑定轮次）、动作序列及适用会话、实例。游标失效重开，不接受外部偏移、路径或搜索。原 ID 会话每条过 allowsThread 且 person、目录、裸实例与封装全等，关联数据同过滤，打开不创建。
+- 游标首取 null，discover/list 每页至多 32 项，返回 null 表示结束，discover 只在还有下一项时给非空游标。`open` 取本次打开时最近至多 64 条可读对话消息，按时间顺序返回，游标指向返回的最后一条。`refresh` 只返回该游标之后的增量，`waitMs` 是等待上限，A 可立即返回。messages 从初始化到增量。游标不透明，绑定 R、P、A、G（发现绑定轮次）、动作序列及适用会话、实例。游标失效重开，不接受外部偏移、路径或搜索。原 ID 会话每条过 allowsThread 且 person、目录、裸实例与封装全等，关联数据同过滤，打开不创建。
 - 原生写仅单目标 submissions，作者 R，纯文字 1–16384 个 Unicode 标量，拒绝 ECMAScript trim 后为空。保留原文，禁附件、命令展开、流程、交接、触发器、工作树及覆盖执行参数。锁定模型、推理、选项、审批档位和工具权限交集。禁止离机、代批准与借机主服务。Receipt 只含 pending、unknown，或原生 accepted 加 threadId，或插件 committed 加严格递增的新 version。
 - 只从会话投影按 guestView 开独立实例，绑定 D、R、G、会话和视图，每次 guestBound 复验。只发该插件已发布的清单内资产，单个至多 256 KiB，至多 32 项。按内容地址在原沙箱加载，禁止外连。读消息仅投影获准对象与本人内容。allowed 是该对象逐项准许的 draft、submit 子集，分别保存本人草稿或提交本人文字结果。只映射到该视图已准的本机实例 call，逐项校验参数、对象归属、可写状态、版本和当前可见实例的用户提交。无通用签名、query、流或服务代理，页面拿不到签名材料。需额外本人确认的动作禁用。重连重开实例。
 - A 只构造本地单行受限访客主体，owner=false，不接受外来 principal。派生会话、工具、子任务、回调、事件与队列均继承来历，在任何非本机定位、调用、开流前拒绝。不能证明进程与插件不绕行、数据隔离、条件写和查回能力时不得开放。
@@ -197,7 +197,7 @@ Request 签入 v、profile、r、p、roundId、d、c、b、audience、requestId�
 
 B 转送发现与使用请求时都调用 `acceptAddress(request, holderId)`，取 record、name、method、suffix、search 给 openStream，附原始正文与 signal。holderId 是 B 自己定位到的 A 的 serviceID：locate 为每台候选 A，discover 和使用动作为 audience 对应的那台。唯一原始查询串是 `?requestHash=` 加 H(包含 sig 的完整 Request)，禁止重复、编码变体或多余参数，同一 locate 对每台候选 A 用同一查询串。机器签名均不授予 R 的意图。
 
-`checkRequest(request,now)` 只验专项签名及静态限制。`checkTarget(request,expected,now)` 保留给能核验认证 friend 的调用方与旧向量，核 profile、r、p、roundId、c、b、audience、实际 accept 流和查询串、通道，使用动作另核原行。持有机接收使用封套按上文依次解码、验转送、核原行，单独调用 `checkUseTarget` 不能验签或授予权限。
+`checkRequest(request,now)` 只验专项签名及静态限制。持有机接收使用封套按上文依次解码、验转送、核原行，单独调用 `checkUseTarget` 不能验签或授予权限。
 
 D 调 `checkGathered(gathered,request,now)` 验 locate：先核原请求本身，R 签名与时效有效、动作为 locate、档为 `discovery/2`，空结果也不例外，否则动作不对或迟到的空答复会被当成本次定位的合法结果。再逐份核 A 签名、requestHash=H(该 locate)、P 签发给 a 的有效 aCert、iat 到 exp 落在请求与证书的有效期之内，两端都核（B 对单份答复调 `checkLocated`，同样先核原请求），同一 a 重复即拒，任一份不合格整份拒绝。D 调 `checkReply(reply,request,now)` 验 discover 等其他动作：最终受众签名、原请求全摘要、r、适用代次（非使用为 null）、动作和结果。答复有效期包含在请求期内，使用发送时保存的请求比对。原生端还需核本地访问代次、当前根、通道和实例仍有效，晚答丢弃。网关原样返回，不落正文、签名、凭据、重试队列，不回调。
 
@@ -205,11 +205,13 @@ D 调 `checkGathered(gathered,request,now)` 验 locate：先核原请求本身�
 
 每跳只接受 v=1。管理、互认、选路、定位与发现沿用 `discovery/2`，Located 和 Gathered 只答该档的 locate。使用请求单独采用 `root-lock-revoke-receipt-view/1`。同一请求从发起到答复的 profile 必须一致。宿主从已核实现和本次可信上下文取档，禁止从来包选档或自动降档。`discovery/1`、B 签的定位答复、Hint 与 HintAck 已退役，解码即拒。
 
-宿主须在 incoming-use、accept-use 的 `decodeStream` 以及 `checkArrival` 和 `checkRelay` 的使用分支显式指定完整档，省略即拒。start-use、forward-use 的解码和旧校验器 `checkForward`、`checkIncoming`、`checkTarget` 保留省略 profile 时默认完整档的行为。发现流的 `checkArrival`、`checkRelay` 固定按 `discovery/2` 校验，忽略调用方的 profile。`checkRelay` 省略 stream 时仍按 accept-discovery 处理。
+宿主调用 `decodeStream`、`checkForward`、`checkIncoming` 等需要指定档位的校验器时，一律显式传入 `profile`，省略即拒 `unsupported`。四条使用流以及 `checkArrival`、`checkRelay` 的使用分支都须显式指定完整档。发现流的 `checkArrival`、`checkRelay` 固定按 `discovery/2` 校验，忽略调用方的 profile。`checkRelay` 省略 stream 时仍按 accept-discovery 处理。
 
 各端须已核安装本次契约及宿主实现，档名和 Selected 本身不能证明已互认。核对所有应答（含 Managed、Located、Gathered 与 Failure）。缺版本、缺安全能力、旧端、混装或多字段均拒绝，隐藏或提示升级。
 
-仅支持发现的宿主仍须有管理、定位、互认、选路及本人发现所需全部核验、锁定、撤权、取消和防重放能力。网关五流仍须在运行，use 入口一律拒绝。只准 locate 和 discover。A 只返回已核 R 对应且当前启用、同 P/A 同轮、未撤销并能核锁的行，回包前复核。发现答复每项仍为 supported=false，不授使用权。仅支持发现的宿主只可显示名称和不可用状态，不进入 list、会话、侧栏或写入。
+仅支持发现的宿主仍须有管理、定位、互认、选路及本人发现所需全部核验、锁定、撤权、取消和防重放能力。网关五流仍须在运行，use 入口一律拒绝。只准 locate 和 discover。A 只返回已核 R 对应且当前启用、同 P/A 同轮、未撤销并能核锁的行，回包前复核。
+
+`discovery/2` 的发现答复中，每项 `supported` 恒为 `false`，接收方仍须严格校验为 `false`。该字段不作使用门禁，能否使用以完整档 `list` 的实际结果为准。持有机无使用能力时可签回 `Result.error: unsupported`。旧端可能只返回未签名的失败，客户端按「不可确认」处理。
 
 Reply 至多 524288 字节，其余实体各至多 65536 字节，含包装，按每跳较小可用预算构造；超限拒绝或分页，禁止截断。总截止取本次证明截止与发起后 30 秒较早者，不因换跳延长。
 

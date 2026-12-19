@@ -14,9 +14,42 @@ test('the public types of a plugin are all declared', () => {
   for (const name of ['Json', 'Ref', 'KeyRef', 'HandledRef', 'Effects', 'BlobPointer', 'CallError', 'QueryOptions', 'CallOptions', 'Caller', 'CallerOrigin', 'CallerPrincipal', 'DelegatedFriend', 'Context',
     'Handler', 'StreamCaller', 'ServeContext', 'StreamContext', 'ServeHandler', 'StreamHandler', 'Interrupted', 'Resume', 'Disposable',
     'SpawnOptions', 'Process', 'Settings', 'SettingsGetOptions', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'EventScope', 'EventOrigin', 'MachineEvent', 'ProtocolEvent', 'EmitEventOptions', 'EmitEventResult', 'Coda', 'ProtocolObject',
-    'Contribution', 'ViewInstance', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller', 'ModelServiceApi', 'PhysicalModelService', 'LocalModelServiceHandle',
+    'Contribution', 'ViewInstance', 'TransactInput', 'TransactScope', 'TransactResult', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller', 'ModelServiceApi', 'PhysicalModelService', 'LocalModelServiceHandle',
     'TunnelNode', 'TunnelEndpoint', 'TunnelError', 'OpenTunnelOptions', 'TunnelRelayOpening', 'TunnelRelayDecision', 'TunnelPeer', 'TunnelEndpointHandler', 'ServeTunnelHandlers',
     'ManifestContributions', 'AgentDeclaration', 'PackagedAgentDeclaration']) assert.ok(declared.includes(name), `${name} 没有导出`);
+});
+
+test('views.register accepts open and synchronous transact providers for packaged views', () => {
+  const views = /views: Readonly<\{([\s\S]*?)\n  \}>;/.exec(source)[1];
+  assert.match(source, /Provide at least one of `open` and `transact`/);
+  assert.match(views, /register\(id: string, provider: \{\s+open\?\(view: ViewInstance\): void \| Promise<void>;/);
+  assert.match(views, /transact\?\(input: TransactInput, scope: TransactScope\): TransactResult;\s+\}\): \{ dispose\(\): void \};/);
+  assert.match(views, /unrecognized action\s+\* return `\{ error: 'unsupported' \}` and never write/);
+});
+
+test('packaged transactions distinguish submission, lookup and read-only messages', () => {
+  const input = /export type TransactInput = ([\s\S]*?)\n\);/.exec(source)[1];
+  const scope = /export type TransactScope = ([\s\S]*?)\n\);/.exec(source)[1];
+  const result = /export type TransactResult =([\s\S]*?)\n\n/.exec(source)[1];
+  const page = /type TransactPage = \{([\s\S]*?)\n\};/.exec(source)[1];
+  for (const key of ['threadId', 'viewId', 'instanceId']) assert.ok(page.includes(`readonly ${key}: string;`), key);
+  for (const key of ['grantId', 'generation']) assert.ok(input.includes(`readonly ${key}: string;`), key);
+  for (const key of ['subject', 'grant', 'projectId', 'agentRef', 'packaged', 'device', 'generation', 'requestId'])
+    assert.ok(scope.includes(`readonly ${key}: string;`), key);
+  assert.match(scope, /readonly owner: false;/);
+  assert.match(source, /type TransactOperation = 'draft' \| 'submit';/);
+  assert.match(input, /API Level 91\.[^\n]*\n  \| \(TransactPage & \{\s+readonly action: 'apply';/);
+  assert.match(input, /operation: TransactOperation;\s+readonly objectId: string;\s+readonly version: number;\s+readonly body: \{ readonly text: string \}/);
+  assert.match(input, /API Level 91\.[^\n]*\n  \| \{ readonly action: 'receipt'; readonly originalId: string; readonly fingerprint: string; readonly body: Record<string, never> \}/);
+  assert.match(input, /API Level 92\.[^\n]*\n  \| \(TransactPage & \{ readonly action: 'messages'; readonly cursor: string \| null; readonly body: Record<string, never> \}/);
+  assert.match(scope, /TransactPage & \{\s+readonly action: 'apply';\s+readonly active: true;\s+readonly operations: readonly \[TransactOperation\];\s+readonly userSubmission: true;\s+readonly fingerprint: string;/);
+  assert.ok(scope.includes("{ readonly action: 'receipt' }"));
+  assert.ok(scope.includes("TransactPage & { readonly action: 'messages'; readonly active: true; readonly operations: readonly [] }"));
+  assert.ok(result.includes("{ action: 'apply' | 'receipt'; data: { state: 'committed'; version: number } }"));
+  assert.ok(result.includes("{ action: 'messages'; data: { cursor: string; items: { objectId: string; version: number; text: string; allowed: [] }[] } }"));
+  const errors = read('../schemas/friend-packaged-access/wire-v1.json');
+  const failure = JSON.parse(errors).$defs.Result.oneOf.find(branch => branch.properties.error);
+  assert.deepEqual([...result.split('{ error: ')[1].matchAll(/'([^']+)'/g)].map(m => m[1]), failure.properties.error.enum);
 });
 
 test('ManifestContributions types the optional manifest keys, all optional', () => {

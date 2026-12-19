@@ -679,8 +679,17 @@ export interface Coda {
   services: Readonly<{
     register(id: string, handler: (request: IncomingMessage, response: ServerResponse, caller: Readonly<{ [key: string]: Json }>) => void | Promise<void>): Promise<{ dispose(): Promise<void> }>;
   }>;
-  /** Trial. The plugin's own pages: `register` the provider of a view the manifest declares (`contributes.views`); its `open` is called each time one is opened. */
-  views: Readonly<{ register(id: string, provider: { open(view: ViewInstance): void | Promise<void> }): { dispose(): void } }>;
+  /** Trial. Register a declared view (`contributes.views`). Provide at least one of `open` and `transact`. */
+  views: Readonly<{
+    register(id: string, provider: {
+      open?(view: ViewInstance): void | Promise<void>;
+      /**
+       * Synchronous. Match the action before doing any work. For an unrecognized action
+       * return `{ error: 'unsupported' }` and never write. The host freezes both arguments.
+       */
+      transact?(input: TransactInput, scope: TransactScope): TransactResult;
+    }): { dispose(): void };
+  }>;
   /** Trial. Protocol contributions: a contributor to another protocol's records, and an upload of this machine's. */
   protocols: Readonly<{
     register(kind: string, key: string, handler: (object: ProtocolObject, key: string) => Contribution | null | Promise<Contribution | null>): Disposable;
@@ -862,6 +871,62 @@ export interface ProtocolObject {
 
 /** What a contributor adds: only the fields the protocol declares as contributions, each of the value the protocol says (an object, not a list or a scalar); `null` adds nothing. */
 export type Contribution = { [field: string]: Json };
+
+type TransactPage = {
+  readonly threadId: string;
+  readonly viewId: string;
+  readonly instanceId: string;
+};
+
+type TransactOperation = 'draft' | 'submit';
+
+/** The holder's checked input for a packaged view. */
+export type TransactInput = {
+  readonly grantId: string;
+  readonly generation: string;
+} & (
+  /** API Level 91. Apply one user submission. */
+  | (TransactPage & {
+      readonly action: 'apply';
+      readonly operation: TransactOperation;
+      readonly objectId: string;
+      readonly version: number;
+      readonly body: { readonly text: string };
+    })
+  /** API Level 91. Look up a previous write without repeating it. */
+  | { readonly action: 'receipt'; readonly originalId: string; readonly fingerprint: string; readonly body: Record<string, never> }
+  /** API Level 92. Read only, starting with a null cursor. */
+  | (TransactPage & { readonly action: 'messages'; readonly cursor: string | null; readonly body: Record<string, never> })
+);
+
+/** The holder derives this scope from the person's grant. Its action matches the input. */
+export type TransactScope = {
+  readonly owner: false;
+  readonly subject: string;
+  readonly grant: string;
+  readonly projectId: string;
+  readonly agentRef: string;
+  readonly packaged: string;
+  readonly device: string;
+  readonly generation: string;
+  readonly requestId: string;
+} & (
+  | (TransactPage & {
+      readonly action: 'apply';
+      readonly active: true;
+      readonly operations: readonly [TransactOperation];
+      readonly userSubmission: true;
+      readonly fingerprint: string;
+    })
+  | { readonly action: 'receipt' }
+  | (TransactPage & { readonly action: 'messages'; readonly active: true; readonly operations: readonly [] })
+);
+
+/** Echo the requested action on success. A read returns at most 32 items and grants no operations. */
+export type TransactResult =
+  | { action: 'apply' | 'receipt'; data: { state: 'committed'; version: number } }
+  | { action: 'messages'; data: { cursor: string; items: { objectId: string; version: number; text: string; allowed: [] }[] } }
+  | { error: 'unsupported' | 'invalid' | 'forbidden' | 'expired' | 'replay' | 'revoked' | 'not_found' | 'conflict' | 'limit' | 'timeout' | 'unavailable' | 'unknown' };
 
 /** A page of the plugin's, opened, as its view provider's `open` is given it. */
 export interface ViewInstance {
