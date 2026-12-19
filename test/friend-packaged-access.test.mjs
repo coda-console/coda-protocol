@@ -66,6 +66,7 @@ test('single-row toggle, C selection, locate answered by A, discover and use at 
   checkReply(v.discovered, v.discover, now);
   checkForward({ request, owner }, 'forward-use', atC, now);
   checkIncoming(request, 'incoming-use', target, now);
+  checkTarget(request, target, now);
   checkReply(reply, request, now);
   checkReply(v.receipt, v.lookup, now);
   assert.throws(() => checkGathered(v.gathered, v.discover, now), /binding/);
@@ -143,14 +144,16 @@ test('replayed proof, fresh proof after path and instance change, conflict and r
 
 test('actual POST targets, exact raw search and empty suffix at every hop', () => {
   const bytes = Buffer.from(expected.requestJCS);
-  const start = { kind: records.host.name, name: 'start-use', method: 'POST', suffix: '', search: '' };
+  const start = { profile: route.profile, kind: records.host.name, name: 'start-use', method: 'POST', suffix: '', search: '' };
   const accept = { ...start, name: 'accept-use', search: expected.search };
   const incoming = { ...start, kind: records.gateway.name, name: 'incoming-use' };
-  for (const entry of [start, accept, incoming]) assert.deepEqual(decodeStream(entry, bytes), request);
+  assert.deepEqual(decodeStream(start, bytes), request);
+  const packet = Buffer.from(canonical({ request, owner }));
+  for (const entry of [accept, incoming]) assert.deepEqual(decodeStream(entry, packet), { request, owner });
   for (const wrong of [{ name: 'start-discovery' }, { kind: records.gateway.name }, { method: 'GET' }, { suffix: '/' }, { search: '?x=1' }])
     assert.throws(() => decodeStream({ ...start, ...wrong }, bytes));
-  assert.throws(() => decodeStream(accept, Buffer.from(canonical(v.retry))));
-  assert.throws(() => decodeStream({ ...accept, search: expected.search + '&' + expected.search.slice(1) }, bytes));
+  assert.throws(() => decodeStream(accept, Buffer.from(canonical({ request: v.retry, owner }))));
+  assert.throws(() => decodeStream({ ...accept, search: expected.search + '&' + expected.search.slice(1) }, packet));
   assert.throws(() => decodeStream({ ...incoming, name: 'forward-use' }, bytes));
 });
 
