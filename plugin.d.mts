@@ -683,7 +683,8 @@ export interface Coda {
   views: Readonly<{
     /**
      * `transact` is synchronous. Match the action before doing any work. For an unrecognized action
-     * return `{ error: 'unsupported' }` and never write. The host freezes both arguments.
+     * return `{ error: 'unsupported' }` and never write. API Level 92 and later treat this as a definitive
+     * rejection. See `TransactResult` for Level 91. The host freezes both arguments.
      */
     register(id: string, provider:
       | { open: ViewOpen; transact?: ViewTransact }
@@ -925,11 +926,19 @@ export type TransactScope = {
   | (TransactPage & { readonly action: 'messages'; readonly active: true; readonly operations: readonly [] })
 );
 
-/** Echo the requested action on success. A read returns at most 32 items and grants no operations. */
+/**
+ * Echo the requested action on success. A read returns at most 32 items and grants no operations.
+ * Return `{ error }` only before any write. Use a code the host accepts, such as `unsupported`,
+ * `forbidden`, `conflict` or `unavailable`. The host maps callback codes to wire errors.
+ *
+ * - At API Level 91 only a valid `committed` result is definitive. The host reports `{ error }`
+ *   as `interrupted` with `effects: 'unknown'`.
+ * - At API Level 92 and later the host treats a valid `{ error }` as a definitive rejection with no writes.
+ */
 export type TransactResult =
   | { action: 'apply' | 'receipt'; data: { state: 'committed'; version: number } }
   | { action: 'messages'; data: { cursor: string; items: { objectId: string; version: number; text: string; allowed: [] }[] } }
-  | { error: 'unsupported' | 'invalid' | 'forbidden' | 'expired' | 'replay' | 'revoked' | 'not_found' | 'conflict' | 'limit' | 'timeout' | 'unavailable' | 'unknown' };
+  | { error: string };
 
 /** A page of the plugin's, opened, as its view provider's `open` is given it. */
 export interface ViewInstance {

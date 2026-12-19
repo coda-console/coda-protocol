@@ -18,3 +18,9 @@ coda.views.register('both', {
 coda.views.register('panel', {});
 // @ts-expect-error A transaction must return synchronously.
 coda.views.register('async', { async transact() { return { error: 'unsupported' }; } });
+
+// The host maps callback codes to wire errors.
+declare const callbackCode: string;
+const rejection: TransactResult = { error: callbackCode };
+// @ts-expect-error A callback error code must be a string.
+const invalidRejection: TransactResult = { error: 42 };

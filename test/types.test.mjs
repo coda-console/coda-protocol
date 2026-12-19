@@ -51,9 +51,11 @@ test('packaged transactions distinguish submission, lookup and read-only message
   assert.ok(scope.includes("TransactPage & { readonly action: 'messages'; readonly active: true; readonly operations: readonly [] }"));
   assert.ok(result.includes("{ action: 'apply' | 'receipt'; data: { state: 'committed'; version: number } }"));
   assert.ok(result.includes("{ action: 'messages'; data: { cursor: string; items: { objectId: string; version: number; text: string; allowed: [] }[] } }"));
-  const errors = read('../schemas/friend-packaged-access/wire-v1.json');
-  const failure = JSON.parse(errors).$defs.Result.oneOf.find(branch => branch.properties.error);
-  assert.deepEqual([...result.split('{ error: ')[1].matchAll(/'([^']+)'/g)].map(m => m[1]), failure.properties.error.enum);
+  const contract = /\/\*\*((?:(?!\*\/)[^])*)\*\/\s*export type TransactResult/.exec(source)[1].replace(/\s*\n\s*\*\s*/g, ' ');
+  assert.match(contract, /Return `\{ error \}` only before any write/);
+  assert.match(contract, /host maps callback codes to wire errors/);
+  assert.match(contract, /API Level 91 only a valid `committed` result is definitive\. The host reports `\{ error \}` as `interrupted` with `effects: 'unknown'`/);
+  assert.match(contract, /API Level 92 and later the host treats a valid `\{ error \}` as a definitive rejection with no writes/);
 });
 
 test('ManifestContributions types the optional manifest keys, all optional', () => {
