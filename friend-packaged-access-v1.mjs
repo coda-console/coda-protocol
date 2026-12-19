@@ -8,9 +8,12 @@ import records from './schemas/friend-packaged-access/records-v1.json' with { ty
 const ajv = new Ajv({ strict: true, ownProperties: true }).addSchema(graph).addSchema(wire);
 const requireThat = (ok, code = 'invalid') => { if (!ok) throw new TypeError(code); };
 const full = wire.$defs.Full.const;
-// The raw device envelope (Forward on a discovery stream, checkArrival, checkRelay) exists only for this profile.
 const discovery = 'discovery/2';
-const checkProfile = (value, { profile = full }) => requireThat(value.profile === profile, 'unsupported');
+function checkProfile(value, { profile }) {
+  // Preserve the legacy default outside use. A use request always needs explicit host opt-in.
+  if (profile === undefined && !(value.command && scopeOf(value) === 'use')) profile = full;
+  requireThat(value.profile === profile, 'unsupported');
+}
 const limit = type => type === 'Reply' ? 524288 : 65536;
 
 export function canonical(value) {
@@ -50,15 +53,14 @@ export function decodeStream({ kind, name, method, suffix, search, profile }, by
   const record = [records.host, records.gateway].find(r => r.name === kind);
   requireThat(record && Object.hasOwn(record.streams, name) && method === 'POST' && suffix === '');
   const [hop, scope] = name.split('-');
-  const type = { manage: 'Manage', route: 'Route', select: 'Select', forward: 'Forward' }[hop] ?? 'Request';
+  const useEnvelope = name === 'incoming-use' || name === 'accept-use';
+  const type = useEnvelope ? 'Forward' : { manage: 'Manage', route: 'Route', select: 'Select', forward: 'Forward' }[hop] ?? 'Request';
   const relay = name === 'incoming-discovery' || name === 'accept-discovery';
   const value = decodeBytes(type, bytes, relay);
   const request = value.owner ? value.request : value;
-  // Only the Forward envelope chosen on these two discovery streams, fixed rather than taken from the caller:
-  // a full-profile Request keeps the per-request mutual path. C's own Owner entries are unaffected.
   if (relay && value.owner) requireThat(value.owner.profile === discovery, 'unsupported');
-  checkProfile(value.owner ?? value, { profile });
-  if (value.owner) checkProfile(value.request, value.owner);
+  checkProfile(request, { profile });
+  if (value.owner) checkProfile(value.owner, request);
   if (scope) requireThat(scopeOf(request) === scope, 'binding');
   requireThat(search === (hop === 'accept' ? '?requestHash=' + digest(request) : ''), 'binding');
   return value;
@@ -312,27 +314,27 @@ export function checkOwner({ owner, request }, now) {
   live('Owner', owner, now, owner.d);
 }
 
-// Holder side, the final judge of locate and discover. audience is this machine's key, p and roundId
-// its own anchor and current round. sender is the forwarding machine's key as the holder resolved it
-// from the authenticated same-space connection; this machine's own key for B=A.
-// discovery/2 only, never taken from the caller; checkOwner then pins Owner.profile to the request.
-export function checkRelay(forward, { audience, p, roundId, sender, now }) {
+// Holder side. Only the old discovery path can omit stream and profile.
+// sender is B's authenticated same-space key (this machine's key for B=A).
+export function checkRelay(forward, { stream = 'accept-discovery', profile = discovery, audience, r, p, roundId, sender, now }) {
   checkShape('Forward', forward);
   const { request } = forward;
   checkRequest(request, now);
-  checkProfile(request, { profile: discovery });
+  requireThat(stream === 'accept-' + scopeOf(request), 'binding');
+  checkProfile(request, { profile });
+  if (stream === 'accept-discovery') checkProfile(request, { profile: discovery });
+  else requireThat(request.r === r, 'binding');
   requireThat(request.audience === (request.command.action === 'locate' ? p : audience)
     && request.p === p && request.roundId === roundId && request.b === sender, 'binding');
   checkOwner(forward, now);
 }
 
-// Gateway side, before passing an envelope on unchanged: locate to the candidate holders, discover to the one it names.
-// friend is the authenticated C connection, p and roundId this gateway's current binding, b its own machine key.
-// discovery/2 only, never taken from the caller.
-export function checkArrival(forward, { stream, friend, p, roundId, b, now }) {
+// Gateway side. Only B has the authenticated C connection.
+export function checkArrival(forward, { stream, profile = discovery, friend, p, roundId, b, now }) {
   checkShape('Forward', forward);
   const { request } = forward;
-  checkIncoming(request, stream, { profile: discovery, r: friend.rootAuthor, p, roundId, c: friend.machine, b, friend }, now);
+  checkIncoming(request, stream, { profile, r: friend.rootAuthor, p, roundId, c: friend.machine, b, friend }, now);
+  if (stream === 'incoming-discovery') checkProfile(request, { profile: discovery });
   checkOwner(forward, now);
 }
 
@@ -394,16 +396,19 @@ export function checkTarget(request, expected, now) {
   checkRequest(request, now);
   checkProfile(request, expected);
   same(request, expected, ['r', 'p', 'roundId', 'c', 'b', 'audience']);
-  const { command } = request;
   checkChannel(request, expected.friend);
   requireThat(expected.stream === 'accept-' + scopeOf(request) && expected.search === '?requestHash=' + digest(request), 'binding');
-  if (scopeOf(request) === 'use') {
-    requireThat(expected.subject === request.r, 'binding');
-    same(command, expected, ['grantId', 'generation']);
-  }
+  if (scopeOf(request) === 'use') checkUseTarget(request, expected);
 }
 
-// A's accept stream for a request B hands on: the same locate to each candidate holder, discover to the one it names.
+// After checkRelay, compare only the holder's own grant row. A cannot observe C's connection to B.
+export function checkUseTarget(request, expected) {
+  checkProfile(request, expected);
+  requireThat(request.profile === full && scopeOf(request) === 'use' && expected.subject === request.r, 'binding');
+  same(request.command, expected, ['grantId', 'generation']);
+}
+
+// A's accept stream for a request B hands on: the same locate to each candidate holder, discover and use to the one they name.
 export function acceptAddress(request, holderId) {
   checkShape('UUID', holderId);
   const name = 'accept-' + scopeOf(request);

@@ -9,7 +9,8 @@ import {
 } from '@coda-console/protocol/friend-packaged-access-v1';
 import { signature } from './signed-vectors.mjs';
 
-const { request, now, expected, target, keys, route, reply, owner } = v;
+const { request, now, expected, keys, route, reply, owner } = v;
+const target = { ...v.target, profile: route.profile };
 const atC = { ...route, space: owner.space, b: keys.b };
 const row = { ...keys, grantId: target.grantId, revision: 3 };
 const [located] = v.gathered.located;
@@ -97,7 +98,7 @@ test('closed command and response pairs, no execution or generic service argumen
 
 test('fixed rejections, including re-signed machine substitutions and changed trusted context', () => {
   const checks = {
-    request: q => checkRequest(q, now), target: t => checkTarget(request, t, now),
+    request: q => checkRequest(q, now), target: t => checkTarget(request, { ...t, profile: route.profile }, now),
     owner: o => checkForward({ request, owner: o }, 'forward-use', atC, now),
     reply: r => checkReply(r, request, now), clock: t => checkRequest(request, t.now),
   };
@@ -143,14 +144,16 @@ test('replayed proof, fresh proof after path and instance change, conflict and r
 
 test('actual POST targets, exact raw search and empty suffix at every hop', () => {
   const bytes = Buffer.from(expected.requestJCS);
-  const start = { kind: records.host.name, name: 'start-use', method: 'POST', suffix: '', search: '' };
+  const start = { profile: route.profile, kind: records.host.name, name: 'start-use', method: 'POST', suffix: '', search: '' };
   const accept = { ...start, name: 'accept-use', search: expected.search };
   const incoming = { ...start, kind: records.gateway.name, name: 'incoming-use' };
-  for (const entry of [start, accept, incoming]) assert.deepEqual(decodeStream(entry, bytes), request);
+  assert.deepEqual(decodeStream(start, bytes), request);
+  const packet = Buffer.from(canonical({ request, owner }));
+  for (const entry of [accept, incoming]) assert.deepEqual(decodeStream(entry, packet), { request, owner });
   for (const wrong of [{ name: 'start-discovery' }, { kind: records.gateway.name }, { method: 'GET' }, { suffix: '/' }, { search: '?x=1' }])
     assert.throws(() => decodeStream({ ...start, ...wrong }, bytes));
-  assert.throws(() => decodeStream(accept, Buffer.from(canonical(v.retry))));
-  assert.throws(() => decodeStream({ ...accept, search: expected.search + '&' + expected.search.slice(1) }, bytes));
+  assert.throws(() => decodeStream(accept, Buffer.from(canonical({ request: v.retry, owner }))));
+  assert.throws(() => decodeStream({ ...accept, search: expected.search + '&' + expected.search.slice(1) }, packet));
   assert.throws(() => decodeStream({ ...incoming, name: 'forward-use' }, bytes));
 });
 
