@@ -2,6 +2,10 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.83.0 — 2026-12-20
+
+- 插件清单根新增 `optionalExtensionDependencies`。可选依赖已安装且就绪时向依赖方进程提供当前版本目录，缺席不阻挡安装、更新或加载，只提供文件；重复项和非法 ID 由 schema 拒绝，同依赖重复与自依赖由宿主判定。
+
 ## 6.82.0 — 2026-12-20
 
 - 更新目录封装助手好友事务的插件 TypeScript 类型。`messages` 的 `scope.operations` 表示本次调用的宿主操作上限，结果的 `allowed` 使用操作名数组并要求为该上限的子集；`messages` 本身不产生提交。移除 `apply` scope 的 `userSubmission`。线上格式、schema、向量和运行时代码不变。

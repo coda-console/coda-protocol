@@ -430,6 +430,8 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 }
 ```
 
+清单根上的 `extensionDependencies` 是必需依赖的插件 ID 数组。`optionalExtensionDependencies` 是可选依赖的插件 ID 数组，元素不重复：依赖的插件已安装且就绪时，宿主把它当前生效版本的目录交给依赖方进程；没装不阻挡依赖方的安装、更新或加载；只提供文件，不提供命令。可选依赖不参与安装顺序、环检查、规划试算或卸载连带。同一个 ID 同时出现在两种依赖里，或依赖自己，由宿主读取清单时拒绝。
+
 `contributes.protocols` 是插件拥有的定义，每份都按定义文档 schema 校验；定义里的命名空间必须等于插件 ID。`contributes.protocolImplementations` 是插件实现的协议列表，可以包含别的命名空间下的协议（包括 `coda/...`），最多 100 项。每项有两种写法：
 
 ```json

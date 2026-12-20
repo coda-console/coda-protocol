@@ -546,6 +546,14 @@ test('a manifest\'s optionalUses has the same shape as uses', () => {
   assert.equal(manifestProblem({ id: 'my-plugin', optionalUses: { 'coda/friend@1': Array.from({ length: 50 }, (_, i) => `g${i}`) } }), null);
 });
 
+test('a manifest\'s optional extension dependencies are plugin IDs without duplicates', () => {
+  for (const dependencies of [[], ['helper'], ['helper', 'other-plugin']])
+    assert.equal(manifestProblem({ id: 'my-plugin', optionalExtensionDependencies: dependencies }), null, JSON.stringify(dependencies));
+  assert.match(manifestProblem({ id: 'my-plugin', optionalExtensionDependencies: ['helper', 'helper'] }), /optionalExtensionDependencies/);
+  assert.match(manifestProblem({ id: 'my-plugin', optionalExtensionDependencies: ['Not-an-id'] }), /optionalExtensionDependencies/);
+  assert.match(manifestProblem({ id: 'my-plugin', optionalExtensionDependencies: 'helper' }), /optionalExtensionDependencies/);
+});
+
 test('optionalProtocolImplementations and reservedAccordKinds: shape, and the two rules across keys', () => {
   const check = (contributes, id = 'my-plugin') => manifestProblem({ id, contributes });
   assert.equal(check({ protocolImplementations: ['coda/run@1'], optionalProtocolImplementations: ['remote-exec/machine@1'], reservedAccordKinds: ['my-plugin/friend', 'my-plugin/x-1'] }), null);
