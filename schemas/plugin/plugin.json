@@ -29,6 +29,7 @@
     "main": {"description": "插件宿主运行的模块：插件目录里的 .js 或 .mjs 文件", "type": "string", "pattern": "\\.m?js$", "x-file": {"type": "file"}},
     "activationEvents": {"description": "宿主什么时候加载 main：onStartupFinished（后端一启动），不重复", "type": "array", "items": {"enum": ["onStartupFinished"]}, "uniqueItems": true},
     "extensionDependencies": {"description": "需要先装的插件的 ID，不重复", "type": "array", "items": {"$ref": "common.json#/$defs/id"}, "uniqueItems": true},
+    "optionalExtensionDependencies": {"description": "可选依赖的插件 ID，不重复；依赖的插件已安装且就绪时，把它当前生效版本的目录交给依赖方进程；没装不阻挡安装、更新、加载；只提供文件，不提供命令", "type": "array", "items": {"$ref": "common.json#/$defs/id"}, "uniqueItems": true},
     "uses": {
       "description": "插件用到的别的协议的权限：协议名（带大版本，如 coda/thread@1）→ 权限组名的数组，至少一项、不重复。没声明的调用被宿主拒绝。放在清单根上而不是 contributes 里：contributes 里只有 Coda 认得的键，不认识的键 Coda 判无效。组在不在该协议的定义里由 Coda 对照目录查，这里只管形状",
       "type": "object",
