@@ -46,11 +46,13 @@ test('packaged transactions distinguish submission, lookup and read-only message
   assert.match(input, /operation: TransactOperation;\s+readonly objectId: string;\s+readonly version: number;\s+readonly body: \{ readonly text: string \}/);
   assert.match(input, /API Level 91\.[^\n]*\n  \| \{ readonly action: 'receipt'; readonly originalId: string; readonly fingerprint: string; readonly body: Record<string, never> \}/);
   assert.match(input, /API Level 92\.[^\n]*\n  \| \(TransactPage & \{ readonly action: 'messages'; readonly cursor: string \| null; readonly body: Record<string, never> \}/);
-  assert.match(scope, /TransactPage & \{\s+readonly action: 'apply';\s+readonly active: true;\s+readonly operations: readonly \[TransactOperation\];\s+readonly userSubmission: true;\s+readonly fingerprint: string;/);
+  assert.match(scope, /TransactPage & \{\s+readonly action: 'apply';\s+readonly active: true;\s+readonly operations: readonly \[TransactOperation\];\s+readonly fingerprint: string;/);
+  assert.doesNotMatch(scope, /readonly userSubmission: true;/);
   assert.ok(scope.includes("{ readonly action: 'receipt' }"));
-  assert.ok(scope.includes("TransactPage & { readonly action: 'messages'; readonly active: true; readonly operations: readonly [] }"));
+  assert.ok(scope.includes("TransactPage & { readonly action: 'messages'; readonly active: true; readonly operations: readonly TransactOperation[] }"));
   assert.ok(result.includes("{ action: 'apply' | 'receipt'; data: { state: 'committed'; version: number } }"));
-  assert.ok(result.includes("{ action: 'messages'; data: { cursor: string; items: { objectId: string; version: number; text: string; allowed: [] }[] } }"));
+  assert.ok(result.includes("{ action: 'messages'; data: { cursor: string; items: { objectId: string; version: number; text: string; allowed: readonly TransactOperation[] }[] } }"));
+  assert.match(result, /allowed: readonly TransactOperation\[\]/);
   const contract = /\/\*\*((?:(?!\*\/)[^])*)\*\/\s*export type TransactResult/.exec(source)[1].replace(/\s*\n\s*\*\s*/g, ' ');
   assert.match(contract, /Return `\{ error \}` only before any write/);
   assert.match(contract, /host maps callback codes to wire errors/);

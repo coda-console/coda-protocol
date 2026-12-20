@@ -2,6 +2,10 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.82.0 — 2026-12-20
+
+- 更新目录封装助手好友事务的插件 TypeScript 类型。`messages` 的 `scope.operations` 表示本次调用的宿主操作上限，结果的 `allowed` 使用操作名数组并要求为该上限的子集；`messages` 本身不产生提交。移除 `apply` scope 的 `userSubmission`。线上格式、schema、向量和运行时代码不变。
+
 ## 6.81.0 — 2026-12-20
 
 - [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 删除 `checkTarget`，取消默认完整档，调用方须显式指定档位。澄清发现答复的 `supported` 恒为 false，不作使用门禁，以及 `open` 的最近 64 条上限与 `refresh` 的增量游标。线上格式、向量数据和稳定面不变。

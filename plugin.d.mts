@@ -919,15 +919,16 @@ export type TransactScope = {
       readonly action: 'apply';
       readonly active: true;
       readonly operations: readonly [TransactOperation];
-      readonly userSubmission: true;
       readonly fingerprint: string;
     })
   | { readonly action: 'receipt' }
-  | (TransactPage & { readonly action: 'messages'; readonly active: true; readonly operations: readonly [] })
+  | (TransactPage & { readonly action: 'messages'; readonly active: true; readonly operations: readonly TransactOperation[] })
 );
 
 /**
- * Echo the requested action on success. A read returns at most 32 items and grants no operations.
+ * Echo the requested action on success. `messages` itself never submits anything. Its `operations`
+ * scope is the host's upper bound for this call and may be empty. Each returned `allowed` list is a
+ * subset of that upper bound. A messages page returns at most 32 items.
  * Return `{ error }` only before any write. Use a code the host accepts, such as `unsupported`,
  * `forbidden`, `conflict` or `unavailable`. The host maps callback codes to wire errors.
  *
@@ -937,7 +938,7 @@ export type TransactScope = {
  */
 export type TransactResult =
   | { action: 'apply' | 'receipt'; data: { state: 'committed'; version: number } }
-  | { action: 'messages'; data: { cursor: string; items: { objectId: string; version: number; text: string; allowed: [] }[] } }
+  | { action: 'messages'; data: { cursor: string; items: { objectId: string; version: number; text: string; allowed: readonly TransactOperation[] }[] } }
   | { error: string };
 
 /** A page of the plugin's, opened, as its view provider's `open` is given it. */
