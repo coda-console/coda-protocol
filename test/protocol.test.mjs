@@ -8,7 +8,7 @@ import Ajv from 'ajv/dist/2020.js';
 import { agentMessageProblem } from '../agent.mjs';
 import { manifestProblem } from '../validate.mjs';
 import {
-  AGENT_GATEWAY_PROTOCOL, AGENT_PROTOCOL, CARD_PROTOCOL, CORE_PROTOCOLS, ENVIRONMENT_PROTOCOL, RUN_PROTOCOL, RESOURCE_GRANT_PROTOCOL, RESOURCE_PROTOCOL, RUN_STATES,
+  AGENT_GATEWAY_PROTOCOL, AGENT_PROTOCOL, AGENT_SANDBOX_PROTOCOL, CARD_PROTOCOL, CORE_PROTOCOLS, ENVIRONMENT_PROTOCOL, RUN_PROTOCOL, RESOURCE_GRANT_PROTOCOL, RESOURCE_PROTOCOL, RUN_STATES,
   RUN_TERMINAL_STATES, SESSION_PROTOCOL,
   compileFriendConditions, definitionProblem, formatProtocolName, invocationRequestProblem, invocationResponseProblem,
   ownedProtocolsProblem, parseProtocolName, protocolHasRecords, protocolNameProblem, protocolShortName, runStatusProblem,
@@ -987,6 +987,74 @@ test('a third-party manifest declares friendCapabilities in the definitions it c
   }
   assert.match(manifestProblem(changed({ tail: { title: '看日志' } })), /^contributes\.protocols\[1\]\.friendCapabilities\.tail/);
   assert.match(manifestProblem(changed({ tail: { title: '看日志', streams: ['log'], extra: 1 } })), /^contributes\.protocols\[1\]\.friendCapabilities\.tail/);
+});
+
+test('coda/agent-sandbox@1 is host-registered and only exposes record reads to plugins', () => {
+  const sandbox = AGENT_SANDBOX_PROTOCOL;
+  assert.equal(sandbox.name, 'coda/agent-sandbox@1');
+  assert.equal(sandbox.plural, 'agent-sandboxes');
+  assert.equal(definitionProblem(sandbox), null);
+  assert.ok(!Object.hasOwn(CORE_PROTOCOLS, sandbox.name) && !Object.values(CORE_PROTOCOLS).includes(sandbox));
+  for (const key of ['friendCapabilities', 'streams', 'events']) assert.ok(!Object.hasOwn(sandbox, key), key);
+  assert.deepEqual(sandbox.permissions, { read: { title: '读取本机 Agent 沙箱状态', read: true } });
+  assert.deepEqual(Object.keys(sandbox.operations), ['recheck', 'init']);
+  const ajv = new Ajv({ strict: true });
+  for (const operation of Object.values(sandbox.operations)) {
+    assert.equal(operation.safe, undefined);
+    const input = ajv.compile(operation.input);
+    assert.equal(input({}), true);
+    assert.equal(input({ command: 'setup' }), false);
+    assert.equal(input(null), false);
+  }
+});
+
+test('agent sandbox specs distinguish built-in MCP, missing packages and executable artifacts', () => {
+  const spec = new Ajv({ strict: true }).compile(AGENT_SANDBOX_PROTOCOL.spec);
+  const builtin = { implementation: 'mcp', interface: 'mcp-builtin', isolation: 'app-sealed', workspace: 'mcp-tools', platform: 'any', features: [] };
+  const external = { implementation: 'nocturne', interface: 'lend@1', isolation: 'process-sandbox', workspace: 'native-fs', platform: 'linux/x64', features: ['fuse', 'pidfd'] };
+  const artifact = { manifest: 'dist/lend.json', version: '1.0.0', manifestSha256: 'ab'.repeat(32) };
+  for (const value of [builtin, external, { ...external, artifact },
+    { ...external, isolation: 'vm', platform: 'darwin/arm64', artifact: { ...artifact, package: '@example/lend' } }])
+    assert.equal(spec(value), true, JSON.stringify(value));
+
+  assert.equal(spec({ ...builtin, artifact }), false);
+  for (const key of Object.keys(builtin))
+    assert.equal(spec(Object.fromEntries(Object.entries(builtin).filter(([name]) => name !== key))), false, key);
+  for (const change of [{ implementation: 'MCP' }, { interface: 'lend@2' }, { isolation: 'os-sandbox' }, { workspace: 'host' },
+    { platform: 'linux' }, { features: ['fuse', 'fuse'] }, { features: ['Bad'] }, { features: Array.from({ length: 65 }, (_, i) => String(i)) },
+    { extra: true }, { artifact: null }, { artifact: { manifest: 'lend.json' } }])
+    assert.equal(spec({ ...external, ...change }), false, JSON.stringify(change));
+  for (const change of [
+    ...['', '/lend.json', 'C:/lend.json', '..', '../lend.json', 'dist/../lend.json', 'dist/..', 'dist\\lend.json', 'a\0b', 'a'.repeat(257)].map(manifest => ({ manifest })),
+    { version: '' }, { version: 'a'.repeat(65) }, { manifestSha256: 'ab' }, { manifestSha256: 'A'.repeat(64) },
+    { package: 'pkg@1' }, { command: 'setup' },
+  ]) assert.equal(spec({ ...external, artifact: { ...artifact, ...change } }), false, JSON.stringify(change));
+});
+
+test('agent sandbox recheck returns the full status and init shares only its diagnostic fields', () => {
+  const { status, operations: { recheck, init } } = AGENT_SANDBOX_PROTOCOL;
+  assert.deepEqual(recheck.result, status);
+  for (const key of ['reasonCode', 'message']) assert.deepEqual(init.result.properties[key], status.properties[key]);
+  const ajv = new Ajv({ strict: true });
+  const ready = { state: 'ready', enabled: false, checkedAt: '2026-12-21T08:00:00Z' };
+  const missing = { item: 'fuse', state: 'missing' };
+  const setup = { state: 'needs-setup', enabled: true, checkedAt: '2026-12-21T08:00:00.123Z', reasonCode: 'fuse-unavailable',
+    message: '本机尚未完成系统初始化', setupRequirements: [missing, { item: 'dedicated-uid', state: 'present' }] };
+  for (const check of [ajv.compile(status), ajv.compile(recheck.result)]) {
+    for (const value of [ready, setup, { ...ready, state: 'checking', checkedAt: '2028-02-29T12:00:00Z' }, { ...ready, state: 'unavailable', reasonCode: 'artifact-missing' }])
+      assert.equal(check(value), true, JSON.stringify(value));
+    for (const change of [{ state: 'failed' }, { enabled: 1 }, { checkedAt: '2026-02-29T08:00:00Z' },
+      { checkedAt: '2026-12-21T08:00:00+08:00' }, { reasonCode: 'other' },
+      { message: '' }, { message: 'a\nb' }, { message: 'a\r' }, { message: 'a'.repeat(201) }, { extra: true },
+      { setupRequirements: [{ ...missing, item: 'kernel' }] }, { setupRequirements: [{ ...missing, state: 'failed' }] },
+      { setupRequirements: [{ ...missing, path: '/tmp' }] }, { setupRequirements: [missing, { ...missing, state: 'conflict' }] }])
+      assert.equal(check({ ...setup, ...change }), false, JSON.stringify(change));
+  }
+  const result = ajv.compile(init.result);
+  for (const state of ['completed', 'unchanged', 'failed', 'unsupported']) assert.equal(result({ state }), true);
+  assert.equal(result({ state: 'failed', reasonCode: 'probe-failed', message: '检查失败' }), true);
+  for (const value of [{}, { state: 'ready' }, { state: 'failed', reasonCode: 'other' }, { state: 'completed', enabled: true }])
+    assert.equal(result(value), false, JSON.stringify(value));
 });
 
 test('coda/resource-grant@1 is a whole definition, not a core protocol: three writes by requestId, three reads, and only an inspect group', () => {
