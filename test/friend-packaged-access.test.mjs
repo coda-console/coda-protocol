@@ -179,3 +179,36 @@ test('C-side select, forward-discovery and forward-use still decode full-profile
     assert.throws(() => decodeStream({ ...at(name), profile: 'discovery/2' }, Buffer.from(canonical(packet))), /unsupported/);
   }
 });
+
+for (const delta of v.clockSkew.acceptedMs) {
+  test(`Selected fast by ${delta} ms and client Request fast by the same amount`, () => {
+    const answer = { ...v.selected, iat: now + delta };
+    answer.sig = signature(v.seeds.c, signingBytes('Selected', answer));
+    checkSelected(answer, route, now, keys.d);
+    checkRequest(request, now - delta, keys.a);
+    if (delta) {
+      assert.throws(() => checkSelected(answer, route, now, keys.c), /expired/);
+      assert.throws(() => checkRequest(request, now - delta), /expired/);
+    }
+  });
+  test(`Reply slow by ${delta} ms at the holder and the gateway`, () => {
+    const answer = { ...reply, iat: now - delta, exp: request.exp - delta };
+    answer.sig = signature(v.seeds.a, signingBytes('Reply', answer));
+    checkReply(answer, request, now, keys.b);
+    checkReply(answer, request, now - delta, keys.a);
+  });
+}
+
+test('clock allowance preserves duration, end and same-clock boundaries', () => {
+  const over = v.clockSkew.refusedMs;
+  assert.throws(() => checkRequest(request, now - over, keys.d), /expired/);
+  assert.throws(() => checkRequest(request, request.exp, keys.d), /expired/);
+  for (const lifetime of [-1, 0, 30001]) {
+    const frame = { ...request, iat: now + 80, exp: now + 80 + lifetime };
+    frame.sig = signature(v.seeds.r, signingBytes('Request', frame));
+    assert.throws(() => checkRequest(frame, now, keys.d), /expired/);
+  }
+  const early = { ...reply, iat: now - over, exp: request.exp - over };
+  early.sig = signature(v.seeds.a, signingBytes('Reply', early));
+  assert.throws(() => checkReply(early, request, now, keys.b), /binding/);
+});

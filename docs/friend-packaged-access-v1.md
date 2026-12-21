@@ -50,7 +50,7 @@ A 必须先从真实连接独立核实 B 是 P 当前认可的同空间网关。
 
 通过上述核验后，A 才能把已核实的同 P 成员机钥作为 sender 传给 `checkRelay(forward,{audience,p,roundId,sender,now})`，audience、p、roundId 取本机机钥、锚定根与当前轮次。locate 的受众须为 p，discover 的受众须为本机。核 R 直签及时效、b=sender、R 签发给 d 的有效 dCert、D 签 Owner 及时效、profile 固定为 `discovery/2`、r/p/roundId/d/c、请求摘要及 Owner.exp 不晚于证书和请求截止。A 独立核禁用名单，持久消费证明，按本机原账投影。
 
-- **locate：** 本机原账确有对 R 当前启用、同 P/A 同轮、能核锁的行，A 才签 Located：requestHash=H(该 locate)，a 为本机机钥，aCert 为 P 签发的本机当前证书，iat 到 exp 落在请求与证书的有效期之内（iat 不早于请求 iat 与证书 from，exp 不晚于请求 exp 与证书 until）。没有就不签，只回 B 一份 Failure。
+- **locate：** 本机原账确有对 R 当前启用、同 P/A 同轮、能核锁的行，A 才签 Located：requestHash=H(该 locate)，a 为本机机钥，aCert 为 P 签发的本机当前证书，iat 不早于请求 iat 减 S 且不早于证书 from，exp 不晚于请求 exp 与证书 until。没有就不签，只回 B 一份 Failure。
 - **discover：** 只在有可投影的行时签 Reply，items 至少一项。未获授权、无行或任何失败，均回 Failure，不签空页，也不签 Result.error。
 
 没给 R 授权的 A 不向好友暴露任何身份信息：机钥、证书、名字、失败详情都不出 B。
@@ -87,8 +87,8 @@ D 直接点名发现答复里的 A，为使用动作另签 Request。每跳按�
 
 两端 expected 的 profile、role 均取本机许可分支，root、space 取本机锚与空间。sender/machine 和 receiver/audience 分别为发起机与应答机的 serviceID/机钥，取本机身份和已核对端归属。recordId 在发起端取唯一候选，在应答端取本机实记录，不能从 serviceID 推算。current 仅在持续核验成立时为 true。不得从待验包抄入 expected。已有独立证书必须先核有效，传入并按规范字节比对，已有可信版本或部分投影须由宿主同时核对其绑定、期限、状态及版本，不能因冲突或读取失败改作首次取证。
 
-- 应答方 C 或 A 调 `checkGatewayQuery(query,expected,now)`，record 为本机实记录，cert 必传本机证书，已有独立发送机证书则传 senderCert。以本机根和认证成员机钥验完整 senderCert、挑战签名、时限与受众。按 (root,machine,audience,role,nonce) 原子占用至 exp，等待后重核并再次验包才签 GatewayProof。禁止透传自填签名原文。只签 H(完整含签名 GatewayQuery)、角色、受众发送机钥匙、当前本机证书、serviceID、实际 recordId、kind、subprotocol、v、本次 profile 和时限。答复不超请求与证书期限。
-- 发起方 D 或 B 发包前保留原签名挑战及摘要 pending。答复先 `decode('GatewayProof',bytes)`，采用前重核并调 `checkGatewayProof(proof,query,expected,now)`。发现档跨机必传当前本机 senderCert，仅首次无独立目标证书时可省略 cert（不能传 null 或 undefined）。用本机根与候选机钥核完整 cert、答复签名、原挑战摘要、角色、受众、记录与时限。失败或取消也销毁等待。原子消费 pending 后才可在本次有效上下文内使用已验证书。每端在期最多 1024 个，满拒，重启拒旧请求，时钟不可信即拒绝。
+- 应答方 C 或 A 调 `checkGatewayQuery(query,expected,now)`，record 为本机实记录，cert 必传本机证书，已有独立发送机证书则传 senderCert。以本机根和认证成员机钥验完整 senderCert、挑战签名、时限与受众。按 (root,machine,audience,role,nonce) 原子占用至 exp，等待后重核并再次验包才签 GatewayProof。禁止透传自填签名原文。只签 H(完整含签名 GatewayQuery)、角色、受众发送机钥匙、当前本机证书、serviceID、实际 recordId、kind、subprotocol、v、本次 profile 和时限。答复不超请求与证书期限，且至多到自身 iat 后 30 秒。
+- 发起方 D 或 B 发包前保留原签名挑战及摘要 pending。答复先 `decode('GatewayProof',bytes)`，采用前重核并调 `checkGatewayProof(proof,query,expected,now)`。发现档跨机必传当前本机 senderCert，仅首次无独立目标证书时可省略 cert（不能传 null 或 undefined）。用本机根与候选机钥核完整 cert、答复签名、原挑战摘要、角色、受众、记录与时限。失败或取消也销毁等待。原子消费 pending 后才可在本次有效上下文内使用已验证书。每端在期最多 1024 个，满拒，重启按下文启动时刻边界拒旧请求，时钟不可信即拒绝。
 - 仅双方验证后才能递送 Owner/Select、封套或其他业务。业务另核实时服务、证书、来历、轮次和权限。证明只用于本次定向，不授予权限。缺新校验器、混装、旧端只回 Selected 或缺运行证据一律停用。
 
 **运行时拒绝用例。** 静态向量见[发现向量](../vectors/friend-packaged-discovery-v1.json)的 sameRoot.receiver、sameRoot.provider，分别以 d/c、b/a 验挑战与答复。两端各只预置自己的证书。静态验签不能产生 current、证明目录唯一或消费 nonce。以下两条路径均须由宿主联验。
@@ -144,8 +144,8 @@ Mac 仅在同一本机认证请求内取答复，调 `checkManageStatus(status,r
 ### 准入与发现
 
 1. A 的机主先核对原人、目录、实例、封装与锁。以签给 A 的现有产品人证绑定本次方法、路径、请求号及完整原始正文。只收已锚定当前机主和原管理权。用 `checkManage(value,{profile,r,p,grantId,revision})` 比对指定行与原账 revision。开时双方 LiveClaim 直签、互指、同轮、角色互补，按[好友事实](friend-graph.md)另查当前生效且未关闭。原子写该行条件 (P,A 钥匙,roundId,随机 generation)，关时清空，无需好友在线或声明。变更递增 revision 并通知，回新 revision 及代次或 null。重复同状态拒 conflict。旧行、认领、新行默认关闭，重开换代，撤权删原行。账损坏禁用。
-2. 好友页不缓存定位。进入或手动刷新时，原生端固定 R、P、轮次与当前空间，优先上次成功的在线同 R 的 C。D 在任何目录探测或转送前核当前本机机主人证（同管理入口，签给 D）、发起设备、非受限原生来历与请求 R。拒绝派生、来历丢失、插件、受限视角。对 Route 和每个 Request 一次一签 Owner。只向 C 发 {request,owner}，不传产品人证。C 核当前同空间成员、真实发送机 D 与本机 C、双方 R 证书、当前锚及生效轮次，调 `checkForward(packet,stream,{profile,r,p,roundId,d,c,space,b},now)`（select 不需 b）。space 为认证的完整空间 scope。D=C 也走同一来历门禁。
-3. C 只在本地有效认证绑定中按 P 选 B，Selected 回显 Route 的一次随机 nonce，带双方证书并由 C 签。D 调 `checkSelected(selected,route,now)`，确认 C 和 P 对 B 的认证。C、B 在拨号、入站、派发与等待期间各自重核 node/link 互认、端点、范围、根、证书时限、冲突、封禁与当前同轮事实。未同步、裸机器或已关轮均拒。B 对发现和使用封套都调 `checkArrival`。认证 friend.machine=C，author=bindingAuthor=rootAuthor=R。D 的 Owner 与 dCert 随封套原样到达 A。
+2. 好友页不缓存定位。进入或手动刷新时，原生端固定 R、P、轮次与当前空间，优先上次成功的在线同 R 的 C。D 在任何目录探测或转送前核当前本机机主人证（同管理入口，签给 D）、发起设备、非受限原生来历与请求 R。拒绝派生、来历丢失、插件、受限视角。对 Route 和每个 Request 一次一签 Owner。只向 C 发 {request,owner}，不传产品人证。C 核当前同空间成员、真实发送机 D 与本机 C、双方 R 证书、当前锚及生效轮次，调 `checkForward(packet,stream,{profile,r,p,roundId,d,c,space,b},now,host)`（select 不需 b）。space 为认证的完整空间 scope。D=C 也走同一来历门禁。
+3. C 只在本地有效认证绑定中按 P 选 B，Selected 回显 Route 的一次随机 nonce，带双方证书并由 C 签。D 调 `checkSelected(selected,route,now,host)`，确认 C 和 P 对 B 的认证。C、B 在拨号、入站、派发与等待期间各自重核 node/link 互认、端点、范围、根、证书时限、冲突、封禁与当前同轮事实。未同步、裸机器或已关轮均拒。B 对发现和使用封套都调 `checkArrival`。认证 friend.machine=C，author=bindingAuthor=rootAuthor=R。D 的 Owner 与 dCert 随封套原样到达 A。
 4. R 直签 locate 给 P，并签入选定的 b。D 签 Owner，经 C 原样到 B。B 以 checkArrival 核过后，把同一封套原样交给候选 A。每台 A 以 checkRelay 核、消费证明、查原账，确对 R 开放了助手才签 Located。B 只把有效答复汇集为 Gathered 回 C，空集仅表示暂不能确认。D 用 checkGathered 验答复与每份 A 证书，再逐个签 discover 给答复中的 A。B 按 audience 定向，A 以 checkRelay 核原账。按 (R,P,A,grantId) 去重，不按名称合并。发现候选不授使用权，点开从 list 重验。禁按缓存放行或扫描全空间授权。
 5. 上限只有三条：单次 locate 至多问 16 台 A；同一 R 在 B 上同时至多 1 个 locate 在途，多出的回 Failure `limit`；总截止不晚于原请求 exp。只在进入助手区或手动刷新时发起，不定时轮询、不后台预热、不逐台自动换路。
 
@@ -200,13 +200,23 @@ locate 与 discover 走发现流，其余动作走使用流。Command 所有字�
 
 Gathered 不签名，只是至多 16 份 Located 的容器，没有其他字段。
 
-Request 签入 v、profile、r、p、roundId、d、c、b、audience、requestId、proofId、iat、exp 和整个变换后的 command。不接受代签或 HTTP 人证改作专项证明。locate 的 audience=p，即提供方根，签入的 b 仍绑定选定的 B。其他动作的 audience 是一台持有机的机钥 a，不能是 p（B=A 时 a 与 b 可同，流与动作仍分开）。`signingBytes(type,value)` 返回待签字节，`digest(value)` 即 H。requestId 为随机 UUID，proofId、nonce、generation、instanceId 为独立随机 128 位小写 hex。时间是 Unix 毫秒，无宽限，iat ≤ now < exp，寿命最多 30000 ms。证书须 from ≤ now < until，现有证书策略仍须满足。任何依赖失效立即停用。
+Request 签入 v、profile、r、p、roundId、d、c、b、audience、requestId、proofId、iat、exp 和整个变换后的 command。不接受代签或 HTTP 人证改作专项证明。locate 的 audience=p，即提供方根，签入的 b 仍绑定选定的 B。其他动作的 audience 是一台持有机的机钥 a，不能是 p（B=A 时 a 与 b 可同，流与动作仍分开）。`signingBytes(type,value)` 返回待签字节，`digest(value)` 即 H。requestId 为随机 UUID，proofId、nonce、generation、instanceId 为独立随机 128 位小写 hex。时间是 Unix 毫秒。证书须 from ≤ now < until，原有帧对证书的起止约束及证书策略均须满足。任何依赖失效立即停用。
+
+### 签发时间与跨机时差
+
+专项容差 `S = PACKAGED_CLOCK_SKEW_MS = 5000` 毫秒。每帧必须满足 `0 < exp - iat ≤ 30000` 和 `now < exp`。同钟要求 `iat ≤ now`，仅跨钟允许 `iat - now ≤ S`。一台验证机上首次可接纳的区间最长 35 秒。签发取本机实际时间，exp 取原有各项截止与本次 iat + 30000 的最小值，已到截止就不签。严禁移动 now、推迟截止或逐跳累加容差。
+
+- 验 GatewayProof 对原 GatewayQuery 或 MutualQuery，D 验远端 Selected 对选路 Owner，验 Located 或 Reply 对原 Request，均要求子帧 iat 不早于父帧 iat，跨钟可早至父帧 iat − S。子帧 exp 不能晚于父帧 exp。证书边界不减 S。Route 无时间，Gathered 逐份验 Located。
+- 宿主调用 `checkSelected`、`checkRequest`、`checkForward`、`checkOwner`、`checkIncoming`、`checkLocated`、`checkGathered`、`checkReply` 时在 now 后传本机机钥 host，省略时严格。只从可信本机上下文传入，不能从待验帧读取。checkArrival、checkRelay 及挑战验证从各自的认证上下文区分双方。自验和发起方复验自己保留的挑战严格。D=C、B=A 本机交接的机器帧严格。
+- R 直签的原生端和宿主是独立时钟，即使使用回环连接。原生端复验自己保存的 Request 仍严格。原生端采用通过校验的 Selected、Located 时，本地路径起点取该帧 iat 与验收时刻的较早值，再与证书和父路径起点取较晚值。保留原始签发时间验签及比较，终点不变。
+- 远端 Query（含 mutual）及 Owner 在内存预占前须满足 `iat - 本进程启动时刻 > S`，防止重启丢失预占后再次接纳先前的快钟帧。双方时钟一致时，启动后约 5 秒内签发的远端包可能被拒。远端慢 S 时约为 10 秒（2S）。本机直接交接仍要求 iat 不早于启动时刻。时钟回退或不可信时按原规则拒绝。
+- A 持久消费时在写锁内以相同规则复核 Request，至原 exp 才清理。旧端仍可能拒绝需要容差的帧。写入可能已交付时只查回，不自动重发。侧栏查回结果仍不确定时，只有查回 Request.iat 至少达到原写 exp + S 才能允许放弃并刷新，确保 A 接纳查回时已过原截止。
 
 B 转送发现与使用请求时都调用 `acceptAddress(request, holderId)`，取 record、name、method、suffix、search 给 openStream，附原始正文与 signal。holderId 是 B 自己定位到的 A 的 serviceID：locate 为每台候选 A，discover 和使用动作为 audience 对应的那台。唯一原始查询串是 `?requestHash=` 加 H(包含 sig 的完整 Request)，禁止重复、编码变体或多余参数，同一 locate 对每台候选 A 用同一查询串。机器签名均不授予 R 的意图。
 
-`checkRequest(request,now)` 只验专项签名及静态限制。持有机接收使用封套按上文依次解码、验转送、核原行，单独调用 `checkUseTarget` 不能验签或授予权限。
+`checkRequest(request,now,host)` 只验专项签名及静态限制。持有机接收使用封套按上文依次解码、验转送、核原行，单独调用 `checkUseTarget` 不能验签或授予权限。
 
-D 调 `checkGathered(gathered,request,now)` 验 locate：先核原请求本身，R 签名与时效有效、动作为 locate、档为 `discovery/2`，空结果也不例外，否则动作不对或迟到的空答复会被当成本次定位的合法结果。再逐份核 A 签名、requestHash=H(该 locate)、P 签发给 a 的有效 aCert、iat 到 exp 落在请求与证书的有效期之内，两端都核（B 对单份答复调 `checkLocated`，同样先核原请求），同一 a 重复即拒，任一份不合格整份拒绝。D 调 `checkReply(reply,request,now)` 验 discover 等其他动作：最终受众签名、原请求全摘要、r、适用代次（非使用为 null）、动作和结果。答复有效期包含在请求期内，使用发送时保存的请求比对。原生端还需核本地访问代次、当前根、通道和实例仍有效，晚答丢弃。网关原样返回，不落正文、签名、凭据、重试队列，不回调。
+D 调 `checkGathered(gathered,request,now,host)` 验 locate：先核原请求本身，R 签名与时效有效、动作为 locate、档为 `discovery/2`，空结果也不例外，否则动作不对或迟到的空答复会被当成本次定位的合法结果。再逐份核 A 签名、requestHash=H(该 locate)、P 签发给 a 的有效 aCert、按上述签发时间规则核请求上下界及严格的证书上下界（B 对单份答复调 `checkLocated`，同样先核原请求），同一 a 重复即拒，任一份不合格整份拒绝。D 调 `checkReply(reply,request,now,host)` 验 discover 等其他动作：最终受众签名、原请求全摘要、r、适用代次（非使用为 null）、动作和结果。答复 iat 至多比跨钟请求早 S，exp 不超过请求截止，使用发送时保存的请求比对。原生端还需核本地访问代次、当前根、通道和实例仍有效，晚答丢弃。网关原样返回，不落正文、签名、凭据、重试队列，不回调。
 
 ## 协商、撤权和重试
 

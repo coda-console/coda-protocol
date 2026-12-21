@@ -386,3 +386,24 @@ test('replay: each holder consumes once under its own key, B=A consumes once, th
   assert.deepEqual(gateway(located, [keys.a]), ['limit']);
   assert.equal(ledgers.size, 2);
 });
+
+test('cross-clock discovery keeps each host strict on its own signatures', () => {
+  const c = binding(false), b = binding(true);
+  const { query, proof } = selection;
+  const pending = { ...c.expected, requestHash: digest(route), pending: digest(query) };
+  checkMutualQuery(query, b.snapshot, b.expected, now - 80);
+  assert.throws(() => checkMutualProof(proof, query, c.snapshot, pending, now - 1), /expired/);
+  const atC = { ...route, b: keys.b, space: v.owner.space };
+  checkForward(located, 'forward-discovery', atC, now - 80, keys.c);
+  assert.throws(() => checkForward(located, 'forward-discovery', atC, now - 80, keys.d), /expired/);
+  checkArrival(located, { ...atB, now: now - 80 });
+  checkRelay(located, { ...atA, now: now - 80 });
+  for (const delta of [-80, 80]) {
+    const answer = resign('GatewayProof', 'b', { ...proof, iat: now + delta, exp: now + 1000 });
+    checkMutualProof(answer, query, c.snapshot, pending, now);
+    const one = resign('Located', 'a', { ...f.gathered.located[0], iat: now + delta, exp: now + 1000 });
+    checkGathered({ ...f.gathered, located: [one] }, f.locate, now, keys.b);
+    checkLocated(one, f.locate, now + delta, keys.a);
+    if (delta > 0) assert.throws(() => checkLocated(one, f.locate, now, keys.a), /expired/);
+  }
+});
