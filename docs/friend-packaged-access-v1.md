@@ -145,7 +145,7 @@ Mac 仅在同一本机认证请求内取答复，调 `checkManageStatus(status,r
 
 1. A 的机主先核对原人、目录、实例、封装与锁。以签给 A 的现有产品人证绑定本次方法、路径、请求号及完整原始正文。只收已锚定当前机主和原管理权。用 `checkManage(value,{profile,r,p,grantId,revision})` 比对指定行与原账 revision。开时双方 LiveClaim 直签、互指、同轮、角色互补，按[好友事实](friend-graph.md)另查当前生效且未关闭。原子写该行条件 (P,A 钥匙,roundId,随机 generation)，关时清空，无需好友在线或声明。变更递增 revision 并通知，回新 revision 及代次或 null。重复同状态拒 conflict。旧行、认领、新行默认关闭，重开换代，撤权删原行。账损坏禁用。
 2. 好友页不缓存定位。进入或手动刷新时，原生端固定 R、P、轮次与当前空间，优先上次成功的在线同 R 的 C。D 在任何目录探测或转送前核当前本机机主人证（同管理入口，签给 D）、发起设备、非受限原生来历与请求 R。拒绝派生、来历丢失、插件、受限视角。对 Route 和每个 Request 一次一签 Owner。只向 C 发 {request,owner}，不传产品人证。C 核当前同空间成员、真实发送机 D 与本机 C、双方 R 证书、当前锚及生效轮次，调 `checkForward(packet,stream,{profile,r,p,roundId,d,c,space,b},now,host)`（select 不需 b）。space 为认证的完整空间 scope。D=C 也走同一来历门禁。
-3. C 只在本地有效认证绑定中按 P 选 B，Selected 回显 Route 的一次随机 nonce，带双方证书并由 C 签。D 调 `checkSelected(selected,route,now,host)`，确认 C 和 P 对 B 的认证。C、B 在拨号、入站、派发与等待期间各自重核 node/link 互认、端点、范围、根、证书时限、冲突、封禁与当前同轮事实。未同步、裸机器或已关轮均拒。B 对发现和使用封套都调 `checkArrival`。认证 friend.machine=C，author=bindingAuthor=rootAuthor=R。D 的 Owner 与 dCert 随封套原样到达 A。
+3. C 只在本地有效认证绑定中按 P 选 B，Selected 回显 Route 的一次随机 nonce，带双方证书并由 C 签。D 宿主调 `checkSelected(selected,route,now,host)` 核对 Route 绑定、C 的签名、双方证书与 Selected 自身时效，再按[签发时间与跨机时差](#签发时间与跨机时差)另核本次选路 Owner 的时间边界。两项都通过后才将 Selected 交给原生端。C、B 在拨号、入站、派发与等待期间各自重核 node/link 互认、端点、范围、根、证书时限、冲突、封禁与当前同轮事实。未同步、裸机器或已关轮均拒。B 对发现和使用封套都调 `checkArrival`。认证 friend.machine=C，author=bindingAuthor=rootAuthor=R。D 的 Owner 与 dCert 随封套原样到达 A。
 4. R 直签 locate 给 P，并签入选定的 b。D 签 Owner，经 C 原样到 B。B 以 checkArrival 核过后，把同一封套原样交给候选 A。每台 A 以 checkRelay 核、消费证明、查原账，确对 R 开放了助手才签 Located。B 只把有效答复汇集为 Gathered 回 C，空集仅表示暂不能确认。D 用 checkGathered 验答复与每份 A 证书，再逐个签 discover 给答复中的 A。B 按 audience 定向，A 以 checkRelay 核原账。按 (R,P,A,grantId) 去重，不按名称合并。发现候选不授使用权，点开从 list 重验。禁按缓存放行或扫描全空间授权。
 5. 上限只有三条：单次 locate 至多问 16 台 A；同一 R 在 B 上同时至多 1 个 locate 在途，多出的回 Failure `limit`；总截止不晚于原请求 exp。只在进入助手区或手动刷新时发起，不定时轮询、不后台预热、不逐台自动换路。
 
@@ -206,7 +206,8 @@ Request 签入 v、profile、r、p、roundId、d、c、b、audience、requestId�
 
 专项容差 `S = PACKAGED_CLOCK_SKEW_MS = 5000` 毫秒。每帧必须满足 `0 < exp - iat ≤ 30000` 和 `now < exp`。同钟要求 `iat ≤ now`，仅跨钟允许 `iat - now ≤ S`。一台验证机上首次可接纳的区间最长 35 秒。签发取本机实际时间，exp 取原有各项截止与本次 iat + 30000 的最小值，已到截止就不签。严禁移动 now、推迟截止或逐跳累加容差。
 
-- 验 GatewayProof 对原 GatewayQuery 或 MutualQuery，D 验远端 Selected 对选路 Owner，验 Located 或 Reply 对原 Request，均要求子帧 iat 不早于父帧 iat，跨钟可早至父帧 iat − S。子帧 exp 不能晚于父帧 exp。证书边界不减 S。Route 无时间，Gathered 逐份验 Located。
+- 验 GatewayProof 对原 GatewayQuery 或 MutualQuery、Located 或 Reply 对原 Request 时，子帧 iat 不得早于父帧 iat，跨钟可早至父帧 iat − S。子帧 exp 不能晚于父帧 exp。证书边界不减 S。Gathered 逐份验 Located。
+- **选路由 D 宿主另核。** Route 不带时间，`checkSelected` 不接收 Owner，单独调用无法核对父子帧时间。D 宿主须保留自己为本次 Route 签发的 Owner，在采纳远端 C 的 Selected 前另核 `issuedInTime(owner.iat, selected.iat, true)`（即 `selected.iat ≥ owner.iat − S`）和 `selected.exp ≤ owner.exp`，任一不满足即拒绝。D=C 时两次签发共用不回退的本机时钟，须满足 `selected.iat ≥ owner.iat`，截止约束相同。原生端只持有 Route 和返回的 Selected，不代替 D 宿主核验 Owner。
 - 宿主调用 `checkSelected`、`checkRequest`、`checkForward`、`checkOwner`、`checkIncoming`、`checkLocated`、`checkGathered`、`checkReply` 时在 now 后传本机机钥 host，省略时严格。只从可信本机上下文传入，不能从待验帧读取。checkArrival、checkRelay 及挑战验证从各自的认证上下文区分双方。自验和发起方复验自己保留的挑战严格。D=C、B=A 本机交接的机器帧严格。
 - R 直签的原生端和宿主是独立时钟，即使使用回环连接。原生端复验自己保存的 Request 仍严格。原生端采用通过校验的 Selected、Located 时，本地路径起点取该帧 iat 与验收时刻的较早值，再与证书和父路径起点取较晚值。保留原始签发时间验签及比较，终点不变。
 - 远端 Query（含 mutual）及 Owner 在内存预占前须满足 `iat - 本进程启动时刻 > S`，防止重启丢失预占后再次接纳先前的快钟帧。双方时钟一致时，启动后约 5 秒内签发的远端包可能被拒。远端慢 S 时约为 10 秒（2S）。本机直接交接仍要求 iat 不早于启动时刻。时钟回退或不可信时按原规则拒绝。
