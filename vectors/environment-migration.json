@@ -1,0 +1,15 @@
+{
+  "source": "work-environment-blueprint.json",
+  "cases": [
+    { "record": "record", "origin": "git", "settings": { "notes": { "notes.language": "zh" } }, "boundPresets": ["reviewer"], "boundSlots": ["tracker", "notes-account"] },
+    { "record": "local", "origin": null, "settings": {}, "boundPresets": [], "boundSlots": ["tracker"] }
+  ],
+  "seatCases": [
+    { "plugins": ["notes", "mail"], "operations": ["read", "comment", "write"] },
+    { "tools": {}, "plugins": [], "operations": [] },
+    { "tools": { "plugins": [], "slots": [] }, "plugins": [], "operations": [] },
+    { "tools": { "plugins": ["notes"] }, "plugins": ["notes"], "operations": [] },
+    { "tools": { "slots": ["duplicate"] }, "plugins": [], "operations": ["read"] },
+    { "tools": { "slots": ["tracker", "duplicate"], "plugins": ["mail"] }, "plugins": ["mail"], "operations": ["read", "comment"] }
+  ]
+}

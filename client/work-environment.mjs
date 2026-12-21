@@ -529,6 +529,12 @@ export function workEnvironmentCallProblem(request, response, context = {}) {
   if ((holder !== undefined && holder !== record.id) || ownerProblem(input.workEnvironment, { ...context, holder: record.id }) ||
       (current && !equal(input.workEnvironment, current.workEnvironment)))
     return '调用目标与持有机不符';
+  if (operation === 'set-environment-secrets') {
+    for (const patch of Object.values(input.patch)) {
+      if (patch && typeof patch === 'object' && Object.entries(patch).some(([row, values]) => values['.row'] !== row))
+        return '密文的行名与写入目标不符';
+    }
+  }
   const git = current?.spec.origin?.kind === 'git';
   if (operation === 'configure-work-environment') {
     const invalid = pluginsProblem(input.spec) || secretsProblem(input.spec.plugins ?? [], input) || recordProblem(input.spec, undefined, record.id);
@@ -552,6 +558,18 @@ export function workEnvironmentCallProblem(request, response, context = {}) {
   const invalid = shape('response', response);
   if (invalid) return invalid;
   const { result } = response;
+  if (operation === 'set-environment-secrets') return Object.keys(result).length ? '只写密文不得返回数据' : null;
+  if (operation === 'read-blueprint') {
+    if (!result.origin || !result.spec || !Array.isArray(result.changes) || result.spec.legacy || !equal(result.origin, result.spec.origin)) return '配方来源或草稿不符';
+    const { adoptedCommit, adoptedDigest, ...source } = result.origin;
+    const expected = input.source ?? current?.spec.origin;
+    if (expected) {
+      const { adoptedCommit, adoptedDigest, ...original } = expected;
+      if (!equal(original, source)) return '配方来源与请求不符';
+    }
+    return workEnvironmentV2RecordProblem({ spec: result.spec }, { holder: record.id });
+  }
+  if (!result.environments && !result.workEnvironment) return '环境操作与回包类型不符';
   if ((operation === 'list-work-environments') !== Array.isArray(result.environments)) return '环境操作与回包类型不符';
   // Replaying a write may read back a later revision of the same record.
   if (fresh && operation === 'configure-work-environment' &&

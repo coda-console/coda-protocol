@@ -1434,12 +1434,30 @@
       "method": "POST",
       "path": "/v1/calls",
       "auth": "bearer",
-      "description": "机主原生客户端调用本机 coda/machine@1 的管理态操作，均不进入权限组。list-work-environments 返回 environments 全表，其余操作返回一行。configure 创建由持有机分配 ID，初态 active；更新提交完整 spec、status 和原修订号，retired 为终态；Git 来源环境的 spec 须与当前记录完全相同，只改启停与密文，status.sync 由持有机写。import 从配方建环境，初态 disabled。refresh 拉取配方，未扩权的提交直接采用，扩权的记为待批准候选，提交结果时按 expectedRevision 原子比对，过期结果丢弃。approve 采用待批准候选，批准上限并入候选需求；其余写入保留批准上限。bind 绑定槽位与席位、写入密文，由持有机物化。按 requestId 去重。 list、get 按 input.projection 投影：缺省只给自由选型环境（成品席位环境不在列表里，单读回 404），use 给使用态（成品席位环境为 presetEnvironmentRow），manage 给记录真值。其余管理操作的回包仍是记录真值。",
+      "description": "机主原生客户端调用本机 coda/machine@1 的管理态操作，均不进入权限组。list-work-environments 返回 environments 全表，restore-work-environment 经本人确认恢复未退役的迁移环境，返回 @1 行。read-blueprint 按来源导入或按 @2 修订拉取，仅更新缓存，返回来源、草稿定义与逐项差异。set-environment-secrets 仅写 @2 私有插件密文，patch 按设置键给新值，null 清除，结果为空对象。其余操作返回一行。configure 创建由持有机分配 ID，初态 active；更新提交完整 spec、status 和原修订号，retired 为终态；Git 来源环境的 spec 须与当前记录完全相同，只改启停与密文，status.sync 由持有机写。import 从配方建环境，初态 disabled。refresh 拉取配方，未扩权的提交直接采用，扩权的记为待批准候选，提交结果时按 expectedRevision 原子比对，过期结果丢弃。approve 采用待批准候选，批准上限并入候选需求；其余写入保留批准上限。bind 绑定槽位与席位、写入密文，由持有机物化。按 requestId 去重。 list、get 按 input.projection 投影：缺省只给自由选型环境（成品席位环境不在列表里，单读回 404），use 给使用态（成品席位环境为 presetEnvironmentRow），manage 给记录真值。其余管理操作的回包仍是记录真值。",
       "requires": "health.workEnvironments 为 true。私有插件、密文、requires 与 preferredAgents 另需 health.workEnvironmentPlugins 为 true。import、refresh、approve、bind-work-environment 与 role、selectionMode、origin、slots、presets、defaultPresetId、status.sync 另需 health.workEnvironmentBlueprints 为 true。projection: use 另需 health.workEnvironmentPresets 为 true，projection: manage 另需 health.workEnvironmentBlueprints 为 true。拒绝跨机、访客、插件、会话及好友。",
       "request": {
         "contentType": "application/json",
         "schema": {
           "$defs": {
+            "source": {
+              "oneOf": [
+                {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/origin/oneOf/0"},
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "path"],
+                  "properties": {
+                    "kind": {"const": "directory"},
+                    "path": {"description": "持有机上的配方根目录绝对路径，导入时读一次，不进记录。", "type": "string", "maxLength": 1024, "pattern": "^/[^\\u0000]*$"}
+                  }
+                }
+              ]
+            },
+            "v2": {
+              "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"}],
+              "type": "object", "properties": {"kind": {"const": "coda/work-environment@2"}}
+            },
             "projection": {
               "description": "list、get-work-environment 的投影。缺省（旧客户端）：只给自由选型环境，list 剔除 selectionMode 为 preset 的环境，get 单读它回 404 not_found（effects none）。use：自由选型行照旧，成品席位环境给 presetEnvironmentRow，需 health.workEnvironmentPresets。manage：全部环境给记录真值（含席位 binding），需 health.workEnvironmentBlueprints，只供管理界面。",
               "enum": ["use", "manage"]
@@ -1527,20 +1545,7 @@
                   "type": "object",
                   "required": ["source"],
                   "properties": {
-                    "source": {
-                      "oneOf": [
-                        {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/origin/oneOf/0"},
-                        {
-                          "type": "object",
-                          "additionalProperties": false,
-                          "required": ["kind", "path"],
-                          "properties": {
-                            "kind": {"const": "directory"},
-                            "path": {"description": "持有机上的配方根目录绝对路径，导入时读一次，不进记录。", "type": "string", "maxLength": 1024, "pattern": "^/[^\\u0000]*$"}
-                          }
-                        }
-                      ]
-                    }
+                    "source": {"$ref": "#/$defs/source"}
                   },
                   "additionalProperties": false
                 }
@@ -1655,6 +1660,85 @@
                   "minProperties": 3
                 }
               }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "operation": {"const": "read-blueprint"},
+                "input": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": ["source"],
+                      "properties": {"source": {"$ref": "#/$defs/source"}},
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": ["workEnvironment", "expectedRevision"],
+                      "properties": {
+                        "workEnvironment": {"$ref": "#/$defs/v2"},
+                        "expectedRevision": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRevision"}
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "operation": {"const": "restore-work-environment"},
+                "input": {
+                  "type": "object",
+                  "required": ["workEnvironment"],
+                  "properties": {"workEnvironment": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentV1Ref"}},
+                  "additionalProperties": false
+                }
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "operation": {"const": "set-environment-secrets"},
+                "input": {
+                  "type": "object",
+                  "required": ["workEnvironment", "plugin", "patch"],
+                  "properties": {
+                    "workEnvironment": {"$ref": "#/$defs/v2"},
+                    "plugin": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/plugins/items/properties/plugin"},
+                    "patch": {
+                      "type": "object",
+                      "minProperties": 1,
+                      "maxProperties": 64,
+                      "propertyNames": {
+                        "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/plugins/items/properties/settings/propertyNames"
+                      },
+                      "additionalProperties": {
+                        "oneOf": [
+                          {"type": ["string", "null"], "minLength": 1},
+                          {
+                            "description": "表格按行名给出只写列，.row 必须与行名一致。",
+                            "type": "object",
+                            "minProperties": 1,
+                            "propertyNames": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSecrets/items/properties/row"},
+                            "additionalProperties": {
+                              "type": "object",
+                              "required": [".row"],
+                              "minProperties": 2,
+                              "properties": {".row": {"type": "string"}},
+                              "patternProperties": {"^[a-z][A-Za-z0-9]*$": {"type": ["string", "null"], "minLength": 1}},
+                              "additionalProperties": false
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
             }
           ]
         }
@@ -1677,7 +1761,68 @@
                   "additionalProperties": false
                 },
                 {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRow"},
-                {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetEnvironmentRow"}
+                {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetEnvironmentRow"},
+                {
+                  "type": "object",
+                  "required": ["origin", "spec", "changes"],
+                  "properties": {
+                    "origin": {"type": "object"},
+                    "spec": {"type": "object", "description": "完整 @2 草稿定义，由 workEnvironmentCallProblem 校验，不带 legacy。"},
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "required": ["change", "grant"],
+                            "properties": {
+                              "change": {"enum": ["added", "removed"]},
+                              "grant": {
+                                "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentStatus/properties/sync/properties/approved/properties/grants/items"
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["change", "slot"],
+                            "properties": {
+                              "change": {"enum": ["added", "removed"]},
+                              "slot": {
+                                "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentStatus/properties/sync/properties/approved/properties/slots/items"
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["change", "plugin", "source"],
+                            "properties": {
+                              "change": {"enum": ["added", "removed"]},
+                              "plugin": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/plugins/items/properties/plugin"},
+                              "source": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec/properties/plugins/items/properties/source"}
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["change", "presetId"],
+                            "properties": {"change": {"const": "removed"}, "presetId": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetId"}},
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": ["change", "slot"],
+                            "properties": {"change": {"const": "removed"}, "slot": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetId"}},
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {"type": "object", "additionalProperties": false}
               ]
             }
           },

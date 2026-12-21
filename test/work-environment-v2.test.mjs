@@ -92,14 +92,14 @@ test('both kinds are valid definitions, kept apart from @1 and the core protocol
   assert.equal(manager.name, 'coda/environment-manager@1');
   assert.equal(v1.name, 'coda/work-environment@1');
   assert.deepEqual(v1.operations, {});
-  assert.deepEqual(Object.keys(manager.operations), ['list', 'draft', 'save']);
+  assert.deepEqual(Object.keys(manager.operations), ['list', 'draft', 'save', 'migrate']);
   assert.deepEqual(Object.keys(v2.operations), ['get', 'draft', 'save', 'bind', 'configure', 'retire', 'admit']);
 });
 
-test('one resource capability per outward operation, none for admit', () => {
+test('one resource capability per outward operation, none for admit or migrate', () => {
   for (const definition of [v2, manager]) {
     const covered = Object.values(definition.resourceCapabilities).map(({ operations: [name] }) => name);
-    const outward = Object.keys(definition.operations).filter(name => name !== 'admit');
+    const outward = Object.keys(definition.operations).filter(name => name !== 'admit' && name !== 'migrate');
     assert.deepEqual(covered.toSorted(), outward.toSorted(), definition.name);
   }
   assert.deepEqual(Object.keys(v2.resourceCapabilities),
@@ -194,8 +194,10 @@ test('anchor list, draft and save', () => {
   cases('anchor draft result', draft.result, [{ draftId: uuid(7), digest, changes: [{ path: 'name', change: 'added' }] }],
     [{ draftId: uuid(7), digest }, { draftId: 'd', digest, changes: [] }, { draftId: uuid(7), digest, changes: [{ path: 'name', change: 'moved' }] }]);
   cases('anchor save input', save.input, [
+    { requestId, expectedRevision: null, draftId: uuid(7), digest, state: 'disabled' },
     { requestId, expectedRevision: null, spec: { name: '新' } }, { requestId, expectedRevision: null, draftId: uuid(7), digest },
   ], [
+    { requestId, expectedRevision: null, spec: { name: '新' }, state: 'retired' },
     { expectedRevision: null, spec: { name: '新' } }, { requestId, spec: { name: '新' } }, { requestId, expectedRevision: revision, spec: { name: '新' } },
     { requestId, expectedRevision: null }, { requestId, expectedRevision: null, spec: { name: '新' }, draftId: uuid(7), digest },
     ...mixed({ name: '新' }).map(value => ({ requestId, expectedRevision: null, ...value })),
@@ -230,14 +232,15 @@ test('get(manage), @2 save and anchor save answer the one manage view, secrets o
 test('@2 get(use): a free environment gives its sanitized spec, a preset one only its seats, never both or neither', () => {
   const { get } = v2.operations;
   cases('get input', get.input, [{ projection: 'use' }, { projection: 'manage' }], [{}, { projection: 'full' }, { projection: 'use', requestId }]);
-  const { local, presets, selectionMode, defaultPresetId, ...free } = fullSpec;
+  const { local, legacy, presets, selectionMode, defaultPresetId, ...free } = fullSpec;
   const plain = { projection: 'use', record, revision, state: 'active', spec: free };
   const seats = [{ presetId: 'editor', title: '编辑', available: true }, { presetId: 'writer', title: '写手', available: false, reason: 'unavailable' }];
   const sealed = { projection: 'use', record, revision, name: '写作', state: 'active', selectionMode: 'preset', presets: seats, defaultPresetId: 'editor' };
   cases('get result', get.result, [
-    plain, { ...plain, setup: 'ready', spec: { name: '写作', selectionMode: 'free' } }, sealed, { ...sealed, icon: 'pencil', setup: 'incomplete' },
+    plain, { ...plain, legacy: { environmentId: uuid(5) } }, { ...sealed, legacy: { environmentId: uuid(5) } }, { ...plain, setup: 'ready', spec: { name: '写作', selectionMode: 'free' } }, sealed, { ...sealed, icon: 'pencil', setup: 'incomplete' },
     { ...plain, runtimes: [candidate, down] }, { ...plain, runtimes: [] }, { ...plain, state: 'retired', runtimes: [down] },
   ], [
+    { ...plain, legacy }, { ...sealed, legacy }, { ...plain, spec: { ...free, legacy } },
     // neither, or both
     without(plain, 'spec'), { ...sealed, spec: free }, { ...plain, presets: seats, defaultPresetId: 'editor' },
     // the spec carries no seat definition and no local part
