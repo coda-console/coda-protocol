@@ -2,6 +2,10 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.85.0 — 2026-12-21
+
+- 新增 `coda/agent-sandbox@1`（`AGENT_SANDBOX_PROTOCOL`），由宿主登记。出借机用同一协议描述内置 MCP 和外部插件的沙箱、就绪状态与机主放行情况，提供复检和本人初始化操作。
+
 ## 6.84.0 — 2026-12-21
 
 - 删除插件清单根字段 `optionalExtensionDependencies`。该字段未列入稳定面。

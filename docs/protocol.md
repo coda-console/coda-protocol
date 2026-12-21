@@ -781,6 +781,14 @@ draft、save 的 `spec` 在输入里只限为对象，由实现方按上面的 s
 | `draft` | `requestId`、`spec` | `{draftId,digest,changes}` | `draft-new-environment` |
 | `save` | `requestId`、`expectedRevision: null`，加 `spec` 或 `draftId`+`digest`，不能混搭 | 管理态，同 `@2` | `create-environment` |
 
+## coda/agent-sandbox@1
+
+[定义](../schemas/protocol/v1/agent-sandbox.json)导出为 `AGENT_SANDBOX_PROTOCOL`，由宿主登记，不进 `CORE_PROTOCOLS`。出借机只在本机持有沙箱记录，宿主内置 MCP（`mcp-builtin`）和外部插件（`lend@1`）可各自提供记录。跨机和好友只经运行时目录看到实际可用的能力。`spec.isolation` 投影到 `coda/agent-runtime@1` 的 `spec.capabilities.isolation` 时，`app-sealed` 保持原值，`process-sandbox` 和 `vm` 都映射为 `os-sandbox`。
+
+内置 MCP 不带 `spec.artifact`。外部实现缺包时可省略它，执行前必须提供。宿主 Core 解析 `manifest` 的相对路径，复核真实路径仍在制品版本根内，防止符号链接逃逸。
+
+插件只能申请 `read` 组读取本机记录。`recheck` 和 `init` 均以空对象为输入，都不进插件权限组。`recheck` 刷新并返回完整状态，技术就绪（`state: "ready"`）与机主放行（`enabled`）独立。`init` 仅限持有机本人通过原生入口发起，由宿主核验身份并拒绝任何层级的 Agent 调用。
+
 ## coda/agent-runtime@1
 
 [定义](../schemas/protocol/v1/agent-runtime.json)导出为 `AGENT_RUNTIME_PROTOCOL`。宿主用 name 作 kind，替换原本机定义。唯一权限组 runtime 仍为 trial，含读记录、三条帧流 runtime-out、runtime-in、runtime-result 和幂等 forget。资源列依次为 title、agent、platform。展示不授予调用权。nativeAgent 是本机 Agent 实例 UUID，与中转的 transit 互斥。settlementOwner 标记代结算方。网关仍由宿主定义。
