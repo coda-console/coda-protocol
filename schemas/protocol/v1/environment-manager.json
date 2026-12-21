@@ -142,6 +142,12 @@
                   "description": "只在 use 下的无预设环境行出现，manage 下与预设环境不给。首投时的 Agent 候选，由宿主按环境的有效要求和运行时就绪状态填写，插件不填。形状同 environmentRow 的 runtimes；环境非 active 时全部不可用。",
                   "type": "array",
                   "items": {"$ref": "#/$defs/runtimeChoice"}
+                },
+                "legacy": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["environmentId"],
+                  "properties": {"environmentId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}
                 }
               },
               "dependentSchemas": {"presets": {"properties": {"runtimes": false}}},
@@ -199,7 +205,8 @@
           "expectedRevision": {"type": "null"},
           "spec": {"description": "合 coda/work-environment@2 spec 的完整值，由实现方按 spec 校验。", "type": "object"},
           "draftId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
-          "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+          "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "state": {"enum": ["active", "disabled"], "default": "active"}
         }
       },
       "result": {
@@ -664,7 +671,7 @@
                 ]
               },
               "legacy": {
-                "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，供再次切换比对。",
+                "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，legacy 是来源修订，migrated 是补基准前的首写修订。",
                 "type": "object",
                 "additionalProperties": false,
                 "oneOf": [{"required": ["environmentId"]}, {"required": ["project"]}],
@@ -826,6 +833,417 @@
           }
         },
         "$ref": "#/$defs/manage"
+      }
+    },
+    "migrate": {
+      "description": "本机编排逐条迁移 @1，先写定义，再以首写修订补迁移基准。",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requestId", "environmentId", "revision", "spec", "status"],
+        "properties": {
+          "requestId": {"type": "string", "minLength": 1, "maxLength": 2048},
+          "environmentId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+          "revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+          "spec": {
+            "type": "object",
+            "required": ["name", "minimumIsolation", "allowedCapabilities"],
+            "properties": {
+              "name": {"type": "string", "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+              "minimumIsolation": {"enum": ["app-sealed", "os-sandbox"]},
+              "allowedCapabilities": {"const": ["coda"], "description": "仅本机编排裁剪后的 coda 工具，不含 workspace。"},
+              "allowedOperations": {
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["protocol", "operation", "recordId"],
+                  "properties": {
+                    "protocol": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$",
+                      "not": {"anyOf": [{"pattern": "^coda/"}, {"pattern": "^remote-exec/machine@"}]}
+                    },
+                    "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+                    "recordId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+                  }
+                }
+              },
+              "plugins": {
+                "description": "环境私有实例。按 plugin 唯一，除 uniqueItems 外还须校验不同绑定不能共用 ID。",
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["plugin", "source"],
+                  "properties": {
+                    "plugin": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+                    "source": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["kind", "package", "version", "integrity"],
+                          "properties": {
+                            "kind": {"const": "npm"},
+                            "package": {"type": "string", "maxLength": 214, "pattern": "^(?:@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$"},
+                            "version": {"type": "string", "maxLength": 128, "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"},
+                            "integrity": {"type": "string", "pattern": "^sha512-[A-Za-z0-9+/]{86}==$"}
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["kind", "repo", "path", "commit"],
+                          "properties": {
+                            "kind": {"const": "git"},
+                            "repo": {
+                              "type": "string",
+                              "maxLength": 500,
+                              "pattern": "^https://(?:[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*|\\[[0-9A-Fa-f:]+\\])(?::[0-9]{1,5})?/[^\\s\\u0000?#\\\\]+$"
+                            },
+                            "path": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "pattern": "^(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.{1,2}$)[A-Za-z0-9._-]+)?)?$"
+                            },
+                            "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+                          }
+                        }
+                      ]
+                    },
+                    "grants": {
+                      "description": "仅限该环境私有实例持有的记录。省略 recordId 覆盖该实例的同协议记录，填写则限定为其中一条。",
+                      "type": "array",
+                      "maxItems": 32,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["protocol", "operation"],
+                        "properties": {
+                          "protocol": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$",
+                            "not": {"anyOf": [{"pattern": "^coda/"}, {"pattern": "^remote-exec/machine@"}]}
+                          },
+                          "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+                          "recordId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+                        }
+                      }
+                    },
+                    "settings": {
+                      "description": "只存普通 JSON 设置，禁止密文。",
+                      "type": "object",
+                      "maxProperties": 64,
+                      "propertyNames": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][A-Za-z0-9]*)+$"}
+                    }
+                  }
+                }
+              },
+              "requires": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "isolation": {"enum": ["app-sealed", "os-sandbox"]},
+                  "mcpReload": {"enum": ["session-locked", "cold-reload", "dynamic"]},
+                  "systemPrompt": {"type": "boolean"},
+                  "modalities": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {"imageInput": {"type": "boolean"}, "imageToolResult": {"type": "boolean"}}
+                  }
+                }
+              },
+              "preferredAgents": {
+                "description": "仅用于准入且就绪的候选稳定排序。",
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+              },
+              "role": {"description": "环境角色文本。Git 与目录来源由配方角色文件物化。", "type": "string", "minLength": 1, "maxLength": 32768, "pattern": "^[^\\u0000]*$"},
+              "selectionMode": {"description": "缺省 free：机主自由选型。preset：只经成品席位使用，须带 presets 与 defaultPresetId。", "enum": ["free", "preset"]},
+              "origin": {
+                "description": "缺省为本机手建。git 跟踪配方仓分支，配方派生字段在本机只读，同步状态见 status.sync。local 是从目录导入的快照，与手建一样可改。",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["kind", "repo", "path", "ref"],
+                    "properties": {
+                      "kind": {"const": "git"},
+                      "repo": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "pattern": "^https://(?:[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*|\\[[0-9A-Fa-f:]+\\])(?::[0-9]{1,5})?/[^\\s\\u0000?#\\\\]+$"
+                      },
+                      "path": {
+                        "description": "配方根目录，根为空串，其下有 .coda/work-environment.json。",
+                        "type": "string",
+                        "maxLength": 200,
+                        "pattern": "^(?:(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+)*)?$"
+                      },
+                      "ref": {
+                        "description": "跟踪的分支。",
+                        "type": "string",
+                        "maxLength": 200,
+                        "pattern": "^(?!.*(?:\\.\\.|//|/\\.|\\.lock(?:/|$)|[/.]$))[A-Za-z0-9_][A-Za-z0-9._/-]*$"
+                      }
+                    }
+                  },
+                  {"type": "object", "additionalProperties": false, "required": ["kind"], "properties": {"kind": {"const": "local"}}}
+                ]
+              },
+              "slots": {
+                "description": "配方槽位及本机绑定，按 id 唯一。记录槽位的 record 按 operations 逐项物化为 allowedOperations 的 {protocol, operation, recordId}；设置槽位的取值物化进该插件 settings 的同名键；密文槽位只经 secrets 写入，只回 set。",
+                "type": "array",
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "kind", "operations"],
+                      "properties": {
+                        "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+                        "kind": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$",
+                          "not": {"anyOf": [{"pattern": "^coda/"}, {"pattern": "^remote-exec/machine@"}]}
+                        },
+                        "operations": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 32,
+                          "uniqueItems": true,
+                          "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"}
+                        },
+                        "record": {
+                          "description": "机主绑定的正式记录，缺省为未绑定。holder 是持有机，缺省为本机；首版只接受本机持有的记录，跨机绑定留待 P2b。",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["recordId"],
+                          "properties": {
+                            "recordId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+                            "holder": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "plugin", "setting"],
+                      "properties": {
+                        "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+                        "plugin": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+                        "setting": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][A-Za-z0-9]*)+$"}
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["id", "plugin", "field", "purpose"],
+                      "properties": {
+                        "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+                        "plugin": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+                        "field": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][A-Za-z0-9]*)+$"},
+                        "purpose": {"type": "string", "maxLength": 500, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"}
+                      }
+                    }
+                  ]
+                }
+              },
+              "presets": {
+                "description": "成品席位，按 presetId 唯一，仅 preset 环境。binding 是机主私密执行绑定，只在本记录与机主管理面出现，缺省为未绑定。",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["presetId", "title"],
+                  "properties": {
+                    "presetId": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+                    "title": {"type": "string", "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+                    "icon": {"type": "string", "maxLength": 64, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+                    "summary": {"type": "string", "maxLength": 500, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+                    "role": {"description": "席位角色文本，接在环境角色之后。", "type": "string", "minLength": 1, "maxLength": 32768, "pattern": "^[^\\u0000]*$"},
+                    "requires": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "isolation": {"enum": ["app-sealed", "os-sandbox"]},
+                        "mcpReload": {"enum": ["session-locked", "cold-reload", "dynamic"]},
+                        "systemPrompt": {"type": "boolean"},
+                        "modalities": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {"imageInput": {"type": "boolean"}, "imageToolResult": {"type": "boolean"}}
+                        }
+                      }
+                    },
+                    "tools": {
+                      "description": "缺省可用环境全部工具。给出时只能用列出的私有插件与记录槽位，只能收紧。",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "plugins": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}},
+                        "slots": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}}
+                      }
+                    },
+                    "binding": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["agentRef"],
+                      "properties": {
+                        "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+                        "model": {"type": "string", "minLength": 1, "maxLength": 200},
+                        "effort": {"type": "string", "minLength": 1, "maxLength": 64},
+                        "options": {
+                          "type": "object",
+                          "maxProperties": 32,
+                          "propertyNames": {"type": "string", "minLength": 1, "maxLength": 64},
+                          "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "boolean"}]}
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "defaultPresetId": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+            },
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "object",
+            "required": ["state"],
+            "properties": {
+              "state": {"enum": ["active", "disabled", "retired"]},
+              "sync": {
+                "description": "仅 Git 来源，由持有机写，configure 不收。commit 是已采用的配方提交，fetchedAt 是最近一次成功拉取的 Unix 毫秒。approved 是机主批准上限，已采用配方的插件授权与记录槽位操作都在其内。candidate 是未采用的最新结果。",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["commit", "fetchedAt", "approved"],
+                "properties": {
+                  "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+                  "fetchedAt": {"type": "integer", "minimum": 0},
+                  "approved": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["grants", "slots"],
+                    "properties": {
+                      "grants": {
+                        "type": "array",
+                        "maxItems": 1024,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["plugin", "protocol", "operation"],
+                          "properties": {
+                            "plugin": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+                            "protocol": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"},
+                            "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"}
+                          }
+                        }
+                      },
+                      "slots": {
+                        "type": "array",
+                        "maxItems": 2048,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["slot", "protocol", "operation"],
+                          "properties": {
+                            "slot": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+                            "protocol": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"},
+                            "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"}
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "candidate": {
+                    "description": "needs-approval：需求超出批准上限，requested 是候选的完整权限需求。invalid：配方或插件锁无效。unreachable：拉取失败，没有提交。",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["reason", "checkedAt"],
+                    "properties": {
+                      "reason": {"enum": ["needs-approval", "invalid", "unreachable"]},
+                      "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+                      "checkedAt": {"type": "integer", "minimum": 0},
+                      "message": {"description": "脱敏说明。", "type": "string", "minLength": 1, "maxLength": 200},
+                      "requested": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["grants", "slots"],
+                        "properties": {
+                          "grants": {
+                            "type": "array",
+                            "maxItems": 1024,
+                            "uniqueItems": true,
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["plugin", "protocol", "operation"],
+                              "properties": {
+                                "plugin": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+                                "protocol": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"},
+                                "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"}
+                              }
+                            }
+                          },
+                          "slots": {
+                            "type": "array",
+                            "maxItems": 2048,
+                            "uniqueItems": true,
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["slot", "protocol", "operation"],
+                              "properties": {
+                                "slot": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+                                "protocol": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"},
+                                "operation": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"}
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "if": {"properties": {"reason": {"const": "unreachable"}}},
+                    "then": {"properties": {"commit": false, "requested": false}},
+                    "else": {"required": ["commit"], "if": {"properties": {"reason": {"const": "needs-approval"}}}, "then": {"required": ["requested"]}}
+                  }
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["record", "revision"],
+        "properties": {
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "id"],
+            "properties": {"kind": {"const": "coda/work-environment@2"}, "id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}
+          },
+          "revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"}
+        }
       }
     }
   },

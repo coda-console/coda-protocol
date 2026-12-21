@@ -779,7 +779,12 @@ draft、save 的 `spec` 在输入里只限为对象，由实现方按上面的 s
 | --- | --- | --- | --- |
 | `list`（safe） | `projection`，可选 `fileSource{kind,project?}` 过滤，kind 为 `none`、`directory`、`composition` | `environments[]{record,revision,name,icon?,state,setup?,fileSource?,presets?,runtimes?}`，use 下的预设环境只给席位行；`runtimes` 同 `@2` get(use)，只在 use 下的无预设环境行出现，带 presets 的行不能带 | `list-environments` |
 | `draft` | `requestId`、`spec` | `{draftId,digest,changes}` | `draft-new-environment` |
-| `save` | `requestId`、`expectedRevision: null`，加 `spec` 或 `draftId`+`digest`，不能混搭 | 管理态，同 `@2` | `create-environment` |
+| `save` | `requestId`、`expectedRevision: null`，可选初态 `state`（默认 active，导入用 disabled），加 `spec` 或 `draftId`+`digest`，不能混搭 | 管理态，同 `@2` | `create-environment` |
+| `migrate` | 本机编排的可续做写，`requestId`、`environmentId`、`revision`、`spec`、`status` 均按来源 @1 提交 | `{record,revision}`，指向 @2 | 无 |
+
+迁移用 `@coda-console/protocol/client/environment-definition.mjs` 的 `migrateEnvironment({environmentId,spec,status}, {holder})` 生成首写值 `{spec,status}`，转换失败抛 TypeError。以 `env:<environmentId>` 为键，第二次写补 `legacy.base`，其中 legacy 是来源修订，migrated 是首写返回的修订。宿主在事务内复核来源、有效定义和基准，生效后冻结 @1。本人确认恢复时仅推进 @1 修订，宿主隐藏失效的 @2，不再自动迁移。普通 draft、save 的 spec 必须省略 legacy，已有来源由实现方保留。list 与 get 的 use 行在顶层只带 `legacy:{environmentId}`，完整来源只在管理态定义里。
+
+`effectiveEnvironment(spec, presetId?)` 对已校验的 @2 定义按指定席位（缺省为默认席位）派生准入快照。席位未给 tools 时使用环境范围，给了就只保留点名的插件、槽位派生授权，手写授权全部排除。复用向量见 [environment-migration.json](../vectors/environment-migration.json)，seatCases 基于 record 去掉 Git 来源与同步状态，为 tracker 增加同记录的只读槽位 duplicate 和手写授权 write，替换默认席位的 tools。
 
 ## coda/agent-sandbox@1
 

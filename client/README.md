@@ -30,7 +30,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 ### 管理与选择
 
-`work-environments` 沿用 `POST /v1/calls` 的统一信封，直接发往持有机。记录为 `{kind:"coda/machine@1",id:holder}`，`parent` 是 `{kind:"devices",id:客户端标识}`，`awaited:true`。写入用稳定的 `requestId`，同内容重发去重，换内容冲突。身份来自入口核验，不能只凭 parent 或请求体放行。仅本机机主原生调用，禁止插件、会话、访客、好友和跨机转发。三个操作均不进权限组。
+`work-environments` 沿用 `POST /v1/calls` 的统一信封，直接发往持有机。记录为 `{kind:"coda/machine@1",id:holder}`，`parent` 是 `{kind:"devices",id:客户端标识}`，`awaited:true`。写入用稳定的 `requestId`，同内容重发去重，换内容冲突。身份来自入口核验，不能只凭 parent 或请求体放行。仅本机机主原生调用，禁止插件、会话、访客、好友和跨机转发。本节操作均不进权限组。
 
 | operation | input | 成功时的 result |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 可选的 `spec.allowedOperations` 逐项指定本机记录和协议操作，缺省无额外授权。禁授 `coda/*` 和 `remote-exec/machine` 的所有版本。持有机须按 `(protocol, recordId)` 查本机记录（记录实际 `kind` 必须等于 `protocol`）并核对 `operation` 属于该协议已声明的 `operations`，不符则该条授权无效，不得仅凭裸 `recordId` 反查记录绕开禁授协议。
 
-- `workEnvironmentRef` 和 `runtimeRef` 都是 `{kind,holder,id}`。会话首投、会话记录、会话行与推送里的 `workEnvironmentRef` 的 kind 是 `coda/work-environment@1` 或 `@2`，`runtimeRef` 的 kind 固定为 `coda/agent-runtime@1`。本节 `coda/machine@1` 的环境操作和 `environmentRow` 只收 `@1`（`workEnvironmentV1Ref`）。两种 ID 和机器 ID 都用小写 UUID。持有机同时持有会话、环境、Agent 和运行时。后端逐一核对，客户端不得在别台机器上按裸 ID 找替代品。
+- `workEnvironmentRef` 和 `runtimeRef` 都是 `{kind,holder,id}`。会话首投、会话记录、会话行与推送里的 `workEnvironmentRef` 的 kind 是 `coda/work-environment@1` 或 `@2`，`runtimeRef` 的 kind 固定为 `coda/agent-runtime@1`。除拉取和写入插件环境密文外，本节机器操作的环境引用和 `environmentRow` 只收 `@1`（`workEnvironmentV1Ref`）。两种 ID 和机器 ID 都用小写 UUID。持有机同时持有会话、环境、Agent 和运行时。后端逐一核对，客户端不得在别台机器上按裸 ID 找替代品。
 - `environmentRow` 带 `workEnvironment`、记录的 `spec/status/revision`、`workspaceMounted:false`、草稿的 `sideViews` 和 `runtimes`。每项候选给 `agentRef`（实例 URI）、`runtime`（运行时引用）、`title` 和 `available`，不可用时必须有脱敏的 `reason`。只允许选 active 环境中的可用项。候选可分别带 `models`、`defaultModel`、`efforts`，与运行时记录同形，模型可给自己的 efforts。仅当候选可用且 `models` 和 `defaultModel` 均非空时，默认模型必须命中目录中的 id。空串表示没有默认模型，不可用候选可保留与旧目录不匹配的默认值。探测等未就绪状态可给 `models: []` 和 `defaultModel: ""`。候选是当时的投影，提交与恢复时由持有机重验。
 - 侧栏以当前环境的 `sideViews`（草稿）或 `views`（会话）为准。条目沿用 `{plugin,id,title,icon?}`，1A 无视图给 `[]`。缺失或不可读不回退全局插件。换环境清掉原选择与视图。
 
@@ -59,6 +59,18 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 | `{enabled: true}` | 锚点尚未就绪 | 显示「环境暂不可用」 |
 | `{enabled: true, record}` | 已就绪 | 对 `record` 调 `list`、`draft`、`save` |
 | `{enabled: false, record}` | 开关已关，此前建过环境 | `@2` 只读，只放行 `configure` 停用与 `retire` |
+
+### 插件环境的机器操作
+
+这三个操作由持有机登记。新版宿主与插件都就绪后，原生机主经同一调用信封使用，输入与回包由 `workEnvironmentCallProblem` 核对。
+
+| operation | input | 成功时的 result |
+| --- | --- | --- |
+| `read-blueprint` | 新导入给 `{source}`（Git 或目录），拉取给 `{workEnvironment,expectedRevision}`（@2） | `{origin,spec,changes}`，只更新本机缓存，不改当前定义。spec 含同一 origin，不含 legacy，交插件 draft，确认后 save，新导入用 disabled |
+| `restore-work-environment` | 本人确认后给 `{workEnvironment}`（@1） | 恢复后的 @1 `environmentRow`。仅限生效且未退役的迁移记录，推进来源修订，原 @2 失效 |
+| `set-environment-secrets` | `{workEnvironment,plugin,patch}`（@2），只交宿主 | `{}`，不回显。patch 按设置键给非空字符串或 null（清除），表格按行名给 `{".row":行名, 列名:值}`，宿主核对锁定版本与只写字段 |
+
+`changes` 每项带 `change`（added 或 removed），授权带 `grant` 或 `slot` 对象，锁带 `plugin` 和 `source`（换锁先删后增）。解除绑定只用 removed，给字符串 `slot` 或 `presetId`。
 
 ### 配方、同步与绑定
 

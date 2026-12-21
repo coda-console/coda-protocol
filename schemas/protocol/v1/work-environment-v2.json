@@ -401,7 +401,7 @@
         ]
       },
       "legacy": {
-        "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，供再次切换比对。",
+        "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，legacy 是来源修订，migrated 是补基准前的首写修订。",
         "type": "object",
         "additionalProperties": false,
         "oneOf": [{"required": ["environmentId"]}, {"required": ["project"]}],
@@ -966,7 +966,7 @@
                 ]
               },
               "legacy": {
-                "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，供再次切换比对。",
+                "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，legacy 是来源修订，migrated 是补基准前的首写修订。",
                 "type": "object",
                 "additionalProperties": false,
                 "oneOf": [{"required": ["environmentId"]}, {"required": ["project"]}],
@@ -1142,12 +1142,18 @@
               "setup": {"enum": ["ready", "incomplete"]},
               "spec": {
                 "allOf": [{"$ref": "#/$defs/spec"}],
-                "properties": {"selectionMode": {"const": "free"}, "presets": false, "defaultPresetId": false, "local": false}
+                "properties": {"selectionMode": {"const": "free"}, "presets": false, "defaultPresetId": false, "local": false, "legacy": false}
               },
               "runtimes": {
                 "description": "首投时的 Agent 候选，由宿主按环境的有效要求和运行时就绪状态填写，插件不填。形状同 environmentRow 的 runtimes；环境非 active 时全部不可用。",
                 "type": "array",
                 "items": {"$ref": "#/$defs/runtimeChoice"}
+              },
+              "legacy": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["environmentId"],
+                "properties": {"environmentId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}
               }
             },
             "if": {"properties": {"state": {"const": "active"}}},
@@ -1168,7 +1174,13 @@
               "setup": {"enum": ["ready", "incomplete"]},
               "selectionMode": {"const": "preset"},
               "presets": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"$ref": "#/$defs/presetChoice"}},
-              "defaultPresetId": {"$ref": "#/$defs/id"}
+              "defaultPresetId": {"$ref": "#/$defs/id"},
+              "legacy": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["environmentId"],
+                "properties": {"environmentId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}
+              }
             }
           }
         ]
@@ -1687,7 +1699,7 @@
                 ]
               },
               "legacy": {
-                "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，供再次切换比对。",
+                "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，legacy 是来源修订，migrated 是补基准前的首写修订。",
                 "type": "object",
                 "additionalProperties": false,
                 "oneOf": [{"required": ["environmentId"]}, {"required": ["project"]}],
@@ -2507,7 +2519,7 @@
                 ]
               },
               "legacy": {
-                "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，供再次切换比对。",
+                "description": "迁移来源，只在迁移出的记录上：environmentId 是 @1 环境 ID，project 是目录 ID，同时作私有数据的命名空间键。base 记迁移时两边的基准，legacy 是来源修订，migrated 是补基准前的首写修订。",
                 "type": "object",
                 "additionalProperties": false,
                 "oneOf": [{"required": ["environmentId"]}, {"required": ["project"]}],
