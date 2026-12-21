@@ -285,6 +285,8 @@ header 恰好是 11 个字段。
 
 [固定样本](friend-packaged-access-v1.json) 由 Python 按[字节约定](../docs/friend-packaged-access-v1.md) 序列化、OpenSSL Ed25519 签名，测试不重新生成文件。seeds 仅为合成测试私钥种子。此文件的已签样本全部为完整档。只有使用流采用完整档。给 `checkIncoming` 的 target 和管理、定位等校验上下文须显式补上样本的完整档。固定时钟 now，keys 是对应公钥。按 manage、route 与 selectionOwner、selected、locate 与 gathered、discover 与 discovered、request 与 owner、reply 的顺序核对。target 是测试注入的可信上下文。expected.signingText 逐项取 UTF-8（含域与 LF），located 对应 gathered 的唯一一份 Located，cert 对应其中的 aCert。6.79.0 起 locate 改签给 p，它与 gathered 由 Node 24 按同一字节约定重新生成（方法见下文发现向量），其余样本未变。gathered 与其他样本一样是完整档，只冻结字节与签名，`checkGathered` 与 `checkLocated` 只收 `discovery/2` 的 locate，对它拒 unsupported。复核 requestJCS、摘要、acceptAddress 的查询串和业务指纹。examples 补齐其余动作与应答形状。
 
+clockSkew.acceptedMs 给出跨钟时可接受的签发超前量及子帧相对父帧的提前量（毫秒），refusedMs 为第一个拒绝值。保持证书、签名和寿命合法，变更字段后用测试种子重签。同钟的 clock 反例仍须拒绝。
+
 reject 每项独立复制 at 指定的对象（clock 初始为 {now}），按点分 path 替换，数组用数字下标。value 为 {repeat,count} 时将 repeat 重复 count 次。error 是预期校验失败原因，不能直接回传内部诊断。stateful 按顺序在同一模拟账本运行，第一次接纳后即使重启也应拒绝旧证明，retry 换路径与实例、conflict 换正文、lookup 只查结果。receipt 为查询的签名答复。真实持久化、连接、撤销和提交互斥由宿主联验。
 
 [同根定位向量](friend-packaged-location-v1.json) 复用上述 now、keys 和 seeds。receiver 用 D/C 签，provider 由 B 发起、A 应答，用 B/A 签（6.79.0 起由 Node 24 重新生成）。queryBytesHash、proofBytesHash 是含域和 LF 的待签字节 SHA-256。reject 逐条替换 provider 验答上下文的 field。channel 和 steps 仅模拟 C、B 分别核本机通道，unbound 拒绝，local-only 无法证明对端。见 `test/friend-packaged-location.test.mjs` 的同机、重签替换、旧端和断线测试。

@@ -209,3 +209,15 @@ test('addresses, withdrawals and same-root preflights cannot bootstrap incoming 
     }
   }
 });
+
+test('same-root challenge admits a fast sender but only a live pending local query', () => {
+  const ctx = context('receiver'), held = { ...ctx, record: service(ctx) };
+  const { query, proof } = receiver;
+  const pending = { ...ctx, pending: digest(query) };
+  checkGatewayQuery(query, held, now - 80);
+  assert.throws(() => checkGatewayProof(proof, query, pending, now - 1), /expired/);
+  for (const offset of [-80, 80]) {
+    const reply = signed('GatewayProof', 'c', { ...proof, iat: now + offset, exp: now + 1000 });
+    checkGatewayProof(reply, query, pending, now);
+  }
+});
