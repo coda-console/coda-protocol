@@ -244,6 +244,14 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 | `workEnvironmentRequirementsProblem(spec, capabilities)` | 对已通过结构校验的环境和运行时能力判定隔离、MCP 重载、系统提示词和两种图片模态，不替代就绪检查 |
 | `localSealedExecutionProblem(binding, context)` | 必须传本机读取的 `{holder, environment, runtime, agent}`，缺项报错。环境行带 workEnvironment，原始环境记录带 kind、id。可另传会话保存的 workEnvironment 交叉核对。宿主还须验证来源、实际托管、实例身份和工具裁剪。历史与目录上报按原 schema 读取 |
 
+## 访客授权清单与未迁移行
+
+访客授权并入持有机的资源授权账时单向迁移，迁不过去的行不再放行，由机主在原生客户端查看和处理。
+
+- `access-grants`：回包多一个可选的 `unmigrated`，每行给 `id`（原授权 ID）、`subject`、`projectId`、`agentRef`、`packaged`、`name`、`label`（认出是哪条）、`reason`（为什么没迁）与 `repairable`（能不能修）。没有这个字段就不显示，旧宿主即如此。
+- `reason` 只有四种：`id_too_long`、`id_conflict`、`subject_invalid`、`conditions_invalid`。后两种永远只报告；前两种是否可修仍看 `repairable`。
+- `access-grant-repair`：`repairable` 的行由本人确认后调 `repair-access-grant`，带 `sourceId` 与读到的 `revision`。确认框写明：好友入口重置为关，已撤销的授权不能修复。成功后重读清单。`revision_conflict` 时重读，由用户再确认。
+
 ## 连接与认证
 
 客户端手里是一个基地址：本机后端是回环端口 `http://127.0.0.1:<端口>`，经空间节点或状态层转发时可以带路径前缀。产品接口都在 `<基地址>/v1/<路径>`，门房在 `<基地址>/porter/v1/<路径>`，同一个前缀。
@@ -460,6 +468,8 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 | `client-protocols` | POST `/v1/client-protocols` | 上报本机协议 |
 | `read-marks` | POST `/v1/read-marks` | 已读回执 |
 | `usage-receipt-submit` | POST `/v1/usage/receipts` | 交回访客签认的资源消耗回执 |
+| `access-grants` | GET `/v1/access/grants` | 机主读访客授权、邀请与未迁移行 |
+| `access-grant-repair` | POST `/v1/calls` | 修复一条未迁移的访客授权 |
 | `porter-status` | GET `/porter/v1/status` | 门房：状况 |
 | `porter-restart` | POST `/porter/v1/restart` | 门房：请求重启后端 |
 
