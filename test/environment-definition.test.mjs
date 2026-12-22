@@ -127,6 +127,32 @@ test('machine calls restrict target kinds, input, holder and result', () => {
     assert.ok(workEnvironmentCallProblem({ ...read.request.body, operation: `${retired}-work-environment${retired === 'list' ? 's' : ''}`, input: {} }), retired);
 });
 
+test('a pull is held to the environment it names and the source that one tracks, whatever commit or digest it now reads', () => {
+  const workEnvironment = { kind: 'coda/work-environment@2', holder, id: recordId }, other = { ...workEnvironment, id: '22222222-2222-2222-2222-222222222222' };
+  const read = example('read-blueprint'), blueprint = read.response.body.result;
+  const request = { ...read.request.body, input: { workEnvironment, expectedRevision: '1:2' } };
+  const from = origin => ({ ...blueprint, origin, spec: { ...blueprint.spec, origin } });
+  const directory = { kind: 'directory', path: '/work/desk', adoptedDigest: `sha256:${'a'.repeat(64)}` };
+  for (const [origin, again, elsewhere] of [
+    [blueprint.origin, { adoptedCommit: 'f'.repeat(40) }, [{ ref: 'next' }, { repo: 'https://example.org/other.git' }, { path: 'elsewhere' }]],
+    [directory, { adoptedDigest: `sha256:${'b'.repeat(64)}` }, [{ path: '/work/other' }]],
+  ]) {
+    const current = { workEnvironment, revision: '1:2', ...from(origin), status: { state: 'active' } };
+    const check = (answer, context) => workEnvironmentCallProblem(request, { result: from({ ...origin, ...answer }) }, { holder, ...context });
+    assert.equal(check({}, { current }), null);
+    assert.equal(check(again, { current }), null, 'another commit or digest of the same source');
+    assert.equal(check(again, { workEnvironment }), null);
+    for (const bad of elsewhere) {
+      assert.equal(check(bad, { current }), '配方来源与请求不符', JSON.stringify(bad));
+      assert.equal(check(bad), null, 'nothing to hold the source to');
+    }
+    assert.equal(workEnvironmentCallProblem(request, { result: from(origin === directory ? blueprint.origin : directory) }, { holder, current }), '配方来源与请求不符');
+    // Another environment than the one named is refused before anything is sent.
+    for (const context of [{ current: { ...current, workEnvironment: other } }, { workEnvironment: other }])
+      assert.equal(workEnvironmentCallProblem(request, undefined, { holder, ...context }), '调用目标与持有机不符');
+  }
+});
+
 test('a secret patch addresses top-level fields and table rows, and its answer returns nothing', () => {
   const { request } = example('set-environment-secrets');
   const check = patch => workEnvironmentCallProblem({ ...request.body, input: { ...request.body.input, patch } }, { result: {} });

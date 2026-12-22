@@ -396,11 +396,13 @@ export function workEnvironmentV2RecordProblem({ spec, status }, context = {}) {
 }
 
 // Owner calls on coda/machine@1 about environments: read a blueprint, write a private plugin's secrets.
-export function workEnvironmentCallProblem(request, response, { holder } = {}) {
+// current: the stored row the call names, whose origin a pull reads again.
+export function workEnvironmentCallProblem(request, response, context = {}) {
   const problem = shape('call', request);
   if (problem) return problem;
-  const { operation, record, input } = request;
-  if ((holder !== undefined && holder !== record.id) || ownerProblem(input.workEnvironment, { holder: record.id })) return '调用目标与持有机不符';
+  const { operation, record, input } = request, { holder, current } = context;
+  if ((holder !== undefined && holder !== record.id) || ownerProblem(input.workEnvironment, { ...context, holder: record.id }) ||
+      (current && !equal(input.workEnvironment, current.workEnvironment))) return '调用目标与持有机不符';
   const secrets = operation === 'set-environment-secrets';
   if (secrets && Object.values(input.patch).some(patch => patch && typeof patch === 'object' &&
       Object.entries(patch).some(([row, values]) => values['.row'] !== row))) return '密文的行名与写入目标不符';
@@ -410,8 +412,8 @@ export function workEnvironmentCallProblem(request, response, { holder } = {}) {
   const { result } = response;
   if (secrets) return Object.keys(result).length ? '只写密文不得返回数据' : null;
   if (!result.origin || !result.spec || !Array.isArray(result.changes) || result.spec.legacy || !equal(result.origin, result.spec.origin)) return '配方来源或草稿不符';
-  const { adoptedCommit, adoptedDigest, ...source } = result.origin;
-  if (input.source && !equal(input.source, source)) return '配方来源与请求不符';
+  const tracked = ({ adoptedCommit, adoptedDigest, ...source }) => source, expected = input.source ?? current?.spec.origin;
+  if (expected && !equal(tracked(expected), tracked(result.origin))) return '配方来源与请求不符';
   return workEnvironmentV2RecordProblem({ spec: result.spec }, { holder: record.id });
 }
 

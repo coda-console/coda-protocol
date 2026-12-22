@@ -191,7 +191,7 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 
 | 函数 | 可信上下文与核对内容 |
 | --- | --- |
-| `workEnvironmentCallProblem(request, response, context)` | 可信上下文传 `{holder}`。核对信封、环境引用的持有机、密文行名与 `.row` 一致，回包按操作取型：只写密文只能是空对象，读配方的来源须与请求的 `source` 和草稿的 origin 一致，草稿不带 legacy，并按 `workEnvironmentV2RecordProblem` 检查。只验请求可省略 response |
+| `workEnvironmentCallProblem(request, response, context)` | 可信上下文传 `{holder}`，拉取配方与写密文可再传所选 `workEnvironment` 或 `current`（持有机读到或客户端正在看的当前行 `{workEnvironment, spec}`）。核对信封、环境引用的持有机及其与可信上下文一致、密文行名与 `.row` 一致，回包按操作取型：只写密文只能是空对象，读配方的来源须与草稿的 origin 一致，并与请求的 `source`（拉取时为 `current` 的 origin）相同，拉取可读到别的提交或摘要，草稿不带 legacy，并按 `workEnvironmentV2RecordProblem` 检查。只验请求可省略 response |
 | `workEnvironmentBlueprintProblem(blueprint)` | 配方清单的形状与跨字段规则：插件、槽位、席位 ID 唯一，默认席位存在，free 不带席位、preset 至少一个，席位工具子集只引用已声明的插件与记录槽位，槽位引用的插件存在，同一设置只被一个槽位引用，设置槽位与密文槽位的键不在 settings 写值，settings 不含 UUID、Coda 地址、本机路径或回环地址，全部绑定后记录槽位操作合计不超过 32、每个插件设置键合计不超过 64 |
 | `workEnvironmentBlueprintSettingsProblem(blueprint, definitions)` | 先做上一行的检查，再按 definitions（插件 ID → 设置声明，即 `contributes.configuration.properties`）核对：写死的键须有定义，且所指字段及其列表、表格、列都不含本机引用格式或 writeOnly；设置槽位须指向本机引用格式的文本设置（列表、表格、对象不行），密文槽位须指向密文字段 |
 | `threadRowProblem(row, context)`、`threadDetailProblem(detail, context)` | 已知净室必须传 `{holder, workEnvironment, threadId}`。核对行内归属与挂载信号。净室行若有 runtime，须满足 `runtime.holder === workEnvironment.holder`。目录行禁带 runtime，旧目录行仍可缺挂载信号 |
