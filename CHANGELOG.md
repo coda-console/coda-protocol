@@ -2,6 +2,10 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.90.0 — 2026-12-22
+
+- `coda/work-environment@2` 的 `get(manage)` 结果多一个可选字段 `seatAgents`：本机每个 Agent 一项，写明名称、模型与强度，以及对各成品席位能否选用、不能选的原因。由宿主附上，使用态不给，已有字段不变。向量见 `vectors/work-environment.json` 的 `seatAgents`。
+
 ## 6.89.1 — 2026-12-22
 
 - `definitionProblem` 与 `ownedProtocolsProblem` 查完一份定义就释放其中的 schema 与编译出的校验函数。原先它们一直留在进程级 Ajv 里，后端每轮重读插件商店都会多留一份。查的规则与说法不变。

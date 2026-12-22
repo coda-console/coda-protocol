@@ -95,6 +95,29 @@
     {"base":"card","remove":["/reply/workEnvironment"],"set":{"/reply/projectId":"p"}},
     {"base":"create","remove":["/response/body/result/status"]}
   ],
+  "seatAgents": {
+    "accepted": [
+      [{"agentRef": "coda://agents/11111111-1111-4111-8111-111111111111", "title": "Codex", "models": [{"id": "gpt-x", "name": "GPT X", "efforts": [{"id": "high", "name": "高"}]}, {"id": "gpt-y"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}], "seats": [{"presetId": "editor"}, {"presetId": "writer", "reason": "运行时不支持系统提示词"}]}, {"agentRef": "coda://agents/22222222-2222-4222-8222-222222222222", "title": "Pi", "seats": [{"presetId": "editor", "reason": "运行时尚未就绪"}, {"presetId": "writer", "reason": "运行时尚未就绪"}]}],
+      [{"agentRef": "coda://agents/22222222-2222-4222-8222-222222222222", "title": "Pi", "seats": [{"presetId": "editor", "reason": "运行时尚未就绪"}, {"presetId": "writer", "reason": "运行时尚未就绪"}]}],
+      []
+    ],
+    "rejected": {
+      "不是数组": {"agentRef": "coda://agents/11111111-1111-4111-8111-111111111111", "title": "Codex", "models": [{"id": "gpt-x", "name": "GPT X", "efforts": [{"id": "high", "name": "高"}]}, {"id": "gpt-y"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}], "seats": [{"presetId": "editor"}, {"presetId": "writer", "reason": "运行时不支持系统提示词"}]},
+      "缺 agentRef": [{"title": "Codex", "models": [{"id": "gpt-x", "name": "GPT X", "efforts": [{"id": "high", "name": "高"}]}, {"id": "gpt-y"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}], "seats": [{"presetId": "editor"}, {"presetId": "writer", "reason": "运行时不支持系统提示词"}]}],
+      "agentRef 不是引用": [{"agentRef": "codex", "title": "Codex", "models": [{"id": "gpt-x", "name": "GPT X", "efforts": [{"id": "high", "name": "高"}]}, {"id": "gpt-y"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}], "seats": [{"presetId": "editor"}, {"presetId": "writer", "reason": "运行时不支持系统提示词"}]}],
+      "缺 title": [{"agentRef": "coda://agents/11111111-1111-4111-8111-111111111111", "models": [{"id": "gpt-x", "name": "GPT X", "efforts": [{"id": "high", "name": "高"}]}, {"id": "gpt-y"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}], "seats": [{"presetId": "editor"}, {"presetId": "writer", "reason": "运行时不支持系统提示词"}]}],
+      "缺 seats": [{"agentRef": "coda://agents/11111111-1111-4111-8111-111111111111", "title": "Codex", "models": [{"id": "gpt-x", "name": "GPT X", "efforts": [{"id": "high", "name": "高"}]}, {"id": "gpt-y"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}]}],
+      "seats 为空": [{"agentRef": "coda://agents/11111111-1111-4111-8111-111111111111", "title": "Codex", "models": [{"id": "gpt-x", "name": "GPT X", "efforts": [{"id": "high", "name": "高"}]}, {"id": "gpt-y"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}], "seats": []}],
+      "席位缺 presetId": [{"agentRef": "coda://agents/11111111-1111-4111-8111-111111111111", "title": "Codex", "models": [{"id": "gpt-x", "name": "GPT X", "efforts": [{"id": "high", "name": "高"}]}, {"id": "gpt-y"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}], "seats": [{"reason": "运行时尚未就绪"}]}],
+      "原因为空": [{"agentRef": "coda://agents/11111111-1111-4111-8111-111111111111", "title": "Codex", "models": [{"id": "gpt-x", "name": "GPT X", "efforts": [{"id": "high", "name": "高"}]}, {"id": "gpt-y"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}], "seats": [{"presetId": "editor", "reason": ""}]}],
+      "席位带绑定": [{"agentRef": "coda://agents/11111111-1111-4111-8111-111111111111", "title": "Codex", "models": [{"id": "gpt-x", "name": "GPT X", "efforts": [{"id": "high", "name": "高"}]}, {"id": "gpt-y"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}], "seats": [{"presetId": "editor", "binding": {"agentRef": "coda://agents/11111111-1111-4111-8111-111111111111"}}]}],
+      "模型缺 id": [{"agentRef": "coda://agents/11111111-1111-4111-8111-111111111111", "title": "Codex", "models": [{"name": "GPT X"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}], "seats": [{"presetId": "editor"}, {"presetId": "writer", "reason": "运行时不支持系统提示词"}]}],
+      "带运行时引用": [{"agentRef": "coda://agents/11111111-1111-4111-8111-111111111111", "title": "Codex", "models": [{"id": "gpt-x", "name": "GPT X", "efforts": [{"id": "high", "name": "高"}]}, {"id": "gpt-y"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}], "seats": [{"presetId": "editor"}, {"presetId": "writer", "reason": "运行时不支持系统提示词"}], "runtime": {"kind": "coda/agent-runtime@1", "holder": "33333333-3333-4333-8333-333333333333", "id": "44444444-4444-4444-8444-444444444444"}}],
+      "带能力": [{"agentRef": "coda://agents/11111111-1111-4111-8111-111111111111", "title": "Codex", "models": [{"id": "gpt-x", "name": "GPT X", "efforts": [{"id": "high", "name": "高"}]}, {"id": "gpt-y"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}], "seats": [{"presetId": "editor"}, {"presetId": "writer", "reason": "运行时不支持系统提示词"}], "capabilities": {"isolation": "app-sealed"}}],
+      "带就绪状态": [{"agentRef": "coda://agents/11111111-1111-4111-8111-111111111111", "title": "Codex", "models": [{"id": "gpt-x", "name": "GPT X", "efforts": [{"id": "high", "name": "高"}]}, {"id": "gpt-y"}], "defaultModel": "gpt-x", "efforts": [{"id": "low"}], "seats": [{"presetId": "editor"}, {"presetId": "writer", "reason": "运行时不支持系统提示词"}], "readiness": {"installed": true}}],
+      "重复的项": [{"agentRef": "coda://agents/22222222-2222-4222-8222-222222222222", "title": "Pi", "seats": [{"presetId": "editor", "reason": "运行时尚未就绪"}, {"presetId": "writer", "reason": "运行时尚未就绪"}]}, {"agentRef": "coda://agents/22222222-2222-4222-8222-222222222222", "title": "Pi", "seats": [{"presetId": "editor", "reason": "运行时尚未就绪"}, {"presetId": "writer", "reason": "运行时尚未就绪"}]}]
+    }
+  },
   "migrateInputs": {
     "accepted": [
       {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}},

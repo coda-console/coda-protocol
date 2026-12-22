@@ -4,7 +4,7 @@
   "title": "本机工作环境归属、授权与运行时切换向量",
   "description": "每个 invalid 分组的键是相对于该组正例的 JSON Pointer。逐条独立添加或替换一个字段，必须拒绝。基准样例及上下文见 vectors/README.md。",
   "type": "object",
-  "required": ["composer", "binding", "runtime", "agent", "allowedOperations", "invalidOperations", "requirements", "probing", "switches", "invalid", "invalidEdits", "environmentKinds", "migrateInputs", "presets"],
+  "required": ["composer", "binding", "runtime", "agent", "allowedOperations", "invalidOperations", "requirements", "probing", "switches", "invalid", "invalidEdits", "environmentKinds", "migrateInputs", "seatAgents", "presets"],
   "additionalProperties": false,
   "$defs": {
     "pointers": {"type": "object", "minProperties": 1, "propertyNames": {"type": "string", "pattern": "^/.+"}},
@@ -183,6 +183,14 @@
           "remove": {"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","pattern":"^/.+"}},
           "set": {"type":"object","minProperties":1,"propertyNames":{"type":"string","pattern":"^/.+"}}
         }
+      }
+    },
+    "seatAgents": {
+      "description": "coda/work-environment@2 的 get(manage) 里 seatAgents 的取值：本机 Agent 对各成品席位的候选。accepted 须通过，rejected 按名字列出须拒绝的取值。",
+      "type": "object", "additionalProperties": false, "required": ["accepted", "rejected"],
+      "properties": {
+        "accepted": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "array"}},
+        "rejected": {"type": "object", "minProperties": 1, "additionalProperties": true}
       }
     },
     "migrateInputs": {
