@@ -2,6 +2,10 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.88.1 — 2026-12-22
+
+- `definitionProblem` 与 `ownedProtocolsProblem` 查完一份定义就释放其中的 schema 与编译出的校验函数。原先它们一直留在进程级 Ajv 里，后端每轮重读插件商店都会多留一份。查的规则与说法不变。
+
 ## 6.88.0 — 2026-12-22
 
 - 客户端契约补上 `GET /v1/access/grants`（`access-grants`），回包可带 `unmigrated`：没能并入资源授权账的访客授权，附四种原因与能否修复。新增本机机主原生的机器操作 `repair-access-grant`（`access-grant-repair`），按 `sourceId` 幂等、带期望修订，用新 ID 重新发放。`coda/resource-grant@1` 未改。
