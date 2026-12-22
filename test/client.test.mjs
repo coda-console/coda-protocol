@@ -328,25 +328,6 @@ test('usage receipts: id format, model identity, and the samples carry real Ed25
   assert.equal(jcs(unsigned), jcs(snapshotDraft()));
 });
 
-test('work environments: owner operations, full update vs create, explicit unavailable reason', () => {
-  const op = operation('work-environments'), request = validator(op.request.schema), answer = validator(op.response.schema);
-  const { request: create, response } = op.examples.find(e => e.name === 'configure-work-environment');
-  const { workEnvironment, revision, spec, runtimes } = response.body.result;
-  const input = { workEnvironment, expectedRevision: revision, spec, status: { state: 'disabled' } };
-  assert.ok(request({ ...create.body, input }));
-  for (const field of Object.keys(input)) assert.ok(!request({ ...create.body, input: { ...input, [field]: undefined } }));
-  assert.ok(!request({ ...create.body, parent: { kind: 'plugin', id: 'test' } }));
-  const candidate = { ...runtimes[0], available: false };
-  assert.ok(!answer({ result: { ...response.body.result, runtimes: [candidate] } }));
-  assert.ok(answer({ result: { ...response.body.result, runtimes: [{ ...candidate, reason: '未安装' }] } }));
-  const health = validator(operation('health').response.schema);
-  const enabled = operation('health').examples.find(e => e.response.body?.workEnvironmentSwitching).response.body;
-  for (const key of ['workEnvironments', 'workEnvironmentSwitching'])
-    assert.ok(!health({ ...enabled, [key]: false }));
-  assert.ok(!op.errors.some(e => e.status === 409 && e.code === 'invalid_state'));
-  assert.ok(!operation('submission-read').errors.some(e => e.status === 409 && e.code === 'forbidden'));
-});
-
 test('health reports the environment manager anchor in five states, closed and anchored to its own kind', () => {
   const health = validator(operation('health').response.schema);
   const ready = operation('health').examples.find(e => e.response.body?.environmentManager).response.body;
@@ -364,6 +345,7 @@ test('health reports the environment manager anchor in five states, closed and a
 });
 
 test('work environments: first submission needs a matching draft form and closed target, follow-up stays a message', () => {
+  assert.ok(!operation('submission-read').errors.some(e => e.status === 409 && e.code === 'forbidden'));
   const op = operation('submissions'), request = validator(op.request.schema), answer = validator(op.response.schema);
   const vector = validator(read('../vectors/composer-protocol.schema.json'));
   const first = op.examples.find(e => e.name === '工作环境首投'), next = op.examples.find(e => e.name === '工作环境续投');

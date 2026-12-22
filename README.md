@@ -58,7 +58,7 @@ pointProblem(valueSchema, value, 'contributes.panels', 'plugin');
 ```js
 import {
   RUN_PROTOCOL, AGENT_PROTOCOL, AGENT_GATEWAY_PROTOCOL, SESSION_PROTOCOL, ENVIRONMENT_PROTOCOL, CARD_PROTOCOL, RESOURCE_PROTOCOL, CORE_PROTOCOLS,
-  RESOURCE_GRANT_PROTOCOL, WORK_ENVIRONMENT_PROTOCOL, WORK_ENVIRONMENT_V2_PROTOCOL, ENVIRONMENT_MANAGER_PROTOCOL, WORK_ENVIRONMENT_BLUEPRINT, AGENT_RUNTIME_PROTOCOL, RUNTIME_CATALOG_FIELDS, LOCAL_SEALED_BINDING,
+  RESOURCE_GRANT_PROTOCOL, WORK_ENVIRONMENT_V2_PROTOCOL, ENVIRONMENT_MANAGER_PROTOCOL, WORK_ENVIRONMENT_BLUEPRINT, AGENT_RUNTIME_PROTOCOL, RUNTIME_CATALOG_FIELDS, LOCAL_SEALED_BINDING,
   definitionProblem, ownedProtocolsProblem, runStatusProblem,
   invocationRequestProblem, invocationResponseProblem,
   parseProtocolName, formatProtocolName, protocolShortName,
@@ -209,7 +209,7 @@ agentValueProblem('review.json', review, '工具的审核');
 - **`coda/environment@1`**：插件提供的只读外部环境。spec 带 `actions`；操作 `list` 列目录、`read` 读文件（一次至多 1 MiB）。
 - **`coda/resource@1`**：插件持有的一种资源类型在一台机器上的现状，复数名 `resource-types`；一条记录是一台机器上一个插件的一个资源类型，`key` 是类型 ID。spec 是 `{ type, title, resources, signIn? }`；status 是 `{}`；操作 `act`、`sign-in`、`install`。
 - **[本机 Agent 沙箱](docs/protocol.md#codaagent-sandbox1)**（宿主登记，不进 `CORE_PROTOCOLS`）：`coda/agent-sandbox@1`（`AGENT_SANDBOX_PROTOCOL`）由出借机本机持有，宿主内置 MCP 和外部插件可同时提供实现。`coda/agent-runtime@1` 保留 `app-sealed`，将 `process-sandbox` 和 `vm` 统一展示为 `os-sandbox`。`init` 仅限持有机本人原生入口。
-- **[本机无目录工作环境与运行时](docs/protocol.md#codawork-environment1)**（宿主登记，不进 `CORE_PROTOCOLS`）：`coda/work-environment@1`、[工作环境配方清单](docs/protocol.md#工作环境配方清单)（`schemas/protocol/v1/work-environment-blueprint.json`）、`coda/agent-runtime@1`、本机净室绑定、共用运行时目录字段和 [测试向量](vectors/README.md#agent-runtime)。客户端接入见 [HTTP 契约](client/README.md)。
+- **[本机运行时](docs/protocol.md#codaagent-runtime1)**（宿主登记，不进 `CORE_PROTOCOLS`）：[工作环境配方清单](docs/protocol.md#工作环境配方清单)（`schemas/protocol/v1/work-environment-blueprint.json`）、`coda/agent-runtime@1`、本机净室绑定、共用运行时目录字段和 [测试向量](vectors/README.md#agent-runtime)。客户端接入见 [HTTP 契约](client/README.md)。
 - **[插件持有的工作环境](docs/protocol.md#codawork-environment2)**（宿主登记，不进 `CORE_PROTOCOLS`）：`coda/work-environment@2` 与每机一条的锚点 `coda/environment-manager@1`，由环境管理插件持有，机主经原生资源调用读写。
 - **`coda/resource-grant@1`**（不是核心协议，不在 `CORE_PROTOCOLS` 里，由宿主实现后自己登记）：资源授权（Resource Grant），把一份资源的一项好友共享能力授给经个人证书认证的根身份 `rootAuthor`，正本只在持有机。写操作 `issue`、`update-scope`、`revoke` 不标 `safe`、`idempotent`，按信封的 `requestId` 在持有机的幂等保留窗口内去重：自动重发只限调用方能确认仍在窗口内的短时连接重试；无法确认仍在窗口内（进程重启、离线恢复、跨会话恢复或超窗）时不得自动重发，须先用 `lookup-request` 查回，命中就采用它的 `result` 或 `error`，明确 `not-found` 就进入「结果无法确认」、由用户核对目标实际状态后再决定是否以新的 `requestId` 重新发起，持有机不可达就保持待确认、稍后再查；只读操作 `get`、`list`、`lookup-request`（`safe`）归权限组 `inspect`，`lookup-request` 凭原写请求的 `requestId` 查回结局，不受窗口限制。写操作不进任何权限组。
 

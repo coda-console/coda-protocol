@@ -1,10 +1,10 @@
-// The preset (sealed) use projection: capability negotiation, the use rows, the preset branch of /v1/submissions with its
+// The preset (sealed) use projection: capability negotiation, the preset branch of /v1/submissions with its
 // hard refusal, and every read exit's sealed shape, each with the shared vectors' counterexamples.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import {
-  submissionRequestProblem, submissionRecordProblem, composerListingProblem, workEnvironmentCallProblem,
+  submissionRequestProblem, submissionRecordProblem, composerListingProblem,
   threadRowProblem, threadDetailProblem, pushPayloadProblem, presetProjectionProblem,
   threadChangesProblem, threadPageProblem, threadHistoryProblem, threadDraftSaveProblem, threadWriteProblem,
   presetUserPayload, presetExecutionFieldsProblem,
@@ -46,34 +46,27 @@ function cases(label, group, base, problem) {
   }
 }
 
-test('capability: health declares workEnvironmentPresets, listing 3 and the projection need it', () => {
+test('capability: health.listing announces the third version, an old backend by a field of its own', () => {
   const health = ajv.compile(operation('health').response.schema);
-  const body = example('health', '支持第 2 版列表与立即追赶的后端').response.body;
-  assert.equal(body.workEnvironmentPresets, true);
-  assert.equal(body.listing, 2, 'health.listing does not announce the preset projection');
-  for (const value of [false, 'true', 1]) assert.ok(!health({ ...body, workEnvironmentPresets: value }));
-  assert.ok(health({ ...body, workEnvironmentPresets: undefined }));
-  for (const id of ['snapshot', 'changes']) assert.match(operation(id).requires, /workEnvironmentPresets/);
-  for (const id of ['thread-detail', 'thread-item', 'thread-draft-read', 'submission-read', 'thread-children', 'thread-archives', 'thread-history', 'thread-history-process'])
+  const body = name => example('health', name).response.body;
+  const usable = ({ listing, workEnvironmentPresets }) => listing >= 3 || (listing === 2 && workEnvironmentPresets === true);
+  const current = body('插件环境已开启且锚点就绪的后端'), old = body('旧后端：只到第 2 版列表，另行声明能读成品席位会话');
+  assert.deepEqual([current.listing, current.workEnvironmentPresets], [3, undefined]);
+  assert.deepEqual([old.listing, old.workEnvironmentPresets], [2, true]);
+  for (const value of [current, old]) assert.ok(health(value) && usable(value));
+  const second = body('支持第 2 版列表与立即追赶的后端');
+  assert.ok(health(second) && !usable(second));
+  // The field is out of the contract: no schema of an answer names it, one that still carries it is taken.
+  assert.ok(!Object.keys(operation('health').response.schema.properties).some(key => /^workEnvironment/.test(key)));
+  for (const id of ['snapshot', 'changes', 'submissions']) assert.match(operation(id).requires, /第 3 版的使用条件/);
+  for (const id of ['thread-detail', 'thread-item', 'thread-draft-read', 'submission-read', 'thread-children', 'thread-archives', 'thread-history', 'thread-history-process']) {
     assert.deepEqual(operation(id).query.properties.listing.enum, ['3'], id);
-  assert.ok(example('snapshot', '没有 workEnvironmentPresets 时请求第 3 版').response.status === 400);
+    assert.match(operation(id).query.properties.listing.description, /第 3 版的使用条件/, id);
+  }
+  assert.equal(example('snapshot', '不满足第 3 版的使用条件却请求第 3 版').response.status, 400);
 });
 
-test('old clients: free rows and old submissions stay valid, preset environments are absent or refused', () => {
-  const legacy = example('work-environments', '未声明投影：混合环境只列自由选型行');
-  const old = example('work-environments', 'list-work-environments');
-  for (const sample of [legacy, old]) {
-    assert.equal(workEnvironmentCallProblem(sample.request.body, sample.response.body, { holder, fresh: true }), null);
-    assert.ok(sample.response.body.result.environments.every(row => row.runtimes && row.spec.selectionMode !== 'preset'));
-  }
-  assert.deepEqual(legacy.response.body, old.response.body, 'the mixed holder lists only its free rows, as before');
-  cases('legacyList', presets.leaks.legacyList, legacy.response.body, value => workEnvironmentCallProblem(legacy.request.body, value, { holder }));
-  const managed = example('work-environments', '管理态单读成品席位环境');
-  const withoutProjection = structuredClone(managed.request.body);
-  delete withoutProjection.input.projection;
-  assert.ok(workEnvironmentCallProblem(withoutProjection, managed.response.body), 'no record of a preset environment without manage');
-  const get = example('work-environments', '未声明投影单读成品席位环境');
-  assert.deepEqual([get.response.status, get.response.body.error.code, get.response.body.error.effects], [404, 'not_found', 'none']);
+test('old clients: old submissions stay valid, preset sessions and their submissions are absent', () => {
   for (const name of ['工作环境首投', '工作环境续投']) {
     const { request, response } = example('submissions', name);
     assert.ok(ajv.compile(operation('submissions').request.schema)(request.body));
@@ -84,30 +77,6 @@ test('old clients: free rows and old submissions stay valid, preset environments
     assert.equal(request.query, undefined);
     assert.equal(response.status, 404);
   }
-});
-
-test('use projection: closed preset rows with the two redacted reasons beside complete free rows', () => {
-  const list = example('work-environments', '使用态列表：自由选型行与成品席位行');
-  const check = (value, request = list.request.body) => workEnvironmentCallProblem(request, value, { holder, fresh: true });
-  assert.equal(check(list.response.body), null);
-  const [free, ...rows] = list.response.body.result.environments;
-  assert.ok(free.runtimes.length > 0, 'a free row keeps its runtimes');
-  const single = example('work-environments', '使用态单读：助手暂不可用');
-  assert.equal(check(single.response.body, single.request.body), null);
-  cases('useGet', presets.leaks.useGet, single.response.body, value => check(value, single.request.body));
-  const reasons = [...rows, single.response.body.result].flatMap(row => row.presets).filter(p => !p.available).map(p => p.reason);
-  assert.deepEqual([...new Set(reasons)].toSorted(), ['setup-incomplete', 'unavailable']);
-  cases('list', presets.leaks.list, list.response.body, value => check(value));
-  const row = rows[0], answer = ajv.compile(operation('work-environments').response.schema);
-  for (const patch of [{ defaultPresetId: 'auditor' }, { presets: [...row.presets, row.presets[0]] }])
-    assert.ok(check({ result: { environments: [free, { ...row, ...patch }] } }));
-  for (const choice of [{ ...row.presets[0], reason: 'unavailable' }, { ...row.presets[2], reason: undefined }, { ...row.presets[2], reason: '缺 model-a' }])
-    assert.ok(!answer({ result: { ...row, presets: [choice] } }), JSON.stringify(choice));
-  assert.ok(!answer({ result: { ...row, status: { state: 'disabled' } } }), 'a disabled environment has no available seat');
-  const managed = example('work-environments', '管理态单读成品席位环境');
-  assert.equal(workEnvironmentCallProblem(managed.request.body, managed.response.body, { holder }), null);
-  assert.ok(workEnvironmentCallProblem(managed.request.body, { result: row }), 'manage gets the record, not the use row');
-  assert.ok(workEnvironmentCallProblem({ ...list.request.body, input: { projection: 'manage' } }, list.response.body));
 });
 
 test('preset requests: a seat or none for a single one, a continuation by the thread, a switch by presetId', () => {

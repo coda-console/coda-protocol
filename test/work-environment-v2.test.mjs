@@ -1,9 +1,9 @@
-// coda/work-environment@2 and its anchor coda/environment-manager@1: the record model and the S2 operations, valid and invalid.
+// coda/work-environment@2 and its anchor coda/environment-manager@1: the record model and the operations, valid and invalid.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import {
-  CORE_PROTOCOLS, ENVIRONMENT_MANAGER_PROTOCOL as manager, WORK_ENVIRONMENT_PROTOCOL as v1, WORK_ENVIRONMENT_V2_PROTOCOL as v2,
+  CORE_PROTOCOLS, ENVIRONMENT_MANAGER_PROTOCOL as manager, WORK_ENVIRONMENT_V2_PROTOCOL as v2,
   definitionProblem,
 } from '@coda-console/protocol/protocol';
 import { workEnvironmentV2RecordProblem } from '@coda-console/protocol/validate';
@@ -60,7 +60,7 @@ const fullSpec = {
   },
 };
 const manageView = { projection: 'manage', record, revision, spec: fullSpec, status: { state: 'active', setup: 'ready' }, gaps: [], secrets: [{ slot: 'token', set: true }] };
-// Agent candidates as environmentRow carries them: one ready, one down with its reason; then malformed ones.
+// Agent candidates of a free environment: one ready, one down with its reason; then malformed ones.
 const candidate = {
   agentRef: `coda://agents/${uuid(6)}`, runtime: { kind: 'coda/agent-runtime@1', holder: uuid(3), id: uuid(8) }, title: 'Codex', available: true,
   models: [{ id: 'gpt-x', efforts: [{ id: 'high' }] }], defaultModel: 'gpt-x',
@@ -70,6 +70,7 @@ const badCandidates = [
   without(candidate, 'agentRef'), { ...candidate, agentRef: 'codex' }, without(candidate, 'runtime'),
   { ...candidate, runtime: { ...candidate.runtime, kind: 'coda/agent@1' } }, { ...candidate, runtime: { ...candidate.runtime, extra: 1 } },
   without(candidate, 'title'), { ...candidate, available: 'yes' }, without(down, 'reason'), { ...candidate, models: [{ name: 'x' }] },
+  { ...candidate, models: [{ id: 'gpt-x', efforts: [{ id: '' }] }] }, { ...candidate, efforts: [{ id: 'high', extra: true }] },
 ];
 // What both save inputs refuse whatever their expectedRevision: a full spec and a draft at once, or half a draft.
 const mixed = spec => [{ spec, draftId: uuid(7) }, { spec, digest }, { spec, draftId: uuid(7), digest }, { draftId: uuid(7) }, { digest }];
@@ -81,7 +82,7 @@ function cases(label, schema, valid, invalid) {
   for (const [index, value] of invalid.entries()) assert.ok(!validate(value), `${label} invalid #${index}`);
 }
 
-test('both kinds are valid definitions, kept apart from @1 and the core protocols, with no host flags', () => {
+test('both kinds are valid definitions, kept apart from the core protocols, with no host flags', () => {
   for (const definition of [v2, manager]) {
     assert.equal(definitionProblem(definition), null);
     assert.equal(CORE_PROTOCOLS[definition.name], undefined);
@@ -91,8 +92,6 @@ test('both kinds are valid definitions, kept apart from @1 and the core protocol
   }
   assert.equal(v2.name, 'coda/work-environment@2');
   assert.equal(manager.name, 'coda/environment-manager@1');
-  assert.equal(v1.name, 'coda/work-environment@1');
-  assert.deepEqual(v1.operations, {});
   assert.deepEqual(Object.keys(manager.operations), ['list', 'draft', 'save', 'migrate']);
   assert.deepEqual(Object.keys(v2.operations), ['get', 'draft', 'save', 'bind', 'configure', 'retire', 'admit']);
 });
@@ -153,6 +152,28 @@ test('@2 spec: only name is required, secrets are declared by key alone, file so
   ]);
 });
 
+test('@2 spec: the operations and private plugins an environment may hold, up to their limits', () => {
+  const [grant] = vectors.allowedOperations, full = Array.from({ length: 32 }, (_, i) => ({ ...grant, operation: 'op-' + i }));
+  const allowing = allowedOperations => ({ name: 'x', capabilities: { mode: 'explicit', allowedOperations } });
+  cases('allowedOperations', v2.spec, [[], vectors.allowedOperations, full].map(allowing),
+    [...vectors.invalidOperations, [...full, grant], [{ ...grant, protocol: 'notes/notebook@0' }], ...Object.keys(grant).map(key => [without(grant, key)])].map(allowing));
+  const gitLock = { kind: 'git', repo: 'https://example.org/plugins.git', path: 'tools/mail', commit: 'a'.repeat(40) };
+  const locked = source => ({ name: 'x', plugins: [{ plugin: 'mail', scope: 'private', source }] });
+  cases('plugin locks', v2.spec, [locked(npmLock), ...['', 'one', '.hidden/a-b'].map(path => locked({ ...gitLock, path }))], [
+    { version: 'latest' }, { integrity: 'sha512-invalid' }, { path: '' }, { kind: 'local' },
+  ].map(patch => locked({ ...npmLock, ...patch })).concat([
+    ...['.', '..', '../a', './a', 'a/..', 'a/.', 'a/b/c', '/a', 'a/', 'a\\b'].map(path => ({ path })), { commit: 'main' },
+    ...['http://host/x', 'https://user@host/x', 'https://user:pass@host/x', 'https://host/x y', 'https://host/x?y', 'https://host/x#y', 'https://host/x\0'].map(repo => ({ repo })),
+  ].map(patch => locked({ ...gitLock, ...patch }))));
+  const own = { plugin: 'mail', protocol: 'mail/box@1', operation: 'read' };
+  const granting = grants => ({ name: 'x', plugins: locked(gitLock).plugins, capabilities: { mode: 'explicit', grants } });
+  cases('plugin grants', v2.spec, [granting([own, { ...own, recordId: grant.recordId }])],
+    [[own, own], [{ ...own, protocol: 'coda/thread@1' }], [{ ...own, protocol: 'remote-exec/machine@2' }]].map(granting));
+  cases('the rest', v2.spec, [{ name: 'x', harness: { minimumIsolation: 'os-sandbox' } }],
+    [{ name: 'x', harness: { minimumIsolation: 'none' } }, { name: 'x', preferredAgents: ['codex', 'codex'] }, { name: 'x', settings: { notes: { bad: true } } },
+      { name: 'x', secrets: [] }, { name: 'x', credentials: {} }]);
+});
+
 test('@2 status: state, setup, draft summaries and publication', () => {
   cases('status', v2.status, [
     { state: 'active' }, { state: 'retired' },
@@ -179,6 +200,7 @@ test('anchor list, draft and save', () => {
     { environments: [] },
     { environments: [row, { ...row, setup: 'incomplete', fileSource: { kind: 'directory', project: 'p-1' } }] },
     { environments: [{ ...row, presets: [{ presetId: 'editor', title: '编辑', available: false, reason: 'setup-incomplete' }] }] },
+    { environments: [{ ...row, runtimes: [{ ...candidate, ...vectors.probing }, { ...candidate, defaultModel: '' }, { ...down, defaultModel: 'stale' }] }] },
     { environments: [{ ...row, runtimes: [candidate, down] }, { ...row, runtimes: [] }, { ...row, state: 'disabled', runtimes: [down] }] },
   ], [
     {}, { environments: [without(row, 'revision')] }, { environments: [{ ...row, record: { kind: 'coda/work-environment@1', id: uuid(1) } }] },
@@ -343,7 +365,7 @@ test('admit: entries, participant and principal in; allow with a snapshot or den
   ]);
 });
 
-test('@2 record semantics, as workEnvironmentRecordProblem checks @1', () => {
+test('@2 record semantics', () => {
   const problem = spec => workEnvironmentV2RecordProblem({ spec, status: { state: 'active' } }, { holder: uuid(3) });
   assert.equal(problem(fullSpec), null);
   assert.equal(problem({ name: '空白' }), null);
@@ -377,6 +399,7 @@ test('@2 record semantics, as workEnvironmentRecordProblem checks @1', () => {
     [at('approved', { ...local.approved, grants: [] }), '采用的配方超出机主批准上限'],
     [at('approved', { ...local.approved, plugins: [] }), '采用的配方超出机主批准上限'],
     [{ ...fullSpec, origin: { ...fullSpec.origin, repo: 'https://[:::]/a' } }, 'Git 仓库地址无效'],
+    [{ name: 'x', plugins: [{ plugin: 'mail', scope: 'private', source: { kind: 'git', repo: 'https://host:99999/x', path: '', commit: 'a'.repeat(40) } }] }, 'Git 仓库地址无效'],
   ]) assert.equal(problem(JSON.parse(JSON.stringify(spec))), expected);
   assert.match(workEnvironmentV2RecordProblem({ spec: { name: 'x', selectionMode: 'preset' } }), /^v2Spec/);
   assert.match(workEnvironmentV2RecordProblem({ spec: { name: 'x' }, status: { state: 'deleted' } }), /^v2Status/);

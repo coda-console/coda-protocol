@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import {
-  submissionRequestProblem, submissionRecordProblem, composerListingProblem, workEnvironmentCallProblem,
+  submissionRequestProblem, submissionRecordProblem, composerListingProblem,
   threadRowProblem, threadDetailProblem, pushPayloadProblem, localSealedExecutionProblem, workEnvironmentRequirementsProblem,
 } from '@coda-console/protocol/validate';
 import common from '../client/common.schema.json' with { type: 'json' };
@@ -16,14 +16,12 @@ const operation = id => http.operations.find(o => o.id === id);
 const example = (id, name) => operation(id).examples.find(e => e.name === name);
 const post = name => example('submissions', name);
 const first = post('工作环境首投'), next = post('工作环境续投');
-const get = example('work-environments', 'get-work-environment');
-const create = example('work-environments', 'configure-work-environment');
-const environment = get.response.body.result, { workEnvironment, revision, spec, status } = environment;
-const { holder } = workEnvironment, [{ agentRef, runtime }] = environment.runtimes;
+const { agent: { agent: agentRef }, defaultTarget: { workEnvironment, runtime } } = first.request.body, { holder } = workEnvironment;
 const selection = { holder, workEnvironment, threadId: null, agentRef, runtime };
 const detail = example('thread-detail', '明确无工作区').response.body;
 const thread = { holder, workEnvironment, agentRef, threadId: detail.thread.id };
 const { composer, binding, agent } = vectors;
+const environment = { state: 'active', minimumIsolation: 'app-sealed' };
 const execution = { holder, environment, runtime: vectors.runtime, agent };
 const listing = (record, draft = composer) => ({ 'coda/composer@1': [draft], 'coda/submission@1': [record] });
 const ajv = new Ajv({ strict: true, allowUnionTypes: true }).addSchema(common);
@@ -92,22 +90,6 @@ test('environment composers reject session fields and project keys in the schema
     assert.ok(!listSchema(listing(first.response.body, { ...composer, ...patch })));
   assert.ok(listSchema(sample));
   cases('composer', composer, value => composerListingProblem(listing(first.response.body, value)));
-});
-
-test('environment calls pair the correct local request with its list or single result', () => {
-  const update = structuredClone(create);
-  update.request.body.input = { workEnvironment, expectedRevision: revision, spec, status };
-  update.response.body.result.revision = '17:2';
-  const list = example('work-environments', 'list-work-environments');
-  const check = ({ request, response }) => workEnvironmentCallProblem(request.body, response.body, { holder, fresh: true });
-  for (const [name, sample] of Object.entries({ list, get, create, update })) cases(name, sample, check);
-  assert.ok(check({ ...list, response: get.response }));
-  assert.ok(check({ ...get, response: list.response }));
-  const replay = { result: { ...environment, status: { state: 'disabled' }, runtimes: [] } };
-  assert.equal(workEnvironmentCallProblem(create.request.body, replay), null);
-  assert.ok(workEnvironmentCallProblem(create.request.body, replay, { fresh: true }));
-  assert.ok(workEnvironmentCallProblem(list.request.body, { result: { environments: [environment, environment] } }));
-  assert.ok(workEnvironmentCallProblem(get.request.body, { result: { ...environment, runtimes: [...environment.runtimes, ...environment.runtimes] } }));
 });
 
 test('sealed requests use the selected pair or the existing thread, including when only the holder can tell', () => {
@@ -191,8 +173,14 @@ test('execution checks the binding, native provider, isolation and readiness wit
     delete changed.runtime.spec[field];
     assert.ok(localSealedExecutionProblem(binding, changed));
   }
-  for (const patch of [{ status: { state: 'retired' } }, { spec: { ...spec, minimumIsolation: 'os-sandbox' } }])
-    assert.ok(localSealedExecutionProblem(binding, { ...execution, environment: { ...environment, ...patch } }));
+  // Only what admits an execution is read of the environment: its state and floors, in the record's own forms.
+  for (const patch of [{ state: 'retired' }, { state: 'disabled' }, { minimumIsolation: 'os-sandbox' }, { state: 'deleted' }, { minimumIsolation: 'none' },
+    { state: undefined }, { minimumIsolation: undefined }, { requires: { isolation: 'none' } }, { requires: { credentials: true } }, { name: '写作' }])
+    assert.ok(localSealedExecutionProblem(binding, { ...execution, environment: { ...environment, ...patch } }), JSON.stringify(patch));
+  assert.equal(localSealedExecutionProblem(binding, { ...execution, environment: { ...environment, requires: { systemPrompt: true } } }), null);
+  for (const missing of [undefined, null, {}, { spec: { minimumIsolation: 'app-sealed' }, status: { state: 'active' } }])
+    assert.ok(localSealedExecutionProblem(binding, { ...execution, environment: missing }));
+  assert.ok(localSealedExecutionProblem(binding, { ...execution, holder: '99999999-9999-9999-9999-999999999999' }));
 });
 
 test('deleted defaults and whole-branch substitutions across all sealed entry points', () => {
@@ -200,7 +188,7 @@ test('deleted defaults and whole-branch substitutions across all sealed entry po
   const [message, card] = ['message', 'request'].map(kind =>
     push.workEnvironments.find(({ payload }) => (payload.reply.kind ?? 'message') === kind).payload);
   const bases = { done: first.response.body, pending, continued: next.response.body, next: next.request.body,
-    composer, row: detail.thread, detail, message, card, create };
+    composer, row: detail.thread, detail, message, card };
   for (const { base, remove, set } of vectors.invalidEdits) {
     const original = bases[base], value = structuredClone(original), label = base + ' ' + remove.join(',');
     for (const path of remove) {
@@ -239,7 +227,6 @@ test('deleted defaults and whole-branch substitutions across all sealed entry po
         check(pushPayloadProblem, { holder: original.machineID, workEnvironment: original.reply.workEnvironment,
           threadId: original.reply.targetThreadID || original.threadID });
         break;
-      case 'create': check((e, c) => workEnvironmentCallProblem(e.request.body, e.response.body, c), { holder, fresh: true }); break;
       default: assert.fail(base);
     }
   }
@@ -323,50 +310,12 @@ test('trusted ownership is independent of shape, even with missing results, chan
   }
   assert.ok(submissionRequestProblem(first.request.body, thread));
   assert.ok(submissionRequestProblem(next.request.body, selection));
-  assert.ok(workEnvironmentCallProblem(get.request.body, get.response.body, { holder, workEnvironment: { ...workEnvironment, id: holder } }));
-  assert.ok(workEnvironmentCallProblem(create.request.body, create.response.body, { holder, workEnvironment }));
-  assert.ok(localSealedExecutionProblem(binding, { ...execution, workEnvironment: { ...workEnvironment, id: holder } }));
-  const raw = { kind: workEnvironment.kind, id: workEnvironment.id, spec, status };
-  assert.equal(localSealedExecutionProblem(binding, { ...execution, environment: raw, workEnvironment }), null);
-  assert.ok(localSealedExecutionProblem(binding, { ...execution, environment: { ...raw, kind: 'coda/project@1' } }));
   for (const { payload } of push.workEnvironments) {
     const expected = { holder: payload.machineID, threadId: payload.threadID, workEnvironment: payload.reply.workEnvironment };
     assert.ok(pushPayloadProblem({ ...payload, reply: null }, expected));
     assert.ok(pushPayloadProblem({ ...payload, reply: { kind: 'run' } }, expected));
     assert.ok(pushPayloadProblem(payload, { ...expected, threadId: 'other' }));
   }
-});
-
-test('private operations are optional, local, closed and unique, with a maximum of 32', () => {
-  const check = allowedOperations => workEnvironmentCallProblem({
-    ...create.request.body, input: { spec: { ...spec, allowedOperations } },
-  });
-  assert.ok(!Object.hasOwn(spec, 'allowedOperations'));
-  assert.equal(workEnvironmentCallProblem(create.request.body), null);
-  const [grant] = vectors.allowedOperations;
-  const full = Array.from({ length: 32 }, (_, i) => ({ ...grant, operation: 'op-' + i }));
-  for (const valid of [[], vectors.allowedOperations, full]) assert.equal(check(valid), null);
-  for (const invalid of [...vectors.invalidOperations, [...full, grant], [{ ...grant, protocol: 'notes/notebook@0' }]])
-    assert.ok(check(invalid));
-  for (const field of Object.keys(grant)) {
-    const partial = { ...grant };
-    delete partial[field];
-    assert.ok(check([partial]));
-  }
-});
-
-test('catalog choices preserve probing, optional fields and per-model efforts', () => {
-  const list = example('work-environments', 'list-work-environments');
-  const [choice] = list.response.body.result.environments[0].runtimes;
-  const check = patch => workEnvironmentCallProblem(get.request.body,
-    { result: { ...environment, runtimes: [{ ...choice, ...patch }] } });
-  assert.equal(check({}), null);
-  assert.equal(check(vectors.probing), null);
-  assert.equal(check({ available: true, defaultModel: '' }), null);
-  assert.equal(check({ available: false, reason: '目录更新失败', defaultModel: 'stale' }), null);
-  assert.ok(check({ defaultModel: 'unknown' }));
-  assert.ok(check({ models: [{ id: choice.defaultModel, efforts: [{ id: '' }] }] }));
-  assert.ok(check({ efforts: [{ id: 'high', extra: true }] }));
 });
 
 function switched({ nextRuntime, agent }) {
@@ -380,12 +329,7 @@ function switched({ nextRuntime, agent }) {
 }
 
 test('only sealed continuations can switch settings or providers, with an exact local selection and echo', () => {
-  const list = example('work-environments', 'list-work-environments');
-  const candidates = list.response.body.result.environments[0].runtimes;
   for (const choice of vectors.switches) {
-    const candidate = candidates.find(c => c.title === choice.title);
-    assert.deepEqual(candidate.runtime, choice.nextRuntime);
-    assert.equal(candidate.agentRef, choice.agent.agent);
     const { request, record } = switched(choice);
     const context = { ...thread, nextRuntime: choice.nextRuntime, nextAgentRef: choice.agent.agent };
     assert.equal(submissionRequestProblem(request, thread), null);
@@ -455,71 +399,20 @@ test('after A → B, GET and listings use each frozen agent and target, includin
   assert.ok(submissionRecordProblem(record, { ...history, request }));
 });
 
-const configured = example('work-environments', '配置环境私有插件');
-
-test('private plugins: validate request independently, then match configurations against the returned revision', () => {
-  const { request: { body: request }, response: { body: response } } = configured;
-  cases('plugins', configured, ({ request, response }) => workEnvironmentCallProblem(request.body, response.body));
-  assert.equal(workEnvironmentCallProblem(request, response, { fresh: true }), null);
-  const update = { ...request, input: { ...request.input, workEnvironment, expectedRevision: revision, status } };
-  assert.equal(workEnvironmentCallProblem(update, { result: { ...response.result, revision: '17:2' } }, { fresh: true }), null);
-  assert.equal(workEnvironmentCallProblem(get.request.body, response), null);
-  const later = structuredClone(response);
-  later.result.revision = '17:3';
-  later.result.spec.plugins.reverse();
-  later.result.pluginConfigurations.reverse();
-  assert.equal(workEnvironmentCallProblem(request, later), null);
-  assert.ok(workEnvironmentCallProblem(request, later, { fresh: true }));
-  later.result.pluginConfigurations.pop();
-  assert.ok(workEnvironmentCallProblem(get.request.body, later));
-  delete later.result.pluginConfigurations;
-  assert.equal(workEnvironmentCallProblem(get.request.body, later), null);
-  later.result.spec.plugins[1].plugin = later.result.spec.plugins[0].plugin;
-  assert.ok(workEnvironmentCallProblem(get.request.body, later));
-  assert.ok(localSealedExecutionProblem(binding, { ...execution, environment: later.result }));
-});
-
-test('private plugin locks, grant scope, ordinary settings and paired secret coordinates are closed', () => {
-  const { input } = configured.request.body;
-  const [npm, git] = input.spec.plugins;
-  const check = ajv.getSchema(common.$id + '#/$defs/environmentSpec');
-  const valid = (...plugins) => check({ ...spec, plugins });
-  assert.ok(valid(npm, git));
-  assert.ok(!valid(npm, npm));
-  assert.ok(!check({ ...spec, allowedOperations: npm.grants }));
-  for (const path of ['', 'one', '.hidden/a-b']) assert.ok(valid({ ...git, source: { ...git.source, path } }));
-  for (const path of ['.', '../a', './a', 'a/..', 'a/.', 'a/b/c', '/a', 'a/', 'a\\b'])
-    assert.ok(!valid({ ...git, source: { ...git.source, path } }), path);
-  for (const repo of ['http://host/x', 'https://user@host/x', 'https://host/x y', 'https://host/x?y', 'https://host/x#y', 'https://host/x\0'])
-    assert.ok(!valid({ ...git, source: { ...git.source, repo } }), repo);
-  for (const patch of [{ source: { ...npm.source, path: '' } }, { source: { ...npm.source, kind: 'local' } },
-    { grants: [...npm.grants, ...npm.grants] }, { settings: { bad: true } }, { secrets: [] }])
-    assert.ok(!valid({ ...npm, ...patch }));
-  const [top, cell] = input.secrets;
-  const checkInput = patch => workEnvironmentCallProblem({ ...configured.request.body, input: { ...input, ...patch } });
-  const invalidRepo = { ...git, source: { ...git.source, repo: 'https://host:99999/x' } };
-  assert.ok(checkInput({ spec: { ...spec, plugins: [npm, invalidRepo] } }));
-  assert.equal(checkInput({ secrets: [cell], clearSecrets: [{ plugin: top.plugin, key: top.key }] }), null);
-  for (const secret of [{ ...top, value: '' }, { ...cell, row: '' }, { ...cell, row: 'x'.repeat(129) },
-    { ...top, row: 'a' }, { ...cell, column: 'bad-name' }, { ...top, path: 'a' }])
-    assert.ok(checkInput({ secrets: [secret] }));
-  assert.ok(checkInput({ clearSecrets: [{ plugin: top.plugin, key: top.key, row: 'a' }] }));
-});
-
-test('preferred agents still need both isolation floors, reload, prompt, individual modalities and readiness', () => {
-  for (const { minimumIsolation = spec.minimumIsolation, requires, capabilities, ok } of vectors.requirements) {
+test('execution needs both isolation floors, reload, prompt, individual modalities and readiness', () => {
+  for (const { minimumIsolation = environment.minimumIsolation, requires, capabilities, ok } of vectors.requirements) {
     const ctx = structuredClone(execution);
-    Object.assign(ctx.environment.spec, { minimumIsolation, requires, preferredAgents: [binding.agent] });
+    Object.assign(ctx.environment, { minimumIsolation, requires });
     Object.assign(ctx.runtime.spec.capabilities, capabilities);
     const label = JSON.stringify({ minimumIsolation, requires, capabilities });
-    assert.equal(workEnvironmentRequirementsProblem(ctx.environment.spec, ctx.runtime.spec.capabilities) === null, ok, label);
+    assert.equal(workEnvironmentRequirementsProblem(ctx.environment, ctx.runtime.spec.capabilities) === null, ok, label);
     assert.equal(localSealedExecutionProblem(binding, ctx) === null, ok, label);
     ctx.runtime.spec.readiness.catalog.state = 'probing';
     assert.ok(localSealedExecutionProblem(binding, ctx), label);
   }
 });
 
-test('session references take @1 and @2 alike, any other kind is refused; @1 management and local execution stay @1', () => {
+test('session references take @1 and @2 alike, any other kind is refused', () => {
   const { accepted, rejected } = vectors.environmentKinds;
   const owner = ({ holder, workEnvironment }) => ({ ...holder && { holder }, ...workEnvironment && { workEnvironment } });
   const retag = (value, kind) => JSON.parse(JSON.stringify(value).replaceAll('"coda/work-environment@1"', JSON.stringify(kind)));
@@ -568,11 +461,5 @@ test('session references take @1 and @2 alike, any other kind is refused; @1 man
   for (const kind of rejected) {
     assert.ok(!recordSchema(retag(first.response.body, kind)), kind);
     assert.ok(!listSchema(listing(retag(first.response.body, kind), retag(composer, kind))), kind);
-  }
-  // coda/machine@1 calls and local sealed execution keep taking @1 only.
-  assert.equal(localSealedExecutionProblem(binding, execution), null);
-  for (const kind of ['coda/work-environment@2', ...rejected]) {
-    assert.equal(typeof localSealedExecutionProblem(binding, retag(execution, kind)), 'string', kind);
-    assert.equal(typeof workEnvironmentCallProblem(retag(get.request.body, kind), retag(get.response.body, kind), { holder }), 'string', kind);
   }
 });

@@ -3,28 +3,21 @@ import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import {
   AGENT_RUNTIME_PROTOCOL as runtime, CORE_PROTOCOLS, LOCAL_SEALED_BINDING, RUNTIME_CATALOG_FIELDS,
-  WORK_ENVIRONMENT_PROTOCOL as environment, WORK_ENVIRONMENT_V2_PROTOCOL as v2, definitionProblem, invocationRequestProblem, invocationResponseProblem,
+  WORK_ENVIRONMENT_V2_PROTOCOL as environment, definitionProblem, invocationRequestProblem, invocationResponseProblem,
 } from '@coda-console/protocol/protocol';
-import { workEnvironmentCallProblem } from '@coda-console/protocol/validate';
 import common from '../client/common.schema.json' with { type: 'json' };
 import http from '../client/http.json' with { type: 'json' };
 
 const ajv = new Ajv({ strict: true, strictTypes: false, strictRequired: false, allowUnionTypes: true, addUsedSchema: false });
 const operation = id => http.operations.find(o => o.id === id);
 const calls = operation('work-environments');
-const row = calls.examples.find(e => e.name === 'get-work-environment').response.body.result;
-const [choice] = row.runtimes;
+const agentRef = 'coda://agents/44444444-4444-4444-4444-444444444444', runtimeId = '33333333-3333-3333-3333-333333333333';
 const without = (value, key) => Object.fromEntries(Object.entries(value).filter(([k]) => k !== key));
 
-test('only host registration, no environment groups or public operations, same runtime group and resource columns', () => {
-  for (const definition of [runtime, environment]) {
-    assert.equal(definitionProblem(definition), null);
-    assert.equal(CORE_PROTOCOLS[definition.name], undefined);
-    for (const schema of [definition.spec, definition.status]) ajv.compile(schema);
-  }
-  assert.equal(environment.name, 'coda/work-environment@1');
-  assert.deepEqual(environment.operations, {});
-  for (const key of ['permissions', 'friendCapabilities', 'streams', 'resource']) assert.equal(environment[key], undefined);
+test('the runtime is host registration only, with the same group and resource columns', () => {
+  assert.equal(definitionProblem(runtime), null);
+  assert.equal(CORE_PROTOCOLS[runtime.name], undefined);
+  for (const schema of [runtime.spec, runtime.status]) ajv.compile(schema);
   assert.equal(runtime.name, 'coda/agent-runtime@1');
   assert.deepEqual(runtime.resource.columns, ['title', 'agent', 'platform']);
   assert.deepEqual(Object.keys(runtime.permissions), ['runtime']);
@@ -43,7 +36,7 @@ test('runtime metadata comes from the record, each field optional, native and tr
   const check = ajv.compile(runtime.spec);
   const legacy = { agent: 'codex', title: 'Codex', models: [], defaultModel: '', efforts: [], isolated: true, platform: 'darwin' };
   assert.ok(check(legacy));
-  const nativeAgent = choice.agentRef.split('/').at(-1), transit = { upstreamTarget: choice.runtime.id };
+  const nativeAgent = agentRef.split('/').at(-1), transit = { upstreamTarget: runtimeId };
   assert.ok(check({ ...legacy, nativeAgent }));
   assert.ok(check({ ...legacy, transit }));
   assert.ok(!check({ ...legacy, nativeAgent, transit }));
@@ -58,8 +51,16 @@ test('standalone client fields match their protocol sources (node scripts/sync-w
   const defs = common.$defs, binding = LOCAL_SEALED_BINDING;
   for (const field of ['models', 'defaultModel', 'efforts'])
     assert.deepEqual(defs.runtimeChoice.properties[field], runtime.spec.properties[field]);
-  assert.deepEqual(defs.environmentSpec, environment.spec);
-  assert.deepEqual(defs.environmentStatus, environment.status);
+  const { $defs: own, properties: spec } = environment.spec, { title } = spec.presets.items.properties;
+  const resolve = value => value?.$ref ? resolve(own[value.$ref.split('/').at(-1)]) : Array.isArray(value) ? value.map(resolve)
+    : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v)])) : value;
+  for (const [field, source] of Object.entries({ environmentPluginId: own.id, environmentPluginSource: own.source, environmentSettingKey: own.settingKey,
+    environmentGrantNeed: own.grantSet.properties.grants.items, environmentSlotNeed: own.grantSet.properties.slots.items,
+    environmentRevision: own.revision, presetId: own.id, presetTitle: { ...own.line, maxLength: title.maxLength } }))
+    assert.deepEqual(defs[field], resolve(source), field);
+  assert.deepEqual(title, { allOf: [{ $ref: '#/$defs/line' }], maxLength: 200 });
+  const [{ required, properties: { adoptedCommit, ...tracked } }] = spec.origin.oneOf;
+  assert.deepEqual(defs.blueprintSource, { type: 'object', additionalProperties: false, required: required.filter(key => key !== 'adoptedCommit'), properties: resolve(tracked) });
   assert.deepEqual(defs.agentRef, binding.properties.agentRef);
   assert.deepEqual(defs.localId, binding.$defs.localId);
   assert.deepEqual(defs.localId, runtime.spec.properties.nativeAgent);
@@ -68,31 +69,21 @@ test('standalone client fields match their protocol sources (node scripts/sync-w
   assert.equal(defs.agentRef.pattern, `^coda://agents/${uuid}$`);
   assert.equal(defs.environmentComposer.pattern, `^new-work:${uuid}:${uuid}$`);
   assert.equal(defs.runtimeRef.properties.kind.const, runtime.name);
-  assert.equal(defs.workEnvironmentV1Ref.properties.kind.const, environment.name);
-  assert.deepEqual(defs.workEnvironmentRef.properties.kind.enum, [environment.name, v2.name]);
+  assert.deepEqual(defs.workEnvironmentRef.properties.kind.enum, ['coda/work-environment@1', environment.name]);
 });
 
-test('environment and native calls: closed records, revision on updates, no credentials or weaker isolation', () => {
-  const spec = ajv.compile(environment.spec), status = ajv.compile(environment.status);
-  assert.ok(spec(row.spec));
-  assert.ok(spec({ ...row.spec, minimumIsolation: 'os-sandbox' }));
-  for (const key of Object.keys(row.spec)) assert.ok(!spec(without(row.spec, key)));
-  for (const change of [{ name: '  ' }, { name: 'a\nb' }, { minimumIsolation: 'none' }, { allowedCapabilities: [] },
-    { allowedCapabilities: ['coda', 'workspace'] }, { credentials: {} }, { path: '/' }]) assert.ok(!spec({ ...row.spec, ...change }));
-  for (const state of ['active', 'disabled', 'retired']) assert.ok(status({ state }));
-  for (const value of [{}, { state: 'deleted' }, { state: 'active', token: 'test' }]) assert.ok(!status(value));
+test('native calls share the one invocation envelope', () => {
   assert.equal(calls.path, '/v1/calls');
   for (const { request, response } of calls.examples) {
     assert.equal(invocationRequestProblem(request.body), null);
-    if (response.status === 200) assert.equal(invocationResponseProblem(response.body), null);
-    else assert.equal(workEnvironmentCallProblem(request.body), null);
+    assert.equal(invocationResponseProblem(response.body), null);
   }
 });
 
 test('local-sealed pins the agent instance, runtime and provider, independently of historical binding modes', () => {
   const check = ajv.compile(LOCAL_SEALED_BINDING);
-  const binding = { version: 1, mode: 'local-sealed', agent: 'codex', agentRef: choice.agentRef, target: choice.runtime.id,
-    provider: { kind: 'local', machine: choice.runtime.holder, plugin: 'example' } };
+  const binding = { version: 1, mode: 'local-sealed', agent: 'codex', agentRef, target: runtimeId,
+    provider: { kind: 'local', machine: '11111111-1111-1111-1111-111111111111', plugin: 'example' } };
   assert.ok(check(binding));
   for (const key of Object.keys(binding)) assert.ok(!check(without(binding, key)));
   for (const key of Object.keys(binding.provider)) assert.ok(!check({ ...binding, provider: without(binding.provider, key) }));
