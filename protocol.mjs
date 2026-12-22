@@ -36,7 +36,8 @@ export { RESOURCE_PROTOCOL };
 export const CORE_PROTOCOLS = Object.freeze(Object.fromEntries(
   [RUN_PROTOCOL, AGENT_PROTOCOL, AGENT_GATEWAY_PROTOCOL, SESSION_PROTOCOL, ENVIRONMENT_PROTOCOL, CARD_PROTOCOL, RESOURCE_PROTOCOL].map(protocol => [protocol.name, protocol])));
 
-const ajv = newAjv({ ownProperties: true, addUsedSchema: false, strict: false });
+const AJV_OPTIONS = { ownProperties: true, addUsedSchema: false, strict: false };
+const ajv = newAjv(AJV_OPTIONS);
 const definitionCheck = ajv.compile(PROTOCOL_DEFINITION);
 const requestCheck = ajv.compile(INVOCATION_REQUEST);
 const responseCheck = ajv.compile(INVOCATION_RESPONSE);
@@ -86,9 +87,12 @@ export function protocolShortName(value) {
   return parsed ? shortName(parsed) : null;
 }
 
-function schemaProblem(schema, where) {
+// `compiler`: of the definition being checked alone. An Ajv holds each schema it compiled and the validator made of it, even
+// after `removeSchema`, and a definition is read again and again as new objects (the backend's store does): with one Ajv for
+// all, none would ever be let go of.
+function schemaProblem(compiler, schema, where) {
   try {
-    ajv.compile(schema);
+    compiler.compile(schema);
     return null;
   } catch (error) {
     return `${where}：不是可用的 JSON Schema：${error.message}`;
@@ -294,8 +298,10 @@ export function definitionProblem(definition, { namespace = null, where = '协�
   }
   for (const [stream, value] of Object.entries(definition.streams ?? {})) parts.push([`streams.${stream}.input`, value.input]);
   for (const [event, value] of Object.entries(definition.events ?? {})) parts.push([`events.${event}.payload`, value.payload]);
+  if (!parts.length) return null;
+  const compiler = newAjv(AJV_OPTIONS);
   for (const [key, schema] of parts) {
-    const problem = schemaProblem(schema, `${where}.${key}`);
+    const problem = schemaProblem(compiler, schema, `${where}.${key}`);
     if (problem) return problem;
   }
   return null;

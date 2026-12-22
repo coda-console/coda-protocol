@@ -4,6 +4,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import Ajv from 'ajv/dist/2020.js';
 import { agentMessageProblem } from '../agent.mjs';
 import { manifestProblem } from '../validate.mjs';
@@ -114,6 +116,21 @@ test('core definitions validate, and definitions reject malformed names, operati
 
   assert.match(definitionProblem(own, { namespace: 'other' }), /命名空间须为「other」/);
   assert.equal(definitionProblem(own, { namespace: 'my-plugin' }), null);
+});
+
+// A definition is read again and again as new objects (the backend reads the store's every round): what was compiled to check one
+// goes with it.
+test('a checked definition is not held on to, its schemas and what was compiled of them with it', async () => {
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc');
+  const checked = () => {
+    const definition = structuredClone({ ...own, operations: { do: { input: { type: 'object' }, result: { type: 'string' } } } });
+    assert.equal(definitionProblem(definition), null);
+    return [new WeakRef(definition.spec), new WeakRef(definition.operations.do.input)];
+  };
+  const schemas = Array.from({ length: 40 }, checked).flat();
+  for (let i = 0; i < 5; i++) { await new Promise(resolve => setImmediate(resolve)); gc(); }
+  assert.equal(schemas.filter(schema => schema.deref()).length, 0);
 });
 
 test('core protocols are addressed by plurals of their own: coda/agent@1 by agents, coda/card@1 by cards, coda/resource@1 by resource-types, the rest by their short names', () => {
