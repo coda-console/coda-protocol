@@ -1959,6 +1959,68 @@
         "draft": { "$ref": "#/$defs/draft" },
         "writeVersion": { "$ref": "#/$defs/writeVersion" }
       }
+    },
+    "accessTerms": {
+      "description": "访客授权与邀请共有的执行条件。null：沿用默认（model、effort、options），或没有（packaged、name）。",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1 },
+        "agentRef": { "$ref": "#/$defs/agentRef" },
+        "packaged": { "description": "封装 Agent 的引用「插件 ID/封装 ID」；普通授权为 null。", "type": ["string", "null"], "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z][a-z0-9-]{0,39}$" },
+        "model": { "type": ["string", "null"], "minLength": 1 },
+        "effort": { "type": ["string", "null"], "minLength": 1 },
+        "options": { "type": ["object", "null"], "additionalProperties": { "type": ["string", "boolean"] } },
+        "name": { "description": "机主给这位访客起的封装 Agent 名字。", "type": ["string", "null"], "minLength": 1 },
+        "label": { "description": "机主自己的备注。", "type": "string", "maxLength": 200 },
+        "createdAt": { "description": "Unix 毫秒。", "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+      }
+    },
+    "accessGrant": {
+      "description": "机主读到的一条有效访客授权。不含好友入口条件。早期宿主的行没有 packaged、model、effort、options、name，缺省与 null 同义。",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/accessTerms" }],
+      "required": ["id", "subject", "projectId", "agentRef", "label", "createdAt"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "subject": { "description": "访客个人钥。", "type": "string", "pattern": "^ed25519:[0-9a-f]{64}$" },
+        "projectId": true, "agentRef": true, "packaged": true, "model": true, "effort": true, "options": true, "name": true, "label": true, "createdAt": true
+      },
+      "additionalProperties": false
+    },
+    "accessInvite": {
+      "description": "机主读到的一条未过期邀请。不含 token。早期宿主的行同样可能没有 packaged、model、effort、options、name。",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/accessTerms" }],
+      "required": ["id", "projectId", "agentRef", "label", "createdAt", "expiresAt"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "expiresAt": { "description": "Unix 毫秒。", "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "projectId": true, "agentRef": true, "packaged": true, "model": true, "effort": true, "options": true, "name": true, "label": true, "createdAt": true
+      },
+      "additionalProperties": false
+    },
+    "unmigratedAccessReason": {
+      "description": "一行旧访客授权没迁入的原因：id_too_long，原授权 ID 超过 2048 字；id_conflict，新账里已有同 ID 的另一行；subject_invalid，访客钥格式不合法；conditions_invalid，授权条件形状不合法。",
+      "enum": ["id_too_long", "id_conflict", "subject_invalid", "conditions_invalid"]
+    },
+    "unmigratedAccessGrant": {
+      "description": "一行没迁入、此刻不生效的旧访客授权。字段取自冻结的旧账，原行里读不出的给空串或 null，所以这里不按有效授权的格式收紧。repairable 由持有机判定，客户端只照它显示，不按 reason 推断：true 表示这一类可以用新 ID 重新发放（发放时仍要核对目标与条件）；false 只报告，例如永久无效、同一访客同一目标曾被撤销、冻结旧账里核实不了。",
+      "type": "object",
+      "required": ["id", "subject", "projectId", "agentRef", "packaged", "name", "label", "reason", "repairable"],
+      "properties": {
+        "id": { "description": "原授权 ID，原样给出，可能超过 2048 字。修复时作 sourceId 交回。", "type": "string", "minLength": 1 },
+        "subject": { "type": "string" },
+        "projectId": { "type": "string" },
+        "agentRef": { "type": "string" },
+        "packaged": { "type": ["string", "null"] },
+        "name": { "type": ["string", "null"] },
+        "label": { "type": "string" },
+        "reason": { "$ref": "#/$defs/unmigratedAccessReason" },
+        "repairable": { "type": "boolean" }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "reason": { "enum": ["subject_invalid", "conditions_invalid"] } } },
+      "then": { "properties": { "repairable": { "const": false } } }
     }
   }
 }

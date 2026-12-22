@@ -446,3 +446,43 @@ test('work environments: every list, detail, receipt and push distinguishes no w
   for (const { payload } of push.workEnvironments)
     assert.equal(preview({ ...payload, machineID: 'another' }), false);
 });
+
+test('access grants: unmigrated is optional with a closed reason set, repair is owner-shaped and carries the expected revision', () => {
+  const list = operation('access-grants'), repair = operation('access-grant-repair');
+  const answer = validator(list.response.schema), request = validator(repair.request.schema), result = validator(repair.response.schema);
+  const full = list.examples.find(e => e.response.body.unmigrated).response.body;
+  const { unmigrated, ...old } = full;
+  assert.ok(answer(old), 'an older host has no unmigrated');
+  assert.ok(answer({ ...old, unmigrated: [] }));
+  // The first hosts to serve this list had neither the packaged Agent nor the terms of a grant.
+  const early = ({ packaged, model, effort, options, name, ...kept }) => kept;
+  assert.ok(answer({ revision: 1, grants: old.grants.map(early), invites: old.invites.map(early) }), 'an early host has rows without terms');
+  assert.equal(answer({ ...old, grants: [{ ...early(old.grants[0]), subject: undefined }] }), false);
+  assert.deepEqual(checker.getSchema('https://coda.pub/client/common.schema.json#/$defs/unmigratedAccessReason').schema.enum,
+    ['id_too_long', 'id_conflict', 'subject_invalid', 'conditions_invalid']);
+  const [row] = unmigrated, listed = value => answer({ ...old, unmigrated: [value] });
+  assert.ok(listed({ ...row, id: 'x'.repeat(4096), reason: 'id_too_long' }), 'the source ID is given whole');
+  for (const bad of [{ ...row, reason: 'unverified' }, { ...row, friendAccess: null }, { ...row, repairable: undefined },
+    { ...row, reason: 'subject_invalid', repairable: true }, { ...row, reason: 'conditions_invalid', repairable: true }])
+    assert.equal(listed(bad), false, JSON.stringify(bad));
+  assert.equal(answer({ ...old, grants: [{ ...full.grants[0], friendAccess: null }] }), false);
+
+  const done = repair.examples.find(e => e.response.status === 200);
+  for (const sourceId of ['a', 'x'.repeat(4096)])
+    assert.ok(request({ ...done.request.body, input: { sourceId, expectedRevision: 0 } }));
+  for (const input of [{}, { sourceId: 'a' }, { expectedRevision: 1 }, { sourceId: '', expectedRevision: 1 },
+    { sourceId: 'a', expectedRevision: '1' }, { sourceId: 'a', expectedRevision: 1, subject: full.grants[0].subject }])
+    assert.equal(request({ ...done.request.body, input }), false, JSON.stringify(input));
+  assert.equal(request({ ...done.request.body, awaited: false }), false);
+  assert.equal(request({ ...done.request.body, operation: 'restore-work-environment' }), false);
+  assert.notEqual(done.response.body.result.grant.id, done.request.body.input.sourceId);
+  assert.equal(result({ result: { grant: done.response.body.result.grant } }), false);
+  assert.equal(result({ result: { ...done.response.body.result, grant: early(done.response.body.result.grant) } }), false, 'a grant given out now has every term');
+  // The examples share one list: what is repaired has no grant in force for its target, what conflicts has one.
+  const target = each => JSON.stringify([each.subject, each.projectId, each.agentRef, each.packaged]);
+  const covered = id => old.grants.some(grant => target(grant) === target(unmigrated.find(each => each.id === id)));
+  const conflict = repair.examples.find(e => e.response.body.error?.code === 'conflict');
+  assert.equal(covered(done.request.body.input.sourceId), false);
+  assert.equal(target(done.response.body.result.grant), target(unmigrated.find(each => each.id === done.request.body.input.sourceId)));
+  assert.equal(covered(conflict.request.body.input.sourceId), true);
+});
