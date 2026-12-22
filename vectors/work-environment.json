@@ -92,8 +92,7 @@
     {"base":"row","remove":["/workEnvironment","/workspaceMounted","/views"],"set":{"/projectId":"p"}},
     {"base":"detail","remove":["/thread/workEnvironment","/thread/workspaceMounted","/thread/views"],"set":{"/thread/projectId":"p"}},
     {"base":"message","remove":["/reply/workEnvironment"],"set":{"/reply/projectId":"p"}},
-    {"base":"card","remove":["/reply/workEnvironment"],"set":{"/reply/projectId":"p"}},
-    {"base":"create","remove":["/response/body/result/status"]}
+    {"base":"card","remove":["/reply/workEnvironment"],"set":{"/reply/projectId":"p"}}
   ],
   "seatAgents": {
     "accepted": [
@@ -121,17 +120,11 @@
   "migrateInputs": {
     "accepted": [
       {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}},
-      {"requestId": "register-composition", "project": {"id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "name": "coda-env", "kind": "composition"}},
-      {"requestId": "migrate-environment", "environmentId": "88888888-8888-8888-8888-888888888888", "revision": "3:1", "spec": {"name": "notes", "allowedCapabilities": ["coda"], "minimumIsolation": "app-sealed"}, "status": {"state": "active"}}
+      {"requestId": "register-composition", "project": {"id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "name": "coda-env", "kind": "composition"}}
     ],
     "rejected": {
-      "完整旧形状加 project": {"requestId": "migrate-environment", "environmentId": "88888888-8888-8888-8888-888888888888", "revision": "3:1", "spec": {"name": "notes", "allowedCapabilities": ["coda"], "minimumIsolation": "app-sealed"}, "status": {"state": "active"}, "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}},
-      "project 加 environmentId": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}, "environmentId": "88888888-8888-8888-8888-888888888888"},
-      "project 加 revision": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}, "revision": "3:1"},
-      "project 加 spec": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}, "spec": {"name": "notes", "allowedCapabilities": ["coda"], "minimumIsolation": "app-sealed"}},
-      "project 加 status": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}, "status": {"state": "active"}},
-      "两种形状都不写": {"requestId": "empty"},
-      "旧形状缺 status": {"requestId": "migrate-environment", "environmentId": "88888888-8888-8888-8888-888888888888", "revision": "3:1", "spec": {"name": "notes", "allowedCapabilities": ["coda"], "minimumIsolation": "app-sealed"}},
+      "只给 requestId": {"requestId": "empty"},
+      "已删的 @1 迁移输入": {"requestId": "migrate-environment", "environmentId": "88888888-8888-8888-8888-888888888888", "revision": "3:1", "spec": {"name": "notes", "allowedCapabilities": ["coda"], "minimumIsolation": "app-sealed"}, "status": {"state": "active"}},
       "缺 requestId": {"project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}},
       "kind 为 none": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "none"}},
       "kind 不认识": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "worktree"}},
@@ -151,49 +144,6 @@
     "rejected": ["coda/environment-manager@1", "coda/agent-runtime@1", "coda/machine@1", "coda/work-environment@3"]
   },
   "invalid": {
-    "plugins": {
-      "/request/body/input/spec/plugins/0/source/version": "latest",
-      "/request/body/input/spec/plugins/0/source/integrity": "sha512-invalid",
-      "/request/body/input/spec/plugins/1/source/path": "..",
-      "/request/body/input/spec/plugins/1/source/repo": "https://user:pass@example.org/plugins.git",
-      "/request/body/input/spec/plugins/1/source/commit": "main",
-      "/request/body/input/spec/plugins/1/plugin": "notes",
-      "/request/body/input/spec/plugins/0/grants/0/protocol": "coda/thread@1",
-      "/request/body/input/spec/plugins/1/grants/0/protocol": "remote-exec/machine@2",
-      "/request/body/input/spec/preferredAgents": ["codex", "codex"],
-      "/request/body/input/secrets/0/plugin": "absent",
-      "/request/body/input/clearSecrets/0/plugin": "absent",
-      "/request/body/input/secrets/1": {"plugin": "notes", "key": "notes.token", "value": "other"},
-      "/request/body/input/clearSecrets/1": {"plugin": "mail", "key": "mail.accounts", "row": "old", "column": "password"},
-      "/request/body/input/clearSecrets/0": {"plugin": "notes", "key": "notes.token"},
-      "/request/body/input/clearSecrets/0/row": "primary",
-      "/request/body/input/secrets/0/column": "password",
-      "/request/body/input/clearSecrets/0/value": "invalid",
-      "/response/body/result/pluginConfigurations": [
-        {
-          "plugin": "mail",
-          "source": {"kind": "git", "repo": "https://example.org/plugins.git", "path": "tools/mail", "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-          "properties": {"mail.accounts": {"type": "array"}},
-          "required": [],
-          "settings": {},
-          "secretFields": [
-            {"key": "mail.accounts", "row": "primary", "column": "password", "set": true},
-            {"key": "mail.accounts", "row": "old", "column": "password", "set": false}
-          ]
-        },
-        {
-          "plugin": "notes",
-          "source": {"kind": "npm", "package": "@example/notes", "version": "1.2.3", "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="},
-          "properties": {"notes.language": {"type": "string"}, "notes.token": {"type": "string"}},
-          "required": ["notes.token"],
-          "settings": {"notes.language": "zh"},
-          "secretFields": [{"key": "notes.token", "set": true}]
-        }
-      ],
-      "/response/body/result/pluginConfigurations/1/source/commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "/response/body/result/pluginConfigurations/0/secretFields/0/value": "invalid",
-      "/response/body/result/pluginConfigurations/1/secretFields/0/path": "invalid"
-    },
     "composer": {
       "/spec/thread": "t-sealed",
       "/spec/project": "p",
@@ -201,39 +151,6 @@
       "/spec/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
       "/spec/workEnvironment/id": "99999999-9999-9999-9999-999999999999",
       "/spec/modes": [{"mode":"a/b","values":{}}]
-    },
-    "list": {
-      "/request/body/input/spec": {},
-      "/response/body/result/environments/0/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
-      "/response/body/result/environments/0/projectId": "p",
-      "/response/body/result/environments/0/workEnvironment/kind": "coda/work-environment@2"
-    },
-    "get": {
-      "/request/body/input/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
-      "/request/body/input/expectedRevision": "1:1",
-      "/request/body/input/workEnvironment/kind": "coda/work-environment@2",
-      "/response/body/result/environments": [],
-      "/response/body/result/workEnvironment/id": "99999999-9999-9999-9999-999999999999",
-      "/response/body/result/runtimes/0/runtime/holder": "99999999-9999-9999-9999-999999999999",
-      "/response/body/result/runtimes/0/available": false,
-      "/response/body/result/status/state": "disabled",
-      "/response/body/result/checkout": {},
-      "/response/body/result/workspaceMounted": true
-    },
-    "create": {
-      "/request/body/input/status": {"state":"active"},
-      "/request/body/input/spec/credentials": {},
-      "/request/body/input/spec/allowedCapabilities": ["coda","workspace"],
-      "/response/body/result/spec/name": "其他",
-      "/response/body/result": {"environments":[]}
-    },
-    "update": {
-      "/request/body/input/expectedRevision": "1",
-      "/request/body/input/status/state": "disabled",
-      "/request/body/input/workEnvironment/holder": "99999999-9999-9999-9999-999999999999",
-      "/request/body/input/workEnvironment/kind": "coda/work-environment@2",
-      "/response/body/result/workEnvironment/id": "99999999-9999-9999-9999-999999999999",
-      "/response/body/result/workEnvironment/kind": "coda/work-environment@2"
     },
     "first": {
       "/composer": "new:p",
@@ -557,53 +474,6 @@
           "verbosity": "low"
         }
       },
-      "list": {
-        "/result/environments/1/runtimes": [],
-        "/result/environments/1/spec": {
-          "name": "评审台"
-        },
-        "/result/environments/1/presets/0/binding": {
-          "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444"
-        },
-        "/result/environments/1/presets/0/model": "model-a",
-        "/result/environments/2/presets/0/agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
-        "/result/environments/1/status/sync": {
-          "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        },
-        "/result/environments/1/sideViews/0": {
-          "plugin": "notes",
-          "id": "board",
-          "title": "看板",
-          "settings": {
-            "model": "model-a"
-          }
-        }
-      },
-      "legacyList": {
-        "/result/environments/1": {
-          "workEnvironment": {
-            "kind": "coda/work-environment@1",
-            "holder": "11111111-1111-1111-1111-111111111111",
-            "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
-          },
-          "revision": "23:2",
-          "name": "客服台",
-          "status": {
-            "state": "active"
-          },
-          "sideViews": [],
-          "selectionMode": "preset",
-          "presets": [
-            {
-              "presetId": "assistant",
-              "title": "客服助手",
-              "available": true
-            }
-          ],
-          "defaultPresetId": "assistant"
-        },
-        "/result/environments/0/selectionMode": "preset"
-      },
       "snapshot": {
         "/threads/1/agent": "codex",
         "/threads/1/agentImpl": "claude",
@@ -740,21 +610,6 @@
           "id": "33333333-3333-3333-3333-333333333333"
         },
         "/preset/agentRef": "coda://agents/44444444-4444-4444-4444-444444444444"
-      },
-      "useGet": {
-        "/result/sideViews/0": {
-          "plugin": "notes",
-          "id": "board",
-          "title": "看板",
-          "meta": {
-            "agent": "codex"
-          }
-        },
-        "/result/presets/0/runtime": {
-          "kind": "coda/agent-runtime@1",
-          "holder": "11111111-1111-1111-1111-111111111111",
-          "id": "33333333-3333-3333-3333-333333333333"
-        }
       },
       "refused": {
         "/status/results/0/message": "启动 model-a 失败"

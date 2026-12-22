@@ -9,8 +9,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import common from '../client/common.schema.json' with { type: 'json' };
 
-import legacy from '../schemas/protocol/v1/work-environment.json' with { type: 'json' };
-
 const OWN = ['record', 'manage', 'presetChoice'];
 export const files = {
   v2: new URL('../schemas/protocol/v1/work-environment-v2.json', import.meta.url),
@@ -71,7 +69,6 @@ function format(value, indent = '') {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const v2 = JSON.parse(readFileSync(files.v2, 'utf8')), manager = JSON.parse(readFileSync(files.manager, 'utf8'));
-  Object.assign(manager.operations.migrate.input.properties, { spec: legacy.spec, status: legacy.status });
   const shared = sharedDefs(v2);
   v2.operations.get.result.oneOf[0] = managed(shared.manage);
   for (const operation of targets(v2, manager)) {

@@ -4,36 +4,30 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import runtime from '../schemas/protocol/v1/agent-runtime.json' with { type: 'json' };
 import binding from '../schemas/protocol/v1/local-sealed-binding.json' with { type: 'json' };
-import environment from '../schemas/protocol/v1/work-environment.json' with { type: 'json' };
+import environment from '../schemas/protocol/v1/work-environment-v2.json' with { type: 'json' };
 
 const localId = binding.$defs.localId;
 const uuid = localId.pattern.slice(1, -1);
-const plugin = '#/$defs/environmentSpec/properties/plugins/items/properties/';
-function secretItem(extra, required) {
-  return {
-    type: 'object', additionalProperties: false, required: ['key', ...required],
-    properties: {
-      key: { $ref: plugin + 'settings/propertyNames' },
-      row: { type: 'string', minLength: 1, maxLength: 128 },
-      column: { type: 'string', pattern: '^[a-z][A-Za-z0-9]*$' },
-      ...extra,
-    },
-    dependentRequired: { row: ['column'], column: ['row'] },
-  };
-}
-const target = { plugin: { $ref: plugin + 'plugin' } };
+// What client/ says of coda/work-environment@2 records, its $refs inlined. A definition that only narrows one $defs entry is folded into it.
+const { $defs, properties } = environment.spec;
+const resolve = value => Array.isArray(value) ? value.map(resolve)
+  : value === null || typeof value !== 'object' ? value
+  : value.$ref ? resolve($defs[value.$ref.slice('#/$defs/'.length)])
+  : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolve(item)]));
+const { allOf: [title], ...narrowed } = resolve(properties.presets.items.properties.title);
+const { adoptedCommit, ...blueprint } = resolve(properties.origin.oneOf[0]).properties;
 const fields = {
   localId,
   agentRef: binding.properties.agentRef,
   environmentComposer: { type: 'string', pattern: `^new-work:${uuid}:${uuid}$` },
-  environmentSpec: environment.spec,
-  environmentStatus: environment.status,
-  environmentSecrets: {
-    type: 'array', maxItems: 64,
-    items: secretItem({ ...target, value: { type: 'string', minLength: 1 } }, ['plugin', 'value']),
-  },
-  environmentClearSecrets: { type: 'array', maxItems: 64, items: secretItem(target, ['plugin']) },
-  environmentSecretField: secretItem({ set: { type: 'boolean' } }, ['set']),
+  blueprintSource: { type: 'object', additionalProperties: false, required: Object.keys(blueprint), properties: blueprint },
+  environmentPluginId: resolve($defs.id),
+  environmentPluginSource: resolve($defs.source),
+  environmentSettingKey: resolve($defs.settingKey),
+  environmentGrantNeed: resolve($defs.grantSet.properties.grants.items),
+  environmentSlotNeed: resolve($defs.grantSet.properties.slots.items),
+  presetId: resolve($defs.id),
+  presetTitle: { ...title, ...narrowed },
 };
 
 const file = new URL('../client/common.schema.json', import.meta.url);

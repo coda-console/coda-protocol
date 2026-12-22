@@ -1,55 +1,25 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://coda.pub/vectors/work-environment-blueprint.schema.json",
-  "title": "工作环境配方清单、物化记录与机主管理操作向量",
-  "description": "invalid 每组的键是相对该组正例的 JSON Pointer，逐条独立添加或替换一个字段，必须拒绝。invalidEdits 每条从原正例起，先删 remove，再写 set。calls 把分组映射到 client/http.json 的 work-environments 样例及其可信的当前记录。规则见 vectors/README.md。",
+  "title": "工作环境配方清单向量",
+  "description": "invalid 每组的键是相对该组正例的 JSON Pointer，逐条独立添加或替换一个字段，必须拒绝。invalidEdits 每条从原正例起，先删 remove，再写 set。规则见 vectors/README.md。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["blueprint", "free", "record", "local", "settingDefinitions", "secretBind", "swaps", "calls", "invalid", "invalidEdits"],
+  "required": ["blueprint", "free", "settingDefinitions", "invalid", "invalidEdits"],
   "$defs": {
-    "record": {
-      "type": "object", "additionalProperties": false, "required": ["spec", "status"],
-      "properties": {
-        "spec": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentSpec"},
-        "status": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentStatus"}
-      }
-    },
     "pointers": {"type": "object", "minProperties": 1, "propertyNames": {"type": "string", "pattern": "^/.+"}}
   },
   "properties": {
     "blueprint": {"type": "object", "properties": {"selectionMode": {"const": "preset"}}, "required": ["selectionMode"]},
     "free": {"type": "object", "properties": {"selectionMode": {"const": "free"}}, "required": ["selectionMode"]},
-    "record": {"$ref": "#/$defs/record"},
-    "local": {"$ref": "#/$defs/record"},
     "settingDefinitions": {
       "description": "插件 ID → 设置声明（contributes.configuration.properties），供 workEnvironmentBlueprintSettingsProblem 核对 blueprint。",
       "type": "object", "additionalProperties": {"type": "object", "additionalProperties": {"type": "object"}}
     },
-    "secretBind": {
-      "description": "本机来源环境只写密文的绑定：current 是可信当前行，request、response 是调用体与回包。",
-      "type": "object", "additionalProperties": false, "required": ["current", "request", "response"],
-      "properties": {"current": {"type": "object"}, "request": {"type": "object"}, "response": {"type": "object"}}
-    },
-    "swaps": {
-      "description": "取一个样例的请求配另一个样例的成功回包，以 current 样例的结果行为可信当前记录，必须拒绝。",
-      "type": "array", "minItems": 1,
-      "items": {
-        "type": "object", "additionalProperties": false, "required": ["request", "response", "current"],
-        "properties": {"request": {"type": "string"}, "response": {"type": "string"}, "current": {"type": "string"}}
-      }
-    },
-    "calls": {
-      "type": "object",
-      "propertyNames": {"enum": ["import", "directory", "bind", "enable", "refresh", "approve", "edit", "create"]},
-      "additionalProperties": {
-        "type": "object", "additionalProperties": false, "required": ["example"],
-        "properties": {"example": {"type": "string", "minLength": 1}, "current": {"type": "string", "minLength": 1}}
-      }
-    },
     "invalid": {
       "type": "object",
       "minProperties": 1,
-      "propertyNames": {"enum": ["blueprint", "free", "settings", "record", "local", "secretBind", "import", "directory", "bind", "enable", "refresh", "approve", "create"]},
+      "propertyNames": {"enum": ["blueprint", "free", "settings"]},
       "additionalProperties": {"$ref": "#/$defs/pointers"}
     },
     "invalidEdits": {
@@ -58,7 +28,7 @@
       "items": {
         "type": "object", "additionalProperties": false, "required": ["base"], "minProperties": 2,
         "properties": {
-          "base": {"enum": ["blueprint", "free", "record", "local"]},
+          "base": {"enum": ["blueprint", "free"]},
           "remove": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^/.+"}},
           "set": {"$ref": "#/$defs/pointers"}
         }

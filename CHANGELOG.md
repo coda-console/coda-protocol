@@ -2,6 +2,18 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.91.0 — 2026-12-22
+
+清掉旧版工作环境 `coda/work-environment@1`。后端主干已只认 `@2`，不再读写 `@1` 记录，客户端也不再用它；已发出的后端与插件各自钉着旧版协议包，不受影响。协议定义是内部面，删改升次版本，稳定面未变。会话、草稿、提交与推送里的 `@1` 引用照收，旧会话仍能打开。
+
+- 不兼容：删去 `coda/work-environment@1` 的定义（`WORK_ENVIRONMENT_PROTOCOL`、`schemas/protocol/v1/work-environment.json`）、`workEnvironmentRecordProblem`、`migrateEnvironment`，以及 `client/common.schema.json` 里只为它写的 `environmentSpec`、`environmentStatus`、`workEnvironmentV1Ref`、`environmentRow`、`presetEnvironmentRow` 等。后端与客户端都没有调用方；环境插件里的旧迁移代码仍引用 `migrateEnvironment`，它钉着自己的协议版本，升依赖前先删那段代码。
+- 不兼容：`work-environments` 只剩 `read-blueprint` 与 `set-environment-secrets`，`list`、`get`、`configure`、`import`、`refresh`、`approve`、`bind`、`restore` 八个 `@1` 操作删去；`workEnvironmentCallProblem` 的上下文只收 `holder`。这些操作后端已撤，客户端不再调用。
+- 不兼容：`coda/environment-manager@1` 的 `migrate` 删去迁移 `@1` 的输入（`environmentId`、`revision`、`spec`、`status`），只收 `{requestId, project}`。旧输入已没有实现，本机编排不再发它。
+- 不兼容：`localSealedExecutionProblem` 的 `environment` 改为 `{state, minimumIsolation, requires?}`，形状同 `@2`，不再核对环境引用与 `workEnvironment` 归属。唯一的调用方是后端，随升依赖一起改。
+- `GET /v1/health` 的契约删去 `workEnvironments`、`workEnvironmentPlugins`、`workEnvironmentSwitching`、`workEnvironmentBlueprints`、`workEnvironmentPresets`，环境能力看 `environmentManager`。旧后端多发这些字段不算错。
+- 成品席位会话的读法以列表版本为准：`health.listing >= 3` 可用第 3 版，旧后端的 `listing: 2` 加 `workEnvironmentPresets: true` 也按可用处理，见 `client/README.md` 的「第 3 版的使用条件」。
+- 成品席位的使用态黑盒、授权禁授范围、槽位物化等仍有效的规则移到 `docs/protocol.md` 的 `coda/work-environment@2` 一节。
+
 ## 6.90.0 — 2026-12-22
 
 - `coda/work-environment@2` 的 `get(manage)` 结果多一个可选字段 `seatAgents`：本机每个 Agent 一项，写明名称、模型与强度，以及对各成品席位能否选用、不能选的原因。由宿主附上，使用态不给，已有字段不变。向量见 `vectors/work-environment.json` 的 `seatAgents`。

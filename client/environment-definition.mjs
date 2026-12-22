@@ -1,7 +1,6 @@
 // Pure definition transforms shared by the holder and the environments plugin.
 import { isDeepStrictEqual as equal } from 'node:util';
 import { WORK_ENVIRONMENT_V2_PROTOCOL } from '../protocol.mjs';
-import { workEnvironmentRecordProblem, workEnvironmentV2RecordProblem } from './work-environment.mjs';
 
 const optional = (name, value) => value === undefined ? {} : { [name]: value };
 const listed = (name, items) => items.length ? { [name]: items } : {};
@@ -88,43 +87,4 @@ export function effectiveEnvironment(spec, presetId = spec.defaultPresetId) {
     ...optional('role', roleOf(spec, seat)),
     ...optional('instructions', spec.instructions), ...optional('binding', binding),
   };
-}
-
-// The host checks the source again in the write transaction. Only the second
-// write may attach base, once the first @2 revision is known.
-export function migrateEnvironment({ environmentId, spec, status }, context = {}) {
-  const invalid = workEnvironmentRecordProblem({ spec, status }, context);
-  if (invalid) throw new TypeError(invalid);
-  const { minimumIsolation, allowedCapabilities, allowedOperations, plugins = [], slots = [], presets = [], origin, ...shared } = spec;
-  const settings = Object.fromEntries(plugins.filter(p => p.settings).map(p => [p.plugin, { ...p.settings }]));
-  const grants = plugins.flatMap(({ plugin, grants = [] }) => grants.map(grant => ({ plugin, ...grant })));
-  const bindings = [], seats = [];
-  const declarations = slots.map(({ record, ...slot }) => {
-    if (record) bindings.push({ slot: slot.id, record });
-    const values = settings[slot.plugin];
-    if (slot.setting && values && Object.hasOwn(values, slot.setting)) {
-      bindings.push({ slot: slot.id, value: values[slot.setting] });
-      delete values[slot.setting];
-    }
-    return slot;
-  });
-  const choices = presets.map(({ binding, ...seat }) => {
-    if (binding) seats.push({ presetId: seat.presetId, binding });
-    return seat;
-  });
-  const ordinary = Object.fromEntries(Object.entries(settings).filter(([, values]) => Object.keys(values).length));
-  const next = {
-    ...shared, legacy: { environmentId }, harness: { minimumIsolation },
-    ...listed('plugins', plugins.map(({ plugin, source }) => ({ plugin, scope: 'private', source }))),
-    capabilities: { mode: 'explicit', ...optional('allowedOperations', allowedOperations), ...listed('grants', grants) },
-    ...(Object.keys(ordinary).length ? { settings: ordinary } : {}),
-    ...listed('slots', declarations), ...listed('presets', choices),
-    ...(origin?.kind === 'git' ? { origin: { ...origin, adoptedCommit: status.sync.commit } } : {}),
-  };
-  const approved = environmentApproval(next);
-  next.local = { ...listed('slots', bindings), ...listed('presets', seats), approved: { ...approved, ...status.sync?.approved } };
-  const result = { spec: next, status: { state: status.state } };
-  const problem = workEnvironmentV2RecordProblem(result, context) || environmentSizeProblem(next);
-  if (problem) throw new TypeError(problem);
-  return result;
 }
