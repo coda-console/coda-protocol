@@ -836,13 +836,27 @@
       }
     },
     "migrate": {
-      "description": "本机编排逐条迁移 @1，先写定义，再以首写修订补迁移基准。",
+      "description": "本机编排的可续做写，两种输入二选一：逐条迁移 @1（先写定义，再以首写修订补迁移基准），或逐个登记目录型环境。",
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["requestId", "environmentId", "revision", "spec", "status"],
+        "required": ["requestId"],
+        "if": {"required": ["project"]},
+        "then": {"properties": {"environmentId": false, "revision": false, "spec": false, "status": false}},
+        "else": {"required": ["environmentId", "revision", "spec", "status"]},
         "properties": {
           "requestId": {"type": "string", "minLength": 1, "maxLength": 2048},
+          "project": {
+            "description": "要登记的本机目录：id 同记录的 fileSource.project，name 作环境名称，kind 作 fileSource.kind。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "kind"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000\\r\\n]*$"},
+              "name": {"type": "string", "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$"},
+              "kind": {"enum": ["directory", "composition"]}
+            }
+          },
           "environmentId": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
           "revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
           "spec": {

@@ -2,6 +2,10 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.89.0 — 2026-12-22
+
+- 环境锚点的 `migrate` 多一种输入 `{requestId, project: {id, name, kind}}`，本机编排逐个登记目录型环境，`kind` 为 `directory` 或 `composition`。与迁移 @1 的输入二选一，旧输入与结果不变。
+
 ## 6.88.0 — 2026-12-22
 
 - 客户端契约补上 `GET /v1/access/grants`（`access-grants`），回包可带 `unmigrated`：没能并入资源授权账的访客授权，附四种原因与能否修复。新增本机机主原生的机器操作 `repair-access-grant`（`access-grant-repair`），按 `sourceId` 幂等、带期望修订，用新 ID 重新发放。`coda/resource-grant@1` 未改。
