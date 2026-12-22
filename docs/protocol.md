@@ -779,7 +779,7 @@ status：`state` 必填（`active`、`disabled`、`retired`），可选 `setup`�
 - 判断同启用后用席位开会话：合并环境与席位的要求、席位限定的实现、运行时就绪。它不看环境是否启用、席位和槽位是否已绑定，所以停用时也给。只供挑选，启用与每次投递照旧复核。
 - 空数组表示本机没有可作席位的 Agent；没有这个字段表示宿主不提供候选，读取方不得当作「没有可选的 Agent」。
 
-draft、save 的 `spec` 在输入里只限为对象，由实现方按上面的 spec 校验。管理态、记录 spec 与 status 在锚点 save、`@2` save、get、admit 四个结果 schema 的 `$defs` 里各有一份同样的副本：宿主逐个编译 schema，不能跨 schema 引用。正本是 spec、status 与 get 结果里的 record、manage、presetChoice，以及 `client/common.schema.json` 的 `runtimeChoice`（展开引用后复制，锚点 list 结果也带一份；`seatAgent` 由它派生，写在同步脚本里），改后跑 `node scripts/sync-work-environment-v2.mjs`，测试核对副本一致。
+draft、save 的 `spec` 在输入里只限为对象，由实现方按上面的 spec 校验。管理态、记录 spec 与 status 在锚点 save、`@2` save、get、admit 四个结果 schema 的 `$defs` 里各有一份同样的副本：宿主逐个编译 schema，不能跨 schema 引用。正本是 spec、status 与 get 结果里的 record、manage、presetChoice，以及 `client/common.schema.json` 的 `runtimeChoice`（展开引用后复制，锚点 list 结果也带一份；get 管理态分支的 `seatAgents` 也由同步脚本从它派生，不进 `$defs`），改后跑 `node scripts/sync-work-environment-v2.mjs`，测试核对副本一致。
 
 跨字段规则用 `workEnvironmentV2RecordProblem({spec, status}, {holder?})`（`@coda-console/protocol/validate`）检查，对应 `@1` 的 `workEnvironmentRecordProblem`：插件 ID 唯一、Git 地址可解析；设置只给已声明的插件；槽位 ID 唯一，设置与密文槽位引用已声明的插件，同一字段只被一个槽位引用；密文字段不写进 settings，设置槽位的取值只在 local.slots；free 不带席位，preset 的席位 ID 唯一、默认席位存在、席位工具子集在环境范围内；local 的绑定目标存在、种类相符、密文槽位不可绑定、记录槽位只绑本机记录；已绑定的记录槽位已物化进 allowedOperations；Git 来源的 allowedOperations 只来自槽位，grants 不带 recordId，须有 local.approved，需求与私有插件锁都在其内。
 

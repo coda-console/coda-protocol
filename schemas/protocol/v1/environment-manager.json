@@ -251,12 +251,6 @@
                   "required": ["slot", "set"],
                   "properties": {"slot": {"$ref": "#/$defs/id"}, "set": {"type": "boolean"}}
                 }
-              },
-              "seatAgents": {
-                "description": "本机 Agent 对各成品席位的候选，由宿主在有席位的环境的 get(manage) 附上，插件不填，save 的结果不带。每个 Agent 一项，按 agentRef 唯一，模型目录只写一份；判断同启用后用席位开会话，但不看环境是否启用、席位和槽位是否已绑定。空数组表示本机没有可作席位的 Agent；没有这个字段表示宿主不提供候选。",
-                "type": "array",
-                "uniqueItems": true,
-                "items": {"$ref": "#/$defs/seatAgent"}
               }
             }
           },
@@ -836,59 +830,6 @@
             },
             "if": {"type": "object", "properties": {"available": {"const": false}}},
             "then": {"type": "object", "required": ["reason"], "properties": {"reason": true}}
-          },
-          "seatAgent": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["agentRef", "title", "seats"],
-            "properties": {
-              "agentRef": {"type": "string", "pattern": "^coda://agents/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
-              "title": {"type": "string", "minLength": 1},
-              "models": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {"type": "string", "minLength": 1, "maxLength": 200},
-                    "name": {"type": "string", "minLength": 1, "maxLength": 200},
-                    "efforts": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 200}, "name": {"type": "string", "minLength": 1, "maxLength": 200}},
-                        "required": ["id"],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": ["id"],
-                  "additionalProperties": false
-                }
-              },
-              "defaultModel": {"type": "string", "maxLength": 200},
-              "efforts": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 200}, "name": {"type": "string", "minLength": 1, "maxLength": 200}},
-                  "required": ["id"],
-                  "additionalProperties": false
-                }
-              },
-              "seats": {
-                "description": "这个 Agent 对本环境每个席位能否选用，按 presetId 唯一。没有 reason 就是能选；有则是不能选的原因，给机主看的一句话。",
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 16,
-                "uniqueItems": true,
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["presetId"],
-                  "properties": {"presetId": {"$ref": "#/$defs/id"}, "reason": {"type": "string", "minLength": 1}}
-                }
-              }
-            }
           }
         },
         "$ref": "#/$defs/manage"
