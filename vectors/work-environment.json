@@ -95,6 +95,34 @@
     {"base":"card","remove":["/reply/workEnvironment"],"set":{"/reply/projectId":"p"}},
     {"base":"create","remove":["/response/body/result/status"]}
   ],
+  "migrateInputs": {
+    "accepted": [
+      {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}},
+      {"requestId": "register-composition", "project": {"id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "name": "coda-env", "kind": "composition"}},
+      {"requestId": "migrate-environment", "environmentId": "88888888-8888-8888-8888-888888888888", "revision": "3:1", "spec": {"name": "notes", "allowedCapabilities": ["coda"], "minimumIsolation": "app-sealed"}, "status": {"state": "active"}}
+    ],
+    "rejected": {
+      "完整旧形状加 project": {"requestId": "migrate-environment", "environmentId": "88888888-8888-8888-8888-888888888888", "revision": "3:1", "spec": {"name": "notes", "allowedCapabilities": ["coda"], "minimumIsolation": "app-sealed"}, "status": {"state": "active"}, "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}},
+      "project 加 environmentId": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}, "environmentId": "88888888-8888-8888-8888-888888888888"},
+      "project 加 revision": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}, "revision": "3:1"},
+      "project 加 spec": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}, "spec": {"name": "notes", "allowedCapabilities": ["coda"], "minimumIsolation": "app-sealed"}},
+      "project 加 status": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}, "status": {"state": "active"}},
+      "两种形状都不写": {"requestId": "empty"},
+      "旧形状缺 status": {"requestId": "migrate-environment", "environmentId": "88888888-8888-8888-8888-888888888888", "revision": "3:1", "spec": {"name": "notes", "allowedCapabilities": ["coda"], "minimumIsolation": "app-sealed"}},
+      "缺 requestId": {"project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}},
+      "kind 为 none": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "none"}},
+      "kind 不认识": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "worktree"}},
+      "缺 kind": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes"}},
+      "缺 name": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "kind": "directory"}},
+      "缺 id": {"requestId": "register-directory", "project": {"name": "notes", "kind": "directory"}},
+      "id 为空串": {"requestId": "register-directory", "project": {"id": "", "name": "notes", "kind": "directory"}},
+      "name 全是空白": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "  ", "kind": "directory"}},
+      "name 带换行": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "a\nb", "kind": "directory"}},
+      "name 超长": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "kind": "directory"}},
+      "project 带多余字段": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory", "rootPath": "/tmp/notes"}},
+      "顶层带多余字段": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}, "legacy": {"project": "p"}}
+    }
+  },
   "environmentKinds": {
     "accepted": ["coda/work-environment@1", "coda/work-environment@2"],
     "rejected": ["coda/environment-manager@1", "coda/agent-runtime@1", "coda/machine@1", "coda/work-environment@3"]

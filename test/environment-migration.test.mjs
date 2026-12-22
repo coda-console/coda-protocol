@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ENVIRONMENT_MANAGER_PROTOCOL as manager, WORK_ENVIRONMENT_PROTOCOL as v1 } from '../protocol.mjs';
+import { ENVIRONMENT_MANAGER_PROTOCOL as manager, WORK_ENVIRONMENT_PROTOCOL as v1, WORK_ENVIRONMENT_V2_PROTOCOL as v2 } from '../protocol.mjs';
 import { newAjv, workEnvironmentCallProblem, workEnvironmentRequirementsProblem, workEnvironmentV2RecordProblem } from '../validate.mjs';
 import http from '../client/http.json' with { type: 'json' };
 import vectors from '../vectors/work-environment-blueprint.json' with { type: 'json' };
@@ -24,6 +24,21 @@ test('migrate uses exact @1 schemas, a revision and a closed receipt', () => {
   const receipt = { record: { kind: 'coda/work-environment@2', id: ref.id }, revision: '3:2' };
   assert.ok(result(receipt));
   assert.ok(!result({ ...receipt, outcome: 'new' }));
+});
+
+test('migrate takes a @1 environment or one directory, never both', () => {
+  const accept = newAjv().compile(manager.operations.migrate.input), shape = newAjv().compile(v2.spec);
+  const { accepted, rejected } = sessions.migrateInputs;
+  for (const value of accepted) assert.ok(accept(value), value.requestId);
+  for (const [name, value] of Object.entries(rejected)) assert.ok(!accept(value), name);
+  // The kinds are those of a record's file source, and every accepted directory makes a valid record as it stands.
+  assert.deepEqual(manager.operations.migrate.input.properties.project.properties.kind.enum,
+    v2.spec.properties.fileSource.oneOf.map(each => each.properties.kind.const));
+  for (const { project } of accepted.filter(value => value.project)) {
+    const spec = { name: project.name, fileSource: { kind: project.kind, project: project.id }, capabilities: { mode: 'directory' } };
+    assert.ok(shape(spec), project.id);
+    assert.equal(workEnvironmentV2RecordProblem({ spec, status: { state: 'active' } }), null);
+  }
 });
 
 test('Git approval retains unused grants and adopted locks, drops the pending candidate', async () => {
