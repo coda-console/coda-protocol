@@ -1976,10 +1976,10 @@
       }
     },
     "accessGrant": {
-      "description": "机主读到的一条有效访客授权。不含好友入口条件。",
+      "description": "机主读到的一条有效访客授权。不含好友入口条件。早期宿主的行没有 packaged、model、effort、options、name，缺省与 null 同义。",
       "type": "object",
       "allOf": [{ "$ref": "#/$defs/accessTerms" }],
-      "required": ["id", "subject", "projectId", "agentRef", "packaged", "model", "effort", "options", "name", "label", "createdAt"],
+      "required": ["id", "subject", "projectId", "agentRef", "label", "createdAt"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "subject": { "description": "访客个人钥。", "type": "string", "pattern": "^ed25519:[0-9a-f]{64}$" },
@@ -1988,10 +1988,10 @@
       "additionalProperties": false
     },
     "accessInvite": {
-      "description": "机主读到的一条未过期邀请。不含 token。",
+      "description": "机主读到的一条未过期邀请。不含 token。早期宿主的行同样可能没有 packaged、model、effort、options、name。",
       "type": "object",
       "allOf": [{ "$ref": "#/$defs/accessTerms" }],
-      "required": ["id", "projectId", "agentRef", "packaged", "model", "effort", "options", "name", "label", "createdAt", "expiresAt"],
+      "required": ["id", "projectId", "agentRef", "label", "createdAt", "expiresAt"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "expiresAt": { "description": "Unix 毫秒。", "type": "integer", "minimum": 0, "maximum": 9007199254740991 },

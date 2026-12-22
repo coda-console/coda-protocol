@@ -250,7 +250,7 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 
 - `access-grants`：回包多一个可选的 `unmigrated`，每行给 `id`（原授权 ID）、`subject`、`projectId`、`agentRef`、`packaged`、`name`、`label`（认出是哪条）、`reason`（为什么没迁）与 `repairable`（能不能修）。没有这个字段就不显示，旧宿主即如此。
 - `reason` 只有四种：`id_too_long`、`id_conflict`、`subject_invalid`、`conditions_invalid`。后两种永远只报告；前两种是否可修仍看 `repairable`。
-- `access-grant-repair`：`repairable` 的行由本人确认后调 `repair-access-grant`，带 `sourceId` 与读到的 `revision`。确认框写明：好友入口重置为关，已撤销的授权不能修复。成功后重读清单。`revision_conflict` 时重读，由用户再确认。
+- `access-grant-repair`：`repairable` 的行由本人确认后调 `repair-access-grant`，带 `sourceId` 与读到的 `revision`。确认框写明：好友入口重置为关，已撤销的授权不能修复。成功后重读清单。`revision_conflict` 时重读，由用户再确认。`conflict` 表示访客在同一目标上已有有效授权，不需要修复，不要引导用户撤销。回包丢失时原样重发，即使清单里已没有这一行。
 
 ## 连接与认证
 

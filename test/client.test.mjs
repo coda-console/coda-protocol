@@ -454,6 +454,10 @@ test('access grants: unmigrated is optional with a closed reason set, repair is 
   const { unmigrated, ...old } = full;
   assert.ok(answer(old), 'an older host has no unmigrated');
   assert.ok(answer({ ...old, unmigrated: [] }));
+  // The first hosts to serve this list had neither the packaged Agent nor the terms of a grant.
+  const early = ({ packaged, model, effort, options, name, ...kept }) => kept;
+  assert.ok(answer({ revision: 1, grants: old.grants.map(early), invites: old.invites.map(early) }), 'an early host has rows without terms');
+  assert.equal(answer({ ...old, grants: [{ ...early(old.grants[0]), subject: undefined }] }), false);
   assert.deepEqual(checker.getSchema('https://coda.pub/client/common.schema.json#/$defs/unmigratedAccessReason').schema.enum,
     ['id_too_long', 'id_conflict', 'subject_invalid', 'conditions_invalid']);
   const [row] = unmigrated, listed = value => answer({ ...old, unmigrated: [value] });
@@ -473,4 +477,12 @@ test('access grants: unmigrated is optional with a closed reason set, repair is 
   assert.equal(request({ ...done.request.body, operation: 'restore-work-environment' }), false);
   assert.notEqual(done.response.body.result.grant.id, done.request.body.input.sourceId);
   assert.equal(result({ result: { grant: done.response.body.result.grant } }), false);
+  assert.equal(result({ result: { ...done.response.body.result, grant: early(done.response.body.result.grant) } }), false, 'a grant given out now has every term');
+  // The examples share one list: what is repaired has no grant in force for its target, what conflicts has one.
+  const target = each => JSON.stringify([each.subject, each.projectId, each.agentRef, each.packaged]);
+  const covered = id => old.grants.some(grant => target(grant) === target(unmigrated.find(each => each.id === id)));
+  const conflict = repair.examples.find(e => e.response.body.error?.code === 'conflict');
+  assert.equal(covered(done.request.body.input.sourceId), false);
+  assert.equal(target(done.response.body.result.grant), target(unmigrated.find(each => each.id === done.request.body.input.sourceId)));
+  assert.equal(covered(conflict.request.body.input.sourceId), true);
 });
