@@ -8,6 +8,7 @@ import {
 } from '@coda-console/protocol/protocol';
 import { workEnvironmentV2RecordProblem } from '@coda-console/protocol/validate';
 import { runtimeChoice, sharedDefs } from '../scripts/sync-work-environment-v2.mjs';
+import vectors from '../vectors/work-environment.json' with { type: 'json' };
 
 // The configuration the host compiles a protocol's schemas with (backend/src/components/protocols/types.mjs).
 const ajv = new Ajv({ allErrors: true, addUsedSchema: false, strict: true, strictTypes: false, strictRequired: false, allowUnionTypes: true });
@@ -227,6 +228,20 @@ test('get(manage), @2 save and anchor save answer the one manage view, secrets o
   assert.deepEqual(v2.operations.admit.result.$defs, shared);
   for (const schema of [v2.operations.save.result, manager.operations.save.result]) assert.equal(schema.$ref, '#/$defs/manage');
   assert.deepEqual(v2.operations.get.result.oneOf[0], { $ref: '#/$defs/manage' });
+});
+
+test('get(manage) may list the Agents each seat may be bound to, off an inactive environment too; get(use) never does', () => {
+  const { accepted, rejected } = vectors.seatAgents, { get } = v2.operations;
+  cases('get(manage) seatAgents', get.result, accepted.flatMap(seatAgents => [{ ...manageView, seatAgents },
+    { ...manageView, status: { state: 'disabled', setup: 'incomplete' }, gaps: [{ kind: 'preset', id: 'editor' }], seatAgents }]),
+  Object.values(rejected).map(seatAgents => ({ ...manageView, seatAgents })));
+  const use = { projection: 'use', record, revision, state: 'active' };
+  const seats = { name: '写作', selectionMode: 'preset', presets: [{ presetId: 'editor', title: '编辑', available: true }], defaultPresetId: 'editor' };
+  cases('get(use)', get.result, [{ ...use, spec: { name: '写作' } }, { ...use, ...seats }],
+    accepted.flatMap(seatAgents => [{ ...use, spec: { name: '写作' }, seatAgents }, { ...use, ...seats, seatAgents }]));
+  // An Agent's catalog is the one shape a free environment's candidates have.
+  const { properties } = get.result.$defs.seatAgent;
+  for (const key of ['agentRef', 'title', 'models', 'defaultModel', 'efforts']) assert.deepEqual(properties[key], runtimeChoice.properties[key], key);
 });
 
 test('@2 get(use): a free environment gives its sanitized spec, a preset one only its seats, never both or neither', () => {

@@ -2,7 +2,8 @@
 // result. One copy of the shared definitions sits in $defs of each schema that needs them: the spec's own $defs, the spec
 // and status themselves, and what get's result defines (record, manage, presetChoice). Run after editing any of these.
 // The Agent candidates (runtimeChoice) come from client/common.schema.json with their $refs inlined; the anchor's list
-// result carries that one definition too. Run after editing runtimeChoice there as well.
+// result carries that one definition too. Run after editing runtimeChoice there as well. What a seat's Agent candidate
+// (seatAgent) says of an Agent is that definition's: its reference, title and catalog, not its runtime.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import common from '../client/common.schema.json' with { type: 'json' };
@@ -20,10 +21,22 @@ const resolve = value => Array.isArray(value) ? value.map(resolve)
   : value.$ref ? resolve(common.$defs[value.$ref.slice('#/$defs/'.length)])
   : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolve(item)]));
 export const runtimeChoice = resolve(common.$defs.runtimeChoice);
+export const seatAgent = {
+  type: 'object', additionalProperties: false, required: ['agentRef', 'title', 'seats'],
+  properties: {
+    ...Object.fromEntries(['agentRef', 'title', 'models', 'defaultModel', 'efforts'].map(key => [key, runtimeChoice.properties[key]])),
+    seats: {
+      description: '这个 Agent 对本环境每个席位能否选用，按 presetId 唯一。没有 reason 就是能选；有则是不能选的原因，给机主看的一句话。',
+      type: 'array', minItems: 1, maxItems: 16, uniqueItems: true,
+      items: { type: 'object', additionalProperties: false, required: ['presetId'],
+        properties: { presetId: { $ref: '#/$defs/id' }, reason: runtimeChoice.properties.reason } },
+    },
+  },
+};
 
 export function sharedDefs(v2) {
   const { $defs, ...spec } = v2.spec, own = v2.operations.get.result.$defs;
-  return { ...Object.fromEntries(OWN.map(key => [key, own[key]])), ...$defs, spec, status: v2.status, runtimeChoice };
+  return { ...Object.fromEntries(OWN.map(key => [key, own[key]])), ...$defs, spec, status: v2.status, runtimeChoice, seatAgent };
 }
 
 // The schemas carrying the copy: get, save and admit results of @2, save result of the anchor.
