@@ -525,7 +525,9 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 
 可选用到的协议写在 `optionalUses`，形状与 `uses` 完全相同。对应的协议、权限组或提供方缺席、未启用、停用时不阻止插件运行；可用不可用的判定与鉴权由 Coda 宿主负责，协议包只校验形状。
 
-清单根的 `requires` 可列出安装机器必须自己实现的协议（1 到 100 个带大版本的协议名，不重复），Coda 检查时发现缺少任何一个实现就不允许安装。`uses` 只要求本机有协议定义，实现可以在其他机器上；两者独立，`requires` 不授予调用权限，要调用同一协议，仍按上面的规则把权限组写在 `uses`（必需）或 `optionalUses`（可选）里。
+清单根的 `requires` 可列出安装机器必须自己实现的协议（1 到 100 个带大版本的协议名，不重复）。协议包只校验形状；支持 `requires` 的 Coda 发现本机缺少任何一个实现就不允许安装，更早的 Coda 不会据此拦截，要让它们也装不上，用 `engines.coda` 写明最低 API Level。
+
+`requires` 与 `uses` 独立：`uses` 要求本机有协议定义和所写的权限组，实现可以在其他机器上。`requires` 不授予调用权限，调用沿用上面的规则。
 
 ```json
 {"id": "my-plugin", "requires": ["coda/macos@1"]}

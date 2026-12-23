@@ -4,7 +4,7 @@
 
 ## 6.93.0 — 2026-12-23
 
-插件清单根新增可选字段 `requires`，列出安装机器必须自己实现的协议。它不授予调用权限，与 `uses` 独立。协议包只校验清单形状，本机是否实现由 Coda 判断。稳定面新增 `requires[]`，`stable/manifest.json` 的 revision 升至 17。
+插件清单根新增可选字段 `requires`，列出安装机器必须自己实现的协议。它不授予调用权限，与 `uses` 独立。协议包只校验清单形状，本机是否实现由支持 `requires` 的 Coda 判断，更早的 Coda 不会据此拦截安装。稳定面新增 `requires[]`，`stable/manifest.json` 的 revision 升至 17。
 
 ## 6.92.0 — 2026-12-23
 
