@@ -120,7 +120,7 @@ test('spec: a name, what is written of each plugin, what is mounted below', () =
     // a bare value, a secret's text beside its flag, a flag that says nothing
     ...['egg', { value: 'x', secret: true }, { secret: false }, { secret: 'sk-live' }, { entries: { a: 1 } }, {}].map(setting),
     plugins({ memory: { enabled: null } }), plugins({ Memory: {} }), plugins({ memory: { tags: ['x'] } }), plugins([]), plugins({ feishu: { settings: { bad: { value: 1 } } } }),
-    mounts([child, child]), mounts([{ ...child, kind: 'coda/work-environment@2' }]), mounts([{ ...child, holder: uuid(3) }]), mounts([{ ...project, path: '/x' }]), mounts([{ kind: 'coda/thread@1', id: 't-1' }]),
+    mounts([child, child]), mounts([project, { ...project, id: 'p-2' }]), mounts([{ ...child, kind: 'coda/work-environment@2' }]), mounts([{ ...child, holder: uuid(3) }]), mounts([{ ...project, path: '/x' }]), mounts([{ kind: 'coda/thread@1', id: 't-1' }]),
     // nothing says what kind of environment it is
     { name: 'x', fileSource: { kind: 'directory', project: 'p-1' } }, ex({ capabilities: { mode: 'explicit' } }), { name: 'x', tags: ['a'] }, { name: 'x', parents: [] },
     // the execution definition is in its own place

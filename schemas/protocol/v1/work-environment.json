@@ -403,9 +403,12 @@
         "properties": {"plugins": {"$ref": "#/$defs/plugins"}, "execution": {"$ref": "#/$defs/execution"}}
       },
       "mounts": {
-        "description": "直接挂在下面的东西，有序不重复：另一条环境，或一个本机目录。一个目录只由一条环境直接挂，目录项只由宿主写。清单带来的成员不在这里。",
+        "description": "直接挂在下面的东西，有序不重复：另一条环境，或一个本机目录。一个目录只由一条环境直接挂，一条环境至多直接挂一个目录；目录项只由宿主写。清单带来的成员不在这里。",
         "type": "array",
         "uniqueItems": true,
+        "contains": {"type": "object", "properties": {"kind": {"const": "coda/project@1"}}},
+        "minContains": 0,
+        "maxContains": 1,
         "items": {
           "oneOf": [
             {"$ref": "#/$defs/environmentRef"},
@@ -1106,9 +1109,12 @@
                 "properties": {"plugins": {"$ref": "#/$defs/plugins"}, "execution": {"$ref": "#/$defs/execution"}}
               },
               "mounts": {
-                "description": "直接挂在下面的东西，有序不重复：另一条环境，或一个本机目录。一个目录只由一条环境直接挂，目录项只由宿主写。清单带来的成员不在这里。",
+                "description": "直接挂在下面的东西，有序不重复：另一条环境，或一个本机目录。一个目录只由一条环境直接挂，一条环境至多直接挂一个目录；目录项只由宿主写。清单带来的成员不在这里。",
                 "type": "array",
                 "uniqueItems": true,
+                "contains": {"type": "object", "properties": {"kind": {"const": "coda/project@1"}}},
+                "minContains": 0,
+                "maxContains": 1,
                 "items": {
                   "oneOf": [
                     {"$ref": "#/$defs/environmentRef"},
