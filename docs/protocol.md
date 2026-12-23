@@ -681,13 +681,13 @@ status：
 | --- | --- |
 | name、icon | name 必填，其余各段都可选。名字只有这一处：目录环境的名字就是目录的名字，改它不改磁盘上的文件夹 |
 | config.plugins | 插件 ID → `{enabled?, settings?}`，只写这一层要改的，没写的跟随父环境。唯一往下继承的部分 |
-| config.execution | 执行定义，见下。不继承，只有在这条环境里直接开的无目录会话读它 |
+| config.execution | 执行定义，见下。不继承，只有在这条环境里直接开的无目录会话读它。没写与 `{}` 一样：没有额外要求，照样能开无目录会话 |
 | mounts | 直接挂在下面的东西，有序不重复：`{kind:"coda/work-environment@3",id}` 或 `{kind:"coda/project@1",id}`。父子关系只记在上面一侧，不成环。一个目录只由一条环境直接挂，一条环境至多直接挂一个目录，更多的目录挂它们各自的环境；目录项只由宿主写 |
 | origin | `{kind:"git",repo,path,ref,adoptedCommit}` 或 `{kind:"directory",path,adoptedDigest}`，只供拉取 |
 | legacy | `{environmentId}`，从 `@1` 迁来的旧编号，只由宿主写 |
 | local | 本机部分：席位执行绑定 `presets[]{presetId,binding:{agentRef,model?,effort?,options?}}`、槽位绑定 `slots[]`（记录槽位 `{slot,record}`、设置槽位 `{slot,value}`，密文槽位不能绑定）、批准上限 `approved{plugins,grants,slots}` |
 
-status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired`（已删除，没有操作能改回；唯一的例外是重新添加同一路径的目录，见 `remove`）。`setup`（`ready`、`incomplete`）只在带执行定义时有。停用只管在这条环境里直接开会话，不影响下面的环境。
+status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired`（已删除，没有操作能改回；唯一的例外是重新添加同一路径的目录，见 `remove`）。`setup`（`ready`、`incomplete`）只在带执行定义时有。停用只管在这条环境里直接开会话，含从它展开的工作区：停用或删除后，这些会话不能再续，历史照常可读，重新启用后又能续。不影响下面的环境，也不影响下面各个目录自己的会话。
 
 **设置怎么存**　`config.plugins[ID].settings` 的每个键是一项：普通设置 `{value}`；密文只有标记 `{secret:true}`，明文不进记录；表格 `{entries}`，按行名，每行 `{value}` 整行盖住上面的同名行，`null` 是删除标记（上面的同名行到这里没有了）。行里的密文列同样只记 `{secret:true}`。
 
@@ -751,7 +751,9 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 
 **`get(use)`**　开会话用，不给定义。没有席位的环境 `{projection,record,revision,name,icon?,state,setup?,selectionMode:"free",runtimes,legacy?}`；成品席位环境 `{…,selectionMode:"preset",presets,defaultPresetId,legacy?}`，presets 只是席位摘要 `{presetId,title,icon?,summary?,available,reason?}`。
 
-`runtimes` 是首投时的 Agent 候选，形状见 `client/common.schema.json#/$defs/runtimeChoice`，由宿主按环境的有效要求和运行时就绪状态填写；环境非 active 时全部不可用。
+列表行有 `gathers` 的环境另带 `workspace{members,excluded}`，由持有机现查：`members[]{kind,id,name}` 是能合进一个工作区的目录，按树里的先后；`excluded[]{kind,id,name,reason}` 是这次带不了的，`reason` 是给用户看的一小句（不是 Git 仓库、没有 HTTPS 的 origin、与另一个是同一个仓库等）。判断与 `/v1/submissions` 收 `members` 时是同一套。
+
+`runtimes` 是在这条环境里直接开无目录会话时的 Agent 候选，形状见 `client/common.schema.json#/$defs/runtimeChoice`，由宿主按环境的有效要求和运行时就绪状态填写；环境非 active 时全部不可用，开在目录里或要展开成工作区的可以为空。
 
 `seatAgents` 是机主给成品席位选 Agent 时的候选，只在有席位的环境的 `get(manage)` 给，使用态不带：
 
@@ -771,9 +773,20 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 
 ### 列表与变更
 
-整台机器的环境在快照与变化的 `environments` 区段，每行 `environmentRow`，机器环境在最前，其余按建立先后，只给机主原生客户端。没有这个区段的后端不认 `@3`。列表行不带生效结果，用法见[客户端契约](../client/README.md#管理与选择)。
+整台机器的环境在快照与变化的 `environments` 区段，每行 `environmentRow`，机器环境在最前，其余按建立先后，只给机主原生客户端。没有这个区段的后端不认 `@3`。每行的 `opens` 或 `gathers` 说在这条环境里开会话开在哪里：
 
-一次改动影响后代时，宿主一次报全：生效结果可能变了的每条环境的 ID 都列进变化的 `records["coda/work-environment@3"]`，受影响的目录行随 `sections.projects` 给出，树或行变了给整份 `sections.environments`。读取方凭这些重读 `get(manage)`，不自己推算波及谁。
+| 环境 | 行上有 |
+| --- | --- |
+| 直接挂着目录（不论停用） | `opens`：那个目录 |
+| `active`，执行定义非空 | `opens`：这条环境自己 |
+| `active`，下面恰好一个目录 | `opens`：那个目录 |
+| `active`，下面没有目录 | `opens`：这条环境自己 |
+| `active`，下面两个及以上目录 | `gathers`：目录个数 |
+| 其余（停用、已删除） | 都没有 |
+
+「下面的目录」是所有后代直接挂着、还在的目录，清单带来的与停用的子环境里的都算，去重。列表行不带生效结果，用法见[客户端契约](../client/README.md#管理与选择)。
+
+一次改动影响后代时，宿主一次报全：生效结果可能变了的每条环境的 ID 都列进变化的 `records["coda/work-environment@3"]`，受影响的目录行随 `sections.projects` 给出（从它展开的工作区也在其中），树或行变了给整份 `sections.environments`。读取方凭这些重读 `get(manage)`，不自己推算波及谁。
 
 ### 旧引用
 

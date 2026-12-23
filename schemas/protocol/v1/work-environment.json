@@ -1424,10 +1424,43 @@
               "setup": {"description": "本机配置是否齐全。缺哪些只在 get(manage) 的 gaps 里给。", "enum": ["ready", "incomplete"]},
               "selectionMode": {"const": "free"},
               "runtimes": {"description": "首投时的 Agent 候选，按环境的有效要求和运行时就绪状态给。环境非 active 时全部不可用。", "type": "array", "items": {"$ref": "#/$defs/runtimeChoice"}},
+              "workspace": {
+                "description": "在这里开会话要合成的工作区，只在列表行有 gathers 时给，由持有机现查。",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["members", "excluded"],
+                "properties": {
+                  "members": {
+                    "description": "能放进工作区的目录，按树里的先后。剩一个就直接开那个目录，一个都没有就不能开。",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["kind", "id", "name"],
+                      "properties": {"kind": {"const": "coda/project@1"}, "id": {"$ref": "#/$defs/project"}, "name": {"type": "string", "minLength": 1}}
+                    }
+                  },
+                  "excluded": {
+                    "description": "放不进去的目录，这次不带。",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["kind", "id", "name", "reason"],
+                      "properties": {
+                        "kind": {"const": "coda/project@1"},
+                        "id": {"$ref": "#/$defs/project"},
+                        "name": {"type": "string", "minLength": 1},
+                        "reason": {"description": "给用户看的一小句原因。", "$ref": "#/$defs/line"}
+                      }
+                    }
+                  }
+                }
+              },
               "legacy": {"$ref": "#/$defs/spec/properties/legacy"}
             },
             "if": {"properties": {"state": {"const": "active"}}},
-            "else": {"properties": {"runtimes": {"items": {"properties": {"available": {"const": false}}}}}}
+            "else": {"properties": {"workspace": false, "runtimes": {"items": {"properties": {"available": {"const": false}}}}}}
           },
           {
             "description": "有席位环境的使用态：只给席位摘要与选席所需字段。",

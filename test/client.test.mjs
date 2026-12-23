@@ -145,6 +145,12 @@ test('submissions: the request is the real one, and members is two or more disti
   assert.equal(request(thread({ members: ['p-1', 'p-2'], handoffSource: 't-1' })), false);
   assert.equal(request(body({ kind: 'message', thread: 't-1', members: ['p-1', 'p-2'] })), false);
   assert.equal(request(body({ kind: 'loop', thread: 't-1', every: 'PT1H', members: ['p-1', 'p-2'] })), false);
+  // membersOf: the environment the members were expanded from, beside them alone, its reference as the listed row's.
+  const membersOf = { kind: 'coda/work-environment@3', id: '66666666-6666-4666-8666-666666666666' }, members = ['p-1', 'p-2'];
+  assert.equal(request(thread({ members, membersOf })), true, errors(request));
+  for (const target of [{ membersOf }, { members: ['p-1'], membersOf }, { members, membersOf: membersOf.id }, { members, membersOf: null }, { members, membersOf: { ...membersOf, holder: membersOf.id } },
+    { members, membersOf: { ...membersOf, kind: 'coda/work-environment@2' } }, { members, membersOf, checkout: { kind: 'original' } }]) assert.equal(request(thread(target)), false, JSON.stringify(target));
+  assert.equal(request(body({ kind: 'message', thread: 't-1', membersOf })), false);
   // The body is what Composers.submit takes alone: no invented fields (modes are the server's), the required ones.
   assert.equal(request({ ...thread({}), modes: [] }), false);
   for (const key of ['requestId', 'composer', 'text', 'agent', 'defaultTarget']) assert.equal(request(Object.fromEntries(Object.entries(thread({})).filter(([name]) => name !== key))), false, key);
@@ -172,7 +178,10 @@ test('submissions: the answer is the coda/submission@1 record, not the write rec
   assert.equal(answer({ ...body, status: { ...body.status, results: [{ ...body.status.results[0], state: 'refused', inputId: null }] } }), false, 'refused has a code and a message');
   // The samples cover an ordinary new session, the composition, its replay in another order, and each way to be refused.
   const names = op.examples.map(({ name }) => name);
-  for (const part of ['普通单项目', '带 members', '顺序不同', '换了成员集合', '只有一项', '重复项', '受限访客', '被拒', '不认识的值', '没带起点分支'])
+  const expanded = op.examples.find(({ name }) => name.startsWith('从环境展开：members')), { defaultTarget } = expanded.request.body;
+  for (const kept of [expanded.response.body.spec.defaultTarget, expanded.response.body.status.results[0].target]) assert.deepEqual(kept, defaultTarget, 'kept as it was asked');
+  assert.equal(answer({ ...expanded.response.body, spec: { ...expanded.response.body.spec, defaultTarget: { ...defaultTarget, membersOf: 'x' } } }), false);
+  for (const part of ['普通单项目', '带 members', '从环境展开：那条环境已停用', '不在这条环境下面', '顺序不同', '换了成员集合', '只有一项', '重复项', '受限访客', '被拒', '不认识的值', '没带起点分支'])
     assert.ok(names.some(name => name.includes(part)), part);
   const first = op.examples.find(({ name }) => name.startsWith('带 members')), again = op.examples.find(({ name }) => name.includes('顺序不同'));
   assert.equal(first.request.body.requestId, again.request.body.requestId);
@@ -206,7 +215,7 @@ test('submissions: the answer is the coda/submission@1 record, not the write rec
   const guests = op.examples.filter(({ name }) => name.startsWith('受限访客'));
   assert.deepEqual(guests.map(({ request }) => Object.keys(request.body).filter(key => key === 'trigger' || key === 'attachments').concat(request.body.defaultTarget.run === false ? ['run'] : [], request.body.defaultTarget.members ? ['members'] : [])).toSorted(),
     [['attachments'], ['members'], ['run'], ['trigger']]);
-  for (const [status, code] of [[400, 'invalid_input'], [400, 'invalid_environment'], [401, 'unauthorized'], [403, 'forbidden'], [404, 'not_found'],
+  for (const [status, code] of [[400, 'invalid_input'], [400, 'invalid_environment'], [400, 'invalid_state'], [401, 'unauthorized'], [403, 'forbidden'], [404, 'not_found'],
     [409, 'idempotency_conflict'], [409, 'environment_cycle'], [409, 'checkout_conflict']])
     assert.ok(op.errors.some(each => each.status === status && each.code === code), `${status} ${code}`);
 });

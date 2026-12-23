@@ -465,14 +465,21 @@
         "machine": {"description": "这台机器自己的环境，恰有一条，不能删。", "const": true},
         "legacy": {"type": "object", "additionalProperties": false, "required": ["environmentId"], "properties": {"environmentId": {"$ref": "#/$defs/localId"}}},
         "opens": {
-          "description": "现在在这条环境里新开会话会开在哪里：它直接挂着的目录，或这条环境自己（无目录会话）。没有这个字段就是现在还不能开。",
+          "description": "现在在这条环境里新开会话会开在哪里：它直接挂着的目录；没有直接挂的，是它下面唯一的那个目录，或这条环境自己（无目录会话）。没有这个字段、也没有 gathers，就是不能开。",
           "oneOf": [
             {"$ref": "#/$defs/environmentRecordRef"},
             {"type": "object", "additionalProperties": false, "required": ["kind", "id"], "properties": {"kind": {"const": "coda/project@1"}, "id": {"type": "string", "minLength": 1}}}
           ]
         },
+        "gathers": {
+          "description": "它自己没有直接挂目录、下面有两个及以上目录时的目录个数（子环境的也算，去重）：在这里开会话是把这些目录合成一个工作区，成员读 get(use) 的 workspace。与 opens 不同时出现，只有 active 的行有。",
+          "type": "integer",
+          "minimum": 2
+        },
         "below": {"description": "挂在下面的东西：先按挂载次序，再是清单带来的成员。", "type": "array", "items": {"$ref": "#/$defs/environmentBelow"}}
-      }
+      },
+      "if": {"required": ["gathers"], "properties": {"gathers": true}},
+      "then": {"properties": {"opens": false, "state": {"const": "active"}}}
     },
     "environmentRevision": {
       "type": "string",
@@ -841,7 +848,7 @@
         "name": { "type": "string" },
         "sideViews": { "$ref": "#/$defs/sideViews" },
         "ephemeral": { "type": "boolean" },
-        "environment": { "description": "所属的环境，即直接挂着这个目录的那一条。匿名临时组合没有。", "$ref": "#/$defs/environmentRecordRef" },
+        "environment": { "description": "所属的环境，即直接挂着这个目录的那一条。由环境展开的临时组合（提交时带 defaultTarget.membersOf）是展开它的那条，name 与 plugins 也按它给。匿名临时组合没有。", "$ref": "#/$defs/environmentRecordRef" },
         "plugins": { "description": "在这个目录里开着、且会影响客户端过滤的插件 ID：提供视图、输入框模式或其他由客户端画的贡献的那些，本机装的与别台分享来的都算。不在其中不等于没开，完整的开关看环境的 get(manage)。", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/environmentPluginId" } }
       }
     },
@@ -1061,7 +1068,7 @@
             "defaultTarget": {
               "type": "object",
               "allOf": [{"$ref": "#/$defs/submissionTarget"}],
-              "properties": {"members": {"type": "array", "items": {"type": "string", "minLength": 1}}}
+              "properties": {"members": {"type": "array", "items": {"type": "string", "minLength": 1}}, "membersOf": {"description": "请求里带的，原样留下。", "$ref": "#/$defs/environmentRecordRef"}}
             },
             "tell": {"description": "模式给这次提交追加的对 Agent 的话。", "type": "array", "items": {"type": "string", "minLength": 1}},
             "targets": {"description": "模式追加的目标。", "type": "array", "items": {"$ref": "#/$defs/submissionTarget"}},

@@ -2,6 +2,16 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.93.0 — 2026-12-23
+
+任何环境都能直接开会话。只加可选字段，稳定面未变，旧客户端看不到 `opens` 就照旧当作不能开。
+
+- `environmentRow` 加 `gathers`：自己没直接挂目录、下面有两个及以上目录时的目录个数。`opens` 的含义放宽：没有直接挂目录的，下面恰好一个目录就是那个目录，没有目录就是这条环境自己，不再要求带执行定义。两者不同时出现。
+- `coda/work-environment@3` 的 `get(use)` 加 `workspace{members,excluded}`：有 `gathers` 的环境开会话时能带哪些目录、哪些带不了和原因。
+- `POST /v1/submissions` 的 `defaultTarget` 加 `membersOf`：这些 `members` 从哪条环境展开，会话的配置按它算。记录与结果里原样留下。错误多一条 400 `invalid_state`（那条环境已停用或已删除）。
+- `projects` 行的 `environment` 也给从环境展开的临时组合，值是展开它的那条，匿名的照旧没有。
+- 向量：`environmentRows` 补上各种情形，并按树核对每行的 `opens`、`gathers`；新增 `workspaces`。
+
 ## 6.92.0 — 2026-12-23
 
 环境只有一种：机器、分组（原来的 Tag）、目录、无目录环境合成同一种记录 `coda/work-environment@3`，由宿主持有、计算和写入。`@2` 与每机一条的锚点删去。协议定义是内部面，删改升次版本，稳定面未变。会话、草稿、待发消息、提交与推送里的 `@1`、`@2` 引用照收。

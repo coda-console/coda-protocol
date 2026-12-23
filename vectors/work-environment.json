@@ -117,6 +117,23 @@
       "重复的项": [{"agentRef": "coda://agents/22222222-2222-4222-8222-222222222222", "title": "Pi", "seats": [{"presetId": "editor", "reason": "运行时尚未就绪"}, {"presetId": "writer", "reason": "运行时尚未就绪"}]}, {"agentRef": "coda://agents/22222222-2222-4222-8222-222222222222", "title": "Pi", "seats": [{"presetId": "editor", "reason": "运行时尚未就绪"}, {"presetId": "writer", "reason": "运行时尚未就绪"}]}]
     }
   },
+  "workspaces": {
+    "accepted": [
+      {
+        "members": [{"kind": "coda/project@1", "id": "p-1", "name": "coda-env"}, {"kind": "coda/project@1", "id": "p-notes", "name": "notes"}],
+        "excluded": [{"kind": "coda/project@1", "id": "p-9", "name": "草稿", "reason": "不是 Git 仓库"}]
+      },
+      {"members": [{"kind": "coda/project@1", "id": "p-1", "name": "coda-env"}], "excluded": [{"kind": "coda/project@1", "id": "p-9", "name": "草稿", "reason": "没有 HTTPS 的 origin"}]},
+      {"members": [], "excluded": []}
+    ],
+    "rejected": {
+      "缺 excluded": {"members": []},
+      "成员是环境": {"members": [{"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222", "name": "coda-env"}], "excluded": []},
+      "成员带路径": {"members": [{"kind": "coda/project@1", "id": "p-1", "name": "coda-env", "path": "/work/coda-env", "empty": false}], "excluded": []},
+      "不带的没写原因": {"members": [], "excluded": [{"kind": "coda/project@1", "id": "p-9", "name": "草稿"}]},
+      "原因是空的": {"members": [], "excluded": [{"kind": "coda/project@1", "id": "p-9", "name": "草稿", "reason": ""}]}
+    }
+  },
   "environmentRows": {
     "accepted": [
       {
@@ -125,7 +142,13 @@
         "name": "Mac Studio",
         "state": "active",
         "machine": true,
-        "below": [{"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666", "name": "research"}]
+        "gathers": 3,
+        "below": [
+          {"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666", "name": "research"},
+          {"kind": "coda/work-environment@3", "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "name": "写作"},
+          {"kind": "coda/work-environment@3", "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "name": "白板"},
+          {"kind": "coda/work-environment@3", "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "name": "收起的"}
+        ]
       },
       {
         "record": {"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666"},
@@ -133,7 +156,8 @@
         "name": "research",
         "icon": "magnifyingglass",
         "state": "active",
-        "below": [{"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222", "name": "coda-env"}]
+        "gathers": 2,
+        "below": [{"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222", "name": "coda-env"}, {"kind": "coda/work-environment@3", "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "name": "notes"}]
       },
       {
         "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
@@ -157,9 +181,17 @@
         "opens": {"kind": "coda/work-environment@3", "id": "88888888-8888-4888-8888-888888888888"},
         "below": []
       },
-      {"record": {"kind": "coda/work-environment@3", "id": "44444444-4444-4444-8444-444444444444"}, "revision": "6:3", "name": "旧环境", "state": "retired", "below": []}
+      {"record": {"kind": "coda/work-environment@3", "id": "44444444-4444-4444-8444-444444444444"}, "revision": "6:3", "name": "旧环境", "state": "retired", "below": []},
+      {"record": {"kind": "coda/work-environment@3", "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd"}, "revision": "7:1", "name": "notes", "state": "active", "opens": {"kind": "coda/project@1", "id": "p-notes"}, "below": [{"kind": "coda/project@1", "id": "p-notes", "name": "notes", "path": "/work/notes", "empty": false}]},
+      {"record": {"kind": "coda/work-environment@3", "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}, "revision": "8:1", "name": "写作", "state": "active", "opens": {"kind": "coda/project@1", "id": "p-drafts"}, "below": [{"kind": "coda/work-environment@3", "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", "name": "drafts"}]},
+      {"record": {"kind": "coda/work-environment@3", "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"}, "revision": "9:1", "name": "drafts", "state": "active", "opens": {"kind": "coda/project@1", "id": "p-drafts"}, "below": [{"kind": "coda/project@1", "id": "p-drafts", "name": "drafts", "path": "/work/drafts", "empty": false}]},
+      {"record": {"kind": "coda/work-environment@3", "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}, "revision": "10:1", "name": "白板", "state": "active", "opens": {"kind": "coda/work-environment@3", "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}, "below": []},
+      {"record": {"kind": "coda/work-environment@3", "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc"}, "revision": "11:2", "name": "收起的", "state": "disabled", "below": [{"kind": "coda/work-environment@3", "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "name": "notes"}, {"kind": "coda/work-environment@3", "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", "name": "drafts"}]}
     ],
     "rejected": {
+      "opens 与 gathers 同时有": {"record": {"kind": "coda/work-environment@3", "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}, "revision": "8:1", "name": "写作", "state": "active", "opens": {"kind": "coda/project@1", "id": "p-drafts"}, "gathers": 2, "below": []},
+      "只有一个目录还写 gathers": {"record": {"kind": "coda/work-environment@3", "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}, "revision": "8:1", "name": "写作", "state": "active", "gathers": 1, "below": []},
+      "停用的带 gathers": {"record": {"kind": "coda/work-environment@3", "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}, "revision": "8:1", "name": "写作", "state": "disabled", "gathers": 2, "below": []},
       "缺修订号": {
         "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
         "name": "coda-env",

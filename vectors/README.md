@@ -223,7 +223,8 @@ header 恰好是 11 个字段。
 | seatAgents | `coda/work-environment@3` 的 `get(manage)` 结果里 `seatAgents` 的取值：`accepted` 放进管理态须通过 `get` 的结果 schema，`rejected` 按名字逐条须拒绝；同一取值放进使用态一律拒绝 |
 | environmentKinds | 首投请求（自由选型与成品席位）、done、continued、pending、composer、row、detail、message、card 各自起点。把样例与可信上下文里每处 `coda/work-environment@3` 整体换成同一个 kind：`accepted`（`@1`、`@2`、`@3`）带可信上下文和不带上下文都须通过，`rejected`（如 `coda/environment@1`）都须拒绝。`@1`、`@2` 只作旧引用；`coda/machine@1` 的环境操作只收 `@3` |
 | environmentReferences | `legacy` 是 `{旧编号: 现 ID}`。`sameWorkEnvironment` 对 `same` 每对须为真、`different` 每对须为假，两个方向都查 |
-| environmentRows | 快照与变化的 `environments` 每行：`accepted` 合起来是一台机器的整棵树，须通过 `environmentRow`，`rejected` 按名字逐条须拒绝 |
+| workspaces | `get(use)` 的 `workspace`：`accepted` 放进无席位、`active` 的使用态须通过，`rejected` 按名字逐条须拒绝；停用的与有席位的使用态带它一律拒绝 |
+| environmentRows | 快照与变化的 `environments` 每行：`accepted` 合起来是一台机器的整棵树，须通过 `environmentRow`，每行的 `opens`、`gathers` 就是按这棵树该有的（带 `setup` 的那行有执行定义），`rejected` 按名字逐条须拒绝 |
 | environmentPlugins | `get(manage)` 的 `plugins[]` 每项：`accepted` 放进管理态须通过，`rejected` 逐条须拒绝 |
 | pluginDetails | `get(manage)` 带 `plugin` 时的 `plugin`：同上，反例含 own 写值、来源不是环境引用 |
 | setPluginInputs | `set-plugin` 的输入：`accepted` 须合操作的 input schema，`rejected` 逐条须拒绝 |

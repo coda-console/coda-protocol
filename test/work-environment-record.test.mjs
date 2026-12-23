@@ -202,6 +202,7 @@ test('get(manage): plugins, one plugin and the listed rows hold to the shared ve
     ['environmentPlugins', ajv.compile(get.result), plugin => ({ ...manageView, plugins: [plugin] })],
     ['pluginDetails', ajv.compile(get.result), one],
     ['setPluginInputs', ajv.compile(set.input), input => input],
+    ['workspaces', ajv.compile(get.result), workspace => ({ ...plain, workspace })],
     ['environmentRows', rows, row => row],
   ]) {
     for (const [index, value] of vectors[name].accepted.entries()) assert.ok(check(wrap(value)), `${name} #${index}`);
@@ -213,6 +214,13 @@ test('get(manage): plugins, one plugin and the listed rows hold to the shared ve
   const { accepted } = vectors.environmentRows, byId = new Map(accepted.map(row => [row.record.id, row]));
   assert.equal(accepted.filter(row => row.machine).length, 1);
   for (const { below } of accepted) for (const { kind, id, name } of below) if (kind === environment.name) assert.equal(byId.get(id).name, name);
+  // Where each opens: its own directory; else, active, itself with a definition to run, the one directory below it, itself for none, or how many there are.
+  const directories = ({ below }) => new Set(below.flatMap(({ kind, id }) => kind === environment.name ? [...directories(byId.get(id))] : [id]));
+  for (const row of accepted) {
+    const own = row.below.find(({ kind }) => kind !== environment.name), all = [...directories(row)], at = id => ({ opens: { kind: 'coda/project@1', id } });
+    const expected = own ? at(own.id) : row.state !== 'active' ? {} : row.setup || !all.length ? { opens: row.record } : all.length === 1 ? at(all[0]) : { gathers: all.length };
+    assert.deepEqual({ ...(row.opens ? { opens: row.opens } : {}), ...(row.gathers ? { gathers: row.gathers } : {}) }, expected, row.name);
+  }
 });
 
 test('the snapshot and the changes carry the environments, and each directory names its own', () => {
@@ -227,10 +235,13 @@ test('the snapshot and the changes carry the environments, and each directory na
   for (const bad of [{ environment: record.id }, { environment: { ...record, kind: 'coda/work-environment@2' } }, { plugins: [{ id: 'workflows' }] }, { plugins: ['a', 'a'] }])
     assert.ok(!snapshot({ ...listed, projects: [{ ...project, ...bad }] }), JSON.stringify(bad));
   const { environments, projects } = http.operations.find(op => op.id === 'snapshot').examples.find(e => e.response.body?.environments).response.body;
-  for (const { id, environment: own } of projects.filter(row => row.environment)) {
+  for (const { id, environment: own } of projects.filter(row => row.environment && !row.ephemeral)) {
     const row = environments.find(each => each.record.id === own.id);
     assert.deepEqual([row.opens.id, row.below[0].id], [id, id]);
   }
+  // A composition expanded from an environment names it, and has its name.
+  const expanded = projects.find(row => row.ephemeral && row.environment), of = environments.find(each => each.record.id === expanded.environment.id);
+  assert.deepEqual([of.name, of.gathers, of.opens], [expanded.name, 2, undefined]);
 });
 
 test('get(manage) may list the Agents each seat may be bound to, off an inactive environment too; get(use) never does', () => {
@@ -246,6 +257,12 @@ test('get(manage) may list the Agents each seat may be bound to, off an inactive
   // An Agent's catalog is the one shape a free environment's candidates have.
   const { seatAgent: { properties }, runtimeChoice } = get.result.$defs;
   for (const key of ['agentRef', 'title', 'models', 'defaultModel', 'efforts']) assert.deepEqual(properties[key], runtimeChoice.properties[key], key);
+});
+
+test('get(use): the workspace of an environment gathering directories, of one active and with no seats alone', () => {
+  const [workspace] = vectors.workspaces.accepted;
+  cases('get(use) workspace', environment.operations.get.result, [{ ...plain, workspace }],
+    [{ ...sealed, workspace }, { ...plain, state: 'disabled', runtimes: [], workspace }, { ...manageView, workspace }]);
 });
 
 test('get(use): what a session is started by, Agent candidates or seats, never the definition', () => {

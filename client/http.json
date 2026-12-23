@@ -182,16 +182,20 @@
             "body": {
               "listing": 2, "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 120, "itemCursor": 3400, "optionsRevision": 7, "apiLevel": 61,
               "environments": [
-                { "record": { "kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777" }, "revision": "1:4", "name": "Mac Studio", "state": "active", "machine": true,
+                { "record": { "kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777" }, "revision": "1:4", "name": "Mac Studio", "state": "active", "machine": true, "gathers": 2,
                   "below": [{ "kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666", "name": "research" }] },
-                { "record": { "kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666" }, "revision": "2:1", "name": "research", "icon": "magnifyingglass", "state": "active",
-                  "below": [{ "kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222", "name": "example" }] },
+                { "record": { "kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666" }, "revision": "2:1", "name": "research", "icon": "magnifyingglass", "state": "active", "gathers": 2,
+                  "below": [{ "kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222", "name": "example" }, { "kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333", "name": "other" }] },
                 { "record": { "kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222" }, "revision": "3:2", "name": "example", "state": "active", "opens": { "kind": "coda/project@1", "id": "p-1" },
-                  "below": [{ "kind": "coda/project@1", "id": "p-1", "name": "example", "path": "/work/example", "empty": false }] }
+                  "below": [{ "kind": "coda/project@1", "id": "p-1", "name": "example", "path": "/work/example", "empty": false }] },
+                { "record": { "kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333" }, "revision": "3:4", "name": "other", "state": "active", "opens": { "kind": "coda/project@1", "id": "p-2" },
+                  "below": [{ "kind": "coda/project@1", "id": "p-2", "name": "other", "path": "/work/other", "empty": false }] }
               ],
               "projects": [
                 { "id": "p-1", "name": "example", "environment": { "kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222" }, "plugins": ["workflows"] },
-                { "id": "p-eph-1", "name": "example + other", "ephemeral": true, "plugins": ["workflows"] }
+                { "id": "p-2", "name": "other", "environment": { "kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333" }, "plugins": ["workflows"] },
+                { "id": "p-eph-1", "name": "example + other", "ephemeral": true, "plugins": ["workflows"] },
+                { "id": "p-eph-2", "name": "research", "ephemeral": true, "environment": { "kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666" }, "plugins": ["workflows"] }
               ],
               "threads": [
                 { "id": "t-1", "title": "修复登录", "projectId": "p-1", "parentThreadId": null, "archived": false, "pinned": false, "updatedAt": 1765000000000,
@@ -1698,7 +1702,7 @@
       "path": "/v1/submissions",
       "auth": "bearer",
       "description": "输入框的提交：一次提交里的消息发往一个或几个目标，默认目标 kind 为 thread 的就是新建会话。请求体不是 POST /v1/threads 的：身份是 requestId，输入框是 composer，Agent 与新会话的设置在 agent 与 defaultTarget 里。模式的快照、改道与追加的目标由服务端按输入框里的模式决定，客户端不写。检查的顺序（与 POST /v1/threads 的「先形状、再身份」不同）：1) 顶层先看：多出不认识的字段（如 modes）、requestId 不是至多 100 个字符的非空文字，回 400 invalid_input；2) 再按 requestId 查身份：已经用于不同的内容（或别的操作）回 409 idempotency_conflict，此时 defaultTarget 里的东西一概不看，kind 改成不认识的值也先回 409；同一身份同一内容重发，不再做一遍，回此刻读出的记录；3) 身份没用过才往下：agent 的组合、composer 对应的项目、工作环境或会话（404 not_found）、draftRevision、trigger、整份提交的形状（含 defaultTarget，不合回 400 invalid_input）、消息是否为空，都在受理前，任何一条不合都不受理、不记下身份；4) 受理（记下身份）之后逐个目标投递，每个目标各自的成败写在 status.results 里：某个目标被拒时整个应答仍是 200，那一条 state 为 refused，带 code 与 message，其余目标照做。因为受理已经记下身份，被拒的目标原样重发还是同一条记录，改了内容再发要换新的 requestId。新建会话的结果 target.kind 为 thread，thread 是新会话的 ID；target.open 是客户端是否打开它的依据。受限访客（有项目授权的访客）也可以提交，但在检查之前先受 403 forbidden 的限制（所以访客的请求先是 403、后才是 409）：composer 须是被授权项目的 new:<projectId> 或自己的会话；不能带 trigger 与非空的 attachments（不能用插件的模式或附带文件）；defaultTarget.run 不能写，连 false 也不行（访客的发送不能作为命令执行）；会话的输入框只能发到这个会话；agent 须是对该项目授权的（目标自己写了 agent 也一样），封装 Agent 须与授权一致；目标只能是新会话（thread）或发给自己会话的消息（message），不能是 loop 或别人的会话。访客的提交不动输入框里的模式。应答是 coda/submission@1 记录，没有 writeVersion，也不是 common.schema.json 的 submission；也可用 GET /v1/submissions/<requestId> 再读一次它（受限访客只能读自己发出的）。defaultTarget.members：新建会话时现场合成匿名临时组合，见该字段的说明与 health.ephemeralCompositions；没有这个字段的旧后端不会认它，回 400 invalid_input，客户端不要展示多选组合入口；声明 ephemeralCompositions: true 的后端不接受访客带 members（403 forbidden）。 成品席位分支（presetSubmissionRequest，见 client/README.md 的第 3 版的使用条件）：首投 defaultTarget 只有环境引用与可选 presetId（只有一个席位时可省略，多席位须给），续投只有 kind 与 thread，同会话切换席位显式带 presetId，都不带 agent。持有机在请求体是 JSON 对象之后、上面第 1 步之前解析 composer（与 defaultTarget 的 workEnvironment、thread）：指向成品席位环境或会话时，请求体在扫描范围内（正文 text、附件 attachments、引用 quotes 是用户负载不扫，见 client/README.md「执行字段的扫描范围」）任意深度出现 presetSealedKeys 的键（含 agent 为空对象、null、带 ?model= 的 URI，agent.settings、runtime、nextRuntime、model、effort、mode、options）或运行时引用，即回 400 invalid_input、error.reason preset_sealed、error.effects none，message 固定为「该助手不接受运行配置参数」，不记提交、不查也不占用 requestId、不清草稿；所以无论 requestId 用没用过，夹带执行字段都只得到这一个应答。之后照第 1 至 4 步；成品分支的其余拒绝文案同样不回显请求值与锁定值。应答与 GET 查回都是 spec.preset 替代 spec.agent 的席位形态。",
-      "requires": "defaultTarget.members 只在 health.ephemeralCompositions 为 true 时使用。工作环境仅限机主原生入口，净室续投可带 defaultTarget.nextRuntime，见 client/README.md。成品席位分支须满足同一文件的第 3 版的使用条件。",
+      "requires": "defaultTarget.members 只在 health.ephemeralCompositions 为 true 时使用，membersOf 只在那条环境的列表行有 gathers 时使用。工作环境仅限机主原生入口，净室续投可带 defaultTarget.nextRuntime，见 client/README.md。成品席位分支须满足同一文件的第 3 版的使用条件。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -1863,7 +1867,16 @@
                         "type": "string",
                         "minLength": 1
                       }
+                    },
+                    "membersOf": {
+                      "description": "这些 members 是从哪条环境展开的：在有 gathers 的环境里开会话时带，成员取自它的 get(use) 的 workspace.members。只能与 members 一起出现。新会话的插件、设置、密文与开场说明按这条环境算，这个组合的 projects 行带 environment。后端检查环境在且 active、每个成员都在它下面，不满足就整单拒绝；成员比现在能带的少不算错。只收本机机主的原生客户端。",
+                      "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRecordRef"
                     }
+                  },
+                  "dependentRequired": {
+                    "membersOf": [
+                      "members"
+                    ]
                   },
                   "if": {
                     "properties": {
@@ -1980,12 +1993,17 @@
         {
           "status": 400,
           "code": "invalid_input",
-          "when": "请求没有被受理：顶层多出不认识的字段、requestId 不对（这两类先于身份检查，不论身份用没用过）；身份没用过时，agent 的组合不对、defaultTarget 或整份提交的形状不合（kind 不认识、members 少于 2 项、有重复、不是项目 ID 的字符串数组，或与 checkout、handoffSource 同时出现，或放在 message、loop 的目标里）、draftRevision 用在新会话的输入框里、trigger 的模式没有声明 trigger、消息为空、附件超过 20 个。checkout 里 worktree 缺 baseRef 一类各 kind 的要求不在这里，是 200 应答里那一条 refused 结果。 工作环境草稿与首投目标不匹配、夹带目录字段、隐式切换或目录目标携带 nextRuntime 也拒绝。持有机解析出净室会话归属后，在受理前拒绝任何显式 run（含 false），回 400 invalid_input，error.effects 为 none，不清草稿、不执行命令。 成品席位环境或会话的请求夹带执行字段（含旧形态的 agent、runtime、nextRuntime）：先于以上一切检查硬拒，error.reason 为 preset_sealed、effects 为 none、message 固定。席位不存在、多席位首投未选席位、续投夹带切换以外的字段也是 400，文案不回显请求值。"
+          "when": "请求没有被受理：顶层多出不认识的字段、requestId 不对（这两类先于身份检查，不论身份用没用过）；身份没用过时，agent 的组合不对、defaultTarget 或整份提交的形状不合（kind 不认识、members 少于 2 项、有重复、不是项目 ID 的字符串数组，或与 checkout、handoffSource 同时出现，或放在 message、loop 的目标里；membersOf 没有与 members 一起出现，或有成员不在这条环境下面）、draftRevision 用在新会话的输入框里、trigger 的模式没有声明 trigger、消息为空、附件超过 20 个。checkout 里 worktree 缺 baseRef 一类各 kind 的要求不在这里，是 200 应答里那一条 refused 结果。 工作环境草稿与首投目标不匹配、夹带目录字段、隐式切换或目录目标携带 nextRuntime 也拒绝。持有机解析出净室会话归属后，在受理前拒绝任何显式 run（含 false），回 400 invalid_input，error.effects 为 none，不清草稿、不执行命令。 成品席位环境或会话的请求夹带执行字段（含旧形态的 agent、runtime、nextRuntime）：先于以上一切检查硬拒，error.reason 为 preset_sealed、effects 为 none、message 固定。席位不存在、多席位首投未选席位、续投夹带切换以外的字段也是 400，文案不回显请求值。"
         },
         {
           "status": 400,
           "code": "invalid_environment",
           "when": "带 members 合成时，某个成员项目的环境清单不能用来合成。"
+        },
+        {
+          "status": 400,
+          "code": "invalid_state",
+          "when": "membersOf 说的环境已停用或已删除。"
         },
         {
           "status": 401,
@@ -1995,12 +2013,12 @@
         {
           "status": 403,
           "code": "forbidden",
-          "when": "受限访客的提交被现行限制拒绝，在检查身份与形状之前：带了 trigger 或非空的 attachments，写了 defaultTarget.run（true 或 false 都拒），composer 不是被授权项目的 new:<projectId> 或自己的会话，会话的输入框发到别的会话，没有这个项目与 Agent 的授权或封装 Agent 对不上，目标是 loop 或别人的会话；以及声明 ephemeralCompositions: true 的后端上访客带了 members。读别人的提交（GET /v1/submissions/<requestId>）也是它。"
+          "when": "受限访客的提交被现行限制拒绝，在检查身份与形状之前：带了 trigger 或非空的 attachments，写了 defaultTarget.run（true 或 false 都拒），composer 不是被授权项目的 new:<projectId> 或自己的会话，会话的输入框发到别的会话，没有这个项目与 Agent 的授权或封装 Agent 对不上，目标是 loop 或别人的会话；以及声明 ephemeralCompositions: true 的后端上访客带了 members；不是本机机主的原生客户端带了 membersOf。读别人的提交（GET /v1/submissions/<requestId>）也是它。"
         },
         {
           "status": 404,
           "code": "not_found",
-          "when": "composer 对应的项目或会话不存在，触发模式不存在，或 members 里有项目不是本机已登记的项目。"
+          "when": "composer 对应的项目或会话不存在，触发模式不存在，或 members 里有项目不是本机已登记的项目，或没有 membersOf 说的环境。"
         },
         {
           "status": 409,
@@ -2187,6 +2205,189 @@
                     "thread": "t-11"
                   }
                 ]
+              }
+            }
+          }
+        },
+        {
+          "name": "从环境展开：members 加 membersOf",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json",
+              "X-Coda-Request": "r-sub-11"
+            },
+            "body": {
+              "requestId": "r-sub-11",
+              "composer": "new:p-1",
+              "text": "对齐两个仓的接口",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true,
+                "members": [
+                  "p-1",
+                  "p-2"
+                ],
+                "membersOf": {
+                  "kind": "coda/work-environment@3",
+                  "id": "66666666-6666-4666-8666-666666666666"
+                }
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "r-sub-11",
+              "revision": "4d2f1c6a-8b7e-4f0a-9d33-6a1e2b5c7f90:2",
+              "spec": {
+                "composer": "new:p-1",
+                "thread": null,
+                "projectId": "p-1",
+                "text": "对齐两个仓的接口",
+                "attachments": [],
+                "quotes": [],
+                "agent": {
+                  "agent": "codex",
+                  "settings": {
+                    "model": "example-model"
+                  }
+                },
+                "modes": [],
+                "defaultTarget": {
+                  "kind": "thread",
+                  "open": true,
+                  "members": [
+                    "p-1",
+                    "p-2"
+                  ],
+                  "membersOf": {
+                    "kind": "coda/work-environment@3",
+                    "id": "66666666-6666-4666-8666-666666666666"
+                  }
+                },
+                "tell": [],
+                "targets": [],
+                "divert": false
+              },
+              "status": {
+                "clearedDraftRevision": null,
+                "results": [
+                  {
+                    "target": {
+                      "kind": "thread",
+                      "open": true,
+                      "members": [
+                        "p-1",
+                        "p-2"
+                      ],
+                      "membersOf": {
+                        "kind": "coda/work-environment@3",
+                        "id": "66666666-6666-4666-8666-666666666666"
+                      }
+                    },
+                    "requestId": "r-sub-11",
+                    "inputId": "in-r-sub-11",
+                    "state": "done",
+                    "thread": "t-12"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "从环境展开：那条环境已停用",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json",
+              "X-Coda-Request": "r-sub-12"
+            },
+            "body": {
+              "requestId": "r-sub-12",
+              "composer": "new:p-1",
+              "text": "对齐两个仓的接口",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true,
+                "members": [
+                  "p-1",
+                  "p-2"
+                ],
+                "membersOf": {
+                  "kind": "coda/work-environment@3",
+                  "id": "66666666-6666-4666-8666-666666666666"
+                }
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_state",
+                "message": "工作环境已停用",
+                "effects": "none"
+              }
+            }
+          }
+        },
+        {
+          "name": "从环境展开：有成员不在这条环境下面",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "headers": {
+              "Content-Type": "application/json",
+              "X-Coda-Request": "r-sub-13"
+            },
+            "body": {
+              "requestId": "r-sub-13",
+              "composer": "new:p-1",
+              "text": "对齐两个仓的接口",
+              "agent": {
+                "agent": "codex",
+                "settings": {
+                  "model": "example-model"
+                }
+              },
+              "defaultTarget": {
+                "kind": "thread",
+                "open": true,
+                "members": [
+                  "p-1",
+                  "p-2"
+                ],
+                "membersOf": {
+                  "kind": "coda/work-environment@3",
+                  "id": "66666666-6666-4666-8666-666666666666"
+                }
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {
+              "error": {
+                "code": "invalid_input",
+                "message": "「other」不在环境「research」下面",
+                "effects": "none"
               }
             }
           }
