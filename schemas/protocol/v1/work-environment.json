@@ -1590,7 +1590,7 @@
       }
     },
     "remove": {
-      "description": "删除这条环境。它直接挂着的目录从 Coda 移除，不动文件；下面的环境若因此没有了父，挂到它原来的父下面。记录转为 retired 留给旧会话引用，ID 不复用。机器环境拒绝。",
+      "description": "删除这条环境。它直接挂着的目录从 Coda 移除，不动文件；下面的环境若因此没有了父，挂到它原来的父下面。记录转为 retired 留给旧会话引用，ID 不给别的环境用；重新添加同一路径的目录时，宿主用回它原来的环境。机器环境拒绝。",
       "idempotent": true,
       "input": {"type": "object", "additionalProperties": false},
       "result": {

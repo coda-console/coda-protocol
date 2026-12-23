@@ -675,7 +675,7 @@ status：
 
 [定义](../schemas/protocol/v1/work-environment.json)导出为 `WORK_ENVIRONMENT_PROTOCOL`。环境没有类型：一条记录就是名字、配置和挂在下面的东西。机器、分组（原来的 Tag）、目录、无目录环境都是这同一种记录，差别只在写了什么、挂了什么。
 
-记录由宿主持有、计算和写入，本机一份。宿主登记时自己加 `local`、`nativeOnly` 等标记，不开 spaceProjection；协议定义里没有这些键，也没有 permissions、friendCapabilities。不要把本机记录、ID 或会话经通用列表区段、空间目录或访客投影泄出。修订号用记录信封的 revision（`<sequence>:<version>`，按整串比较）。身份是 `{kind:"coda/work-environment@3",id}`，会话等引用另带 `holder`（持有机 UUID），与外部会话的 `coda/environment@1` 无关。ID 不复用，删除后记录转为 `retired`，留给旧会话引用。
+记录由宿主持有、计算和写入，本机一份。宿主登记时自己加 `local`、`nativeOnly` 等标记，不开 spaceProjection；协议定义里没有这些键，也没有 permissions、friendCapabilities。不要把本机记录、ID 或会话经通用列表区段、空间目录或访客投影泄出。修订号用记录信封的 revision（`<sequence>:<version>`，按整串比较）。身份是 `{kind:"coda/work-environment@3",id}`，会话等引用另带 `holder`（持有机 UUID），与外部会话的 `coda/environment@1` 无关。ID 不给别的环境用，删除后记录转为 `retired`，留给旧会话引用；重新添加同一路径的目录时，宿主用回它原来的环境。
 
 | spec 段 | 约束 |
 | --- | --- |
@@ -687,7 +687,7 @@ status：
 | legacy | `{environmentId}`，从 `@1` 迁来的旧编号，只由宿主写 |
 | local | 本机部分：席位执行绑定 `presets[]{presetId,binding:{agentRef,model?,effort?,options?}}`、槽位绑定 `slots[]`（记录槽位 `{slot,record}`、设置槽位 `{slot,value}`，密文槽位不能绑定）、批准上限 `approved{plugins,grants,slots}` |
 
-status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired`（终态）。`setup`（`ready`、`incomplete`）只在带执行定义时有。停用只管在这条环境里直接开会话，不影响下面的环境。
+status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired`（已删除，没有操作能改回）。`setup`（`ready`、`incomplete`）只在带执行定义时有。停用只管在这条环境里直接开会话，不影响下面的环境。
 
 **设置怎么存**　`config.plugins[ID].settings` 的每个键是一项：普通设置 `{value}`；密文只有标记 `{secret:true}`，明文不进记录；表格 `{entries}`，按行名，每行 `{value}` 整行盖住上面的同名行，`null` 是删除标记（上面的同名行到这里没有了）。行里的密文列同样只记 `{secret:true}`。
 
