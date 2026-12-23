@@ -696,7 +696,7 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 - 机器下挂 [A, B]，A 挂 [X, Y]，B 挂 [Y, X]，X、Y 都挂 Z：叠的次序是 机器、B、A、Y、X、Z，Z 上依次以 Z、X、Y、A、B、机器 为先。
 - 机器下挂 [A, B, C]，A 挂 [X, Z]，B 挂 [Z]，C 挂 [X]，X 挂 Z：叠的次序是 机器、C、B、A、X、Z，Z 上依次以 Z、X、A、B、C、机器 为先。
 
-都没写的开关：祖先里（含自己）有机器环境时用插件自己声明的默认，别台分享来的默认开；没有机器环境就是关。目录里的 `.coda/environment.json` 所列成员也算挂在这个目录的环境下面，标 `fromManifest`，不写进 mounts，不能取消挂载或移动。
+都没写的开关：祖先里（含自己）有机器环境时是开，本机装的和别台分享来的都一样；没有机器环境就是关。目录里的 `.coda/environment.json` 所列成员也算挂在这个目录的环境下面，标 `fromManifest`，不写进 mounts，不能取消挂载或移动。
 
 ### 执行定义
 

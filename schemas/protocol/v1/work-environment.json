@@ -541,7 +541,7 @@
             "required": ["kind", "id"],
             "properties": {"kind": {"const": "coda/work-environment@3"}, "id": {"$ref": "#/$defs/uuid"}}
           },
-          "from": {"description": "值来自哪条环境，null 是插件自己声明的默认。", "oneOf": [{"type": "null"}, {"$ref": "#/$defs/record"}]},
+          "from": {"description": "值来自哪条环境，null 是哪条都没写。", "oneOf": [{"type": "null"}, {"$ref": "#/$defs/record"}]},
           "above": {
             "type": "object",
             "additionalProperties": false,
