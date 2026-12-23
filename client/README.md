@@ -48,7 +48,7 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 1. 打开草稿时读 `get(use)` 的 `workspace`，每次都重新读：`members[]` 是能带的目录 `{kind,id,name}`，按树里的先后；`excluded[]` 是这次带不了的，`reason` 是给用户看的一小句原因。判断与提交时是同一套。
 2. 发送前写明带几个目录，不带的列出名字和原因。`members` 剩一个就按那个目录的普通会话开，照样列出不带的；一个都没有就不能开，说明原因。
-3. 首投 `composer` 是 `new:<任一成员的 ID>`，`defaultTarget` 带当时显示的那一份 `members`，加 `membersOf`（这一行的 `record`）。不带 `checkout`、`handoffSource`。之后环境下面增减目录不影响已开的会话；提交时有成员已不在这条环境下面，整单拒绝，重读 `workspace` 再发。
+3. 首投 `composer` 是 `new:<成员里按 ID 升序的第一个>`，与匿名临时组合相同；草稿显示的输入模式、改道与附件就是这个输入框的，发送前看得到，按这条环境的插件生效。`defaultTarget` 带当时显示的那一份 `members`，加 `membersOf`（这一行的 `record`）。不带 `checkout`、`handoffSource`。之后环境下面增减目录不影响已开的会话；提交时有成员已不在这条环境下面，整单拒绝，重读 `workspace` 再发。
 4. 插件、设置、密文与开场说明按这条环境算。会话所在的 `projects` 行带 `ephemeral: true` 与 `environment`（这条环境），`name` 是这条环境的名字。
 5. 这条环境停用或删除后，从它展开的会话不能再续，发消息、开新会话、交接都拒绝，看历史照常；重新启用后又能续。
 

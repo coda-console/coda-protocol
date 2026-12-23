@@ -1869,7 +1869,7 @@
                       }
                     },
                     "membersOf": {
-                      "description": "这些 members 是从哪条环境展开的：在有 gathers 的环境里开会话时带，成员取自它的 get(use) 的 workspace.members。只能与 members 一起出现。新会话的插件、设置、密文与开场说明按这条环境算，这个组合的 projects 行带 environment。后端检查环境在且 active、每个成员都在它下面，不满足就整单拒绝；成员比现在能带的少不算错。只收本机机主的原生客户端。",
+                      "description": "这些 members 是从哪条环境展开的：在有 gathers 的环境里开会话时带，成员取自它的 get(use) 的 workspace.members，composer 是 new:<成员里按 ID 升序的第一个>。只能与 members 一起出现。新会话的插件、设置、密文与开场说明按这条环境算，这个组合的 projects 行带 environment。后端检查环境在且 active、每个成员都在它下面，不满足就整单拒绝；成员比现在能带的少不算错。只收本机机主的原生客户端。",
                       "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRecordRef"
                     }
                   },
