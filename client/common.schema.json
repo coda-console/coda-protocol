@@ -123,10 +123,10 @@
       "additionalProperties": false
     },
     "workEnvironmentRef": {
-      "description": "会话首投、会话记录与会话传输里的环境引用：coda/work-environment@2；旧会话、草稿与提交里的 @1 只作编号照收。",
+      "description": "会话首投、会话记录与会话传输里的环境引用，新写的一律是 coda/work-environment@3。旧会话、草稿与提交里的 @2、@1 照收：同一 ID 的 @2 等同 @3，@1 的 ID 按环境的 legacy.environmentId 对到现在的环境（validate 的 sameWorkEnvironment）。",
       "allOf": [{"$ref": "#/$defs/localResourceRef"}],
       "type": "object",
-      "properties": {"kind": {"enum": ["coda/work-environment@1", "coda/work-environment@2"]}}
+      "properties": {"kind": {"enum": ["coda/work-environment@1", "coda/work-environment@2", "coda/work-environment@3"]}}
     },
     "runtimeRef": {
       "allOf": [{"$ref": "#/$defs/localResourceRef"}],
@@ -295,7 +295,189 @@
         }
       }
     },
-    "environmentRevision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+    "environmentPlugins": {
+      "description": "插件 ID → 在这一层写了什么。没写的跟随父环境。",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "description": "在这条环境里开或关；没写就跟随父环境。",
+            "type": "boolean"
+          },
+          "settings": {
+            "description": "设置键 → 写在这一层的值。",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][A-Za-z0-9]*)+$"
+            },
+            "additionalProperties": {
+              "description": "一个设置写在这一层的样子：普通设置 {value}；密文只有「已设」的标记 {secret: true}，明文不进记录；表格 {entries}，按行名，每行 {value} 整行盖住上面的同名行，null 是删除标记（上面的同名行到这里没有了）。行里的密文列同样只记 {secret: true}。",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "value"
+                  ],
+                  "properties": {
+                    "value": true
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "secret"
+                  ],
+                  "properties": {
+                    "secret": {
+                      "const": true
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entries"
+                  ],
+                  "properties": {
+                    "entries": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "value"
+                            ],
+                            "properties": {
+                              "value": true
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "environmentBelow": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "const": "coda/work-environment@3"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fromManifest": {
+              "description": "因目录里的 .coda/environment.json 而来，不在 mounts 里，不能取消挂载或移动。",
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "name",
+            "path",
+            "empty"
+          ],
+          "properties": {
+            "kind": {
+              "const": "coda/project@1"
+            },
+            "id": {
+              "description": "本机 projects 行的 ID。",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\u0000\\r\\n]*$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "path": {
+              "description": "目录在这台机器上的绝对路径。",
+              "type": "string",
+              "minLength": 1
+            },
+            "empty": {
+              "description": "是不是 Coda 建的空目录。",
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "environmentRecordRef": {
+      "description": "本机一条环境的引用，不带 holder。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id"],
+      "properties": {"kind": {"const": "coda/work-environment@3"}, "id": {"$ref": "#/$defs/localId"}}
+    },
+    "environmentRow": {
+      "description": "快照与变化里 environments 的一行：这台机器的一条环境，由宿主算好，客户端按 below 画树。没有出现在任何一行 below 里的是树根。retired 的行只供旧会话显示名字，不画。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record", "revision", "name", "state", "below"],
+      "properties": {
+        "record": {"$ref": "#/$defs/environmentRecordRef"},
+        "revision": {"$ref": "#/$defs/environmentRevision"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200},
+        "icon": {"type": "string", "minLength": 1, "maxLength": 64},
+        "state": {"enum": ["active", "disabled", "retired"]},
+        "setup": {"description": "本机配置是否齐全，只有带执行定义的环境有。", "enum": ["ready", "incomplete"]},
+        "machine": {"description": "这台机器自己的环境，恰有一条，不能删。", "const": true},
+        "legacy": {"type": "object", "additionalProperties": false, "required": ["environmentId"], "properties": {"environmentId": {"$ref": "#/$defs/localId"}}},
+        "opens": {
+          "description": "现在在这条环境里新开会话会开在哪里：它直接挂着的目录，或这条环境自己（无目录会话）。没有这个字段就是现在还不能开。",
+          "oneOf": [
+            {"$ref": "#/$defs/environmentRecordRef"},
+            {"type": "object", "additionalProperties": false, "required": ["kind", "id"], "properties": {"kind": {"const": "coda/project@1"}, "id": {"type": "string", "minLength": 1}}}
+          ]
+        },
+        "below": {"description": "挂在下面的东西：先按挂载次序，再是清单带来的成员。", "type": "array", "items": {"$ref": "#/$defs/environmentBelow"}}
+      }
+    },
+    "environmentRevision": {
+      "type": "string",
+      "pattern": "^[0-9]+:[0-9]+$"
+    },
     "runtimeChoice": {
       "type": "object",
       "required": [
@@ -651,14 +833,16 @@
       }
     },
     "projectRow": {
-      "description": "快照与变化里 projects 的一个项目条目。这里只列客户端依赖的字段，其余字段照旧、可以多出。ephemeral 为 true 是现场合成的匿名临时组合（POST /v1/submissions 带 defaultTarget.members 建出来的），普通项目省略或为 false；旧后端与旧数据没有这个字段，按 false 处理。",
+      "description": "快照与变化里 projects 的一个项目条目。这里只列客户端依赖的字段，其余字段照旧、可以多出。ephemeral 为 true 是现场合成的匿名临时组合（POST /v1/submissions 带 defaultTarget.members 建出来的），普通项目省略或为 false；旧后端与旧数据没有这个字段，按 false 处理。name 就是所属环境的名字，由宿主跟着给，改名改环境，磁盘上的文件夹不动。",
       "type": "object",
       "required": ["id"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "name": { "type": "string" },
         "sideViews": { "$ref": "#/$defs/sideViews" },
-        "ephemeral": { "type": "boolean" }
+        "ephemeral": { "type": "boolean" },
+        "environment": { "description": "所属的环境，即直接挂着这个目录的那一条。匿名临时组合没有。", "$ref": "#/$defs/environmentRecordRef" },
+        "plugins": { "description": "在这个目录里开着、且会影响客户端过滤的插件 ID：提供视图、输入框模式或其他由客户端画的贡献的那些，本机装的与别台分享来的都算。不在其中不等于没开，完整的开关看环境的 get(manage)。", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/environmentPluginId" } }
       }
     },
     "accordAuthor": {

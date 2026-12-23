@@ -211,8 +211,8 @@ header 恰好是 11 个字段。
 | --- | --- |
 | composer | 本向量的 composer，放入 composer-protocol 清单，提交为工作环境首投记录 |
 | requirements | 从 `{state: "active", minimumIsolation: "app-sealed"}` 起，按项写入 requires 和给出的 minimumIsolation。将 capabilities 浅合并到本向量 runtime.spec.capabilities，能力判定和执行结果均应符合 ok。catalog 改为 probing 后均不得执行 |
-| allowedOperations | `coda/work-environment@2` 的 `spec.capabilities.allowedOperations`，应通过 |
-| invalidOperations | 每组独立作 `spec.capabilities.allowedOperations`，均须拒绝 |
+| allowedOperations | `coda/work-environment@3` 的 `spec.config.execution.capabilities.allowedOperations`，应通过 |
+| invalidOperations | 每组独立作同一字段，均须拒绝 |
 | probing | 合并到带模型目录的 Agent 候选（`runtimeChoice`），得到探测态。`available: false` 须带 `reason` |
 | switches | 每项从「工作环境续投」起步，换独立请求 ID，同步替换请求和 spec 的 agent，将 nextRuntime 写入两处 defaultTarget 和结果 target |
 | first、next | submissions 的工作环境首投、工作环境续投请求体。可信选择取首投请求自己的环境、运行时与 Agent，续投沿用详情会话 |
@@ -220,9 +220,13 @@ header 恰好是 11 个字段。
 | row、detail | thread-detail 的「明确无工作区」中 thread 和完整响应体，以原会话与环境为准 |
 | message、card | push 的 workEnvironments 两条 payload |
 | binding、runtime、agent | 本向量三个本机样例，配 `{state: "active", minimumIsolation: "app-sealed"}` 的环境执行。运行时探测中、缺凭据等可以上报，但不能执行 |
-| seatAgents | `coda/work-environment@2` 的 `get(manage)` 结果里 `seatAgents` 的取值：`accepted` 放进管理态须通过 `get` 的结果 schema，`rejected` 按名字逐条须拒绝；同一取值放进使用态一律拒绝 |
-| environmentKinds | 首投请求（自由选型与成品席位）、done、continued、pending、composer、row、detail、message、card 各自起点。把样例与可信上下文里每处 `coda/work-environment@1` 整体换成同一个 kind：`accepted`（`@1`、`@2`）带可信上下文和不带上下文都须通过，`rejected`（如 `coda/environment-manager@1`）都须拒绝。`@1` 只作旧编号；`coda/machine@1` 的环境操作只收 `@2` |
-| migrateInputs | 锚点 `migrate` 的输入：`accepted` 须合操作的 input schema，`rejected` 按名字逐条须拒绝，含已删的 @1 迁移输入 |
+| seatAgents | `coda/work-environment@3` 的 `get(manage)` 结果里 `seatAgents` 的取值：`accepted` 放进管理态须通过 `get` 的结果 schema，`rejected` 按名字逐条须拒绝；同一取值放进使用态一律拒绝 |
+| environmentKinds | 首投请求（自由选型与成品席位）、done、continued、pending、composer、row、detail、message、card 各自起点。把样例与可信上下文里每处 `coda/work-environment@3` 整体换成同一个 kind：`accepted`（`@1`、`@2`、`@3`）带可信上下文和不带上下文都须通过，`rejected`（如 `coda/environment@1`）都须拒绝。`@1`、`@2` 只作旧引用；`coda/machine@1` 的环境操作只收 `@3` |
+| environmentReferences | `legacy` 是 `{旧编号: 现 ID}`。`sameWorkEnvironment` 对 `same` 每对须为真、`different` 每对须为假，两个方向都查 |
+| environmentRows | 快照与变化的 `environments` 每行：`accepted` 合起来是一台机器的整棵树，须通过 `environmentRow`，`rejected` 按名字逐条须拒绝 |
+| environmentPlugins | `get(manage)` 的 `plugins[]` 每项：`accepted` 放进管理态须通过，`rejected` 逐条须拒绝 |
+| pluginDetails | `get(manage)` 带 `plugin` 时的 `plugin`：同上，反例含 own 写值、来源不是环境引用 |
+| setPluginInputs | `set-plugin` 的输入：`accepted` 须合操作的 input schema，`rejected` 逐条须拒绝 |
 
 **成品席位（`presets`）**　依据[成品席位使用态](../client/README.md#成品席位使用态)。`context` 是可信上下文：多席位环境 `88888888-…`（席位 reviewer、editor、labeler）及其会话 `t-preset`，`single` 是单席位环境 `cdcdcdcd-…`。`refusal` 是硬拒应答（400、`invalid_input`、`reason: "preset_sealed"`、`effects: "none"` 与固定文案），`submissionRequestProblem` 命中时返回同一文案。
 

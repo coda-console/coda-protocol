@@ -48,7 +48,7 @@
     "list-projects": {"params": [],
       "description": "本机的项目（每项 id、name、path、origin），和运行所属项目的 ID"},
     "add-project": {"params": ["repo"],
-      "description": "从仓库地址添加项目：本机已有就是它，没有就克隆；新项目没有 Tag 时带上运行所属项目的 Tag"},
+      "description": "从仓库地址添加项目：本机已有就是它，没有就克隆；新加的项目挂在运行所属项目的父环境下面"},
     "tell-session": {"params": ["text", "key", "session"],
       "description": "告诉一个会话（不写就是运行所属的）一句话，像结果一样叫醒它的 Agent；同一个 key（或同样的话）只说一次，已归档就不说"},
     "send-session": {"params": ["text", "key", "session", "resumes", "how"],

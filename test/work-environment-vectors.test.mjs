@@ -412,10 +412,10 @@ test('execution needs both isolation floors, reload, prompt, individual modaliti
   }
 });
 
-test('session references take @1 and @2 alike, any other kind is refused', () => {
+test('session references take @1, @2 and @3 alike, any other kind is refused', () => {
   const { accepted, rejected } = vectors.environmentKinds;
   const owner = ({ holder, workEnvironment }) => ({ ...holder && { holder }, ...workEnvironment && { workEnvironment } });
-  const retag = (value, kind) => JSON.parse(JSON.stringify(value).replaceAll('"coda/work-environment@1"', JSON.stringify(kind)));
+  const retag = (value, kind) => JSON.parse(JSON.stringify(value).replaceAll('"coda/work-environment@3"', JSON.stringify(kind)));
   const pending = operation('submission-read').examples[0].response.body;
   const preset = post(vectors.presets.requests.first).request.body;
   const [message, card] = ['message', 'request'].map(kind =>
@@ -438,7 +438,7 @@ test('session references take @1 and @2 alike, any other kind is refused', () =>
     ['card', card, {}, pushPayloadProblem],
   ];
   for (const [name, base, context, check] of bases) {
-    assert.ok(JSON.stringify(base).includes('"coda/work-environment@1"'), name + ' carries a reference');
+    assert.ok(JSON.stringify(base).includes('"coda/work-environment@3"'), name + ' carries a reference');
     for (const kind of accepted) {
       const value = retag(base, kind), trusted = retag(context, kind);
       assert.equal(check(value, trusted), null, `${name} ${kind}`);
@@ -450,10 +450,13 @@ test('session references take @1 and @2 alike, any other kind is refused', () =>
       assert.equal(typeof check(value, {}), 'string', `${name} ${kind} without context`);
     }
   }
-  // An @1 session cannot pass as @2 nor the other way round under a trusted reference.
-  const v2 = retag(thread, 'coda/work-environment@2');
-  assert.equal(typeof threadRowProblem(detail.thread, v2), 'string');
-  assert.equal(typeof threadRowProblem(retag(detail.thread, 'coda/work-environment@2'), thread), 'string');
+  // The session kept as @2 is the environment's own; an @1 one only by its old ID, and another ID never.
+  const at = (kind, id = workEnvironment.id) => ({ ...detail.thread, workEnvironment: { kind, holder, id } }), old = '55555555-5555-4555-8555-555555555555';
+  assert.equal(threadRowProblem(at('coda/work-environment@2'), thread), null);
+  assert.equal(threadRowProblem(at('coda/work-environment@1', old), { ...thread, legacy: { [old]: workEnvironment.id } }), null);
+  assert.equal(typeof threadRowProblem(at('coda/work-environment@1', old), thread), 'string');
+  assert.equal(typeof threadRowProblem(at('coda/work-environment@1'), thread), 'string');
+  assert.equal(typeof threadRowProblem(at('coda/work-environment@2', old), { ...thread, legacy: { [old]: workEnvironment.id } }), 'string');
   for (const kind of accepted) {
     assert.ok(recordSchema(retag(first.response.body, kind)), kind);
     assert.ok(listSchema(listing(retag(first.response.body, kind), retag(composer, kind))), kind);
