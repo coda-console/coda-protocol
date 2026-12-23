@@ -21,12 +21,15 @@ const inlined = $defs => function resolve(value) {
     : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolve(item)]));
 };
 
-// What get's result defines itself; the rest of its $defs is copied.
-const OWN = ['record', 'from', 'above', 'below', 'conflict', 'resolved', 'environmentPlugin', 'pluginDetail', 'seatAgent', 'presetChoice'];
+// What get's result defines itself; the rest of its $defs is copied. An Agent for the seats (seatAgent) says its reference, title and
+// catalog as runtimeChoice does, and only its seats itself.
+const OWN = ['record', 'from', 'above', 'below', 'conflict', 'resolved', 'environmentPlugin', 'pluginDetail', 'presetChoice'];
+const CATALOG = ['agentRef', 'title', 'models', 'defaultModel', 'efforts'];
 export function resultDefs(environment, common) {
   const { $defs, ...spec } = environment.spec, own = environment.operations.get.result.$defs;
-  return { ...Object.fromEntries(OWN.map(key => [key, own[key]])), ...$defs, spec, status: environment.status,
-    runtimeChoice: inlined(common.$defs)(common.$defs.runtimeChoice) };
+  const runtimeChoice = inlined(common.$defs)(common.$defs.runtimeChoice), { seatAgent } = own;
+  return { ...Object.fromEntries(OWN.map(key => [key, own[key]])), ...$defs, spec, status: environment.status, runtimeChoice,
+    seatAgent: { ...seatAgent, properties: { ...Object.fromEntries(CATALOG.map(key => [key, runtimeChoice.properties[key]])), seats: seatAgent.properties.seats } } };
 }
 
 export function clientDefs(environment, runtime, binding, common) {

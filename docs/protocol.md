@@ -687,11 +687,11 @@ status：
 | legacy | `{environmentId}`，从 `@1` 迁来的旧编号，只由宿主写 |
 | local | 本机部分：席位执行绑定 `presets[]{presetId,binding:{agentRef,model?,effort?,options?}}`、槽位绑定 `slots[]`（记录槽位 `{slot,record}`、设置槽位 `{slot,value}`，密文槽位不能绑定）、批准上限 `approved{plugins,grants,slots}` |
 
-status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired`（已删除，没有操作能改回）。`setup`（`ready`、`incomplete`）只在带执行定义时有。停用只管在这条环境里直接开会话，不影响下面的环境。
+status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired`（已删除，没有操作能改回；唯一的例外是重新添加同一路径的目录，见 `remove`）。`setup`（`ready`、`incomplete`）只在带执行定义时有。停用只管在这条环境里直接开会话，不影响下面的环境。
 
 **设置怎么存**　`config.plugins[ID].settings` 的每个键是一项：普通设置 `{value}`；密文只有标记 `{secret:true}`，明文不进记录；表格 `{entries}`，按行名，每行 `{value}` 整行盖住上面的同名行，`null` 是删除标记（上面的同名行到这里没有了）。行里的密文列同样只记 `{secret:true}`。
 
-**继承**　宿主按树现算，读取方不算。一个开关、一个设置键、表格的一行各自取最近写过它的一条：自己最优先，后代优先于祖先，互不为上下的看树里谁靠上。整台只有一个次序：没有父的环境里，机器环境最先，其余按建立的先后；从它们起按 mounts 的次序往下走，有多个父的排在所有父之后。快照的 `environments` 就按这个次序列，`resolved`、`inherited` 与目录行的 `plugins` 都用它算。都没写的开关：祖先里（含自己）有机器环境时用插件自己声明的默认，别台分享来的默认开；没有机器环境就是关。目录里的 `.coda/environment.json` 所列成员也算挂在这个目录的环境下面，标 `fromManifest`，不写进 mounts，不能取消挂载或移动。
+**继承**　宿主按树现算，读取方不算。一个开关、一个设置键、表格的一行各自取最近写过它的一条：自己最优先，后代优先于祖先，互不为上下的看树里谁靠上。整台只有一个次序，深度优先走一遍得出：从没有父的环境起，机器环境最先，其余按建立的先后；每条环境排下后，依次走它下面的环境，先按 mounts，再按清单里的先后；走到一条还有父没排下的，先跳过，等最后一个父排下时再由那个父带出。例如机器下挂 A、B，A 挂 [X, Y]，B 挂 [Y, X]，X、Y 都挂 Z，次序是 机器、A、B、Y、X、Z，所以 Z 上 Y 优先于 X。清单会造成环的那一条不算，按不计清单时的次序逐条判断。快照的 `environments` 就按这个次序列，`resolved`、`inherited` 与目录行的 `plugins` 都用它算。都没写的开关：祖先里（含自己）有机器环境时用插件自己声明的默认，别台分享来的默认开；没有机器环境就是关。目录里的 `.coda/environment.json` 所列成员也算挂在这个目录的环境下面，标 `fromManifest`，不写进 mounts，不能取消挂载或移动。
 
 ### 执行定义
 
@@ -721,7 +721,7 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 | `mount`（idempotent） | `record`，可选 `before`（已挂在这里的一条环境），都只收环境引用。不给 before 排最后，已挂着的再挂就是移动次序，成环拒绝 | `{revision}` | `mount-environment` |
 | `unmount`（idempotent） | `record`，只断开这一处关系 | `{revision}` | `unmount-environment` |
 | `create` | `name`，可选 `icon`、`config`、`origin`、初态 `state`（默认 active）。在父环境上调，新环境挂在它下面的最后 | `{record,revision}`，修订是新环境的 | `create-environment` |
-| `remove` | `{}`。直接挂着的目录从 Coda 移除、不动文件；下面的环境若因此没有了父，挂到它原来的父下面；机器环境拒绝 | `{revision,state:"retired"}` | `remove-environment` |
+| `remove` | `{}`。直接挂着的目录从 Coda 移除、不动文件；下面的环境不再挂在它下面，若因此没有了父，挂到它原来的父下面；它自己也从父环境里取下；机器环境拒绝。重新添加同一路径的目录时，宿主把原来那条恢复成 `active`，名字与配置照旧，下面只挂这个目录，挂到机器环境下面，和新加的目录一样 | `{revision,state:"retired"}` | `remove-environment` |
 | `bind` | `expectedRevision`，`presets[]{presetId,binding\|null}`、`slots[]` 至少一项，null 为解绑。输入只核形状，点名的席位与槽位是否存在、种类是否相符、密文槽位不可绑定，由宿主按目标记录核对 | `{revision}` | `bind-environment` |
 | `configure`（idempotent） | `state`：`active` 或 `disabled` | `{revision,state}` | `configure-environment` |
 
