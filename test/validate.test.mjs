@@ -546,6 +546,16 @@ test('a manifest\'s optionalUses has the same shape as uses', () => {
   assert.equal(manifestProblem({ id: 'my-plugin', optionalUses: { 'coda/friend@1': Array.from({ length: 50 }, (_, i) => `g${i}`) } }), null);
 });
 
+test('a manifest can require distinct versioned protocols independently of uses', () => {
+  const hundred = Array.from({ length: 100 }, (_, i) => `p/n${i}@1`);
+  assert.equal(manifestProblem({ id: 'my-plugin' }), null);
+  for (const requires of [['coda/macos@1'], ['coda/macos@1', 'my-plugin/task@2'], hundred])
+    assert.equal(manifestProblem({ id: 'my-plugin', requires }), null, JSON.stringify(requires));
+  assert.equal(manifestProblem({ id: 'my-plugin', requires: ['coda/session@1'], uses: { 'coda/session@1': ['read'] } }), null);
+  for (const requires of [[], ['coda/macos@1', 'coda/macos@1'], ['coda/macos'], [1], { 'coda/session@1': ['read'] }, [...hundred, 'coda/macos@1']])
+    assert.match(manifestProblem({ id: 'my-plugin', requires }), /requires/, JSON.stringify(requires).slice(0, 80));
+});
+
 test('optionalProtocolImplementations and reservedAccordKinds: shape, and the two rules across keys', () => {
   const check = (contributes, id = 'my-plugin') => manifestProblem({ id, contributes });
   assert.equal(check({ protocolImplementations: ['coda/run@1'], optionalProtocolImplementations: ['remote-exec/machine@1'], reservedAccordKinds: ['my-plugin/friend', 'my-plugin/x-1'] }), null);

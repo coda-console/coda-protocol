@@ -55,6 +55,14 @@
         "items": {"$ref": "https://coda.pub/schemas/protocol/v1/definition.json#/$defs/operationName"}
       }
     },
+    "requires": {
+      "description": "安装插件的机器必须自己实现的协议（带大版本，如 coda/macos@1）。这里只校验形状；支持 requires 的 Coda 发现本机缺少任一实现就不允许安装，更早的 Coda 不会据此拦截。与 uses 独立：uses 要求本机有协议定义和所写的权限组，实现可以在其他机器上。requires 不授予调用权限，调用沿用既有授权规则",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {"$ref": "https://coda.pub/schemas/protocol/v1/definition.json#/$defs/name"}
+    },
     "engines": {
       "description": "对宿主的要求，写法同 VS Code 的 engines；Coda 只读 coda，其余键（如 node）是 npm 的，不管",
       "properties": {

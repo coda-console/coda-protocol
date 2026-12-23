@@ -1,5 +1,5 @@
 {
-  "revision": 16,
+  "revision": 17,
   "entries": [
     {
       "path": "name"
@@ -30,6 +30,9 @@
     },
     {
       "path": "uses.*[]"
+    },
+    {
+      "path": "requires[]"
     },
     {
       "path": "engines.coda"
