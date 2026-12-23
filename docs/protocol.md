@@ -732,7 +732,9 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 
 `set-plugin` 的 `settings` 是设置键 → 新值：`null` 删掉这个键；普通设置与密文给 `{value}`，密文只写不读；表格给 `{entries}`，只动点名的行：`{value}` 写这一行（只给要改的列，null 清除一列），`null` 删这一行（上面也有同名行时留删除标记），`{}` 不再写这一行、跟随父环境。
 
-**谁能写**　全部写操作只在持有机上做。Agent 可以经控制面申请 `set-plugin`（密文除外）、`mount`、`unmount`、不带 `execution` 与 `origin` 的 `create`，以及没有执行定义的环境的 `remove`。其余只认本机机主的原生客户端：`save`、`bind`、`configure`、写密文、带 `execution` 或 `origin` 的 `create`、有执行定义的环境的 `remove`。访客、好友与跨机转发都不能写。
+**谁能写**　全部写操作只在持有机上做。Agent 可以经控制面申请 `set-plugin`（密文除外）、`mount`、`unmount`、不带 `execution` 与 `origin` 的 `create`，以及没有执行定义的环境的 `remove`。其余只认本机机主的原生客户端：`save`、`bind`、`configure`、写密文、带 `execution` 或 `origin` 的 `create`、有执行定义的环境的 `remove`。申请来自别台时，在发起的那台排队，批准后由持有机做，能申请的范围相同。访客、好友和其他跨机调用都不能写。
+
+**谁能读**　本机机主的原生客户端，以及控制面（列出、读取和 `get`，别台的控制面也行）。访客、好友和其他跨机调用都读不到。
 
 **`get(manage)`**　`{projection,record,revision,machine?,spec,status,parents,below,plugins,gaps,secrets,seatAgents?}`，拿到就能画，不带算好的设置值：
 
