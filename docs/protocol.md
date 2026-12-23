@@ -691,7 +691,7 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 
 **设置怎么存**　`config.plugins[ID].settings` 的每个键是一项：普通设置 `{value}`；密文只有标记 `{secret:true}`，明文不进记录；表格 `{entries}`，按行名，每行 `{value}` 整行盖住上面的同名行，`null` 是删除标记（上面的同名行到这里没有了）。行里的密文列同样只记 `{secret:true}`。
 
-**继承**　宿主按树现算，读取方不算。一个开关、一个设置键、表格的一行各自取最近写过它的一条：自己最优先，后代优先于祖先，互不为上下的看树里谁靠上。都没写的开关：祖先里（含自己）有机器环境时用插件自己声明的默认，别台分享来的默认开；没有机器环境就是关。目录里的 `.coda/environment.json` 所列成员也算挂在这个目录的环境下面，标 `fromManifest`，不写进 mounts，不能取消挂载或移动。
+**继承**　宿主按树现算，读取方不算。一个开关、一个设置键、表格的一行各自取最近写过它的一条：自己最优先，后代优先于祖先，互不为上下的看树里谁靠上。整台只有一个次序：没有父的环境里，机器环境最先，其余按建立的先后；从它们起按 mounts 的次序往下走，有多个父的排在所有父之后。快照的 `environments` 就按这个次序列，`resolved`、`inherited` 与目录行的 `plugins` 都用它算。都没写的开关：祖先里（含自己）有机器环境时用插件自己声明的默认，别台分享来的默认开；没有机器环境就是关。目录里的 `.coda/environment.json` 所列成员也算挂在这个目录的环境下面，标 `fromManifest`，不写进 mounts，不能取消挂载或移动。
 
 ### 执行定义
 
@@ -711,7 +711,7 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 
 ### 操作
 
-写操作的去重用调用信封的 `requestId`，输入里不再带。回执都带修订号；带 `expectedRevision` 的写操作，修订不符就拒绝。
+`save`、`create`、`remove`、`bind` 按调用信封的 `requestId` 去重，输入里不再带。标 idempotent 的写操作照[调用信封](#调用信封)的规则不留请求和回答（`set-plugin` 可能带密文明文），重发就再做一次：它们都是把点名的一处设成给定的样子，结果相同。`remove` 不在其中：目录重新添加后用回原来的环境，重做会把它再删一次。回执都带修订号；带 `expectedRevision` 的写操作，修订不符就拒绝。
 
 | 操作 | 输入 | 结果 | 资源能力 |
 | --- | --- | --- | --- |
@@ -721,7 +721,7 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 | `mount`（idempotent） | `record`，可选 `before`（已挂在这里的一条环境），都只收环境引用。不给 before 排最后，已挂着的再挂就是移动次序，成环拒绝 | `{revision}` | `mount-environment` |
 | `unmount`（idempotent） | `record`，只断开这一处关系 | `{revision}` | `unmount-environment` |
 | `create` | `name`，可选 `icon`、`config`、`origin`、初态 `state`（默认 active）。在父环境上调，新环境挂在它下面的最后 | `{record,revision}`，修订是新环境的 | `create-environment` |
-| `remove`（idempotent） | `{}`。直接挂着的目录从 Coda 移除、不动文件；下面的环境若因此没有了父，挂到它原来的父下面；机器环境拒绝 | `{revision,state:"retired"}` | `remove-environment` |
+| `remove` | `{}`。直接挂着的目录从 Coda 移除、不动文件；下面的环境若因此没有了父，挂到它原来的父下面；机器环境拒绝 | `{revision,state:"retired"}` | `remove-environment` |
 | `bind` | `expectedRevision`，`presets[]{presetId,binding\|null}`、`slots[]` 至少一项，null 为解绑。输入只核形状，点名的席位与槽位是否存在、种类是否相符、密文槽位不可绑定，由宿主按目标记录核对 | `{revision}` | `bind-environment` |
 | `configure`（idempotent） | `state`：`active` 或 `disabled` | `{revision,state}` | `configure-environment` |
 

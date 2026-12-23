@@ -97,10 +97,10 @@ test('a valid definition, kept apart from the core protocols, with no host flags
   assert.deepEqual(Object.keys(environment.operations), ['get', 'save', 'set-plugin', 'mount', 'unmount', 'create', 'remove', 'bind', 'configure']);
   // One resource capability per operation.
   assert.deepEqual(Object.values(environment.resourceCapabilities).map(({ operations: [name] }) => name), Object.keys(environment.operations));
-  // What a resend does again to the same end is not kept, nor so any secret in it; what makes something new or compares a revision is.
+  // What a resend does again to the same end is not kept, nor so any secret in it; what makes something new, compares a revision or removes one that may be put back is.
   assert.equal(environment.operations.get.safe, true);
   for (const [name, { idempotent }] of Object.entries(environment.operations))
-    assert.equal(idempotent, ['set-plugin', 'mount', 'unmount', 'remove', 'configure'].includes(name) ? true : undefined, name);
+    assert.equal(idempotent, ['set-plugin', 'mount', 'unmount', 'configure'].includes(name) ? true : undefined, name);
 });
 
 test('get carries the one copy of the shared definitions (node scripts/sync-work-environment.mjs)', () => {
