@@ -4,9 +4,10 @@
   "title": "本机工作环境归属、授权与运行时切换向量",
   "description": "每个 invalid 分组的键是相对于该组正例的 JSON Pointer。逐条独立添加或替换一个字段，必须拒绝。基准样例及上下文见 vectors/README.md。",
   "type": "object",
-  "required": ["composer", "binding", "runtime", "agent", "allowedOperations", "invalidOperations", "requirements", "probing", "switches", "invalid", "invalidEdits", "environmentKinds", "migrateInputs", "seatAgents", "presets"],
+  "required": ["composer", "binding", "runtime", "agent", "allowedOperations", "invalidOperations", "requirements", "probing", "switches", "invalid", "invalidEdits", "environmentKinds", "environmentRows", "environmentPlugins", "pluginDetails", "setPluginInputs", "environmentReferences", "seatAgents", "presets"],
   "additionalProperties": false,
   "$defs": {
+    "referencePairs": {"type": "array", "minItems": 1, "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"}}},
     "pointers": {"type": "object", "minProperties": 1, "propertyNames": {"type": "string", "pattern": "^/.+"}},
     "context": {
       "type": "object", "additionalProperties": false, "required": ["holder", "workEnvironment", "presets"],
@@ -186,23 +187,56 @@
       }
     },
     "seatAgents": {
-      "description": "coda/work-environment@2 的 get(manage) 里 seatAgents 的取值：本机 Agent 对各成品席位的候选。accepted 须通过，rejected 按名字列出须拒绝的取值。",
+      "description": "coda/work-environment@3 的 get(manage) 里 seatAgents 的取值：本机 Agent 对各成品席位的候选。accepted 须通过，rejected 按名字列出须拒绝的取值。",
       "type": "object", "additionalProperties": false, "required": ["accepted", "rejected"],
       "properties": {
         "accepted": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "array"}},
         "rejected": {"type": "object", "minProperties": 1, "additionalProperties": true}
       }
     },
-    "migrateInputs": {
-      "description": "coda/environment-manager@1 migrate 的输入：登记目录。accepted 须通过操作的 input schema，rejected 按名字列出须拒绝的输入。",
+    "environmentRows": {
+      "description": "快照与变化的 environments 区段里的行（client/common.schema.json 的 environmentRow）。accepted 合起来是一台机器的整棵树，逐行须通过；rejected 按名字逐条须拒绝。",
       "type": "object", "additionalProperties": false, "required": ["accepted", "rejected"],
       "properties": {
         "accepted": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "object"}},
         "rejected": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "object"}}
       }
     },
+    "environmentPlugins": {
+      "description": "coda/work-environment@3 的 get(manage) 里 plugins 的一项。accepted 须通过，rejected 按名字逐条须拒绝。",
+      "type": "object", "additionalProperties": false, "required": ["accepted", "rejected"],
+      "properties": {
+        "accepted": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "object"}},
+        "rejected": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "object"}}
+      }
+    },
+    "pluginDetails": {
+      "description": "coda/work-environment@3 的 get(manage) 带 plugin 时的 plugin。accepted 须通过，rejected 按名字逐条须拒绝。",
+      "type": "object", "additionalProperties": false, "required": ["accepted", "rejected"],
+      "properties": {
+        "accepted": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "object"}},
+        "rejected": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "object"}}
+      }
+    },
+    "setPluginInputs": {
+      "description": "coda/work-environment@3 的 set-plugin 的输入。accepted 须通过，rejected 按名字逐条须拒绝。",
+      "type": "object", "additionalProperties": false, "required": ["accepted", "rejected"],
+      "properties": {
+        "accepted": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "object"}},
+        "rejected": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "object"}}
+      }
+    },
+    "environmentReferences": {
+      "description": "两条引用是不是同一条环境（sameWorkEnvironment）。legacy 是旧 @1 编号到现在环境 ID 的对照，取自环境行的 legacy.environmentId。same 的每一对两个方向都须相同，different 都须不同。",
+      "type": "object", "additionalProperties": false, "required": ["legacy", "same", "different"],
+      "properties": {
+        "legacy": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/localId"}},
+        "same": {"$ref": "#/$defs/referencePairs"},
+        "different": {"$ref": "#/$defs/referencePairs"}
+      }
+    },
     "environmentKinds": {
-      "description": "会话首投、会话记录与会话传输里环境引用的 kind。把 bases 里每处 coda/work-environment@1 引用（含可信上下文）整体换成同一个 kind：accepted 的须通过，rejected 的须拒绝。coda/machine@1 的环境操作只收 @2。",
+      "description": "会话首投、会话记录与会话传输里环境引用的 kind。把 bases 里每处 coda/work-environment@3 引用（含可信上下文）整体换成同一个 kind：accepted 的须通过，rejected 的须拒绝。coda/machine@1 的环境操作只收 @3。",
       "type": "object", "additionalProperties": false, "required": ["accepted", "rejected"],
       "properties": {
         "accepted": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef/properties/kind"}},

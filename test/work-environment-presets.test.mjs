@@ -50,7 +50,7 @@ test('capability: health.listing announces the third version, an old backend by 
   const health = ajv.compile(operation('health').response.schema);
   const body = name => example('health', name).response.body;
   const usable = ({ listing, workEnvironmentPresets }) => listing >= 3 || (listing === 2 && workEnvironmentPresets === true);
-  const current = body('插件环境已开启且锚点就绪的后端'), old = body('旧后端：只到第 2 版列表，另行声明能读成品席位会话');
+  const current = body('支持第 3 版列表的后端'), old = body('旧后端：只到第 2 版列表，另行声明能读成品席位会话');
   assert.deepEqual([current.listing, current.workEnvironmentPresets], [3, undefined]);
   assert.deepEqual([old.listing, old.workEnvironmentPresets], [2, true]);
   for (const value of [current, old]) assert.ok(health(value) && usable(value));

@@ -1,9 +1,7 @@
-// What the holder and the environments plugin derive from a coda/work-environment@2 definition, the anchor's migrate input and the two
-// owner calls on coda/machine@1.
+// What the holder derives from an environment's execution definition, and the two owner calls on coda/machine@1.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ENVIRONMENT_MANAGER_PROTOCOL as manager, WORK_ENVIRONMENT_V2_PROTOCOL as v2 } from '../protocol.mjs';
-import { newAjv, workEnvironmentCallProblem, workEnvironmentRequirementsProblem, workEnvironmentV2RecordProblem } from '../validate.mjs';
+import { workEnvironmentCallProblem, workEnvironmentRecordProblem, workEnvironmentRequirementsProblem } from '../validate.mjs';
 import { effectiveEnvironment, environmentApproval } from '../client/environment-definition.mjs';
 import http from '../client/http.json' with { type: 'json' };
 import vectors from '../vectors/work-environment.json' with { type: 'json' };
@@ -17,11 +15,11 @@ const operations = (...names) => names.map(operation => ({ protocol: 'issues/tra
 const binding = { agentRef: 'coda://agents/44444444-4444-4444-4444-444444444444', model: 'model-a' };
 // Two private plugins from two sources, two slots bound to one record, a grant written by hand and one seat.
 const base = {
-  name: '评审台', role: '你在评审台工作。', selectionMode: 'preset', defaultPresetId: 'reviewer',
+  role: '你在评审台工作。', selectionMode: 'preset', defaultPresetId: 'reviewer',
   harness: { minimumIsolation: 'app-sealed' }, requires: { mcpReload: 'cold-reload' },
   plugins: [{ plugin: 'notes', scope: 'private', source: npm }, { plugin: 'mail', scope: 'private', source: git }],
   capabilities: {
-    mode: 'explicit', allowedOperations: operations('read', 'comment', 'write'),
+    allowedOperations: operations('read', 'comment', 'write'),
     grants: [{ plugin: 'notes', protocol: 'notes/notebook@1', operation: 'append' }, { plugin: 'mail', protocol: 'mail/box@1', operation: 'read' }],
   },
   settings: { notes: { 'notes.language': 'zh' } },
@@ -33,29 +31,13 @@ const base = {
 };
 const local = {
   slots: [{ slot: 'tracker', record: { recordId } }, { slot: 'duplicate', record: { recordId } }, { slot: 'notes-account', value: 'account-1' }],
-  presets: [{ presetId: 'reviewer', binding }], approved: environmentApproval(base),
+  presets: [{ presetId: 'reviewer', binding }], approved: environmentApproval({ config: { execution: base } }),
 };
-const spec = { ...base, local };
-
-test('migrate registers one directory, with a closed receipt', () => {
-  const { input, result } = manager.operations.migrate, accept = newAjv().compile(input), shape = newAjv().compile(v2.spec), receipt = newAjv().compile(result);
-  const { accepted, rejected } = vectors.migrateInputs;
-  for (const value of accepted) assert.ok(accept(value), value.requestId);
-  for (const [name, value] of Object.entries(rejected)) assert.ok(!accept(value), name);
-  // The kinds are those of a record's file source, and every accepted directory makes a valid record as it stands.
-  assert.deepEqual(input.properties.project.properties.kind.enum, v2.spec.properties.fileSource.oneOf.map(each => each.properties.kind.const));
-  for (const { project } of accepted) {
-    const made = { name: project.name, fileSource: { kind: project.kind, project: project.id }, capabilities: { mode: 'directory' } };
-    assert.ok(shape(made), project.id);
-    assert.equal(workEnvironmentV2RecordProblem({ spec: made, status: { state: 'active' } }), null);
-  }
-  const answer = { record: { kind: 'coda/work-environment@2', id: recordId }, revision: '3:2' };
-  assert.ok(receipt(answer));
-  assert.ok(!receipt({ ...answer, outcome: 'new' }));
-});
+const of = (execution, rest = { local }) => ({ name: '评审台', config: { execution }, ...rest });
+const spec = of(base);
 
 test('the effective definition composes role, settings, requirements and binding, and leaves declarations and local out', () => {
-  assert.equal(workEnvironmentV2RecordProblem({ spec, status: { state: 'active' } }, { holder }), null);
+  assert.equal(workEnvironmentRecordProblem({ spec, status: { state: 'active' } }, { holder }), null);
   const effective = effectiveEnvironment(spec);
   assert.deepEqual(effective, {
     plugins: base.plugins, capabilities: base.capabilities, harness: base.harness,
@@ -78,8 +60,8 @@ test('seat subsets, including two sources of one operation and a handwritten one
     { tools: { slots: ['duplicate'] }, plugins: [], allowed: ['read'] },
     { tools: { slots: ['tracker', 'duplicate'], plugins: ['mail'] }, plugins: ['mail'], allowed: ['read', 'comment'] },
   ]) {
-    const seated = { ...spec, presets: [{ ...base.presets[0], ...(tools && { tools }) }] };
-    assert.equal(workEnvironmentV2RecordProblem({ spec: seated }, { holder }), null);
+    const seated = of({ ...base, presets: [{ ...base.presets[0], ...(tools && { tools }) }] });
+    assert.equal(workEnvironmentRecordProblem({ spec: seated }, { holder }), null);
     const result = effectiveEnvironment(seated);
     assert.deepEqual((result.plugins ?? []).map(item => item.plugin), plugins);
     assert.deepEqual(result.capabilities.allowedOperations, operations(...allowed));
@@ -89,7 +71,7 @@ test('seat subsets, including two sources of one operation and a handwritten one
 
 test('the effective definition keeps the shared requirement and operation vectors', () => {
   for (const { minimumIsolation = 'app-sealed', requires, capabilities, ok } of vectors.requirements) {
-    const effective = effectiveEnvironment({ name: '写作', harness: { minimumIsolation }, requires, capabilities: { mode: 'explicit', allowedOperations: vectors.allowedOperations } });
+    const effective = effectiveEnvironment(of({ harness: { minimumIsolation }, requires, capabilities: { allowedOperations: vectors.allowedOperations } }, {}));
     assert.deepEqual(effective.capabilities.allowedOperations, vectors.allowedOperations);
     const actual = workEnvironmentRequirementsProblem({ ...effective.harness, requires: effective.requires }, { ...vectors.runtime.spec.capabilities, ...capabilities });
     assert.equal(actual === null, ok);
@@ -97,7 +79,7 @@ test('the effective definition keeps the shared requirement and operation vector
 });
 
 test('machine calls restrict target kinds, input, holder and result', () => {
-  const workEnvironment = { kind: 'coda/work-environment@2', holder, id: recordId };
+  const workEnvironment = { kind: 'coda/work-environment@3', holder, id: recordId };
   const read = example('read-blueprint'), { source } = read.request.body.input, blueprint = read.response.body.result;
   const changes = [
     ...blueprint.changes, { change: 'removed', slot: { slot: 'tracker', protocol: 'issues/tracker@1', operation: 'read' } },
@@ -114,11 +96,11 @@ test('machine calls restrict target kinds, input, holder and result', () => {
     assert.ok(workEnvironmentCallProblem(request, undefined, { holder: recordId }));
     assert.ok(workEnvironmentCallProblem({ ...request, parent: { kind: 'plugin', id: 'test' } }));
     for (const bad of [{ ...input, extra: true }, { ...input, workEnvironment: { ...workEnvironment, holder: recordId } },
-      { ...input, workEnvironment: { ...workEnvironment, kind: 'coda/work-environment@1' } }]) assert.ok(workEnvironmentCallProblem({ ...request, input: bad }));
+      { ...input, workEnvironment: { ...workEnvironment, kind: 'coda/work-environment@2' } }]) assert.ok(workEnvironmentCallProblem({ ...request, input: bad }));
     assert.ok(workEnvironmentCallProblem(request, { result: { ...result, patch: {} } }));
     assert.ok(workEnvironmentCallProblem(request, { result: operation === 'read-blueprint' ? {} : blueprint }));
     if (operation === 'read-blueprint') {
-      for (const bad of [{ changes: ['grants'] }, { origin: source }, { spec: { ...result.spec, legacy: { environmentId: recordId } } }, { spec: { ...result.spec, name: '' } }])
+      for (const bad of [{ changes: ['grants'] }, { origin: source }, { spec: { ...result.spec, name: '' } }])
         assert.ok(workEnvironmentCallProblem(request, { result: { ...result, ...bad } }));
     }
   }
@@ -128,7 +110,7 @@ test('machine calls restrict target kinds, input, holder and result', () => {
 });
 
 test('a pull is held to the environment it names and the source that one tracks, whatever commit or digest it now reads', () => {
-  const workEnvironment = { kind: 'coda/work-environment@2', holder, id: recordId }, other = { ...workEnvironment, id: '22222222-2222-2222-2222-222222222222' };
+  const workEnvironment = { kind: 'coda/work-environment@3', holder, id: recordId }, other = { ...workEnvironment, id: '22222222-2222-2222-2222-222222222222' };
   const read = example('read-blueprint'), blueprint = read.response.body.result;
   const request = { ...read.request.body, input: { workEnvironment, expectedRevision: '1:2' } };
   const from = origin => ({ ...blueprint, origin, spec: { ...blueprint.spec, origin } });
@@ -147,6 +129,13 @@ test('a pull is held to the environment it names and the source that one tracks,
       assert.equal(check(bad), null, 'nothing to hold the source to');
     }
     assert.equal(workEnvironmentCallProblem(request, { result: from(origin === directory ? blueprint.origin : directory) }, { holder, current }), '配方来源与请求不符');
+    // The pull keeps what the environment mounts, hands down and was once called; an import has none of it.
+    const placed = { mounts: [{ kind: 'coda/work-environment@3', id: other.id }], legacy: { environmentId: other.id } }, handed = { memory: { enabled: true } };
+    const whole = { ...current.spec, ...placed, config: { ...current.spec.config, plugins: handed } }, mine = { holder, current: { ...current, spec: whole } };
+    const pulled = value => workEnvironmentCallProblem(request, { result: { ...blueprint, origin, spec: value } }, mine);
+    assert.equal(pulled(whole), null);
+    for (const bad of [{ ...whole, mounts: undefined }, { ...whole, legacy: undefined }, { ...whole, config: { ...whole.config, plugins: {} } }])
+      assert.equal(pulled(JSON.parse(JSON.stringify(bad))), '配方不能改挂载、继承的插件配置与旧编号');
     // Another environment than the one named is refused before anything is sent.
     for (const context of [{ current: { ...current, workEnvironment: other } }, { workEnvironment: other }])
       assert.equal(workEnvironmentCallProblem(request, undefined, { holder, ...context }), '调用目标与持有机不符');

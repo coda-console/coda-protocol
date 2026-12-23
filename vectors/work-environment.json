@@ -4,7 +4,7 @@
     "id": "new-work:11111111-1111-1111-1111-111111111111:22222222-2222-2222-2222-222222222222",
     "revision": "18:1",
     "spec": {
-      "workEnvironment": {"kind": "coda/work-environment@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "22222222-2222-2222-2222-222222222222"},
+      "workEnvironment": {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "22222222-2222-2222-2222-222222222222"},
       "modes": []
     },
     "status": {"compactions": 0, "modes": []}
@@ -117,31 +117,712 @@
       "重复的项": [{"agentRef": "coda://agents/22222222-2222-4222-8222-222222222222", "title": "Pi", "seats": [{"presetId": "editor", "reason": "运行时尚未就绪"}, {"presetId": "writer", "reason": "运行时尚未就绪"}]}, {"agentRef": "coda://agents/22222222-2222-4222-8222-222222222222", "title": "Pi", "seats": [{"presetId": "editor", "reason": "运行时尚未就绪"}, {"presetId": "writer", "reason": "运行时尚未就绪"}]}]
     }
   },
-  "migrateInputs": {
+  "environmentRows": {
     "accepted": [
-      {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}},
-      {"requestId": "register-composition", "project": {"id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "name": "coda-env", "kind": "composition"}}
+      {
+        "record": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"},
+        "revision": "1:4",
+        "name": "Mac Studio",
+        "state": "active",
+        "machine": true,
+        "below": [{"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666", "name": "research"}]
+      },
+      {
+        "record": {"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666"},
+        "revision": "2:1",
+        "name": "research",
+        "icon": "magnifyingglass",
+        "state": "active",
+        "below": [{"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222", "name": "coda-env"}]
+      },
+      {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [
+          {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999", "name": "coda-env", "path": "/Users/me/coda-env", "empty": false},
+          {"kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333", "name": "coda", "fromManifest": true}
+        ]
+      },
+      {"record": {"kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333"}, "revision": "4:1", "name": "coda", "state": "disabled", "below": []},
+      {
+        "record": {"kind": "coda/work-environment@3", "id": "88888888-8888-4888-8888-888888888888"},
+        "revision": "5:7",
+        "name": "评审台",
+        "state": "active",
+        "setup": "incomplete",
+        "legacy": {"environmentId": "55555555-5555-4555-8555-555555555555"},
+        "opens": {"kind": "coda/work-environment@3", "id": "88888888-8888-4888-8888-888888888888"},
+        "below": []
+      },
+      {"record": {"kind": "coda/work-environment@3", "id": "44444444-4444-4444-8444-444444444444"}, "revision": "6:3", "name": "旧环境", "state": "retired", "below": []}
     ],
     "rejected": {
-      "只给 requestId": {"requestId": "empty"},
-      "已删的 @1 迁移输入": {"requestId": "migrate-environment", "environmentId": "88888888-8888-8888-8888-888888888888", "revision": "3:1", "spec": {"name": "notes", "allowedCapabilities": ["coda"], "minimumIsolation": "app-sealed"}, "status": {"state": "active"}},
-      "缺 requestId": {"project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}},
-      "kind 为 none": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "none"}},
-      "kind 不认识": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "worktree"}},
-      "缺 kind": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes"}},
-      "缺 name": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "kind": "directory"}},
-      "缺 id": {"requestId": "register-directory", "project": {"name": "notes", "kind": "directory"}},
-      "id 为空串": {"requestId": "register-directory", "project": {"id": "", "name": "notes", "kind": "directory"}},
-      "name 全是空白": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "  ", "kind": "directory"}},
-      "name 带换行": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "a\nb", "kind": "directory"}},
-      "name 超长": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "kind": "directory"}},
-      "project 带多余字段": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory", "rootPath": "/tmp/notes"}},
-      "顶层带多余字段": {"requestId": "register-directory", "project": {"id": "99999999-9999-9999-9999-999999999999", "name": "notes", "kind": "directory"}, "legacy": {"project": "p"}}
+      "缺修订号": {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [
+          {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999", "name": "coda-env", "path": "/Users/me/coda-env", "empty": false},
+          {"kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333", "name": "coda", "fromManifest": true}
+        ]
+      },
+      "缺 below": {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"}
+      },
+      "引用是 @2": {
+        "record": {"kind": "coda/work-environment@2", "id": "22222222-2222-4222-8222-222222222222"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [
+          {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999", "name": "coda-env", "path": "/Users/me/coda-env", "empty": false},
+          {"kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333", "name": "coda", "fromManifest": true}
+        ]
+      },
+      "引用带 holder": {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222", "holder": "77777777-7777-4777-8777-777777777777"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [
+          {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999", "name": "coda-env", "path": "/Users/me/coda-env", "empty": false},
+          {"kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333", "name": "coda", "fromManifest": true}
+        ]
+      },
+      "machine 为 false": {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [
+          {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999", "name": "coda-env", "path": "/Users/me/coda-env", "empty": false},
+          {"kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333", "name": "coda", "fromManifest": true}
+        ],
+        "machine": false
+      },
+      "带生效结果": {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [
+          {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999", "name": "coda-env", "path": "/Users/me/coda-env", "empty": false},
+          {"kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333", "name": "coda", "fromManifest": true}
+        ],
+        "plugins": []
+      },
+      "带定义": {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [
+          {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999", "name": "coda-env", "path": "/Users/me/coda-env", "empty": false},
+          {"kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333", "name": "coda", "fromManifest": true}
+        ],
+        "spec": {"name": "coda-env"}
+      },
+      "legacy 带别的来源": {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [
+          {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999", "name": "coda-env", "path": "/Users/me/coda-env", "empty": false},
+          {"kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333", "name": "coda", "fromManifest": true}
+        ],
+        "legacy": {"project": "99999999-9999-4999-8999-999999999999"}
+      },
+      "目录缺路径": {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [{"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999", "name": "coda-env", "empty": false}]
+      },
+      "目录标了 fromManifest": {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [{"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999", "name": "coda-env", "path": "/Users/me/coda-env", "empty": false, "fromManifest": true}]
+      },
+      "环境带路径": {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [{"kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333", "name": "coda", "fromManifest": true, "path": "/x"}]
+      },
+      "fromManifest 为 false": {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [{"kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333", "name": "coda", "fromManifest": false}]
+      },
+      "下面的东西没有名字": {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [{"kind": "coda/work-environment@3", "id": "33333333-3333-4333-8333-333333333333"}]
+      },
+      "挂了别的种类": {
+        "record": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "revision": "3:2",
+        "name": "coda-env",
+        "state": "active",
+        "opens": {"kind": "coda/project@1", "id": "99999999-9999-4999-8999-999999999999"},
+        "below": [{"kind": "coda/thread@1", "id": "t-1", "name": "x"}]
+      }
     }
   },
+  "environmentPlugins": {
+    "accepted": [
+      {
+        "id": "memory",
+        "name": "研究记忆",
+        "enabled": true,
+        "from": {"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666"},
+        "ownSettings": false,
+        "inherited": {"enabled": true, "from": {"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666"}},
+        "configurable": true,
+        "conflicts": [
+          {
+            "kind": "skill",
+            "name": "search",
+            "plugins": [{"plugin": "memory"}, {"plugin": "notes", "machine": "77777777-7777-4777-8777-777777777777"}],
+            "given": {"plugin": "memory"}
+          }
+        ]
+      },
+      {"id": "feishu", "name": "飞书", "enabled": true, "from": null, "ownSettings": true, "inherited": {"enabled": true, "from": null}, "configurable": true},
+      {
+        "id": "control",
+        "name": "控制面",
+        "enabled": true,
+        "from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "own": true,
+        "ownSettings": false,
+        "inherited": {"enabled": false, "from": null},
+        "configurable": false
+      },
+      {
+        "id": "notes",
+        "name": "笔记",
+        "machines": ["macmini"],
+        "enabled": false,
+        "from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+        "own": false,
+        "ownSettings": false,
+        "inherited": {"enabled": true, "from": null},
+        "configurable": false
+      }
+    ],
+    "rejected": {
+      "缺 from": {"id": "feishu", "name": "飞书", "enabled": true, "ownSettings": true, "inherited": {"enabled": true, "from": null}, "configurable": true},
+      "from 是名字": {"id": "feishu", "name": "飞书", "enabled": true, "from": "research", "ownSettings": true, "inherited": {"enabled": true, "from": null}, "configurable": true},
+      "from 带名字": {
+        "id": "feishu",
+        "name": "飞书",
+        "enabled": true,
+        "from": {"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666", "name": "research"},
+        "ownSettings": true,
+        "inherited": {"enabled": true, "from": null},
+        "configurable": true
+      },
+      "own 为 null": {"id": "feishu", "name": "飞书", "enabled": true, "from": null, "ownSettings": true, "inherited": {"enabled": true, "from": null}, "configurable": true, "own": null},
+      "缺 inherited": {"id": "feishu", "name": "飞书", "enabled": true, "from": null, "ownSettings": true, "configurable": true},
+      "带设置值": {
+        "id": "feishu",
+        "name": "飞书",
+        "enabled": true,
+        "from": null,
+        "ownSettings": true,
+        "inherited": {"enabled": true, "from": null},
+        "configurable": true,
+        "settings": {}
+      },
+      "machines 为空": {
+        "id": "feishu",
+        "name": "飞书",
+        "enabled": true,
+        "from": null,
+        "ownSettings": true,
+        "inherited": {"enabled": true, "from": null},
+        "configurable": true,
+        "machines": []
+      },
+      "缺 configurable": {"id": "feishu", "name": "飞书", "enabled": true, "from": null, "ownSettings": true, "inherited": {"enabled": true, "from": null}},
+      "conflicts 为空": {
+        "id": "feishu",
+        "name": "飞书",
+        "enabled": true,
+        "from": null,
+        "ownSettings": true,
+        "inherited": {"enabled": true, "from": null},
+        "configurable": true,
+        "conflicts": []
+      }
+    }
+  },
+  "pluginDetails": {
+    "accepted": [
+      {
+        "id": "feishu",
+        "resolved": {
+          "values": {
+            "feishu.account": "egg",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "daily": {"name": "日报", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "daily": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          }
+        },
+        "inherited": {
+          "values": {
+            "feishu.account": "main",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "old": {"name": "旧", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "old": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          }
+        },
+        "own": {"feishu.account": true, "feishu.bots": {"daily": true, "old": false}},
+        "missing": [{"key": "feishu.lang", "title": "语言"}]
+      },
+      {"id": "plain", "resolved": {"values": {}, "sources": {}}, "inherited": {"values": {}, "sources": {}}, "own": {}, "missing": []}
+    ],
+    "rejected": {
+      "缺 missing": {
+        "id": "feishu",
+        "resolved": {
+          "values": {
+            "feishu.account": "egg",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "daily": {"name": "日报", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "daily": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          }
+        },
+        "inherited": {
+          "values": {
+            "feishu.account": "main",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "old": {"name": "旧", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "old": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          }
+        },
+        "own": {"feishu.account": true, "feishu.bots": {"daily": true, "old": false}}
+      },
+      "缺 inherited": {
+        "id": "feishu",
+        "resolved": {
+          "values": {
+            "feishu.account": "egg",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "daily": {"name": "日报", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "daily": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          }
+        },
+        "own": {"feishu.account": true, "feishu.bots": {"daily": true, "old": false}},
+        "missing": [{"key": "feishu.lang", "title": "语言"}]
+      },
+      "来源不是环境引用": {
+        "id": "feishu",
+        "resolved": {
+          "values": {
+            "feishu.account": "egg",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "daily": {"name": "日报", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {"feishu.account": {"from": "tag", "tag": "egg"}}
+        },
+        "inherited": {
+          "values": {
+            "feishu.account": "main",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "old": {"name": "旧", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "old": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          }
+        },
+        "own": {"feishu.account": true, "feishu.bots": {"daily": true, "old": false}},
+        "missing": [{"key": "feishu.lang", "title": "语言"}]
+      },
+      "带 secrets": {
+        "id": "feishu",
+        "resolved": {
+          "values": {
+            "feishu.account": "egg",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "daily": {"name": "日报", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "daily": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          },
+          "secrets": {"feishu.token": "plugin"}
+        },
+        "inherited": {
+          "values": {
+            "feishu.account": "main",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "old": {"name": "旧", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "old": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          }
+        },
+        "own": {"feishu.account": true, "feishu.bots": {"daily": true, "old": false}},
+        "missing": [{"key": "feishu.lang", "title": "语言"}]
+      },
+      "own 写了值": {
+        "id": "feishu",
+        "resolved": {
+          "values": {
+            "feishu.account": "egg",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "daily": {"name": "日报", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "daily": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          }
+        },
+        "inherited": {
+          "values": {
+            "feishu.account": "main",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "old": {"name": "旧", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "old": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          }
+        },
+        "own": {"feishu.account": "egg"},
+        "missing": [{"key": "feishu.lang", "title": "语言"}]
+      },
+      "own 为 false": {
+        "id": "feishu",
+        "resolved": {
+          "values": {
+            "feishu.account": "egg",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "daily": {"name": "日报", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "daily": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          }
+        },
+        "inherited": {
+          "values": {
+            "feishu.account": "main",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "old": {"name": "旧", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "old": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          }
+        },
+        "own": {"feishu.account": false},
+        "missing": [{"key": "feishu.lang", "title": "语言"}]
+      },
+      "missing 只有键": {
+        "id": "feishu",
+        "resolved": {
+          "values": {
+            "feishu.account": "egg",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "daily": {"name": "日报", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "daily": {"from": {"kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          }
+        },
+        "inherited": {
+          "values": {
+            "feishu.account": "main",
+            "feishu.token": true,
+            "feishu.secret": false,
+            "feishu.bots": {"alert": {"name": "告警", "key": true}, "old": {"name": "旧", "key": false}},
+            "feishu.lang": null
+          },
+          "sources": {
+            "feishu.account": {"from": {"kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666"}},
+            "feishu.token": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+            "feishu.secret": {"from": null},
+            "feishu.bots": {
+              "from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"},
+              "entries": {
+                "alert": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}},
+                "old": {"from": {"kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777"}}
+              }
+            },
+            "feishu.lang": {"from": null}
+          }
+        },
+        "own": {"feishu.account": true, "feishu.bots": {"daily": true, "old": false}},
+        "missing": ["feishu.lang"]
+      }
+    }
+  },
+  "setPluginInputs": {
+    "accepted": [
+      {"plugin": "memory", "enabled": true},
+      {"plugin": "memory", "enabled": null},
+      {"plugin": "feishu", "settings": {"feishu.account": {"value": "egg"}, "feishu.token": {"value": "secret-value"}, "feishu.lang": null}},
+      {"plugin": "feishu", "enabled": false, "settings": {"feishu.bots": {"entries": {"daily": {"value": {"name": "日报", "key": null}}, "old": null, "alert": {}}}}}
+    ],
+    "rejected": {
+      "什么也没改": {"plugin": "memory"},
+      "没说哪个插件": {"enabled": true},
+      "设置为空": {"plugin": "feishu", "settings": {}},
+      "裸值": {"plugin": "feishu", "settings": {"feishu.account": "egg"}},
+      "自己写已设标志": {"plugin": "feishu", "settings": {"feishu.token": {"secret": true}}},
+      "表格没点名行": {"plugin": "feishu", "settings": {"feishu.bots": {"entries": {}}}},
+      "行是裸值": {"plugin": "feishu", "settings": {"feishu.bots": {"entries": {"a": 1}}}},
+      "多余字段": {"plugin": "memory", "enabled": true, "tags": ["x"]}
+    }
+  },
+  "environmentReferences": {
+    "legacy": {"55555555-5555-4555-8555-555555555555": "88888888-8888-4888-8888-888888888888"},
+    "same": [
+      [
+        {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-4888-8888-888888888888"},
+        {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-4888-8888-888888888888"}
+      ],
+      [
+        {"kind": "coda/work-environment@2", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-4888-8888-888888888888"},
+        {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-4888-8888-888888888888"}
+      ],
+      [
+        {"kind": "coda/work-environment@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "55555555-5555-4555-8555-555555555555"},
+        {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-4888-8888-888888888888"}
+      ],
+      [
+        {"kind": "coda/work-environment@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "55555555-5555-4555-8555-555555555555"},
+        {"kind": "coda/work-environment@2", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-4888-8888-888888888888"}
+      ],
+      [
+        {"kind": "coda/work-environment@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "22222222-2222-4222-8222-222222222222"},
+        {"kind": "coda/work-environment@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "22222222-2222-4222-8222-222222222222"}
+      ]
+    ],
+    "different": [
+      [
+        {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-4888-8888-888888888888"},
+        {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "22222222-2222-4222-8222-222222222222"}
+      ],
+      [
+        {"kind": "coda/work-environment@2", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-4888-8888-888888888888"},
+        {"kind": "coda/work-environment@3", "holder": "77777777-7777-4777-8777-777777777777", "id": "88888888-8888-4888-8888-888888888888"}
+      ],
+      [
+        {"kind": "coda/work-environment@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-4888-8888-888888888888"},
+        {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-4888-8888-888888888888"}
+      ],
+      [
+        {"kind": "coda/work-environment@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "22222222-2222-4222-8222-222222222222"},
+        {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "22222222-2222-4222-8222-222222222222"}
+      ],
+      [
+        {"kind": "coda/work-environment@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "55555555-5555-4555-8555-555555555555"},
+        {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "22222222-2222-4222-8222-222222222222"}
+      ],
+      [
+        {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "55555555-5555-4555-8555-555555555555"},
+        {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-4888-8888-888888888888"}
+      ]
+    ]
+  },
   "environmentKinds": {
-    "accepted": ["coda/work-environment@1", "coda/work-environment@2"],
-    "rejected": ["coda/environment-manager@1", "coda/agent-runtime@1", "coda/machine@1", "coda/work-environment@3"]
+    "accepted": ["coda/work-environment@1", "coda/work-environment@2", "coda/work-environment@3"],
+    "rejected": ["coda/environment@1", "coda/agent-runtime@1", "coda/machine@1", "coda/work-environment@4"]
   },
   "invalid": {
     "composer": {
@@ -267,7 +948,7 @@
     "context": {
       "holder": "11111111-1111-1111-1111-111111111111",
       "workEnvironment": {
-        "kind": "coda/work-environment@1",
+        "kind": "coda/work-environment@3",
         "holder": "11111111-1111-1111-1111-111111111111",
         "id": "88888888-8888-8888-8888-888888888888"
       },
@@ -280,7 +961,7 @@
       "single": {
         "holder": "11111111-1111-1111-1111-111111111111",
         "workEnvironment": {
-          "kind": "coda/work-environment@1",
+          "kind": "coda/work-environment@3",
           "holder": "11111111-1111-1111-1111-111111111111",
           "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
         },
@@ -424,7 +1105,7 @@
       "revision": "21:3",
       "spec": {
         "workEnvironment": {
-          "kind": "coda/work-environment@1",
+          "kind": "coda/work-environment@3",
           "holder": "11111111-1111-1111-1111-111111111111",
           "id": "88888888-8888-8888-8888-888888888888"
         },
@@ -510,7 +1191,7 @@
           "id": "t-preset-child",
           "title": "第二节",
           "workEnvironment": {
-            "kind": "coda/work-environment@1",
+            "kind": "coda/work-environment@3",
             "holder": "11111111-1111-1111-1111-111111111111",
             "id": "88888888-8888-8888-8888-888888888888"
           },
@@ -619,7 +1300,7 @@
           "id": "t-preset-child",
           "title": "第二节",
           "workEnvironment": {
-            "kind": "coda/work-environment@1",
+            "kind": "coda/work-environment@3",
             "holder": "11111111-1111-1111-1111-111111111111",
             "id": "88888888-8888-8888-8888-888888888888"
           },
@@ -637,7 +1318,7 @@
           "id": "t-preset-child",
           "title": "第二节",
           "workEnvironment": {
-            "kind": "coda/work-environment@1",
+            "kind": "coda/work-environment@3",
             "holder": "11111111-1111-1111-1111-111111111111",
             "id": "88888888-8888-8888-8888-888888888888"
           },
@@ -655,7 +1336,7 @@
           "id": "t-preset-child",
           "title": "第二节",
           "workEnvironment": {
-            "kind": "coda/work-environment@1",
+            "kind": "coda/work-environment@3",
             "holder": "11111111-1111-1111-1111-111111111111",
             "id": "88888888-8888-8888-8888-888888888888"
           },
@@ -673,7 +1354,7 @@
           "id": "t-preset-old",
           "title": "第二节",
           "workEnvironment": {
-            "kind": "coda/work-environment@1",
+            "kind": "coda/work-environment@3",
             "holder": "11111111-1111-1111-1111-111111111111",
             "id": "88888888-8888-8888-8888-888888888888"
           },
@@ -1138,7 +1819,7 @@
               "id": "t-preset",
               "title": "评审这份稿件",
               "workEnvironment": {
-                "kind": "coda/work-environment@1",
+                "kind": "coda/work-environment@3",
                 "holder": "11111111-1111-1111-1111-111111111111",
                 "id": "88888888-8888-8888-8888-888888888888"
               },

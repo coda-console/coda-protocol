@@ -20,10 +20,9 @@ export const ENVIRONMENT_PROTOCOL = read('environment.json');
 export const CARD_PROTOCOL = read('card.json');
 // Not a core protocol: the host lists it among its own once it implements it.
 export const RESOURCE_GRANT_PROTOCOL = read('resource-grant.json');
-// Held by the environments plugin; the host registers both as its own local kinds.
-export const WORK_ENVIRONMENT_V2_PROTOCOL = read('work-environment-v2.json');
-export const ENVIRONMENT_MANAGER_PROTOCOL = read('environment-manager.json');
-// The portable blueprint file (.coda/work-environment.json) a coda/work-environment@2 record is made from.
+// Held, computed and written by the host itself, which registers it as its own local kind.
+export const WORK_ENVIRONMENT_PROTOCOL = read('work-environment.json');
+// The portable blueprint file (.coda/work-environment.json) a coda/work-environment@3 record is made from.
 export const WORK_ENVIRONMENT_BLUEPRINT = read('work-environment-blueprint.json');
 export const LOCAL_SEALED_BINDING = read('local-sealed-binding.json');
 export const AGENT_SANDBOX_PROTOCOL = read('agent-sandbox.json');

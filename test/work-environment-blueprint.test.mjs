@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
-import { WORK_ENVIRONMENT_BLUEPRINT as blueprintSchema, WORK_ENVIRONMENT_V2_PROTOCOL as environment } from '@coda-console/protocol/protocol';
+import { WORK_ENVIRONMENT_BLUEPRINT as blueprintSchema, WORK_ENVIRONMENT_PROTOCOL as environment } from '@coda-console/protocol/protocol';
 import { workEnvironmentBlueprintProblem, workEnvironmentBlueprintSettingsProblem } from '@coda-console/protocol/validate';
 import vectors from '../vectors/work-environment-blueprint.json' with { type: 'json' };
 
@@ -27,7 +27,7 @@ function cases(group, base, problem) {
 
 test('the blueprint schema is standalone and shares its fields with the record made from it', () => {
   new Ajv({ strict: true, allowUnionTypes: true }).compile(blueprintSchema);
-  const { $defs: defs, properties: blueprint } = blueprintSchema, { $defs: own, properties: spec } = environment.spec;
+  const { $defs: defs, properties: blueprint } = blueprintSchema, { $defs: own, properties: { name, origin: { oneOf: [origin] } } } = environment.spec, spec = own.execution.properties;
   // Either schema's own $refs inlined, its descriptions aside; a lone allOf is folded into what narrows it.
   const inline = $defs => function resolve(value) {
     if (Array.isArray(value)) return value.map(resolve);
@@ -37,7 +37,7 @@ test('the blueprint schema is standalone and shares its fields with the record m
     return allOf?.length === 1 ? { ...allOf[0], ...rest } : { ...(allOf && { allOf }), ...rest };
   };
   const shared = inline(defs), record = inline(own);
-  const [npm, git] = own.source.oneOf, [origin] = spec.origin.oneOf, [recordSlot, settingSlot, secretSlot] = spec.slots.items.oneOf;
+  const [npm, git] = own.source.oneOf, [recordSlot, settingSlot, secretSlot] = spec.slots.items.oneOf;
   const preset = spec.presets.items.properties, grant = spec.capabilities.properties.grants.items.properties;
   const settings = spec.settings.additionalProperties;
   for (const [ours, theirs] of [
@@ -47,7 +47,7 @@ test('the blueprint schema is standalone and shares its fields with the record m
     [defs.settingKey, settings.propertyNames], [defs.settingKey, settingSlot.properties.setting],
     [defs.settingKey, secretSlot.properties.field], [defs.repo, git.properties.repo], [defs.repo, origin.properties.repo],
     [defs.pluginPath, git.properties.path], [defs.ref.pattern, origin.properties.ref.pattern], [defs.line.pattern, own.line.pattern],
-    [defs.line, preset.title], [blueprint.name, spec.name], [blueprint.minimumIsolation, spec.harness.properties.minimumIsolation],
+    [defs.line, preset.title], [blueprint.name, name], [blueprint.minimumIsolation, spec.harness.properties.minimumIsolation],
     [blueprint.selectionMode.enum, spec.selectionMode.enum], [defs.id, spec.preferredAgents.items],
     [blueprint.plugins.items.properties.settings.maxProperties, settings.maxProperties],
     [blueprint.presets.items.properties.tools.properties, preset.tools.properties],

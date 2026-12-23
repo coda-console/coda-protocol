@@ -2,6 +2,20 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.92.0 — 2026-12-23
+
+环境只有一种：机器、分组（原来的 Tag）、目录、无目录环境合成同一种记录 `coda/work-environment@3`，由宿主持有、计算和写入。`@2` 与每机一条的锚点删去。协议定义是内部面，删改升次版本，稳定面未变。会话、草稿、待发消息、提交与推送里的 `@1`、`@2` 引用照收。
+
+- 不兼容：新增 `coda/work-environment@3`（`WORK_ENVIRONMENT_PROTOCOL`、`schemas/protocol/v1/work-environment.json`），删去 `coda/work-environment@2`（`WORK_ENVIRONMENT_V2_PROTOCOL`）与 `coda/environment-manager@1`（`ENVIRONMENT_MANAGER_PROTOCOL`）。spec 是 `{name, icon?, config?, mounts?, origin?, legacy?, local?}`：`config.plugins` 往下继承，`config.execution` 是 `@2` 的执行定义；`fileSource`、`capabilities.mode`、草稿与 `publication` 去掉。
+- `@3` 的操作是 `get`、`save`、`set-plugin`、`mount`、`unmount`、`create`、`remove`、`bind`、`configure`。写操作都回修订号，去重用信封的 `requestId`。`admit` 不再是协议操作，准入由宿主自己判断。
+- `get(manage)` 给出父环境、下面挂的东西和每个插件现在的开关与来源；加 `plugin` 只读一个插件的设置值与来源，密文只给是否已设。`get(use)` 的无席位环境不再带脱敏 spec，改给名字与状态。
+- 快照与变化加 `environments` 区段（`environmentRow`），一次给出整台机器的树；`projects[]` 每行加 `environment` 与 `plugins`。不兼容：删去 `health.environmentManager`，有没有 `environments` 区段就是认不认 `@3`。
+- `client/common.schema.json` 新增 `environmentRow`、`environmentRecordRef`、`environmentBelow`、`environmentPlugins`；`workEnvironmentRef` 另收 `@3`。
+- 新增 `sameWorkEnvironment(a, b, legacy)`：`@2` 等同 ID 相同的 `@3`，`@1` 按旧编号对照。各校验函数比较归属时用同一规则，可信上下文可带 `legacy`。
+- 不兼容：`workEnvironmentV2RecordProblem` 改名 `workEnvironmentRecordProblem`，查 `@3`；`effectiveEnvironment`、`environmentSizeProblem`、`environmentApproval` 改收 `@3` 的整份 spec。
+- 读配方产出 `@3` 定义。新导入由客户端拆开交给父环境的 `create`，拉取原样 `save`；定义不能改挂载、往下继承的插件配置与旧编号。
+- 文档写明宿主那几份协议的约定：`tags`、`disabledPlugins` 废弃恒空，`create-project` 可带 `plugins`，`plugin-contributions` 的插件带 `from`。
+
 ## 6.91.0 — 2026-12-22
 
 清掉旧版工作环境 `coda/work-environment@1`。后端主干已只认 `@2`，不再读写 `@1` 记录，客户端也不再用它；已发出的后端与插件各自钉着旧版协议包，不受影响。协议定义是内部面，删改升次版本，稳定面未变。会话、草稿、提交与推送里的 `@1` 引用照收，旧会话仍能打开。

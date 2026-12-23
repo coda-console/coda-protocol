@@ -15,7 +15,7 @@ function compile() {
   const calls = operation('work-environments');
   // Compiled as the host compiles a protocol's schemas.
   const host = new Ajv({ allErrors: true, addUsedSchema: false, strict: true, strictTypes: false, strictRequired: false, allowUnionTypes: true });
-  const { spec, status } = read('../schemas/protocol/v1/work-environment-v2.json'), { $defs } = spec;
+  const { spec, status } = read('../schemas/protocol/v1/work-environment.json'), { $defs } = spec, execution = $defs.execution.properties;
   return {
     submissionRecord: def('submissionRecord'), message: def('environmentMessageTarget'), agentRef: def('agentRef'),
     workEnvironmentRef: def('workEnvironmentRef'),
@@ -37,7 +37,7 @@ function compile() {
     binding: ajv.compile(read('../schemas/protocol/v1/local-sealed-binding.json')),
     runtime: ajv.compile(read('../schemas/protocol/v1/agent-runtime.json').spec),
     blueprint: ajv.compile(read('../schemas/protocol/v1/work-environment-blueprint.json')),
-    v2Spec: host.compile(spec), v2Status: host.compile(status),
+    spec: host.compile(spec), status: host.compile(status),
     // What local execution reads of an environment, in the record's own forms.
     environment: host.compile({
       $defs, type: 'object', additionalProperties: false, required: ['state', 'minimumIsolation'],
@@ -45,8 +45,8 @@ function compile() {
     }),
     // What one record can hold once every slot of a blueprint is bound.
     capacity: {
-      operations: spec.properties.capabilities.properties.allowedOperations.maxItems,
-      settings: spec.properties.settings.additionalProperties.maxProperties,
+      operations: execution.capabilities.properties.allowedOperations.maxItems,
+      settings: execution.settings.additionalProperties.maxProperties,
     },
   };
 }
@@ -57,13 +57,20 @@ function shape(name, value, check = (validators ??= compile())[name]) {
 }
 
 const draft = ref => 'new-work:' + ref.holder + ':' + ref.id;
+// Whether two references name one environment. One of coda/work-environment@2 is the @3 one of its ID. One of @1 has an old ID of its
+// own: `legacy` maps those to the environments' IDs now ({ [legacy.environmentId]: id }, of the environments as listed); not in it, an
+// @1 reference names only itself. Nothing rewrites a reference as it was sent or kept: they are only compared by this.
+export function sameWorkEnvironment(a, b, legacy = {}) {
+  const now = ref => ref.kind !== 'coda/work-environment@1' ? ref.id : Object.hasOwn(legacy, ref.id) ? legacy[ref.id] : ref.kind + ':' + ref.id;
+  return a.holder === b.holder && now(a) === now(b);
+}
 // Absence of a trusted reference permits only a structural check. An expected
 // environment applies even when the wire value looks like a directory record.
 function ownerProblem(ref, context) {
   const { holder, workEnvironment } = context;
   if (Object.hasOwn(context, 'workEnvironment')) {
     if (shape('workEnvironmentRef', workEnvironment)) return '可信上下文缺少有效的 workEnvironment';
-    if (!equal(ref, workEnvironment)) return 'workEnvironment 与已知归属不符';
+    if (!ref || shape('workEnvironmentRef', ref) || !sameWorkEnvironment(ref, workEnvironment, context.legacy)) return 'workEnvironment 与已知归属不符';
   }
   if (ref && holder !== undefined && ref.holder !== holder) return 'workEnvironment.holder 与持有机不符';
   return null;
@@ -350,14 +357,14 @@ const scope = ({ grants, slots }) => new Set([...grants.map(g => key('grant', g.
   ...slots.map(s => key('slot', s.slot, s.protocol, s.operation))]);
 const within = (inner, outer) => [...scope(inner)].every(item => scope(outer).has(item));
 
-// The semantics of a record: settings sit apart from plugins, bindings in local, the approval ceiling in local.approved.
+// The semantics of a record: its execution definition's settings sit apart from its plugins, bindings in local, the approval ceiling in local.approved.
 // A secret slot is never bound in the record. A record slot bound to another machine's record is refused for now.
-function v2RecordProblem(spec, holder) {
-  const { plugins = [], slots = [], settings = {}, capabilities = {}, origin, local = {} } = spec;
+function recordProblem({ config = {}, origin, local = {} }, holder) {
+  const { execution = {} } = config, { plugins = [], slots = [], settings = {}, capabilities = {}, presets } = execution;
   const invalid = pluginsProblem(plugins) || (origin?.kind === 'git' && !URL.canParse(origin.repo) ? 'Git 仓库地址无效' : null);
   if (invalid) return invalid;
-  if (Object.keys(settings).some(id => !pluginOf(spec, id))) return '设置引用了未声明的插件';
-  const problem = declarationProblem({ ...spec, plugins: plugins.map(({ plugin }) => ({ plugin, settings: settings[plugin] })) });
+  if (Object.keys(settings).some(id => !pluginOf(execution, id))) return '设置引用了未声明的插件';
+  const problem = declarationProblem({ ...execution, plugins: plugins.map(({ plugin }) => ({ plugin, settings: settings[plugin] })) });
   if (problem) return problem;
   if (slots.some(slot => slot.setting && Object.hasOwn(settings[slot.plugin] ?? {}, slot.setting))) return '设置槽位的取值只在 local.slots';
   const bindings = local.slots ?? [], seats = local.presets ?? [];
@@ -370,7 +377,7 @@ function v2RecordProblem(spec, holder) {
     if (Object.hasOwn(item, 'record') !== Boolean(slot.kind)) return '槽位绑定与槽位类型不符';
     if (item.record && holder !== undefined && (item.record.holder ?? holder) !== holder) return '记录槽位只能绑定本机持有的记录';
   }
-  if (!seats.every(item => spec.presets?.some(preset => preset.presetId === item.presetId))) return '绑定的席位不存在';
+  if (!seats.every(item => presets?.some(preset => preset.presetId === item.presetId))) return '绑定的席位不存在';
   const granted = new Set((capabilities.allowedOperations ?? []).map(item => key(item.protocol, item.operation, item.recordId)));
   const bound = new Set(slots.flatMap(({ id, kind, operations }) => {
     const record = bindings.find(item => item.slot === id)?.record;
@@ -389,12 +396,14 @@ function v2RecordProblem(spec, holder) {
   return null;
 }
 
-// A stored or returned coda/work-environment@2 record: shape against the definition, then v2RecordProblem. The holder
-// comes from context; without it, a bound record's holder is not checked.
-export function workEnvironmentV2RecordProblem({ spec, status }, context = {}) {
-  return shape('v2Spec', spec) || (status !== undefined && shape('v2Status', status)) || v2RecordProblem(spec, context.holder);
+// A stored or returned coda/work-environment@3 record: shape against the definition, then recordProblem. The holder comes from
+// context; without it, a bound record's holder is not checked. What only the whole tree tells (a cycle, a directory mounted twice) is the holder's.
+export function workEnvironmentRecordProblem({ spec, status }, context = {}) {
+  return shape('spec', spec) || (status !== undefined && shape('status', status)) || recordProblem(spec, context.holder);
 }
 
+// What a blueprint has no say in: what is mounted, what is inherited, and the old ID.
+const kept = ({ mounts, legacy, config } = {}) => ({ mounts, legacy, plugins: config?.plugins });
 // Owner calls on coda/machine@1 about environments: read a blueprint, write a private plugin's secrets.
 // current: the stored row the call names, whose origin a pull reads again.
 export function workEnvironmentCallProblem(request, response, context = {}) {
@@ -411,10 +420,11 @@ export function workEnvironmentCallProblem(request, response, context = {}) {
   if (invalid) return invalid;
   const { result } = response;
   if (secrets) return Object.keys(result).length ? '只写密文不得返回数据' : null;
-  if (!result.origin || !result.spec || !Array.isArray(result.changes) || result.spec.legacy || !equal(result.origin, result.spec.origin)) return '配方来源或草稿不符';
+  if (!result.origin || !result.spec || !Array.isArray(result.changes) || !equal(result.origin, result.spec.origin)) return '配方来源或定义不符';
   const tracked = ({ adoptedCommit, adoptedDigest, ...source }) => source, expected = input.source ?? current?.spec.origin;
   if (expected && !equal(tracked(expected), tracked(result.origin))) return '配方来源与请求不符';
-  return workEnvironmentV2RecordProblem({ spec: result.spec }, { holder: record.id });
+  if ((input.source || current) && !equal(kept(result.spec), kept(input.source ? undefined : current.spec))) return '配方不能改挂载、继承的插件配置与旧编号';
+  return workEnvironmentRecordProblem({ spec: result.spec }, { holder: record.id });
 }
 
 export function threadRowProblem(row, context = {}) {

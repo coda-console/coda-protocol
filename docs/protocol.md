@@ -671,44 +671,89 @@ status：
 
 `attachment-in` 的成功应答体和失败都原样带回给调用方，不能只转完请求体就回 204。`file-out` 的请求的 `Range`，应答的状态（`200`、`206`、`416`）、`Content-Range`、`Content-Length`、`Accept-Ranges`，以及失败和中断，都原样带给调用方。
 
-## coda/work-environment@2
+## coda/work-environment@3
 
-[定义](../schemas/protocol/v1/work-environment-v2.json)导出为 `WORK_ENVIRONMENT_V2_PROTOCOL`。一条记录是一个环境的正本，也是本机全部真值，由环境管理插件持有。宿主登记时自己加 `local`、`nativeOnly` 等标记，不开 spaceProjection，`admit` 由宿主标为只限 Coda 调；协议定义里没有这些键，也没有 permissions、friendCapabilities。不要把本机记录、ID 或会话经通用列表区段、空间目录或访客投影泄出。修订号用记录信封的 revision（`<sequence>:<version>`，按整串比较）。身份是 `{kind:"coda/work-environment@2",holder,id}`，holder 是持有机 UUID，与外部会话的 `coda/environment@1` 无关。没有删除操作，已有会话引用时保留正本，ID 不再分配。
+[定义](../schemas/protocol/v1/work-environment.json)导出为 `WORK_ENVIRONMENT_PROTOCOL`。环境没有类型：一条记录就是名字、配置和挂在下面的东西。机器、分组（原来的 Tag）、目录、无目录环境都是这同一种记录，差别只在写了什么、挂了什么。
 
-会话、草稿与提交里可能还有 `coda/work-environment@1` 引用。那是旧编号，会话与传输照收，本包不再有 `@1` 的记录格式和操作。
+记录由宿主持有、计算和写入，本机一份。宿主登记时自己加 `local`、`nativeOnly` 等标记，不开 spaceProjection；协议定义里没有这些键，也没有 permissions、friendCapabilities。不要把本机记录、ID 或会话经通用列表区段、空间目录或访客投影泄出。修订号用记录信封的 revision（`<sequence>:<version>`，按整串比较）。身份是 `{kind:"coda/work-environment@3",id}`，会话等引用另带 `holder`（持有机 UUID），与外部会话的 `coda/environment@1` 无关。ID 不给别的环境用，删除后记录转为 `retired`，留给旧会话引用；重新添加同一路径的目录时，宿主用回它原来的环境。
 
 | spec 段 | 约束 |
 | --- | --- |
-| name、icon | name 必填，其余各段都可选 |
-| fileSource | 缺省为无目录；`{kind:"directory",project}` 引用本机目录；`{kind:"composition",project}` 引用多仓入口目录 |
+| name、icon | name 必填，其余各段都可选。名字只有这一处：目录环境的名字就是目录的名字，改它不改磁盘上的文件夹 |
+| config.plugins | 插件 ID → `{enabled?, settings?}`，只写这一层要改的，没写的跟随父环境。唯一往下继承的部分 |
+| config.execution | 执行定义，见下。不继承，只有在这条环境里直接开的无目录会话读它 |
+| mounts | 直接挂在下面的东西，有序不重复：`{kind:"coda/work-environment@3",id}` 或 `{kind:"coda/project@1",id}`。父子关系只记在上面一侧，不成环。一个目录只由一条环境直接挂，一条环境至多直接挂一个目录，更多的目录挂它们各自的环境；目录项只由宿主写 |
+| origin | `{kind:"git",repo,path,ref,adoptedCommit}` 或 `{kind:"directory",path,adoptedDigest}`，只供拉取 |
+| legacy | `{environmentId}`，从 `@1` 迁来的旧编号，只由宿主写 |
+| local | 本机部分：席位执行绑定 `presets[]{presetId,binding:{agentRef,model?,effort?,options?}}`、槽位绑定 `slots[]`（记录槽位 `{slot,record}`、设置槽位 `{slot,value}`，密文槽位不能绑定）、批准上限 `approved{plugins,grants,slots}` |
+
+status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired`（已删除，没有操作能改回；唯一的例外是重新添加同一路径的目录，见 `remove`）。`setup`（`ready`、`incomplete`）只在带执行定义时有。停用只管在这条环境里直接开会话，不影响下面的环境。
+
+**设置怎么存**　`config.plugins[ID].settings` 的每个键是一项：普通设置 `{value}`；密文只有标记 `{secret:true}`，明文不进记录；表格 `{entries}`，按行名，每行 `{value}` 整行盖住上面的同名行，`null` 是删除标记（上面的同名行到这里没有了）。行里的密文列同样只记 `{secret:true}`。
+
+**继承**　宿主按树现算，读取方不算。从祖先到自己一条条叠上去，后叠的盖住先叠的：一个开关、一个设置键、表格的一行，各自取最后写过它的那条。整台只有一个叠的次序，深度优先走一遍得出：从没有父的环境起，每条叠上后依次走它下面的环境，都从排在最后的走到排在最前的；走到一条还有父没叠上的先跳过，等最后一个父叠上时由那个父带出。所以自己最优先，后代优先于祖先，其余排在上面的优先。排列是：没有父的环境里机器环境在最前，其余按建立先后；同一条下面先按 mounts，再按清单里的先后。清单成员按环境建立先后、清单先后逐条算进来，会造成环的那一条不算。`resolved`、`inherited` 与目录行的 `plugins` 都用这一个次序。例如：
+
+- 机器下挂 [A, B]，A 挂 [X, Y]，B 挂 [Y, X]，X、Y 都挂 Z：叠的次序是 机器、B、A、Y、X、Z，Z 上依次以 Z、X、Y、A、B、机器 为先。
+- 机器下挂 [A, B, C]，A 挂 [X, Z]，B 挂 [Z]，C 挂 [X]，X 挂 Z：叠的次序是 机器、C、B、A、X、Z，Z 上依次以 Z、X、A、B、C、机器 为先。
+
+都没写的开关：祖先里（含自己）有机器环境时是开，本机装的和别台分享来的都一样；没有机器环境就是关。目录里的 `.coda/environment.json` 所列成员也算挂在这个目录的环境下面，标 `fromManifest`，不写进 mounts，不能取消挂载或移动。
+
+### 执行定义
+
+`config.execution` 的字段、形状与校验规则沿用 `@2` 的同名字段：
+
+| 字段 | 约束 |
+| --- | --- |
 | plugins | 按 plugin 唯一：`{plugin,scope,source?}`，scope 为 `machine` 用机器安装，为 `private` 须带来源锁；或 `{plugin,sharedFrom}` 选用某台机器分享的插件 |
-| capabilities | `mode` 必填：`directory` 时生效结果按目录现算、本段只读，`explicit` 时按本段生效。可选 `disabled`（skills、mcpServers、tools、commands，各为 `{plugin,name}`）、`allowedOperations`（本机具体记录上的授权 `{protocol,operation,recordId}`，至多 32 项）、`grants`（私有实例授权 `{plugin,protocol,operation,recordId?}`） |
+| capabilities | 可选 `disabled`（skills、mcpServers、tools、commands，各为 `{plugin,name}`）、`allowedOperations`（本机具体记录上的授权 `{protocol,operation,recordId}`，至多 32 项）、`grants`（私有实例授权 `{plugin,protocol,operation,recordId?}`） |
 | settings | 插件 ID → 设置键 → 值，只存非敏感值 |
-| role、instructions | 角色正文；额外指令按序 `{kind:"text",text}` 或 `{kind:"file",path}`（文件来源下的相对路径） |
+| role、instructions | 角色正文；额外指令按序 `{kind:"text",text}` 或 `{kind:"file",path}`（直接挂着的目录下的相对路径） |
 | harness | `minimumIsolation`，`disabled` 列可删的自带项 |
 | requires | isolation 与 harness.minimumIsolation 取高，mcpReload 按 session-locked < cold-reload < dynamic 判定，systemPrompt、modalities.imageInput、modalities.imageToolResult 各自为 true 时才要求支持。席位的 requires 与环境的取较高要求 |
 | preferredAgents | 至多 32 个不重复的 Agent 实现 ID，仅对通过能力和就绪检查的候选稳定排序 |
 | slots | 至多 64 项，按 id 唯一，三类：记录槽位 `{id,kind,operations}`、设置槽位 `{id,plugin,setting}`、密文槽位 `{id,plugin,field,purpose}`。只声明，任何槽位都不收值 |
 | presets、selectionMode、defaultPresetId | selectionMode 缺省 `free`，机主自由选型；`preset` 只经成品席位使用。席位至多 16 个，按 presetId 唯一，工具子集 `tools{plugins?,slots?}` 只能收紧，不带 binding，`agent` 只限定 Agent：`implementations`、`model`、`effort`、`options`，不含 agentRef 或运行时引用。`selectionMode: "preset"` 时须带非空 presets 与 defaultPresetId |
-| origin | `{kind:"git",repo,path,ref,adoptedCommit}` 或 `{kind:"directory",path,adoptedDigest}`，只供拉取 |
-| legacy | `{environmentId}` 或 `{project}` 恰一，可带迁移基准 `base:{legacy,migrated}` |
-| local | 本机部分，`use` 投影不出现：席位执行绑定 `presets[]{presetId,binding:{agentRef,model?,effort?,options?}}`、槽位绑定 `slots[]`（记录槽位 `{slot,record}`、设置槽位 `{slot,value}`，密文槽位不能绑定）、批准上限 `approved{plugins,grants,slots}` |
 
-status：`state` 必填，只有 `active` 可新开、续投和恢复执行，其余仍可读历史；`disabled` 可重新启用，`retired` 为终态。可选 `setup`（`ready`、`incomplete`）、`drafts`（`{draftId,digest,source,base?,createdAt}`，source 为 `editor`、`agent`、`pull`）、`publication`（`{commit,publishedAt}`）。
+### 操作
+
+`save`、`create`、`remove`、`bind` 按调用信封的 `requestId` 去重，输入里不再带。标 idempotent 的写操作照[调用信封](#调用信封)的规则不留请求和回答（`set-plugin` 可能带密文明文），重发就再做一次：它们都是把点名的一处设成给定的样子，结果相同。`remove` 不在其中：目录重新添加后用回原来的环境，重做会把它再删一次。回执都带修订号；带 `expectedRevision` 的写操作，修订不符就拒绝。
 
 | 操作 | 输入 | 结果 | 资源能力 |
 | --- | --- | --- | --- |
-| `get`（safe） | `projection`：`use` 或 `manage` | manage：管理态 `{projection,record,revision,spec,status,gaps,secrets,seatAgents?}`，secrets 每项只有 `{slot,set}`，seatAgents 见下。use 二选一：无预设环境 `{projection,record,revision,state,setup?,spec,runtimes?}`，spec 不含 local、presets、defaultPresetId，selectionMode 只能是 free，runtimes 见下；预设环境 `{projection,record,revision,name,icon?,state,setup?,selectionMode:"preset",presets,defaultPresetId}`，presets 只是席位摘要 `{presetId,title,icon?,summary?,available,reason?}`，不给 spec | `read-environment` |
-| `draft` | `requestId`、`base`、`spec` | `{draftId,digest,changes}`，记录不变 | `draft-environment` |
-| `save` | `requestId`、`expectedRevision`，加 `spec`（不带 draftId、digest），或 `draftId`+`digest`（不带 spec） | 管理态 | `save-environment` |
-| `bind` | `requestId`、`expectedRevision`，`presets[]{presetId,binding\|null}`、`slots[]` 至少一项，null 为解绑。输入只核形状，点名的席位与槽位是否存在、种类是否相符、密文槽位不可绑定，由实现方按目标记录核对 | `{revision}` | `bind-environment` |
-| `configure` | `requestId`、`expectedRevision`、`state`（`active` 或 `disabled`） | `{revision,state}` | `configure-environment` |
-| `retire` | `requestId`、`expectedRevision` | `{revision,state:"retired"}` | `retire-environment` |
-| `admit`（safe） | `requestId`、`entry`（`first`、`continue`、`restore`、`switch`、`child`、`workflow`）、`session`、`participant{agentRef,runtime?,model?,effort?,options?}`、`principal`（`{kind:"owner"}` 或 `{kind:"origin",root}`）、`preset?` | `{decision:"allow",revision,effective}` 或 `{decision:"deny",reason}`。effective 的 fileSource、plugins、capabilities、harness、requires、preferredAgents、settings、role、instructions 与记录 spec 同形，各自可省；预设会话另带 `binding`（同 local 的执行绑定，须有 agentRef），reason 为 `retired`、`disabled`、`setup-incomplete`、`not-permitted`、`invalid`。调不通按暂不可用处理，不是 deny | 无 |
+| `get`（safe） | `projection`：`use` 或 `manage`；manage 可加 `plugin` 只读一个插件 | 见下 | `read-environment` |
+| `save` | `expectedRevision`、完整的 `spec`。mounts 里的目录项与 legacy 须同原样，成环拒绝 | `{revision}` | `save-environment` |
+| `set-plugin`（idempotent） | `plugin`，加 `enabled`（true、false、null）、`settings` 至少一项，null 是删掉这里写的、跟随父环境 | `{revision}` | `set-environment-plugin` |
+| `mount`（idempotent） | `record`，可选 `before`（已挂在这里的一条环境），都只收环境引用。不给 before 排最后，已挂着的再挂就是移动次序，成环拒绝 | `{revision}` | `mount-environment` |
+| `unmount`（idempotent） | `record`，只断开这一处关系 | `{revision}` | `unmount-environment` |
+| `create` | `name`，可选 `icon`、`config`、`origin`、初态 `state`（默认 active）。在父环境上调，新环境挂在它下面的最后 | `{record,revision}`，修订是新环境的 | `create-environment` |
+| `remove` | `{}`。直接挂着的目录从 Coda 移除、不动文件；下面的环境不再挂在它下面，若因此没有了父，挂到它原来的父下面；它自己也从父环境里取下；机器环境拒绝。重新添加同一路径的目录时，宿主把原来那条恢复成 `active`，名字与配置照旧，重新挂上这个目录，自己挂到机器环境下面，和新加的目录一样 | `{revision,state:"retired"}` | `remove-environment` |
+| `bind` | `expectedRevision`，`presets[]{presetId,binding\|null}`、`slots[]` 至少一项，null 为解绑。输入只核形状，点名的席位与槽位是否存在、种类是否相符、密文槽位不可绑定，由宿主按目标记录核对 | `{revision}` | `bind-environment` |
+| `configure`（idempotent） | `state`：`active` 或 `disabled` | `{revision,state}` | `configure-environment` |
 
-`runtimes` 是首投时的 Agent 候选，形状见 `client/common.schema.json#/$defs/runtimeChoice`，由宿主按环境的有效要求和运行时就绪状态填写，插件不填；环境非 active 时全部不可用。只在 use 投影的无预设环境出现，预设环境与 manage 不给。
+`set-plugin` 的 `settings` 是设置键 → 新值：`null` 删掉这个键；普通设置与密文给 `{value}`，密文只写不读；表格给 `{entries}`，只动点名的行：`{value}` 写这一行（只给要改的列，null 清除一列），`null` 删这一行（上面也有同名行时留删除标记），`{}` 不再写这一行、跟随父环境。
 
-`seatAgents` 是机主给成品席位选 Agent 时的候选，只在有席位的环境的 `get(manage)` 由宿主附上，插件不填，使用态与 save 的结果都不带：
+**谁能写**　全部写操作只在持有机上做。Agent 可以经控制面申请 `set-plugin`（密文除外）、`mount`、`unmount`、不带 `execution` 与 `origin` 的 `create`，以及没有执行定义的环境的 `remove`。其余只认本机机主的原生客户端：`save`、`bind`、`configure`、写密文、带 `execution` 或 `origin` 的 `create`、有执行定义的环境的 `remove`。申请来自别台时，由发起的那台按控制面的规则放行，持有机执行，能申请的范围相同。访客、好友和其他跨机调用都不能写。
+
+**谁能读**　本机机主的原生客户端，以及控制面（列出、读取和 `get`，别台的控制面也行）。访客、好友和其他跨机调用都读不到。
+
+**`get(manage)`**　`{projection,record,revision,machine?,spec,status,parents,below,plugins,gaps,secrets,seatAgents?}`，拿到就能画，不带算好的设置值：
+
+- `machine: true` 是这台机器自己的环境，不能删。
+- `parents[]` 是父环境 `{kind,id,name,fromManifest?}`；`below[]` 是挂在下面的环境（同形）或目录 `{kind:"coda/project@1",id,name,path,empty}`，先按 mounts，再是清单成员。
+- `plugins[]` 是本机装着的与收到分享的每个插件：现在开没开 `enabled`、来自哪条 `from`（null 是默认）、这里写的开关 `own`（没写就没有）、这里有没有写过设置 `ownSettings`、不写时会是什么 `inherited{enabled,from}`、有没有能在这里改的设置 `configurable`、重名冲突 `conflicts`（同 `plugin-contributions`）。分享来的另带 `machines`（机器名字）。
+- `gaps[]`、`secrets[]{slot,set}` 只说执行定义的缺口与密文槽位是否已设。
+
+带 `plugin` 时只给 `{projection,record,revision,plugin:{id,resolved,inherited,own,missing}}`：
+
+- `resolved{values,sources}` 是现在的值与来源，`inherited` 同形，是这里一项都不写时的。`sources[键]` 为 `{from}`，表格另带 `entries`（行名 → `{from}`）。密文（含表格的密文列）在 values 里只有布尔：已设是 true，没设是 false。
+- `own` 是这里写了哪些键：普通设置与密文为 true；表格是行名 → true（写了这一行）或 false（删了上面的这一行）。
+- `missing[]{key,title}` 是必填却没有值的设置。
+
+**`get(use)`**　开会话用，不给定义。没有席位的环境 `{projection,record,revision,name,icon?,state,setup?,selectionMode:"free",runtimes,legacy?}`；成品席位环境 `{…,selectionMode:"preset",presets,defaultPresetId,legacy?}`，presets 只是席位摘要 `{presetId,title,icon?,summary?,available,reason?}`。
+
+`runtimes` 是首投时的 Agent 候选，形状见 `client/common.schema.json#/$defs/runtimeChoice`，由宿主按环境的有效要求和运行时就绪状态填写；环境非 active 时全部不可用。
+
+`seatAgents` 是机主给成品席位选 Agent 时的候选，只在有席位的环境的 `get(manage)` 给，使用态不带：
 
 ```json
 "seatAgents": [
@@ -722,23 +767,47 @@ status：`state` 必填，只有 `active` 可新开、续投和恢复执行，�
 - 判断同启用后用席位开会话：合并环境与席位的要求、席位限定的实现、运行时就绪。它不看环境是否启用、席位和槽位是否已绑定，所以停用时也给。只供挑选，启用与每次投递照旧复核。
 - 空数组表示本机没有可作席位的 Agent；没有这个字段表示宿主不提供候选，读取方不得当作「没有可选的 Agent」。
 
-draft、save 的 `spec` 在输入里只限为对象，由实现方按上面的 spec 校验。管理态、记录 spec 与 status 在锚点 save、`@2` save、get、admit 四个结果 schema 的 `$defs` 里各有一份同样的副本：宿主逐个编译 schema，不能跨 schema 引用。正本是 spec、status 与 get 结果里的 record、manage、presetChoice，以及 `client/common.schema.json` 的 `runtimeChoice`（展开引用后复制，锚点 list 结果也带一份；get 管理态分支的 `seatAgents` 也由同步脚本从它派生，不进 `$defs`），改后跑 `node scripts/sync-work-environment-v2.mjs`，测试核对副本一致。
+**副本**　`save` 的 `spec` 与 `create` 的 `config`、`origin` 在输入里只限为对象，由宿主按上面的 spec 校验。宿主逐个编译 schema，不能跨 schema 引用，所以 `get` 结果的 `$defs` 里有一份 spec、status 与 `client/common.schema.json` 的 `runtimeChoice` 的副本；`client/` 单独分发，它的 `common.schema.json` 里也有一份 `environmentPlugins`、`environmentBelow` 等。改正本后跑 `node scripts/sync-work-environment.mjs`，测试核对副本一致。
+
+### 列表与变更
+
+整台机器的环境在快照与变化的 `environments` 区段，每行 `environmentRow`，机器环境在最前，其余按建立先后，只给机主原生客户端。没有这个区段的后端不认 `@3`。列表行不带生效结果，用法见[客户端契约](../client/README.md#管理与选择)。
+
+一次改动影响后代时，宿主一次报全：生效结果可能变了的每条环境的 ID 都列进变化的 `records["coda/work-environment@3"]`，受影响的目录行随 `sections.projects` 给出，树或行变了给整份 `sections.environments`。读取方凭这些重读 `get(manage)`，不自己推算波及谁。
+
+### 旧引用
+
+`@2` 的环境就是 `@3` 里 ID 相同的那条。`@1` 有自己的旧编号，按环境的 `legacy.environmentId` 对到现在的一条。会话、草稿、待发消息、提交与推送里的引用照收，宿主按原样保存和回显，不改写 kind；新写的一律用 `@3`。比较两个引用是不是同一条环境用 `sameWorkEnvironment(a, b, legacy)`（`@coda-console/protocol/validate`），`legacy` 是 `{旧编号: 现 ID}`。旧编号只能引用，本包没有 `@1`、`@2` 的记录格式和操作。
+
+### 目录与插件上的旧字段
+
+`coda/project@1`、`coda/plugin@1`、`coda/shared-plugin@1` 与 `coda/machine@1` 由宿主定义，不在本包里。环境接管分组与插件配置后，它们按同一大版本只加不删的规则保留，约定如下：
+
+- `coda/project@1` 的 `tags`、`disabledPlugins`，`coda/plugin@1` 与 `coda/shared-plugin@1` 的 `tags` 标废弃，恒为空。写 Tag 的操作和参数一律拒绝。
+- `coda/project@1` 的 `set-plugin` 与 `coda/machine@1` 的 `set-plugin-settings` 保留，直接转给这个目录或这台机器的环境的 `set-plugin`，不另存一份。
+- `coda/machine@1` 的 `create-project` 加可选 `plugins`，形状是 `client/common.schema.json#/$defs/environmentPlugins`，写进新目录的环境，不带密文。
+- `coda/project@1` 的 `plugin-contributions` 结果里，`plugins[]` 每项加 `from`：这个插件的开关来自哪条环境，null 是默认。
+- `coda/project@1` 的名字由宿主跟着环境的名字给。
+
+### 授权、物化与准入
 
 **授权**　`allowedOperations` 与 `grants` 都禁授 `coda/*` 和 `remote-exec/machine` 的所有版本，也不能据此开放记录流、权限组或跨机调用。持有机须按 `(protocol, recordId)` 查本机记录（记录实际 `kind` 必须等于 `protocol`）并核对 `operation` 属于该协议已声明的 `operations`，不符则该条授权无效，不得仅凭裸 `recordId` 反查记录绕开禁授协议。`grants` 的作用域限该环境的该插件私有实例，省略 recordId 覆盖此实例持有的同协议记录，指定 ID 只能进一步缩小范围。私有插件的记录不得转入 `allowedOperations`。
 
 **物化**　记录槽位绑定 `{recordId, holder?}` 后，按 operations 逐项展开为 `{protocol: kind, operation, recordId}` 写入 `allowedOperations`，改绑时据此重算。holder 缺省为本机，首版只接受本机持有的记录，跨机绑定一律拒绝。Git 来源的 `allowedOperations` 只能来自槽位，其他来源可另有手写项；派生项与手写项重合的绑定拒绝，解绑只删派生项。设置槽位的取值只在 local.slots，密文槽位只经只写密文通道。
 
-**批准**　保存即机主确认：`local.approved` 整份替换为这份定义所需的私有插件锁、插件授权与记录槽位操作，不与旧上限取并集。读到配方的新版本只产生草稿，保存前会话沿用当前定义，不自动扩权。撤权或停用立即作用于所有会话。
+**批准**　保存（`save`、`create`）即机主确认：`local.approved` 整份替换为这份定义所需的私有插件锁、插件授权与记录槽位操作，不与旧上限取并集。读到配方的新版本只给出内容，保存前会话沿用当前定义，不自动扩权。撤权或停用立即作用于所有会话。
 
-**使用态黑盒**　席位 binding、所绑运行时与 model、effort、options 只是持有机的私有真值。对成品席位（preset）环境及其会话，持有机在所有使用态出口（锚点 `list` 与环境 `get` 的使用态、`/v1/submissions` 应答与查回、快照、变化、会话详情、输入框、历史与推送）只投影席位元数据 `{presetId, title, icon?, summary?, available, reason?}` 与会话的 views，任意深度不出现底层厂商名、实例、运行时引用、模型、推理强度、模式、选项、设置与绑定，错误文案不回显请求值或锁定值；不可用原因只有「环境尚未完成本机配置」与「助手当前暂不可用」两类。使用者只提交环境引用与 presetId，夹带执行字段在受理入口即硬拒、`effects: "none"`。黑盒不禁会话控制：停止、取消、重试、卡片作答、待发送消息改写撤回、等待项、循环与后台任务的停止和纯会话管理照常可用，同样不收执行字段（只扫执行配置能出现的位置，卡片答复、正文、附件、草图状态等用户负载不扫，见[执行字段的扫描范围](../client/README.md#执行字段的扫描范围)）；旧式发消息与能改执行配置的入口不收。投递、启动与冷恢复由持有机按受理时冻结的私密绑定重验，失败不降级、不退回自由选型、不换席位或静默换绑。不满足[第 3 版的使用条件](../client/README.md#列表epochrevision条目游标)的客户端看不到这类会话。客户端契约见[成品席位使用态](../client/README.md#成品席位使用态)。
+**使用态黑盒**　席位 binding、所绑运行时与 model、effort、options 只是持有机的私有真值。对成品席位（preset）环境及其会话，持有机在所有使用态出口（环境 `get` 的使用态、`/v1/submissions` 应答与查回、快照、变化、会话详情、输入框、历史与推送）只投影席位元数据 `{presetId, title, icon?, summary?, available, reason?}` 与会话的 views，任意深度不出现底层厂商名、实例、运行时引用、模型、推理强度、模式、选项、设置与绑定，错误文案不回显请求值或锁定值；不可用原因只有「环境尚未完成本机配置」与「助手当前暂不可用」两类。使用者只提交环境引用与 presetId，夹带执行字段在受理入口即硬拒、`effects: "none"`。黑盒不禁会话控制：停止、取消、重试、卡片作答、待发送消息改写撤回、等待项、循环与后台任务的停止和纯会话管理照常可用，同样不收执行字段（只扫执行配置能出现的位置，卡片答复、正文、附件、草图状态等用户负载不扫，见[执行字段的扫描范围](../client/README.md#执行字段的扫描范围)）；旧式发消息与能改执行配置的入口不收。投递、启动与冷恢复由持有机按受理时冻结的私密绑定重验，失败不降级、不退回自由选型、不换席位或静默换绑。不满足[第 3 版的使用条件](../client/README.md#列表epochrevision条目游标)的客户端看不到这类会话。客户端契约见[成品席位使用态](../client/README.md#成品席位使用态)。
 
-跨字段规则用 `workEnvironmentV2RecordProblem({spec, status}, {holder?})`（`@coda-console/protocol/validate`）检查：插件 ID 唯一、Git 地址可解析；设置只给已声明的插件；槽位 ID 唯一，设置与密文槽位引用已声明的插件，同一字段只被一个槽位引用；密文字段不写进 settings，设置槽位的取值只在 local.slots；free 不带席位，preset 的席位 ID 唯一、默认席位存在、席位工具子集在环境范围内；local 的绑定目标存在、种类相符、密文槽位不可绑定、记录槽位只绑本机记录；已绑定的记录槽位已物化进 allowedOperations；Git 来源的 allowedOperations 只来自槽位，grants 不带 recordId，须有 local.approved，需求与私有插件锁都在其内。
+**准入**　首投、续投、恢复执行、切换、派生子会话与流程启动，都由宿主在动作前按当前记录判断，协议不提供操作。只有 `active` 放行，其余仍可读历史；拒绝原因是已删除、已停用、本机配置未完成、不获准许或定义无效。放行时用的有效定义由 `effectiveEnvironment(spec, presetId?)` 从已校验的定义派生：只取批准上限内的私有插件锁与授权，设置槽位的本机取值并进设置；指定席位（缺省为默认席位）时角色接在环境角色之后，要求取较高，席位给了 `tools` 就只保留点名的插件与槽位派生授权，手写授权全部排除。它由 `@coda-console/protocol/client/environment-definition.mjs` 导出，同处还有 `environmentApproval`、`slotOperations`、`environmentSizeProblem`。
 
-本机会话仍由宿主定义 `coda/thread@1`。spec 的 project 与 workEnvironment 恰一。opened、退出、额度及其恢复事件中的 projectId 与 workEnvironment 同样恰一，含嵌套的原事件。无目录时 worktree 和 onDisk 为 false，workspace 查询返回协议错误 `unsupported`，不返回 gone。旧目录会话、目录查询结果和外部会话不变。
+跨字段规则用 `workEnvironmentRecordProblem({spec, status}, {holder?})`（`@coda-console/protocol/validate`）检查：插件 ID 唯一、Git 地址可解析；设置只给已声明的插件；槽位 ID 唯一，设置与密文槽位引用已声明的插件，同一字段只被一个槽位引用；密文字段不写进 settings，设置槽位的取值只在 local.slots；free 不带席位，preset 的席位 ID 唯一、默认席位存在、席位工具子集在环境范围内；local 的绑定目标存在、种类相符、密文槽位不可绑定、记录槽位只绑本机记录；已绑定的记录槽位已物化进 allowedOperations；Git 来源的 allowedOperations 只来自槽位，grants 不带 recordId，须有 local.approved，需求与私有插件锁都在其内。只有整棵树才看得出的（成环、一个目录挂了两处）由宿主检查。
+
+本机会话仍由宿主定义 `coda/thread@1`。spec 的 project 与 workEnvironment 恰一：开在目录里的写 project，它属于哪条环境看 `projects` 行的 `environment`。opened、退出、额度及其恢复事件中的 projectId 与 workEnvironment 同样恰一，含嵌套的原事件。无目录时 worktree 和 onDisk 为 false，workspace 查询返回协议错误 `unsupported`，不返回 gone。旧目录会话、目录查询结果和外部会话不变。
 
 ### 工作环境配方清单
 
-[配方清单 schema](../schemas/protocol/v1/work-environment-blueprint.json)导出为 `WORK_ENVIRONMENT_BLUEPRINT`，`schemaVersion` 为 1，描述配方根目录下的 `.coda/work-environment.json`。它是独立版本化的文件格式，不是协议定义。持有机读配方时校验它，产出上面记录的草稿，本机绑定另存在记录的 local。跨字段规则用 `workEnvironmentBlueprintProblem` 检查。
+[配方清单 schema](../schemas/protocol/v1/work-environment-blueprint.json)导出为 `WORK_ENVIRONMENT_BLUEPRINT`，`schemaVersion` 为 1，描述配方根目录下的 `.coda/work-environment.json`。它是独立版本化的文件格式，不是协议定义。持有机读配方时校验它，产出上面记录的定义，本机绑定另存在记录的 local。跨字段规则用 `workEnvironmentBlueprintProblem` 检查。
 
 | 字段 | 约束 |
 | --- | --- |
@@ -753,25 +822,6 @@ draft、save 的 `spec` 在输入里只限为对象，由实现方按上面的 s
 配方不得出现记录 UUID、机器 ID、本机绝对路径、密文值、agentRef 或运行时引用、真实 model、effort、options，以及模型路由地址。形状上这些字段一律没有位置，settings 的取值另由校验函数拒绝 UUID、`coda://` 等 Coda 地址、绝对路径、`file:` 与回环地址。跨字段规则：插件、槽位、席位 ID 各自唯一；槽位引用的插件已声明；同一插件设置只被一个槽位引用；设置槽位与密文槽位的键不在 settings 写值；free 不带 presets 与 defaultPresetId，preset 至少一个席位且默认席位存在；席位 tools 只引用已声明的插件与记录槽位；整份配方全部绑定后须放得进一条记录，即记录槽位的 operations 合计不超过 allowedOperations 的 32 项，每个插件固定 settings 与设置槽位合计不超过 64 键。
 
 值的形状看不出它是不是本机引用或密文，所以持有机解析插件锁后，还须按插件设置定义校验（`workEnvironmentBlueprintSettingsProblem(blueprint, definitions)`）：配方写死的每个键都须有定义，所指字段连同列表 items、表格 additionalProperties 及其列都不得含 `coda-record`、`coda-model-provider`、`coda-model-url`、`coda-directory`、`coda-agent` 格式或 `writeOnly`；首版设置槽位只能指向 `type: "string"`、格式为 `coda-record`、`coda-model-provider`、`coda-model-url` 或 `coda-directory` 的设置，绑定一段文本；指向列表、表格或对象（含 `coda-agent`）设置的槽位一律拒绝，后续再扩。密文槽位须指向含 writeOnly 的字段。不合一律拒绝。
-
-## coda/environment-manager@1
-
-[定义](../schemas/protocol/v1/environment-manager.json)导出为 `ENVIRONMENT_MANAGER_PROTOCOL`。每台持有机一条，由同一插件持有，spec、status 都是空对象，只承载集合操作。
-
-锚点是本机专有记录，不在 `/v1/resources` 与快照里。机主客户端从持有机的 `health.environmentManager` 取它的 `{kind,id}`，开关与五种状态见[插件环境锚点](../client/README.md#管理与选择)。会话里的环境引用 `workEnvironmentRef` 接受 `@2` 和旧编号 `@1`，不接受锚点。
-
-| 操作 | 输入 | 结果 | 资源能力 |
-| --- | --- | --- | --- |
-| `list`（safe） | `projection`，可选 `fileSource{kind,project?}` 过滤，kind 为 `none`、`directory`、`composition` | `environments[]{record,revision,name,icon?,state,setup?,fileSource?,presets?,runtimes?}`，use 下的预设环境只给席位行；`runtimes` 同 `@2` get(use)，只在 use 下的无预设环境行出现，带 presets 的行不能带 | `list-environments` |
-| `draft` | `requestId`、`spec` | `{draftId,digest,changes}` | `draft-new-environment` |
-| `save` | `requestId`、`expectedRevision: null`，可选初态 `state`（默认 active，导入用 disabled），加 `spec` 或 `draftId`+`digest`，不能混搭 | 管理态，同 `@2` | `create-environment` |
-| `migrate` | 本机编排的可续做写，逐个登记目录型环境：`requestId` 与 `project{id,name,kind}` | `{record,revision}`，指向 @2 | 无 |
-
-普通 draft、save 的 spec 必须省略 legacy，已有来源由实现方保留。list 与 get 的 use 行在顶层只带 `legacy:{environmentId}`，完整来源只在管理态定义里。
-
-登记目录型环境的 `kind` 为 `directory` 或 `composition`。实现方以 `project:<id>` 为键写 `{name, fileSource: {kind, project: id}, capabilities: {mode: "directory"}}`，不带 `legacy` 与 `local`。内容相同不写、修订不变；目录改名或种类变化改写同一条记录；该键已被别的内容占用时回 `conflict`，不覆盖。这类记录只由本机编排写，机主的起草与写操作由实现方拒绝。它只是登记，插件与设置的生效结果仍由宿主按目录计算。
-
-`effectiveEnvironment(spec, presetId?)` 对已校验的 @2 定义按指定席位（缺省为默认席位）派生准入快照。席位未给 tools 时使用环境范围，给了就只保留点名的插件、槽位派生授权，手写授权全部排除。它由 `@coda-console/protocol/client/environment-definition.mjs` 导出。
 
 ## coda/agent-sandbox@1
 

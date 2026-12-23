@@ -18,7 +18,7 @@
       "items": {"$ref": "#/$defs/id"}
     },
     "plugins": {
-      "description": "环境私有插件，按 plugin 唯一。来源可浮动，宿主解析快照时落成 coda/work-environment@2 的不可变锁。",
+      "description": "环境私有插件，按 plugin 唯一。来源可浮动，宿主解析快照时落成 coda/work-environment@3 的不可变锁。",
       "type": "array", "maxItems": 32, "uniqueItems": true,
       "items": {
         "type": "object", "additionalProperties": false,

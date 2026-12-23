@@ -328,22 +328,6 @@ test('usage receipts: id format, model identity, and the samples carry real Ed25
   assert.equal(jcs(unsigned), jcs(snapshotDraft()));
 });
 
-test('health reports the environment manager anchor in five states, closed and anchored to its own kind', () => {
-  const health = validator(operation('health').response.schema);
-  const ready = operation('health').examples.find(e => e.response.body?.environmentManager).response.body;
-  const { environmentManager: { record } } = ready, { environmentManager, ...absent } = ready;
-  for (const state of [undefined, { enabled: false }, { enabled: true }, { enabled: true, record }, { enabled: false, record }])
-    assert.ok(health({ ...absent, ...(state && { environmentManager: state }) }), errors(health));
-  for (const state of [{}, { enabled: 'true' }, { record }, { enabled: true, extra: 1 }, { enabled: true, record: null },
-    { enabled: true, record: { ...record, kind: 'coda/work-environment@2' } },
-    { enabled: true, record: { ...record, kind: 'coda/environment-manager@2' } },
-    { enabled: true, record: { ...record, id: 'not-a-uuid' } },
-    { enabled: true, record: { ...record, id: record.id.toUpperCase() } },
-    { enabled: true, record: { ...record, holder: record.id } },
-    { enabled: true, record: { kind: record.kind } }])
-    assert.ok(!health({ ...absent, environmentManager: state }), JSON.stringify(state));
-});
-
 test('work environments: first submission needs a matching draft form and closed target, follow-up stays a message', () => {
   assert.ok(!operation('submission-read').errors.some(e => e.status === 409 && e.code === 'forbidden'));
   const op = operation('submissions'), request = validator(op.request.schema), answer = validator(op.response.schema);

@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import {
   AGENT_RUNTIME_PROTOCOL as runtime, CORE_PROTOCOLS, LOCAL_SEALED_BINDING, RUNTIME_CATALOG_FIELDS,
-  WORK_ENVIRONMENT_V2_PROTOCOL as environment, definitionProblem, invocationRequestProblem, invocationResponseProblem,
+  WORK_ENVIRONMENT_PROTOCOL as environment, definitionProblem, invocationRequestProblem, invocationResponseProblem,
 } from '@coda-console/protocol/protocol';
+import { clientDefs } from '../scripts/sync-work-environment.mjs';
 import common from '../client/common.schema.json' with { type: 'json' };
 import http from '../client/http.json' with { type: 'json' };
 
@@ -49,18 +50,10 @@ test('runtime metadata comes from the record, each field optional, native and tr
 
 test('standalone client fields match their protocol sources (node scripts/sync-work-environment.mjs)', () => {
   const defs = common.$defs, binding = LOCAL_SEALED_BINDING;
-  for (const field of ['models', 'defaultModel', 'efforts'])
-    assert.deepEqual(defs.runtimeChoice.properties[field], runtime.spec.properties[field]);
-  const { $defs: own, properties: spec } = environment.spec, { title } = spec.presets.items.properties;
-  const resolve = value => value?.$ref ? resolve(own[value.$ref.split('/').at(-1)]) : Array.isArray(value) ? value.map(resolve)
-    : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v)])) : value;
-  for (const [field, source] of Object.entries({ environmentPluginId: own.id, environmentPluginSource: own.source, environmentSettingKey: own.settingKey,
-    environmentGrantNeed: own.grantSet.properties.grants.items, environmentSlotNeed: own.grantSet.properties.slots.items,
-    environmentRevision: own.revision, presetId: own.id, presetTitle: { ...own.line, maxLength: title.maxLength } }))
-    assert.deepEqual(defs[field], resolve(source), field);
+  for (const [field, schema] of Object.entries(clientDefs(environment, runtime, binding, common))) assert.deepEqual(defs[field], schema, field);
+  assert.ok(!JSON.stringify([defs.environmentPlugins, defs.environmentBelow]).includes('$ref'), 'usable alone');
+  const { title } = environment.spec.$defs.execution.properties.presets.items.properties;
   assert.deepEqual(title, { allOf: [{ $ref: '#/$defs/line' }], maxLength: 200 });
-  const [{ required, properties: { adoptedCommit, ...tracked } }] = spec.origin.oneOf;
-  assert.deepEqual(defs.blueprintSource, { type: 'object', additionalProperties: false, required: required.filter(key => key !== 'adoptedCommit'), properties: resolve(tracked) });
   assert.deepEqual(defs.agentRef, binding.properties.agentRef);
   assert.deepEqual(defs.localId, binding.$defs.localId);
   assert.deepEqual(defs.localId, runtime.spec.properties.nativeAgent);
@@ -69,7 +62,7 @@ test('standalone client fields match their protocol sources (node scripts/sync-w
   assert.equal(defs.agentRef.pattern, `^coda://agents/${uuid}$`);
   assert.equal(defs.environmentComposer.pattern, `^new-work:${uuid}:${uuid}$`);
   assert.equal(defs.runtimeRef.properties.kind.const, runtime.name);
-  assert.deepEqual(defs.workEnvironmentRef.properties.kind.enum, ['coda/work-environment@1', environment.name]);
+  assert.deepEqual(defs.workEnvironmentRef.properties.kind.enum, ['coda/work-environment@1', 'coda/work-environment@2', environment.name]);
 });
 
 test('native calls share the one invocation envelope', () => {

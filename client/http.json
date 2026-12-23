@@ -22,24 +22,6 @@
             "epoch": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/epoch" },
             "sessions": { "description": "当前接回的会话托管。", "type": "array", "items": { "type": "object" } },
             "immediateChanges": { "description": "有这个字段（true）才能对 GET /v1/changes 带 wait=0；没有的旧后端不要靠超时去猜。", "const": true },
-            "environmentManager": {
-              "description": "此持有机的插件环境（coda/work-environment@2）开关与本机锚点 coda/environment-manager@1 的引用，只在机主 health 里报告；锚点是本机专有记录，不在 /v1/resources 与快照里。客户端按五种状态分流：缺省，此持有机不支持插件环境；{enabled: false}，宿主开关关闭，本机没有这种环境，不能新建；{enabled: true}，锚点尚未就绪，显示「环境暂不可用」；{enabled: true, record}，已就绪，对这条记录调 list、draft、save；{enabled: false, record}，开关已关但此前建过环境，@2 环境只读，只放行 configure 停用与 retire。",
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["enabled"],
-              "properties": {
-                "enabled": { "type": "boolean" },
-                "record": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["kind", "id"],
-                  "properties": {
-                    "kind": { "const": "coda/environment-manager@1" },
-                    "id": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/localId" }
-                  }
-                }
-              }
-            },
             "ephemeralCompositions": { "description": "有这个字段（true）才允许在 POST /v1/submissions 的新建会话默认目标里带 members 现场合成匿名临时组合；没有的旧后端不展示多选组合入口。", "const": true },
             "listing": { "description": "对当前调用方给得出的最高列表版本；没有这个字段只有第 1 版。第 3 版见 client/README.md 的第 3 版的使用条件。", "type": "integer", "minimum": 1 },
             "serviceID": { "description": "这台后端的身份，用来认出几个入口是不是同一台。", "type": "string", "minLength": 1 },
@@ -76,13 +58,12 @@
           }
         },
         {
-          "name": "插件环境已开启且锚点就绪的后端",
+          "name": "支持第 3 版列表的后端",
           "request": { "method": "GET", "path": "/v1/health", "headers": { "Authorization": "Bearer <令牌>" } },
           "response": {
             "status": 200,
             "body": {
               "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "listing": 3,
-              "environmentManager": { "enabled": true, "record": { "kind": "coda/environment-manager@1", "id": "3f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d91" } },
               "serviceID": "11111111-2222-4333-8444-555555555555", "name": "example", "platform": "darwin", "arch": "arm64",
               "release": "0.0.0", "commit": "0000000000000000000000000000000000000000", "schema": 254, "conditions": []
             }
@@ -95,7 +76,6 @@
             "status": 200,
             "body": {
               "version": "0.0.0", "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "sessions": [], "immediateChanges": true, "listing": 2, "workEnvironmentPresets": true,
-              "environmentManager": { "enabled": true, "record": { "kind": "coda/environment-manager@1", "id": "3f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d91" } },
               "serviceID": "11111111-2222-4333-8444-555555555555", "name": "example", "platform": "darwin", "arch": "arm64",
               "release": "0.0.0", "commit": "0000000000000000000000000000000000000000", "schema": 254, "conditions": []
             }
@@ -154,6 +134,7 @@
             "threads": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" } },
             "coda/composer@1": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/composerRecords" },
             "coda/submission@1": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/submissionRecords" },
+            "environments": { "description": "这台机器的全部环境，只给机主。没有这个字段的后端还不认 coda/work-environment@3，不展示环境。变了由变化流的 sections.environments 整份给。", "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRow" } },
             "projects": { "description": "项目条目；这里只列客户端依赖的字段，其余字段照旧、可以多出。", "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/projectRow" } },
             "workflowRuns": { "type": "array", "items": { "type": "object" } },
             "optionsRevision": { "description": "选项目录的修订号；变了（或 epoch 变了）再读 GET /v1/options。", "type": "integer", "minimum": 0 },
@@ -182,7 +163,7 @@
                 {
                   "id": "t-sealed",
                   "workEnvironment": {
-                    "kind": "coda/work-environment@1",
+                    "kind": "coda/work-environment@3",
                     "holder": "11111111-1111-1111-1111-111111111111",
                     "id": "22222222-2222-2222-2222-222222222222"
                   },
@@ -200,7 +181,18 @@
             "status": 200,
             "body": {
               "listing": 2, "epoch": "6f1c2a7e-0d3b-4e8a-9c55-2b8f0e4a1d90", "revision": 120, "itemCursor": 3400, "optionsRevision": 7, "apiLevel": 61,
-              "projects": [{ "id": "p-1", "name": "example" }, { "id": "p-eph-1", "name": "example + other", "ephemeral": true }],
+              "environments": [
+                { "record": { "kind": "coda/work-environment@3", "id": "77777777-7777-4777-8777-777777777777" }, "revision": "1:4", "name": "Mac Studio", "state": "active", "machine": true,
+                  "below": [{ "kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666", "name": "research" }] },
+                { "record": { "kind": "coda/work-environment@3", "id": "66666666-6666-4666-8666-666666666666" }, "revision": "2:1", "name": "research", "icon": "magnifyingglass", "state": "active",
+                  "below": [{ "kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222", "name": "example" }] },
+                { "record": { "kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222" }, "revision": "3:2", "name": "example", "state": "active", "opens": { "kind": "coda/project@1", "id": "p-1" },
+                  "below": [{ "kind": "coda/project@1", "id": "p-1", "name": "example", "path": "/work/example", "empty": false }] }
+              ],
+              "projects": [
+                { "id": "p-1", "name": "example", "environment": { "kind": "coda/work-environment@3", "id": "22222222-2222-4222-8222-222222222222" }, "plugins": ["workflows"] },
+                { "id": "p-eph-1", "name": "example + other", "ephemeral": true, "plugins": ["workflows"] }
+              ],
               "threads": [
                 { "id": "t-1", "title": "修复登录", "projectId": "p-1", "parentThreadId": null, "archived": false, "pinned": false, "updatedAt": 1765000000000,
                   "settledAt": 1765000000000, "readSettledAt": 1764999990000, "activity": "idle", "workflow": null, "childCount": 2 }
@@ -274,7 +266,7 @@
                   "id": "t-preset",
                   "title": "评审这份稿件",
                   "workEnvironment": {
-                    "kind": "coda/work-environment@1",
+                    "kind": "coda/work-environment@3",
                     "holder": "11111111-1111-1111-1111-111111111111",
                     "id": "88888888-8888-8888-8888-888888888888"
                   },
@@ -362,9 +354,12 @@
             "unlistedThreads": { "description": "只在第 2 版：退出了列表、会话还在。", "type": "array", "items": { "type": "string" } },
             "order": { "description": "顺序变了时，完整的会话 ID 顺序。", "type": "array", "items": { "type": "string" } },
             "sections": {
-              "description": "变过的其他区段，整份，键同快照。其中 projects 的条目与快照的 projects 相同（可选的 ephemeral 标明匿名临时组合）。",
+              "description": "变过的其他区段，整份，键同快照。其中 projects、environments 的条目与快照的同名区段相同。一条环境改了插件开关、名字或挂载，受影响的后代目录的 projects 行一起变；后代环境的 ID 列在 records[\"coda/work-environment@3\"] 里，打开着的重读 get。",
               "type": "object",
-              "properties": { "projects": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/projectRow" } } }
+              "properties": {
+                "environments": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRow" } },
+                "projects": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/projectRow" } }
+              }
             },
             "sectionEntries": {
               "description": "逐条比较的区段。workflowRuns 按 runId 比较，第 1 版的输入框和提交记录按 id 比较。entries 是变过的条目，列出哪些或顺序变了时 order 给完整的键顺序。",
@@ -414,7 +409,7 @@
                 {
                   "id": "t-sealed",
                   "workEnvironment": {
-                    "kind": "coda/work-environment@1",
+                    "kind": "coda/work-environment@3",
                     "holder": "11111111-1111-1111-1111-111111111111",
                     "id": "22222222-2222-2222-2222-222222222222"
                   },
@@ -491,7 +486,7 @@
                   "id": "t-preset",
                   "title": "评审这份稿件",
                   "workEnvironment": {
-                    "kind": "coda/work-environment@1",
+                    "kind": "coda/work-environment@3",
                     "holder": "11111111-1111-1111-1111-111111111111",
                     "id": "88888888-8888-8888-8888-888888888888"
                   },
@@ -574,7 +569,7 @@
                   "id": "t-preset-child",
                   "title": "第二节",
                   "workEnvironment": {
-                    "kind": "coda/work-environment@1",
+                    "kind": "coda/work-environment@3",
                     "holder": "11111111-1111-1111-1111-111111111111",
                     "id": "88888888-8888-8888-8888-888888888888"
                   },
@@ -704,7 +699,7 @@
               "thread": {
                 "id": "t-sealed",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "22222222-2222-2222-2222-222222222222"
                 },
@@ -750,7 +745,7 @@
                 "id": "t-preset",
                 "title": "评审这份稿件",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "88888888-8888-8888-8888-888888888888"
                 },
@@ -1211,7 +1206,7 @@
                   "id": "t-preset-child",
                   "title": "第二节",
                   "workEnvironment": {
-                    "kind": "coda/work-environment@1",
+                    "kind": "coda/work-environment@3",
                     "holder": "11111111-1111-1111-1111-111111111111",
                     "id": "88888888-8888-8888-8888-888888888888"
                   },
@@ -1299,7 +1294,7 @@
                   "id": "t-preset-old",
                   "title": "评审这份稿件",
                   "workEnvironment": {
-                    "kind": "coda/work-environment@1",
+                    "kind": "coda/work-environment@3",
                     "holder": "11111111-1111-1111-1111-111111111111",
                     "id": "88888888-8888-8888-8888-888888888888"
                   },
@@ -1442,8 +1437,8 @@
       "method": "POST",
       "path": "/v1/calls",
       "auth": "bearer",
-      "description": "机主原生客户端调用本机 coda/machine@1 的两个环境操作，不进入权限组。读、建、改、绑定、启停与退役都走 coda/work-environment@2 与 coda/environment-manager@1 自己的操作。read-blueprint 按来源导入，或按 @2 环境与修订号重读它跟踪的来源，只更新缓存，返回来源、草稿定义与逐项差异，写入仍经 draft 与 save。set-environment-secrets 只写 @2 环境私有插件的密文，patch 按设置键给新值，null 清除，按 requestId 去重，结果为空对象。",
-      "requires": "health.environmentManager 的开关已开且锚点就绪。拒绝跨机、访客、插件、会话及好友。",
+      "description": "机主原生客户端调用本机 coda/machine@1 的两个环境操作，不进入权限组。读、建、改、挂载、绑定、启停与删除都走 coda/work-environment@3 自己的操作。read-blueprint 按来源导入，或按环境与修订号重读它跟踪的来源，只更新缓存，返回来源、完整定义与逐项差异；写入由客户端带着这份定义调父环境的 create（导入）或这条环境的 save（拉取）。set-environment-secrets 只写环境私有插件（execution.plugins 里 scope 为 private 的）的密文，patch 按设置键给新值，null 清除，按 requestId 去重，结果为空对象。",
+      "requires": "快照有 environments 区段。拒绝跨机、访客、插件、会话及好友。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -1462,9 +1457,9 @@
                 }
               ]
             },
-            "v2": {
+            "environment": {
               "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/workEnvironmentRef"}],
-              "type": "object", "properties": {"kind": {"const": "coda/work-environment@2"}}
+              "type": "object", "properties": {"kind": {"const": "coda/work-environment@3"}}
             }
           },
           "type": "object",
@@ -1505,7 +1500,7 @@
                       "type": "object",
                       "required": ["workEnvironment", "expectedRevision"],
                       "properties": {
-                        "workEnvironment": {"$ref": "#/$defs/v2"},
+                        "workEnvironment": {"$ref": "#/$defs/environment"},
                         "expectedRevision": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentRevision"}
                       },
                       "additionalProperties": false
@@ -1522,7 +1517,7 @@
                   "type": "object",
                   "required": ["workEnvironment", "plugin", "patch"],
                   "properties": {
-                    "workEnvironment": {"$ref": "#/$defs/v2"},
+                    "workEnvironment": {"$ref": "#/$defs/environment"},
                     "plugin": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentPluginId"},
                     "patch": {
                       "type": "object",
@@ -1571,7 +1566,7 @@
                   "required": ["origin", "spec", "changes"],
                   "properties": {
                     "origin": {"type": "object"},
-                    "spec": {"type": "object", "description": "完整 @2 草稿定义，由 workEnvironmentCallProblem 校验，不带 legacy。"},
+                    "spec": {"type": "object", "description": "coda/work-environment@3 的完整定义，由 workEnvironmentCallProblem 校验。拉取时 mounts、legacy 与 config.plugins 照当前的，可直接 save；导入时没有这几项。"},
                     "changes": {
                       "type": "array",
                       "items": {
@@ -1660,10 +1655,12 @@
             "origin": {"kind": "git", "repo": "https://example.org/blueprints.git", "path": "review", "ref": "main", "adoptedCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
             "spec": {
               "name": "评审台",
-              "harness": {"minimumIsolation": "app-sealed"},
               "origin": {"kind": "git", "repo": "https://example.org/blueprints.git", "path": "review", "ref": "main", "adoptedCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
-              "plugins": [{"plugin": "notes", "scope": "private", "source": {"kind": "npm", "package": "@example/notes", "version": "1.2.3", "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="}}],
-              "capabilities": {"mode": "explicit", "grants": [{"plugin": "notes", "protocol": "notes/notebook@1", "operation": "append"}]},
+              "config": {"execution": {
+                "harness": {"minimumIsolation": "app-sealed"},
+                "plugins": [{"plugin": "notes", "scope": "private", "source": {"kind": "npm", "package": "@example/notes", "version": "1.2.3", "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="}}],
+                "capabilities": {"grants": [{"plugin": "notes", "protocol": "notes/notebook@1", "operation": "append"}]}
+              }},
               "local": {"approved": {"plugins": [{"plugin": "notes", "source": {"kind": "npm", "package": "@example/notes", "version": "1.2.3", "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="}}], "grants": [{"plugin": "notes", "protocol": "notes/notebook@1", "operation": "append"}], "slots": []}}
             },
             "changes": [
@@ -1681,7 +1678,7 @@
               "record": {"kind": "coda/machine@1", "id": "11111111-1111-1111-1111-111111111111"},
               "operation": "set-environment-secrets",
               "input": {
-                "workEnvironment": {"kind": "coda/work-environment@2", "holder": "11111111-1111-1111-1111-111111111111", "id": "22222222-2222-2222-2222-222222222222"},
+                "workEnvironment": {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "22222222-2222-2222-2222-222222222222"},
                 "plugin": "mail",
                 "patch": {"mail.token": "secret-value", "mail.accounts": {"primary": {".row": "primary", "password": null}}}
               },
@@ -2832,7 +2829,7 @@
               "defaultTarget": {
                 "kind": "thread",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "22222222-2222-2222-2222-222222222222"
                 },
@@ -2858,7 +2855,7 @@
                 "defaultTarget": {
                   "kind": "thread",
                   "workEnvironment": {
-                    "kind": "coda/work-environment@1",
+                    "kind": "coda/work-environment@3",
                     "holder": "11111111-1111-1111-1111-111111111111",
                     "id": "22222222-2222-2222-2222-222222222222"
                   },
@@ -2871,7 +2868,7 @@
                 },
                 "thread": null,
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "22222222-2222-2222-2222-222222222222"
                 },
@@ -2889,7 +2886,7 @@
                     "target": {
                       "kind": "thread",
                       "workEnvironment": {
-                        "kind": "coda/work-environment@1",
+                        "kind": "coda/work-environment@3",
                         "holder": "11111111-1111-1111-1111-111111111111",
                         "id": "22222222-2222-2222-2222-222222222222"
                       },
@@ -2905,7 +2902,7 @@
                     "state": "done",
                     "thread": "t-sealed",
                     "workEnvironment": {
-                      "kind": "coda/work-environment@1",
+                      "kind": "coda/work-environment@3",
                       "holder": "11111111-1111-1111-1111-111111111111",
                       "id": "22222222-2222-2222-2222-222222222222"
                     },
@@ -2943,7 +2940,7 @@
                 "defaultTarget": {"kind": "message", "thread": "t-sealed"},
                 "thread": "t-sealed",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "22222222-2222-2222-2222-222222222222"
                 },
@@ -2964,7 +2961,7 @@
                     "state": "done",
                     "thread": "t-sealed",
                     "workEnvironment": {
-                      "kind": "coda/work-environment@1",
+                      "kind": "coda/work-environment@3",
                       "holder": "11111111-1111-1111-1111-111111111111",
                       "id": "22222222-2222-2222-2222-222222222222"
                     },
@@ -3008,7 +3005,7 @@
                 },
                 "thread": "t-sealed",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "22222222-2222-2222-2222-222222222222"
                 },
@@ -3032,7 +3029,7 @@
                     "state": "done",
                     "thread": "t-sealed",
                     "workEnvironment": {
-                      "kind": "coda/work-environment@1",
+                      "kind": "coda/work-environment@3",
                       "holder": "11111111-1111-1111-1111-111111111111",
                       "id": "22222222-2222-2222-2222-222222222222"
                     },
@@ -3057,7 +3054,7 @@
               "defaultTarget": {
                 "kind": "thread",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "22222222-2222-2222-2222-222222222222"
                 },
@@ -3083,7 +3080,7 @@
                 "defaultTarget": {
                   "kind": "thread",
                   "workEnvironment": {
-                    "kind": "coda/work-environment@1",
+                    "kind": "coda/work-environment@3",
                     "holder": "11111111-1111-1111-1111-111111111111",
                     "id": "22222222-2222-2222-2222-222222222222"
                   },
@@ -3096,7 +3093,7 @@
                 },
                 "thread": null,
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "22222222-2222-2222-2222-222222222222"
                 },
@@ -3114,7 +3111,7 @@
                     "target": {
                       "kind": "thread",
                       "workEnvironment": {
-                        "kind": "coda/work-environment@1",
+                        "kind": "coda/work-environment@3",
                         "holder": "11111111-1111-1111-1111-111111111111",
                         "id": "22222222-2222-2222-2222-222222222222"
                       },
@@ -3129,7 +3126,7 @@
                     "inputId": null,
                     "state": "refused",
                     "workEnvironment": {
-                      "kind": "coda/work-environment@1",
+                      "kind": "coda/work-environment@3",
                       "holder": "11111111-1111-1111-1111-111111111111",
                       "id": "22222222-2222-2222-2222-222222222222"
                     },
@@ -3168,7 +3165,7 @@
                 "defaultTarget": {"kind": "message", "thread": "t-sealed"},
                 "thread": "t-sealed",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "22222222-2222-2222-2222-222222222222"
                 },
@@ -3188,7 +3185,7 @@
                     "inputId": null,
                     "state": "refused",
                     "workEnvironment": {
-                      "kind": "coda/work-environment@1",
+                      "kind": "coda/work-environment@3",
                       "holder": "11111111-1111-1111-1111-111111111111",
                       "id": "22222222-2222-2222-2222-222222222222"
                     },
@@ -3243,7 +3240,7 @@
               "defaultTarget": {
                 "kind": "thread",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "88888888-8888-8888-8888-888888888888"
                 },
@@ -3269,7 +3266,7 @@
                 "defaultTarget": {
                   "kind": "thread",
                   "workEnvironment": {
-                    "kind": "coda/work-environment@1",
+                    "kind": "coda/work-environment@3",
                     "holder": "11111111-1111-1111-1111-111111111111",
                     "id": "88888888-8888-8888-8888-888888888888"
                   },
@@ -3278,7 +3275,7 @@
                 },
                 "thread": null,
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "88888888-8888-8888-8888-888888888888"
                 },
@@ -3294,7 +3291,7 @@
                     "target": {
                       "kind": "thread",
                       "workEnvironment": {
-                        "kind": "coda/work-environment@1",
+                        "kind": "coda/work-environment@3",
                         "holder": "11111111-1111-1111-1111-111111111111",
                         "id": "88888888-8888-8888-8888-888888888888"
                       },
@@ -3306,7 +3303,7 @@
                     "state": "done",
                     "thread": "t-preset",
                     "workEnvironment": {
-                      "kind": "coda/work-environment@1",
+                      "kind": "coda/work-environment@3",
                       "holder": "11111111-1111-1111-1111-111111111111",
                       "id": "88888888-8888-8888-8888-888888888888"
                     },
@@ -3330,7 +3327,7 @@
               "defaultTarget": {
                 "kind": "thread",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
                 }
@@ -3355,7 +3352,7 @@
                 "defaultTarget": {
                   "kind": "thread",
                   "workEnvironment": {
-                    "kind": "coda/work-environment@1",
+                    "kind": "coda/work-environment@3",
                     "holder": "11111111-1111-1111-1111-111111111111",
                     "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
                   },
@@ -3364,7 +3361,7 @@
                 },
                 "thread": null,
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
                 },
@@ -3380,7 +3377,7 @@
                     "target": {
                       "kind": "thread",
                       "workEnvironment": {
-                        "kind": "coda/work-environment@1",
+                        "kind": "coda/work-environment@3",
                         "holder": "11111111-1111-1111-1111-111111111111",
                         "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
                       },
@@ -3392,7 +3389,7 @@
                     "state": "done",
                     "thread": "t-preset-single",
                     "workEnvironment": {
-                      "kind": "coda/work-environment@1",
+                      "kind": "coda/work-environment@3",
                       "holder": "11111111-1111-1111-1111-111111111111",
                       "id": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
                     },
@@ -3441,7 +3438,7 @@
                 },
                 "thread": "t-preset",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "88888888-8888-8888-8888-888888888888"
                 },
@@ -3463,7 +3460,7 @@
                     "state": "done",
                     "thread": "t-preset",
                     "workEnvironment": {
-                      "kind": "coda/work-environment@1",
+                      "kind": "coda/work-environment@3",
                       "holder": "11111111-1111-1111-1111-111111111111",
                       "id": "88888888-8888-8888-8888-888888888888"
                     },
@@ -3513,7 +3510,7 @@
                 },
                 "thread": "t-preset",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "88888888-8888-8888-8888-888888888888"
                 },
@@ -3536,7 +3533,7 @@
                     "state": "done",
                     "thread": "t-preset",
                     "workEnvironment": {
-                      "kind": "coda/work-environment@1",
+                      "kind": "coda/work-environment@3",
                       "holder": "11111111-1111-1111-1111-111111111111",
                       "id": "88888888-8888-8888-8888-888888888888"
                     },
@@ -3584,7 +3581,7 @@
                 },
                 "thread": "t-preset",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "88888888-8888-8888-8888-888888888888"
                 },
@@ -3605,7 +3602,7 @@
                     "inputId": null,
                     "state": "refused",
                     "workEnvironment": {
-                      "kind": "coda/work-environment@1",
+                      "kind": "coda/work-environment@3",
                       "holder": "11111111-1111-1111-1111-111111111111",
                       "id": "88888888-8888-8888-8888-888888888888"
                     },
@@ -3630,7 +3627,7 @@
               "defaultTarget": {
                 "kind": "thread",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "88888888-8888-8888-8888-888888888888"
                 },
@@ -3737,7 +3734,7 @@
               "defaultTarget": {
                 "kind": "thread",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "88888888-8888-8888-8888-888888888888"
                 },
@@ -3773,7 +3770,7 @@
               "defaultTarget": {
                 "kind": "thread",
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "88888888-8888-8888-8888-888888888888"
                 },
@@ -3857,7 +3854,7 @@
                 "defaultTarget": {
                   "kind": "thread",
                   "workEnvironment": {
-                    "kind": "coda/work-environment@1",
+                    "kind": "coda/work-environment@3",
                     "holder": "11111111-1111-1111-1111-111111111111",
                     "id": "22222222-2222-2222-2222-222222222222"
                   },
@@ -3870,7 +3867,7 @@
                 },
                 "thread": null,
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "22222222-2222-2222-2222-222222222222"
                 },
@@ -3930,7 +3927,7 @@
                 "defaultTarget": {
                   "kind": "thread",
                   "workEnvironment": {
-                    "kind": "coda/work-environment@1",
+                    "kind": "coda/work-environment@3",
                     "holder": "11111111-1111-1111-1111-111111111111",
                     "id": "88888888-8888-8888-8888-888888888888"
                   },
@@ -3939,7 +3936,7 @@
                 },
                 "thread": null,
                 "workEnvironment": {
-                  "kind": "coda/work-environment@1",
+                  "kind": "coda/work-environment@3",
                   "holder": "11111111-1111-1111-1111-111111111111",
                   "id": "88888888-8888-8888-8888-888888888888"
                 },
@@ -3955,7 +3952,7 @@
                     "target": {
                       "kind": "thread",
                       "workEnvironment": {
-                        "kind": "coda/work-environment@1",
+                        "kind": "coda/work-environment@3",
                         "holder": "11111111-1111-1111-1111-111111111111",
                         "id": "88888888-8888-8888-8888-888888888888"
                       },
@@ -3967,7 +3964,7 @@
                     "state": "done",
                     "thread": "t-preset",
                     "workEnvironment": {
-                      "kind": "coda/work-environment@1",
+                      "kind": "coda/work-environment@3",
                       "holder": "11111111-1111-1111-1111-111111111111",
                       "id": "88888888-8888-8888-8888-888888888888"
                     },
@@ -4350,7 +4347,7 @@
         {
           "name": "重试成品席位会话的准备",
           "request": {"method": "POST", "path": "/v1/threads/t-preset/retry", "query": {"listing": "3"}, "body": {"requestId": "r-preset-next", "commandId": "c-preset-1"}},
-          "response": { "status": 200, "body": {"operation": {"requestId": "r-preset-next", "threadId": "t-preset", "inputId": "in-preset-2", "stage": "accepted", "clearedDraftRevision": null}, "thread": {"id": "t-preset", "title": "评审这份稿件", "workEnvironment": {"kind": "coda/work-environment@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-8888-8888-888888888888"}, "workspaceMounted": false, "views": [], "preset": {"presetId": "reviewer", "title": "评审员"}, "parentThreadId": null, "archived": false, "pinned": false, "updatedAt": 1765000000000, "settledAt": 1765000000000, "readSettledAt": 1765000000000, "activity": "working", "workflow": null, "historyVersion": 3}, "input": {"id": "in-preset-2"}, "checkout": null, "writeVersion": {"epoch": "e", "revision": 7}} }
+          "response": { "status": 200, "body": {"operation": {"requestId": "r-preset-next", "threadId": "t-preset", "inputId": "in-preset-2", "stage": "accepted", "clearedDraftRevision": null}, "thread": {"id": "t-preset", "title": "评审这份稿件", "workEnvironment": {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "88888888-8888-8888-8888-888888888888"}, "workspaceMounted": false, "views": [], "preset": {"presetId": "reviewer", "title": "评审员"}, "parentThreadId": null, "archived": false, "pinned": false, "updatedAt": 1765000000000, "settledAt": 1765000000000, "readSettledAt": 1765000000000, "activity": "working", "workflow": null, "historyVersion": 3}, "input": {"id": "in-preset-2"}, "checkout": null, "writeVersion": {"epoch": "e", "revision": 7}} }
         },
         {
           "name": "成品席位会话的重试夹带执行字段：硬拒",
