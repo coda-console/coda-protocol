@@ -2,6 +2,15 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.97.0 — 2026-12-25
+
+具名进程可以跨代接回和停止。`plugin.d.mts` 只新增类型声明，执行在宿主（API Level 105）；是内部面新增，稳定面未变。
+
+- 模块的 `coda` 对象加可选成员 `processes`（`NamedProcesses`）：`get(name)` 返回本插件清单 `contributes.processes` 里还在跑的进程（`NamedProcess`：`name`、`tag`、`exited`、`stop()`），没在跑返回 `null`，只读。插件用 `typeof coda.processes?.get === 'function'` 检测。
+- `stop()` 停的是这次 `get` 到的实例（整个进程组），完成后才释放名字，幂等，不碰后来者。`exited` 在本后端仍持有子进程时给真实退出码，否则是 `{ code: null, signal: null }`。
+- `SpawnOptions` 加 `tag`：只能和 `name` 一起用，非空，至多 256 个 UTF-8 字节，不含控制字符。
+- `onDispose` 的注释写明：模块收尾不停具名进程，卸载插件时宿主才停。
+
 ## 6.96.0 — 2026-12-24
 
 加入挂点时可以写触发条件：`<coda:join hook="check" trigger:when="=event.repo = source.repo" />`，根元素声明 `xmlns:trigger="https://coda.pub/schema/trigger/1.0"`。目前宿主只检查和读出，不按它决定跑不跑；没写就是要跑；更早的 Coda 会忽略它。写法与出错规则见 README 的「触发条件」。流程方言是内部面，`coda:` 的写法没有变，稳定面未变。

@@ -299,6 +299,11 @@ export interface SpawnOptions {
    */
   name?: string;
   /**
+   * Only with `name`: not empty, at most 256 UTF-8 bytes, no control characters, else `invalid_input` of `none` effect. The
+   * host keeps it as it is with the process's registration, and `coda.processes.get` hands it back (API Level 105).
+   */
+  tag?: string;
+  /**
    * An ID of a live project on this machine: the process's `CODA_PLUGIN_SETTINGS` and `CODA_PLUGIN_SECRETS` are then
    * resolved for that project (machine level, then tag, then directory). Left out, they stay the machine-level ones. The
    * project must be a live one that exists on this machine and in which this plugin is in effect, else the call is refused.
@@ -326,6 +331,49 @@ export interface Process {
   exited: Promise<{ code: number | null; signal: string | null }>;
   /** Sends it `signal` (SIGTERM by default), the process alone, as `ChildProcess.kill` does. */
   kill(signal?: string): void;
+}
+
+/** A running named process as `coda.processes.get` found it: a handle of that one instance, never of a later one of its name. */
+export interface NamedProcess {
+  readonly name: string;
+  /** The `tag` it was spawned with; `null` for none, an entry registered before there were tags among them. */
+  readonly tag: string | null;
+  /**
+   * Settles once the root process has exited: with its real `code` and `signal` while this backend still holds it as its child,
+   * else `{ code: null, signal: null }`. Fails (`interrupted`) if the module loses touch with the host.
+   */
+  readonly exited: Promise<{ code: number | null; signal: string | null }>;
+  /**
+   * Stops this instance, its whole process group; its registration, token and name are released only once that is done.
+   * Idempotent: of an instance already gone it succeeds, one being cleaned up after its exit is waited for and then succeeds,
+   * and a later process of the name is never touched; concurrent stops of one instance are merged. Authorized anew by where
+   * the call it is made under comes from, not the `get`'s. Fails with a `CallError`:
+   * - `service_unavailable`, `none`: the OS could not be asked, the registration is damaged, the process cannot be told apart
+   *   for sure, or the token does not match: no signal is sent, the registration and token kept;
+   * - `service_unavailable`, `unknown`: signalled, but it timed out, could not be checked again or its registration could not
+   *   be removed: the name stays taken;
+   * - `forbidden`, `none`: as of `get`; `call_ended`: a request of an outdated module while it is being replaced;
+   * - `interrupted`, `unknown`: the request was sent and the connection to the host broke before its answer.
+   */
+  stop(): Promise<void>;
+}
+
+/** The named processes of this plugin that are running, those an earlier module or plugin host started among them. */
+export interface NamedProcesses {
+  /**
+   * The running process of `name`, one of this plugin's `contributes.processes`, no other plugin's; `null` when it is confirmed
+   * that none runs (one that exited while the backend was down, or whose PID now belongs to a later process, included). Reads
+   * only: the registry is not changed. Fails with a `CallError`, its `effects` `none`:
+   * - `invalid_input`: `name` is not written as a name is;
+   * - `not_found`: a well-formed name the manifest does not declare;
+   * - `conflict`: it is starting, being cleaned up after its exit, or being stopped; try again;
+   * - `service_unavailable`: the OS could not be asked, the registration is damaged, the process cannot be told apart for
+   *   sure, or the token does not match;
+   * - `forbidden`: under a restricted guest's call, from a preview worker, with a token beyond its rights, or with an origin
+   *   no longer valid;
+   * - `call_ended`: a request of an outdated module while it is being replaced.
+   */
+  get(name: string): Promise<NamedProcess | null>;
 }
 
 /** How `openStream` asks a record's stream. */
@@ -579,6 +627,11 @@ export interface Coda {
    */
   spawn(command: string, args?: string[], options?: SpawnOptions): Promise<Process>;
   /**
+   * Takes back or stops a named process already running, one an earlier module started too. From API Level 105; an older
+   * host has none, so a plugin asks `typeof coda.processes?.get === 'function'`.
+   */
+  readonly processes?: NamedProcesses;
+  /**
    * Serves the plugin's own bytes at `/v1/plugins/<plugin>/services/<id>/…`, any method a standard
    * `Request` takes: all but `CONNECT`, `TRACE` and `TRACK`. Done once Coda has it; the handle's
    * `dispose()` withdraws it and breaks off its exchanges. Throws for an ID a service of the plugin has already
@@ -637,7 +690,9 @@ export interface Coda {
    * plugin host's 2 seconds to stop, past which the process is ended. After a failed activation (which calls no
    * `deactivate`), the module is not activated again before they are done, or the wait, which is bounded, runs out. What
    * is registered through `coda` (`handle`, `watch`, `on`, `settings.onChange`, `serve`, …) the host withdraws itself and
-   * needs no cleanup here; the manifest's named processes (`contributes.processes`) are not cleaned up with the plugin.
+   * needs no cleanup here; the manifest's named processes (`contributes.processes`) are not stopped as the module is
+   * cleaned up: the host stops them only when the plugin is uninstalled, and a later module takes one back with
+   * `processes.get`.
    * Throws a `TypeError` for an `fn` that is no function.
    */
   onDispose(fn: () => void | Promise<void>): void;
