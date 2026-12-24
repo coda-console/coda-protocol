@@ -908,7 +908,7 @@ status：
 `activity.participant` 须是 `status.participants` 中某一项的 `id`；Provider 负责保证这个对应关系。`text` 是 1 到 200 个字符的单行文字（不含换行符），如「正在搜索代码」。
 像聊天软件的「正在输入」：Provider 不提供就不写，对方停下时删掉整个 `activity`。它不是消息，不进 `read`，不推进 `head`。
 
-`accepts` 是一个对象，键是媒体 part 的 `type`，值是这一类型的限制，没有限制就写 `{}`。本版本只有 `audio` 一个键，以后要收别的类型再加键：
+`accepts` 是一个对象，键是媒体 part 的 `type`，值是这一类型的限制，没有限制就写 `{}`。只有 `audio` 一个键；图片、视频、文件收不收，由 `read` 结果的 `attachments` 答，见下：
 
 | 键 | 值 |
 | --- | --- |
@@ -918,7 +918,7 @@ status：
 不写、或读不到（404、`owner` 连不上）时，观察方用名字代替（如名字的第一个字），不当成错误。头像换了，Provider 就换一个 `path`，观察方按 `owner` 加 `path` 缓存。
 旧写法 `{ service, path }` **将退役，改写指针**，现在照收：头像图片在 provider 插件登记的本机流式服务里的路径，`service` 1 到 200 个字符，`path` 1 到 2048 个字符，两个都要有，不能和指针的字段混写；在记录持有方的 `/v1/plugins/<provider 插件>/services/<service>/<path>`。
 
-不写 `accepts` 就是只收文字。客户端据此决定显示不显示录音入口，录音时到 `maxDuration` 自动停止。放在 status 而不在 spec，是因为 Provider 的能力可能随状态变化，例如手机上的麦克风权限被收回。
+不写 `accepts` 就是不收语音。客户端据此决定显示不显示录音入口，录音时到 `maxDuration` 自动停止。放在 status 而不在 spec，是因为 Provider 的能力可能随状态变化，例如手机上的麦克风权限被收回。
 
 ```json
 {"participants": [], "accepts": {"audio": {"maxDuration": 60}}}
@@ -929,17 +929,19 @@ status：
 
 观察方 watch 这条记录，`head` 变了就用 `read` 读游标之后的消息。`read` 与 `draft` 是立即结果，`read` 是 `safe` 的，`draft` 是 `idempotent` 的；`post` 开运行；击键走流 `draft`，见下：
 
-- `read`：输入 `{ after?, before?, limit?, accept? }`，`after`、`before` 是游标，`limit` 为 1 到 100；结果 `{ messages, cursor, more }`，没有消息时 `cursor` 为 `null`。`messages` 总按先后排，旧的在前：
+- `read`：输入 `{ after?, before?, limit?, accept? }`，`after`、`before` 是游标，`limit` 为 1 到 100；结果 `{ messages, cursor, more, attachments? }`，没有消息时 `cursor` 为 `null`。`messages` 总按先后排，旧的在前：
   - 都不带游标：最新的 `limit` 条，`more` 表示更早还有没有；客户端打开会话时先读这一页；
   - 只带 `after`：这个游标之后的，`more` 表示之后还有没有；
   - 只带 `before`：这个游标之前最新的 `limit` 条，`more` 表示更早还有没有；往前翻页就拿这一页第一条的 `cursor` 作下一次的 `before`；
   - `after` 与 `before` 不能同时带；
-  - `accept` 是读的一方另外认得的 part，目前只有 `"reference"`。读的一方没要就只给文字：结果里不带 `reference`，`text` 里已写着它，所以旧的读法不受影响。持有会话的机器或 Provider 旧、不认得 `accept` 时会拒绝，去掉它再读一次。
+  - `accept` 是读的一方另外要的东西，有 `"reference"` 与 `"attachments"`，可以同时写，各写一次。没要就绝不给，所以旧的读法不受影响。持有会话的机器或 Provider 旧、不认得 `accept` 或其中一项时会拒绝：每被拒一次，就按 `"attachments"`、`"reference"` 的顺序去掉请求里还写着的一项再读，一项不剩时整个省略 `accept`（更旧的实现不认这个字段）；
+  - 没要 `"reference"` 就只给文字：结果里不带 `reference`，`text` 里已写着它；
+  - 要了 `"attachments"`，结果才可以带 `attachments: { types, maxSize, maxCount }`，说这个对话的 `post` 收哪些用 `upload` 引用的附件：`types` 是 `image`、`video`、`file` 里的几种，不空、不重复；`maxSize` 是单个附件最多多少字节，`maxCount` 是一条消息最多几个，都是正整数。三项都要有。它说的是整个对话，与读哪一页无关；要了而结果里没有，或去掉它才读得成，都是不收，客户端不显示附件入口。语音不在这里，只看 `status.accepts.audio`。
 - `post`（`run: true`）：输入 `{ text, parts?, replyTo?, mentions? }`，以 `self` 发一条消息。发一条可能要十几秒到几十秒（排队、按真人节奏输入、发出后确认），所以开运行：
   - 发送者固定是 `self`；重发同一个 `requestId`，得到的是同一个运行，只发一次；
   - 运行 `completed` 时，`result` 是 `{ message: { id, cursor } }`，就是以后 `read` 会读到的那条消息；
   - 发送失败时运行为 `failed`，`result` 是 `{ code, message }`；不确定发没发出去时（例如输入到一半进程没了）`code` 为 `unknown`，调用方显示「结果未知」，不自动重发；
-  - 输入里有 `status.accepts` 没声明的媒体 part，或超出它声明的限制（比如语音长过 `maxDuration`）时，运行 `failed`，`code` 为 `unsupported`；
+  - 输入里有没声明收的媒体 part（语音看 `status.accepts`，其余看 `read` 结果的 `attachments`），或超出声明的限制（比如语音长过 `maxDuration`）时，运行 `failed`，`code` 为 `unsupported`；
   - 输入里的媒体 part 可以用 `upload` 引用记录持有方的上传，见下；
   - 输入里可以带 `reference`；不收它的一方在发之前整条拒绝，不去掉它照发。它不是媒体，不写进 `status.accepts`；
   - 取消沿用 `coda/run@1` 的 `cancel`：还没开始发的停下，得到 `canceled`；已经开始发的，Provider 可以不停，是否停下看 status；
@@ -1128,7 +1130,7 @@ parseBlobPath('plugins/wechat/services/media/../secret'); // null
 - `blob` 给出的文件应当是常见播放器能直接播放的格式（如 AAC/M4A、MP3、WAV），`mime` 写实际给出的格式；对方平台的原始编码不能直接播时，由 Provider 转换；
 - 观察方看不懂 `audio` 时照常退回 `text`：Provider 给语音消息写一个可读的 `text` 兜底，例如「[语音] 5″」，具体写法由 Provider 定。
 
-发语音时，调用方先把录好的文件传到记录的持有方（`POST /v1/uploads`），再在 `post` 里用 `upload` 引用；持有方的 Coda 负责把上传交给 Provider 读取，Provider 不经网络取。本版本 `upload` 只要求 Provider 对 `audio` 支持，其他类型以后再说。
+发语音时，调用方先把录好的文件传到记录的持有方（`POST /v1/uploads`），再在 `post` 里用 `upload` 引用；持有方的 Coda 负责把上传交给 Provider 读取，Provider 不经网络取。Provider 只须对它声明收的类型支持 `upload`：语音由 `status.accepts` 声明，图片、视频、文件由 `read` 结果的 `attachments` 声明。
 
 一个媒体分三档，从小到大：
 

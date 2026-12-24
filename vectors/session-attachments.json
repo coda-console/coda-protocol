@@ -1,0 +1,406 @@
+{
+  "$schema": "./session-attachments.schema.json",
+  "exchange": {
+    "attachments": {
+      "input": {
+        "limit": 50,
+        "accept": [
+          "attachments"
+        ]
+      },
+      "result": {
+        "messages": [
+          {
+            "id": "m1",
+            "cursor": "c1",
+            "sender": "u1",
+            "text": "给你用 @远程浏览器 · dickda1"
+          }
+        ],
+        "cursor": "c1",
+        "more": false,
+        "attachments": {
+          "types": [
+            "image",
+            "video",
+            "file"
+          ],
+          "maxSize": 104857600,
+          "maxCount": 9
+        }
+      }
+    },
+    "both": {
+      "input": {
+        "limit": 50,
+        "accept": [
+          "reference",
+          "attachments"
+        ]
+      },
+      "result": {
+        "messages": [
+          {
+            "id": "m1",
+            "cursor": "c1",
+            "sender": "u1",
+            "text": "给你用 @远程浏览器 · dickda1",
+            "parts": [
+              {
+                "type": "text",
+                "text": "给你用 "
+              },
+              {
+                "type": "reference",
+                "kindTitle": "远程浏览器",
+                "symbol": "globe",
+                "title": "远程浏览器",
+                "machine": "dickda1"
+              }
+            ]
+          }
+        ],
+        "cursor": "c1",
+        "more": false,
+        "attachments": {
+          "types": [
+            "image",
+            "video",
+            "file"
+          ],
+          "maxSize": 104857600,
+          "maxCount": 9
+        }
+      }
+    },
+    "plain": {
+      "input": {
+        "limit": 50
+      },
+      "result": {
+        "messages": [
+          {
+            "id": "m1",
+            "cursor": "c1",
+            "sender": "u1",
+            "text": "给你用 @远程浏览器 · dickda1"
+          }
+        ],
+        "cursor": "c1",
+        "more": false
+      }
+    }
+  },
+  "input": {
+    "valid": [
+      {
+        "name": "attachments alone",
+        "value": {
+          "accept": [
+            "attachments"
+          ]
+        }
+      },
+      {
+        "name": "both",
+        "value": {
+          "accept": [
+            "reference",
+            "attachments"
+          ]
+        }
+      },
+      {
+        "name": "both, the other way round",
+        "value": {
+          "after": "c0",
+          "accept": [
+            "attachments",
+            "reference"
+          ]
+        }
+      },
+      {
+        "name": "reference alone",
+        "value": {
+          "accept": [
+            "reference"
+          ]
+        }
+      },
+      {
+        "name": "no accept",
+        "value": {
+          "limit": 1
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "attachments twice",
+        "value": {
+          "accept": [
+            "attachments",
+            "attachments"
+          ]
+        }
+      },
+      {
+        "name": "one not known besides",
+        "value": {
+          "accept": [
+            "attachments",
+            "audio"
+          ]
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "all three types",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "types": [
+              "image",
+              "video",
+              "file"
+            ],
+            "maxSize": 104857600,
+            "maxCount": 9
+          }
+        }
+      },
+      {
+        "name": "one type, the least of each",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "types": [
+              "file"
+            ],
+            "maxSize": 1,
+            "maxCount": 1
+          }
+        }
+      },
+      {
+        "name": "none taken, or not asked for",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "no types",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "maxSize": 104857600,
+            "maxCount": 9
+          }
+        }
+      },
+      {
+        "name": "no maxSize",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "types": [
+              "image",
+              "video",
+              "file"
+            ],
+            "maxCount": 9
+          }
+        }
+      },
+      {
+        "name": "no maxCount",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "types": [
+              "image",
+              "video",
+              "file"
+            ],
+            "maxSize": 104857600
+          }
+        }
+      },
+      {
+        "name": "types empty",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "types": [],
+            "maxSize": 104857600,
+            "maxCount": 9
+          }
+        }
+      },
+      {
+        "name": "a type twice",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "types": [
+              "image",
+              "image"
+            ],
+            "maxSize": 104857600,
+            "maxCount": 9
+          }
+        }
+      },
+      {
+        "name": "audio",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "types": [
+              "image",
+              "audio"
+            ],
+            "maxSize": 104857600,
+            "maxCount": 9
+          }
+        }
+      },
+      {
+        "name": "maxSize 0",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "types": [
+              "image",
+              "video",
+              "file"
+            ],
+            "maxSize": 0,
+            "maxCount": 9
+          }
+        }
+      },
+      {
+        "name": "maxSize not whole",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "types": [
+              "image",
+              "video",
+              "file"
+            ],
+            "maxSize": 1.5,
+            "maxCount": 9
+          }
+        }
+      },
+      {
+        "name": "maxSize a string",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "types": [
+              "image",
+              "video",
+              "file"
+            ],
+            "maxSize": "104857600",
+            "maxCount": 9
+          }
+        }
+      },
+      {
+        "name": "maxCount 0",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "types": [
+              "image",
+              "video",
+              "file"
+            ],
+            "maxSize": 104857600,
+            "maxCount": 0
+          }
+        }
+      },
+      {
+        "name": "maxCount not whole",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "types": [
+              "image",
+              "video",
+              "file"
+            ],
+            "maxSize": 104857600,
+            "maxCount": 1.5
+          }
+        }
+      },
+      {
+        "name": "a key besides",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": {
+            "types": [
+              "image",
+              "video",
+              "file"
+            ],
+            "maxSize": 104857600,
+            "maxCount": 9,
+            "maxDuration": 60
+          }
+        }
+      },
+      {
+        "name": "null",
+        "value": {
+          "messages": [],
+          "cursor": null,
+          "more": false,
+          "attachments": null
+        }
+      }
+    ]
+  }
+}
