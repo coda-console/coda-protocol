@@ -202,6 +202,17 @@ header 恰好是 11 个字段。
 
 **接入**：本包 `test/vectors.test.mjs` 逐例核对，并断言 `plain` 的结果合加 `reference` 之前的 schema、`accepted` 的不合。后端用 `exchange` 核对没要就只给文字，用 `shareReceiver` 核对应答；客户端用 `session.part` 与 `shareReceiver` 核对解码，不认识的键忽略。
 
+## session-attachments
+
+**用途**：读外部会话时，怎样问出这个对话的 `post` 收哪些附件。
+
+- `exchange`：同一页读三次，`attachments` 只要 `"attachments"`，`both` 连 `"reference"` 一起要，`plain` 都没要，结果里两样都没有。
+- `input`、`result`：`coda/session@1` 的 `read` 输入与结果各自收（`valid`）与拒（`invalid`）的值。
+
+**来源**：`schemas/protocol/v1/session.json`。
+
+**接入**：本包 `test/vectors.test.mjs` 逐例核对，并断言 `plain` 的结果合加 `attachments` 之前的 schema、另两个的不合。后端用 `exchange` 核对没要就不带 `attachments`，用 `result` 核对 Provider 的应答；客户端用 `result` 核对解码，没有 `attachments` 就不显示附件入口。
+
 ## agent-runtime
 
 **用途**　对每个 case，取 `RUNTIME_CATALOG_FIELDS[field]` 单独校验 value，结果应为 valid。覆盖两种隔离、三种重载、就绪与未就绪、非法状态与额外字段。valid 只表示字段合法。

@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/session-attachments.schema.json",
+  "title": "Session attachments vectors: what a conversation of coda/session@1 takes, asked for with read",
+  "description": "How a reader learns which attachments the `post` of a conversation takes. `exchange`: one page of one conversation read three times: asking for `attachments`, for `reference` and `attachments`, and for nothing, whose result has neither. `input` and `result`: values the input and the result schema of `read` take (`valid`) and refuse (`invalid`).",
+  "type": "object",
+  "required": [
+    "exchange",
+    "input",
+    "result"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "exchange": {
+      "type": "object",
+      "required": [
+        "attachments",
+        "both",
+        "plain"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "attachments": {
+          "$ref": "#/$defs/read"
+        },
+        "both": {
+          "$ref": "#/$defs/read"
+        },
+        "plain": {
+          "$ref": "#/$defs/read"
+        }
+      }
+    },
+    "input": {
+      "$ref": "#/$defs/cases"
+    },
+    "result": {
+      "$ref": "#/$defs/cases"
+    }
+  },
+  "$defs": {
+    "read": {
+      "type": "object",
+      "required": [
+        "input",
+        "result"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    },
+    "cases": {
+      "type": "object",
+      "required": [
+        "valid",
+        "invalid"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "valid": {
+          "$ref": "#/$defs/list"
+        },
+        "invalid": {
+          "$ref": "#/$defs/list"
+        }
+      }
+    },
+    "list": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": true
+        }
+      }
+    }
+  }
+}

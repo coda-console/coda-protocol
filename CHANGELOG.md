@@ -2,6 +2,14 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.97.0 — 2026-12-25
+
+读外部会话时能问这个对话收哪些附件。全是新增的可选项，协议定义是内部面，稳定面未变。
+
+- `coda/session@1` 的 `read`：输入的 `accept` 另收 `"attachments"`，可与 `"reference"` 同时写。要了它，结果才可以带 `attachments: { types, maxSize, maxCount }`，说 `post` 收 `image`、`video`、`file` 中哪几种、单个多大、一条最多几个；要了而没有就是不收。没要就绝不给，结果仍合旧版 schema。
+- 语音仍看 `status.accepts.audio`；`status`、媒体片段、`post` 的输入与失败码都没变。
+- 新增共用向量 `session-attachments`。
+
 ## 6.96.0 — 2026-12-24
 
 加入挂点时可以写触发条件：`<coda:join hook="check" trigger:when="=event.repo = source.repo" />`，根元素声明 `xmlns:trigger="https://coda.pub/schema/trigger/1.0"`。目前宿主只检查和读出，不按它决定跑不跑；没写就是要跑；更早的 Coda 会忽略它。写法与出错规则见 README 的「触发条件」。流程方言是内部面，`coda:` 的写法没有变，稳定面未变。
