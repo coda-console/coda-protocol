@@ -19,6 +19,47 @@ Coda 与插件之间的约定，Coda 和插件都引用它，独立演进：
 
 流程方言的 **挂点**是流程之间互相找到的方式：被调用的流程在自己的 extensionElements 里写 `<coda:join hook name? detail? default? order?/>` 加入一个挂点（`hook` 是小写字母开头的名字，一个流程每个挂点只加入一次），`name`、`detail` 是它作为勾选项时的名字与说明，`default` 是否默认勾上（只写 true 或 false：挂点的列表在任何运行之外读出），`order` 是整数，小的在前；`inputs` 是它要从卡片拿的自己的文字参数（`coda:input`，type 为 string，逗号或空格分隔，最多 4 个，读流程时检查），`joinInputNames(join)` 读出这些名字。宿主用动作 `hook-joiners` 列出一个挂点的加入者（勾选项形状，带上各自的 `inputs`，可直接给 `coda:optionList`），用 `run-workflows` 的 `hook`（必写）调用它们，`only` 只调用勾中的几个。挂点名是普通字符串，传哪些参数、怎么选由声明它的宿主写在自己的说明里。流程属性 `coda:mergedOnly` 说它是否只运行已合并进默认分支的提交，不写为 false（任何提交都能跑）。`callActivity` 另有两个可选属性指明被调用的流程在哪里找：`coda:project` 是目标项目名或项目 ID（非空；不写则沿用父运行所在的项目），`coda:commit` 是目标提交（7–40 位小写十六进制 SHA；不写则同项目沿用既有的查找规则，跨项目取目标仓远端默认分支）。两者都可写静态值，或「=」开头的 FEEL 表达式（如 `=inputs.project`、`=prepare.client_sha`），文字里不收 `{{ … }}`；可只写 `coda:commit` 而不写 `coda:project`，也可与 `calledElement`、`coda:param` 并用；仍须有合法的 `calledElement`，仍不能在 `callActivity` 上写 `coda:output`，写在 `callActivity` 之外的节点或 process 上算无法识别。方言只检查写法与 FEEL 语法：项目与提交能否解析、提交是否在目标仓里、以及被调用流程声明了 `coda:mergedOnly` 时它是否已合并进默认分支，都由宿主在调用时按目标项目核对。这两个属性是 6.48.0 新增的，旧宿主读到会当作无法识别的内容，要运行写了它们的流程，宿主须已实现这一语义。
 
+加入挂点时可以写 **触发条件**：触发方只说发生了什么，要不要跑由流程自己用一行 FEEL 判断。**目前宿主只检查和读出，不按它决定跑不跑；没写就是要跑；更早的 Coda 会忽略它。** 条件写在独立的命名空间里，根元素上声明 `xmlns:trigger="https://coda.pub/schema/trigger/1.0"`（前缀可以换，认的是 URI）：
+
+```xml
+<coda:join hook="check" trigger:when="=event.repo = source.repo" />
+```
+
+条件能读的只有下面这些，由 `workflow/trigger.json` 定义（`CODA_TRIGGER_FACTS`）。字段都必填，不收多余的：
+
+| 名字 | 是什么 |
+| --- | --- |
+| `event.hook` | 挂点名 |
+| `event.repo` | 发生改动的仓的目录 ID |
+| `event.from`、`event.to` | 改动前后的完整提交，40 位小写十六进制 |
+| `event.files` | 改动文件的仓根相对路径，不重复，每一段都不能是空的、`.` 或 `..`；改名时新旧两个路径都在，删除的保留旧路径；空数组表示确实没有文件改动 |
+| `event.defaultBranch` | 默认分支名 |
+| `event.pr` | `{ number, url, base, head }`，`base` 是目标分支名，`head` 是提交；确实没有 PR 时为 `null` |
+| `source.repo` | 这条流程所在仓的目录 ID |
+
+宿主不知道的事实不能拿 `null` 或空数组顶替：那会被当成「没有 PR」「没有改动」。查不出来就不要求值，按出错处理。
+
+常用的三种条件（写在 XML 属性里，双引号要写成 `&quot;`，或像下面这样外层用单引号）：
+
+```xml
+<!-- 改动里有我的仓 -->
+<coda:join hook="check" trigger:when="=event.repo = source.repo" />
+<!-- 我的仓里改了 backend/ 或 package.json -->
+<coda:join hook="check" trigger:when='=event.repo = source.repo and (list contains(event.files, "package.json") or (some f in event.files satisfies starts with(f, "backend/")))' />
+<!-- 有 PR，且目标是默认分支 -->
+<coda:join hook="check" trigger:when="=event.pr != null and event.pr.base = event.defaultBranch" />
+```
+
+事实只能按字段读：
+
+- `event`、`source` 后面要紧接「.字段」；`event.pr` 要接着读字段，或直接和 `null` 比较（`=`、`!=`）。把这三样整个当值用都报错，如传给函数、放进列表或上下文、绑成循环变量、`return` 出去。
+- 「.字段」只能从 `event`、`source` 开始，接在别的东西后面（`f.base`、`{a: 1}.a`）都报错。
+- 读出来的值照常用：`some`／`every`／`for`、内置函数、`if`、列表过滤都行。过滤里的 `item` 要写在比较里，如 `event.files[starts with(item, "backend/") = true]`；直接写 `[starts with(item, "backend/")]`，现用的 feelin 读不到 `item`，会报错。
+
+读流程时就检查条件，以下都报错：不以「=」开头、是空的或语法不对（不收 `{{ … }}` 文字）；写在 `coda:join` 以外的元素上（`incoming`、`outgoing`、`script` 这类只含文字的子元素除外，解析器不读它们的属性），或 `trigger:` 下写了 `when` 以外的属性；读了 `event`、`source` 和表达式自己绑定的名字（`some f in …`、`for …`）以外的名字、它们没有的字段，或没按上面的规则读，没走到的分支里也算；用了 `now()`、`today()`、`random number()`；拿样例事实试算（有没有 PR、同仓异仓、有没有改动文件的全部组合），有一种的结果不是 true 或 false，或算的时候有警告。没有 PR 时读 `event.pr.base` 得 `null`，不算错。
+
+`joinCondition(join)` 从读出来的 `coda:join` 取条件原文，没写是 `undefined`；`TRIGGER_NAMESPACE` 是命名空间 URI。`triggerOutcome(condition, { event, source })` 求值，不抛错，只答三种：`{ outcome: 'run' }` 要跑，`{ outcome: 'skip' }` 不跑，`{ outcome: 'error', problem }` 出错和原因。没写条件（`undefined`）是要跑，事实仍要合 schema；事实不合 schema、条件过不了上面的检查、求值抛错或有警告（读 `null` 的字段除外）、结果不是 true 或 false，都是出错，调用方不要当成不跑。
+
 流程方言的 **拦下提问**由流程属性 `coda:questionDenial` 声明（字符串）：写了它，这个运行进行期间，持有这个运行或它的子运行里没结束的 agent 任务的会话，向用户提问时，宿主当场拒绝，把这段文字回给 Agent（表单回 `decline`，文字放在 `_meta.coda.reason`，见 [Agent 接入协议](docs/agent-protocol.md)）；不写就不拦。父子运行都声明时：从会话所持任务所在的运行开始往上找，用离它最近的一段；子运行没声明，就沿用祖先的声明。它自己的要求：非空白，1–2000 个字符（以 `workflow/values.json` 里的定义为准），空串或全空白读流程时报错，不想拦就别写。权限审批、链接表单、密钥卡、请用户操作桌面、指给用户的流程任务（`coda:assignee="user"`），都不拦。
 
 流程方言的 **勾选项**写在答复（外层的 `coda:choice`）里：`coda:option` 是一项，`coda:optionList` 的 `value` 是一个表达式，任务打开时读出一组勾选项（列表或它的 JSON），在它写的位置展开，两者按写的顺序排。`<coda:options>` 不是它的写法（那个名字是答复自己的勾选项集合）。定义里每个 `coda:optionList` 算一项；打开后的整组由 `workflow/options.json` 定义：每项是 `{ id, name, detail?, default?, inputs? }`（`default` 为布尔值，没有 `shown`），最多 12 项，id 不重复；`inputs` 是勾上这一项时卡片上出现的文字输入，每个 `{ id, label }`，一项最多 4 个、id 不重复，几项带同一个 id 时卡上只出一个。`optionsProblem(options, where)` 检查一个答复打开后的整组（静态项已求值、各组已展开），合法时返回 `null`，否则返回「位置：说明」；表达式求值与展开仍由 Coda 完成。

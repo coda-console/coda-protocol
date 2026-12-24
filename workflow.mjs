@@ -27,7 +27,10 @@ import options from './workflow/options.json' with { type: 'json' };
 import environmentChanges from './workflow/environment-changes.json' with { type: 'json' };
 import { valueKeywords } from './workflow/keywords.mjs';
 import { structureChecker } from './workflow/structure.mjs';
+import { conditionChecker, isTriggerWarning, joinCondition, triggerAttributes, TRIGGER_DESCRIPTOR } from './workflow/trigger.mjs';
+import triggerFacts from './workflow/trigger.json' with { type: 'json' };
 export { CODA_STRUCTURE } from './workflow/structure.mjs';
+export { joinCondition, TRIGGER_NAMESPACE } from './workflow/trigger.mjs';
 
 export const CODA_MODDLE = moddle;
 export const CODA_NAMESPACE = moddle.uri;
@@ -35,6 +38,7 @@ export const CODA_VALUES = values;
 export const CODA_FIELDS = fields;
 export const CODA_OPTIONS = options;
 export const CODA_ENVIRONMENT_CHANGES = environmentChanges;
+export const CODA_TRIGGER_FACTS = triggerFacts;
 // Each action by name, with the parameters it takes (`coda:param`).
 export const CODA_ACTIONS = Object.fromEntries(Object.entries(actions.actions).map(([name, action]) => [name, action.params]));
 // The parameters an action must be given, by its name; an action with none is not listed.
@@ -107,6 +111,8 @@ ajv.addSchema(options);
 ajv.addSchema(environmentChanges);
 ajv.addSchema(values);
 const structureProblem = structureChecker(ajv, { feelProblem, isExpression });
+const { conditionProblem, triggerOutcome } = conditionChecker(ajv, { feelProblem, isExpression });
+export { triggerOutcome };
 const checks = new Map();
 // The validator of a definition of values.json, by its name; none for a type it says nothing of.
 const check = name => {
@@ -393,6 +399,18 @@ function joinInputsProblem(root) {
   }
   return null;
 }
+// What is written in the trigger namespace that is not a condition of a coda:join that can be answered, or null.
+function triggerProblem(root, file) {
+  for (const element of [root, ...all(root)]) for (const name of triggerAttributes(element)) {
+    const type = codaType(element);
+    const at = type ? `${owner(element)?.id} 的 coda:${lower(type.name)}${element.hook ? ` ${element.hook}` : ''}` : `${element.id ?? owner(element)?.id ?? file} 的 ${element.$type}`;
+    if (name !== 'when') return `${at}：没有 trigger:${name}，trigger: 只有 when`;
+    if (element.$type !== 'coda:Join') return `${at}：trigger:when 只能写在 coda:join 上`;
+    const problem = conditionProblem(joinCondition(element));
+    if (problem) return `${at} 的 trigger:when：${problem}`;
+  }
+  return null;
+}
 
 // A workflow's definition (`file`, its name without `.bpmn`, for what is said) read with Coda's dialect: `{ root }`, the
 // parsed definitions, or `{ problem }`, what of it the dialect does not have — not BPMN, a coda: attribute or element it
@@ -403,9 +421,9 @@ export async function readWorkflow(source, file = 'workflow') {
   const old = OLD.exec(source);
   if (old) return { problem: `${file}.bpmn 第 ${source.slice(0, old.index).split('\n').length} 行：${feelProblem(old[0])}` };
   let parsed;
-  try { parsed = await new BpmnModdle({ coda: structuredClone(PARSER_DESCRIPTOR) }).fromXML(source); }
+  try { parsed = await new BpmnModdle({ coda: structuredClone(PARSER_DESCRIPTOR), trigger: structuredClone(TRIGGER_DESCRIPTOR) }).fromXML(source); }
   catch (e) { return { problem: `${file}.bpmn 不是有效的 BPMN 2.0：${e.message}` }; }
-  const { rootElement: root, warnings } = parsed;
+  const { rootElement: root } = parsed, warnings = parsed.warnings.filter(warning => !isTriggerWarning(warning));
   if (warnings.length) return { problem: `${file}.bpmn 有无法识别的内容：${warnings.slice(0, 3).map(w => w.message).join('；')}` };
   for (const { on, properties } of SCALARS) for (const element of all(root).filter(e => e.$type === on)) for (const { name, type } of properties) {
     const value = element[name];
@@ -436,7 +454,7 @@ export async function readWorkflow(source, file = 'workflow') {
         return { problem: `${task.id}：coda:action ${task.action} 的参数 ${name} 只能是 ${values.join('、')}` };
     }
   }
-  const problem = valuesProblem(root) ?? joinInputsProblem(root) ?? structureProblem(root, file);
+  const problem = valuesProblem(root) ?? joinInputsProblem(root) ?? triggerProblem(root, file) ?? structureProblem(root, file);
   return problem ? { problem } : { root };
 }
 // What of a workflow's definition the dialect does not have, or null.
