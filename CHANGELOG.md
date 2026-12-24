@@ -7,7 +7,7 @@
 加入挂点时可以写触发条件：`<coda:join hook="check" trigger:when="=event.repo = source.repo" />`，根元素声明 `xmlns:trigger="https://coda.pub/schema/trigger/1.0"`。目前宿主只检查和读出，不按它决定跑不跑；没写就是要跑；更早的 Coda 会忽略它。写法与出错规则见 README 的「触发条件」。流程方言是内部面，`coda:` 的写法没有变，稳定面未变。
 
 - 条件是一个 FEEL 表达式，只能读 `event`（`hook`、`repo`、`from`、`to`、`files`、`defaultBranch`、`pr`）与 `source`（`repo`），由新增的 `workflow/trigger.json` 定义（`CODA_TRIGGER_FACTS`）。事实只能按字段读：`event`、`source`、`event.pr` 不能整个当值用（`event.pr` 可以直接和 `null` 比较），「.字段」只能从 `event`、`source` 开始。
-- `readWorkflow` 检查这个命名空间：写错位置、别的属性、不认识的名字与字段、每次算结果会变的函数、试算结果不是 true 或 false，都报错。这个命名空间以前写什么都放过，别的命名空间照旧不管。
+- `readWorkflow` 检查这个命名空间：写错位置、别的属性、不认识的名字与字段、每次算结果会变的函数、内置函数收到不对的参数算不出结果、试算结果不是 true 或 false，都报错。这个命名空间以前写什么都放过，别的命名空间照旧不管。
 - `@coda-console/protocol/workflow` 新增 `joinCondition(join)`（取条件原文）、`triggerOutcome(condition, { event, source })`（答要跑、不跑、出错和原因）与 `TRIGGER_NAMESPACE`。
 
 ## 6.95.0 — 2026-12-24

@@ -56,7 +56,7 @@ Coda 与插件之间的约定，Coda 和插件都引用它，独立演进：
 - 「.字段」只能从 `event`、`source` 开始，接在别的东西后面（`f.base`、`{a: 1}.a`）都报错。
 - 读出来的值照常用：`some`／`every`／`for`、内置函数、`if`、列表过滤都行。过滤里的 `item` 要写在比较里，如 `event.files[starts with(item, "backend/") = true]`；直接写 `[starts with(item, "backend/")]`，现用的 feelin 读不到 `item`，会报错。
 
-读流程时就检查条件，以下都报错：不以「=」开头、是空的或语法不对（不收 `{{ … }}` 文字）；写在 `coda:join` 以外的元素上（`incoming`、`outgoing`、`script` 这类只含文字的子元素除外，解析器不读它们的属性），或 `trigger:` 下写了 `when` 以外的属性；读了 `event`、`source` 和表达式自己绑定的名字（`some f in …`、`for …`）以外的名字、它们没有的字段，或没按上面的规则读，没走到的分支里也算；用了 `now()`、`today()`、`random number()`；拿样例事实试算（有没有 PR、同仓异仓、有没有改动文件的全部组合），有一种的结果不是 true 或 false，或算的时候有警告。没有 PR 时读 `event.pr.base` 得 `null`，不算错。
+读流程时就检查条件，以下都报错：不以「=」开头、是空的或语法不对（不收 `{{ … }}` 文字）；写在 `coda:join` 以外的元素上（`incoming`、`outgoing`、`script` 这类只含文字的子元素除外，解析器不读它们的属性），或 `trigger:` 下写了 `when` 以外的属性；读了 `event`、`source` 和表达式自己绑定的名字（`some f in …`、`for …`）以外的名字、它们没有的字段，或没按上面的规则读，没走到的分支里也算；用了 `now()`、`today()`、`random number()`；内置函数收到不对的参数、算不出结果（参数都不是 `null`，它却答 `null`）；拿样例事实试算（有没有 PR、同仓异仓、有没有改动文件的全部组合），有一种的结果不是 true 或 false，或算的时候有警告。没有 PR 时读 `event.pr.base` 得 `null`，不算错。
 
 `joinCondition(join)` 从读出来的 `coda:join` 取条件原文，没写是 `undefined`；`TRIGGER_NAMESPACE` 是命名空间 URI。`triggerOutcome(condition, { event, source })` 求值，不抛错，只答三种：`{ outcome: 'run' }` 要跑，`{ outcome: 'skip' }` 不跑，`{ outcome: 'error', problem }` 出错和原因。没写条件（`undefined`）是要跑，事实仍要合 schema；事实不合 schema、条件过不了上面的检查、求值抛错或有警告（读 `null` 的字段除外）、结果不是 true 或 false，都是出错，调用方不要当成不跑。
 

@@ -161,7 +161,7 @@ test('a condition that cannot be answered is said where it is written', async ()
     ['=event.defaultBranch', '有 PR、同仓、有改动文件时结果不是 true 或 false，是 "main"'],
     ['=event.pr.number > 1', '没有 PR、同仓、有改动文件时结果不是 true 或 false，是 null'],
     ['=event.repo = source.repo or starts with(event.files[1], "backend/")', '有 PR、异仓、没有改动文件时结果不是 true 或 false，是 null'],
-    ['=starts with(1, "x")', '有 PR、同仓、有改动文件时结果不是 true 或 false，是 null'],
+    ['=starts with(1, "x")', '有 PR、同仓、有改动文件时内置函数 starts with() 收到不对的参数，算不出结果'],
     ['=event.repo + 1 = null', '有 PR、同仓、有改动文件时算的时候有警告：Can\'t add \'1\' to \'"repo-a"\''],
     ['=matches("a", "a", "x")', '有 PR、同仓、有改动文件时算不出来：not implemented: matches <x> flag'],
   ];
@@ -237,11 +237,50 @@ test('a condition that fails on the facts at hand is an error, never a skip', ()
     ['=event.typo = 1', happened(), '「event.typo」没有 typo 这个字段，能读的是 hook、repo、from、to、files、defaultBranch、pr'],
     [null, happened(), '须为「=」开头的 FEEL 表达式'],
     // Right on every sample, and not on these.
-    ['=if event.hook = "check" then true else starts with(1, "x")', happened({ hook: 'merged' }), '结果不是 true 或 false，是 null'],
+    ['=if event.hook = "check" then true else starts with(1, "x")', happened({ hook: 'merged' }), '内置函数 starts with() 收到不对的参数，算不出结果'],
     ['=if event.hook = "check" then true else event.repo + 1 = null', happened({ hook: 'merged' }), '算的时候有警告：Can\'t add \'1\' to \'"app"\''],
     ['=if event.hook = "check" then true else matches("a", "a", "x")', happened({ hook: 'merged' }), '算不出来：not implemented: matches <x> flag'],
   ];
   for (const [condition, facts, problem] of cases) assert.deepEqual(triggerOutcome(condition, facts), { outcome: 'error', problem });
+});
+
+test('a built-in function that answers null to arguments none of which is null is an error, never false', async () => {
+  const cases = [
+    ['=some f in event.files satisfies starts with(event.files, "backend/")', 'starts with'],
+    ['=starts with(event.files, "backend/") = true', 'starts with'],
+    ['=count(event.files[starts with(item, 1) = true]) > 0', 'starts with'],
+    ['=not(event.repo) = true', 'not'],
+    // A name written with more spaces, a named argument left out, and the ones feelin reads as syntax.
+    ['=starts  with(event.files, "backend/") = true', 'starts with'],
+    ['=starts with(string: event.repo) = true', 'starts with'],
+    ['=duration(1) = null', 'duration'],
+    ['=date and time(1, 2) = null', 'date and time'],
+    ['=years and months duration(1, 2) = null', 'years and months duration'],
+  ];
+  for (const [condition, name] of cases) {
+    const problem = `内置函数 ${name}() 收到不对的参数，算不出结果`;
+    assert.equal(await conditionSaid(condition), `有 PR、同仓、有改动文件时${problem}`, condition);
+    assert.deepEqual(triggerOutcome(condition, happened()), { outcome: 'error', problem: `有 PR、同仓、有改动文件时${problem}` }, condition);
+  }
+  // Right on every sample, and not on these.
+  assert.deepEqual(triggerOutcome('=if event.hook = "check" then true else not(event.repo) = true', happened({ hook: 'merged' })),
+    { outcome: 'error', problem: '内置函数 not() 收到不对的参数，算不出结果' });
+});
+
+test('built-in functions answer as they did: null of a null argument, by named arguments, and not where the name is bound', async () => {
+  const cases = [
+    ['=event.pr != null and starts with(event.pr.base, "release/")', happened({ pr: { ...PR, base: 'release/1' } }), happened()],
+    ['=starts with(match: "backend/", string: event.repo)', happened({ repo: 'backend/x' }), happened()],
+    ['=every f in event.files satisfies ends with(f, ".md")', happened(), happened({ files: ['a.mjs'] })],
+    ['=list contains(for f in event.files return upper case(f), "A")', happened({ files: ['a'] }), happened()],
+    ['=some count in [count(event.files)] satisfies count = 1', happened(), happened({ files: [] })],
+    ['=some date in event.files satisfies date = "a"', happened({ files: ['a'] }), happened()],
+    ['=date("2026-01-02") = date(2026, 1, count(event.files) + 1)', happened(), happened({ files: ['a', 'b'] })],
+  ];
+  for (const [condition, runs, skips] of cases) {
+    assert.equal(await conditionSaid(condition), null, condition);
+    assert.deepEqual([runs, skips].map(facts => triggerOutcome(condition, facts).outcome), ['run', 'skip'], condition);
+  }
 });
 
 test('the samples a condition is tried on are facts themselves, of every situation', () => {
