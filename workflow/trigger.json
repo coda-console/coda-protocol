@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schema/trigger/1.0/facts.json",
+  "title": "触发条件能读的事实",
+  "description": "触发的事实须为对象，有 event 与 source",
+  "$comment": "trigger:when 能读的字段只有这些。每个都必填，宿主不知道的不能拿 null 或空数组顶替。examples 是检查条件时试算用的样例，写了两个值的，各是一种情况",
+  "type": "object",
+  "properties": {
+    "event": {
+      "type": "object",
+      "properties": {
+        "hook": {"$ref": "https://coda.pub/schema/bpmn/1.0/values.json#/$defs/Join/properties/hook", "type": "string", "examples": ["check"]},
+        "repo": {"type": "string", "pattern": "\\S", "description": "event.repo 须为非空文字：发生改动的仓的目录 ID", "examples": ["repo-a"]},
+        "from": {"type": "string", "pattern": "^[0-9a-f]{40}$", "description": "event.from 须为完整提交：40 位小写十六进制", "examples": ["1111111111111111111111111111111111111111"]},
+        "to": {"type": "string", "pattern": "^[0-9a-f]{40}$", "description": "event.to 须为完整提交：40 位小写十六进制", "examples": ["2222222222222222222222222222222222222222"]},
+        "files": {"type": "array", "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^(?!(?:[\\s\\S]*/)?\\.{0,2}(?:/|$))", "description": "event.files 的每一项须为仓根相对路径，用「/」分开的每一段都不能是空的、「.」或「..」"},
+          "description": "event.files 须为改动文件的数组，不能重复：改名时新旧两个路径都在，删除的保留旧路径，空数组表示确实没有文件改动", "examples": [["backend/app.mjs", "package.json"], []]},
+        "defaultBranch": {"type": "string", "pattern": "\\S", "description": "event.defaultBranch 须为非空文字：默认分支名", "examples": ["main"]},
+        "pr": {
+          "type": ["object", "null"],
+          "properties": {
+            "number": {"type": "integer", "minimum": 1, "description": "event.pr.number 须为正整数", "examples": [1]},
+            "url": {"type": "string", "pattern": "\\S", "description": "event.pr.url 须为非空文字：PR 的网址", "examples": ["https://github.com/acme/repo-a/pull/1"]},
+            "base": {"type": "string", "pattern": "\\S", "description": "event.pr.base 须为非空文字：目标分支名", "examples": ["main"]},
+            "head": {"type": "string", "pattern": "^[0-9a-f]{40}$", "description": "event.pr.head 须为完整提交：40 位小写十六进制", "examples": ["2222222222222222222222222222222222222222"]}
+          },
+          "required": ["number", "url", "base", "head"],
+          "additionalProperties": false,
+          "description": "event.pr 须为对象，确实没有 PR 时为 null"
+        }
+      },
+      "required": ["hook", "repo", "from", "to", "files", "defaultBranch", "pr"],
+      "additionalProperties": false,
+      "description": "event 须为对象：发生了什么"
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "repo": {"type": "string", "pattern": "\\S", "description": "source.repo 须为非空文字：这条流程所在仓的目录 ID", "examples": ["repo-a", "repo-b"]}
+      },
+      "required": ["repo"],
+      "additionalProperties": false,
+      "description": "source 须为对象：这条流程在哪里"
+    }
+  },
+  "required": ["event", "source"],
+  "additionalProperties": false
+}
