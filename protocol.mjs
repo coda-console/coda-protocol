@@ -18,8 +18,9 @@ export const AGENT_GATEWAY_PROTOCOL = read('agent-gateway.json');
 export const SESSION_PROTOCOL = read('session.json');
 export const ENVIRONMENT_PROTOCOL = read('environment.json');
 export const CARD_PROTOCOL = read('card.json');
-// Not a core protocol: the host lists it among its own once it implements it.
+// Not core protocols: the host lists each among its own once it implements it.
 export const RESOURCE_GRANT_PROTOCOL = read('resource-grant.json');
+export const SHARE_RECEIVER_PROTOCOL = read('share-receiver.json');
 // Held, computed and written by the host itself, which registers it as its own local kind.
 export const WORK_ENVIRONMENT_PROTOCOL = read('work-environment.json');
 // The portable blueprint file (.coda/work-environment.json) a coda/work-environment@3 record is made from.
@@ -205,6 +206,8 @@ function capabilitiesProblem({ operations = {}, streams = {}, friendCapabilities
     if (!Object.hasOwn(operations, name)) return `${at}.operations[0]：没有操作「${name}」`;
   }
   const things = { operations: ['操作', operations], streams: ['流', streams] };
+  const given = Object.keys(friendCapabilities).filter(capability => friendCapabilities[capability].give !== undefined);
+  if (given.length > 1) return `${where}.friendCapabilities.${given[1]}.give：一个种类至多一项能力写 give，「${given[0]}」已经写了`;
   for (const [capability, entry] of Object.entries(friendCapabilities)) {
     for (const key of ['operations', 'streams']) {
       const [label, defined] = things[key];

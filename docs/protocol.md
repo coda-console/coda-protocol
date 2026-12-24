@@ -8,6 +8,7 @@
 - 统一调用信封：`schemas/protocol/v1/request.json`、`response.json`；
 - 六个现行核心协议：`coda/run@1`、`coda/agent@1`、`coda/session@1`、`coda/environment@1`、`coda/card@1`、`coda/resource@1`；`CORE_PROTOCOLS` 里另有已退役的 `coda/agent-gateway@1`（见下文同名一节），schema 暂留待清理；
 - 资源授权 `coda/resource-grant@1`（`schemas/protocol/v1/resource-grant.json`、`RESOURCE_GRANT_PROTOCOL`）：随包提供定义，但不在 `CORE_PROTOCOLS` 里，由宿主实现后自己登记（见下文同名一节）；
+- 收到的分享 `coda/share-receiver@1`（`schemas/protocol/v1/share-receiver.json`、`SHARE_RECEIVER_PROTOCOL`）：同样只提供定义，不在 `CORE_PROTOCOLS` 里；
 - 插件清单里的 `contributes.protocols`、`contributes.protocolImplementations` 与 `contributes.records`。
 
 `executor` 与 `execution` 两个旧对象协议和 `@coda-console/protocol/executor` 在 3.0.0 删除。
@@ -80,7 +81,7 @@ protocolShortName('coda/run@1'); // 'coda-1run-21'
 | `resource` | 展示声明 `{ columns, symbol? }`，可选（见「资源展示」） |
 | `permissions` | 权限组名 → `{ title, trial?, operations?, streams?, events?, read?, sessions? }`，可选（见「权限组」） |
 | `resourceCapabilities` | 能力名 → `{ title, operations }`，可选（见「原生调用的资源能力」） |
-| `friendCapabilities` | 能力名 → `{ title, operations?, streams?, conditions? }`，可选（见「好友共享能力」） |
+| `friendCapabilities` | 能力名 → `{ title, operations?, streams?, conditions?, give? }`，可选（见「好友共享能力」） |
 
 `spec`、`status`、`input`、`result` 都是 JSON Schema draft 2020-12，只引用自己文档里的 `#/$defs/...`，不引用别的文件。`input` 必有。操作的输出二选一：
 
@@ -378,6 +379,7 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 | `operations` | 不重复、至少一项的操作名数组，这项放行的操作 |
 | `streams` | 不重复、至少一项的流名数组，这项放行的流 |
 | `conditions` | 可选，授出这项能力时须附的条件的 JSON Schema（如目录限制、额度），按资源种类定义；声明了它，授出的请求与授权上就必须带条件，没声明就不能带（见 `coda/resource-grant@1`） |
+| `give` | 可选，写了它，这个种类的东西就能在好友对话里用 @ 选中发给好友，见下 |
 
 `operations`、`streams` 至少写一个；不许有别的键。`definitionProblem` 还查：
 
@@ -407,6 +409,33 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 
 1. `manifestProblem`（`@coda-console/protocol/validate`）只按 schema 查整份清单的 JSON 形状，加上清单级既有的两条跨键约束（可选实现不与必需实现重复、保留种类的命名空间等于插件 ID）。它**不调** `definitionProblem`：`friendCapabilities` 的键与值的形状（`title`、`operations`/`streams` 至少一个、不重复、没有别的键）在这里就查，但列的操作与流在不在这份定义里、`conditions` 能不能编译，它都不管，这样的清单它照样答 `null`；
 2. 形状通过后再调 `ownedProtocolsProblem`（`@coda-console/protocol/protocol`）：对 `contributes.protocols` 的每份定义调 `definitionProblem`，做协议的语义检查：命名空间须是插件 ID（`coda` 保留）、`friendCapabilities` 列的操作与流都是这份定义自己的、`conditions` 能同步编译且只做本地引用、不写禁用的关键字，以及上面其余各条。报错写到 `contributes.protocols[<序号>].…`。
+
+`give` 说这项能力怎样经 @ 给出去：
+
+| 键 | 含义 |
+| --- | --- |
+| `agents` | 必填，布尔，对方能不能在会话里 @ 给自己的 Agent 用 |
+| `open` | 可选，`{ view, label }`：对方打开的界面。`view` 是同一个插件 `contributes.views` 里的界面 ID，它只能用这项能力列出的流；`label` 是打开它的按钮上的字 |
+| `note` | 可选，至多 200 个字符，给之前画在输入框上方的一句话 |
+
+`open` 与 `agents: true` 至少有一个，由 schema 查；一个种类至多一项能力写 `give`，由 `definitionProblem` 查。`view` 在不在包里，这里不查，由打开它的宿主核对。6.94.0 以前的校验不收 `give`，写了它的插件须把 `engines.coda` 提到支持它的 Level。完整的例子：
+
+```json
+{
+  "name": "remote-browser/browser@1", "title": "远程浏览器",
+  "spec": {"type": "object", "properties": {"name": {"type": "string", "minLength": 1, "title": "名字"}}, "required": ["name"], "additionalProperties": false},
+  "status": {"type": "object", "properties": {}, "additionalProperties": false},
+  "operations": {},
+  "streams": {"page": {"input": {"type": "object"}, "shape": "http", "subprotocol": "remote-browser/1"}},
+  "resource": {"columns": ["name"], "symbol": "globe"},
+  "friendCapabilities": {
+    "use": {
+      "title": "使用这台机器上的远程浏览器", "streams": ["page"],
+      "give": {"agents": false, "open": {"view": "browser", "label": "连接"}, "note": "TA 也能打开这台机器本机和它所在网络里的网页"}
+    }
+  }
+}
+```
 
 准入时谁能用哪项能力，由持有记录的机器的宿主按资源授权的正本和单跳委托的好友身份实时判定，本包只管声明的形状。
 
@@ -900,17 +929,19 @@ status：
 
 观察方 watch 这条记录，`head` 变了就用 `read` 读游标之后的消息。`read` 与 `draft` 是立即结果，`read` 是 `safe` 的，`draft` 是 `idempotent` 的；`post` 开运行；击键走流 `draft`，见下：
 
-- `read`：输入 `{ after?, before?, limit? }`，`after`、`before` 是游标，`limit` 为 1 到 100；结果 `{ messages, cursor, more }`，没有消息时 `cursor` 为 `null`。`messages` 总按先后排，旧的在前：
+- `read`：输入 `{ after?, before?, limit?, accept? }`，`after`、`before` 是游标，`limit` 为 1 到 100；结果 `{ messages, cursor, more }`，没有消息时 `cursor` 为 `null`。`messages` 总按先后排，旧的在前：
   - 都不带游标：最新的 `limit` 条，`more` 表示更早还有没有；客户端打开会话时先读这一页；
   - 只带 `after`：这个游标之后的，`more` 表示之后还有没有；
   - 只带 `before`：这个游标之前最新的 `limit` 条，`more` 表示更早还有没有；往前翻页就拿这一页第一条的 `cursor` 作下一次的 `before`；
-  - `after` 与 `before` 不能同时带。
+  - `after` 与 `before` 不能同时带；
+  - `accept` 是读的一方另外认得的 part，目前只有 `"reference"`。读的一方没要就只给文字：结果里不带 `reference`，`text` 里已写着它，所以旧的读法不受影响。持有会话的机器或 Provider 旧、不认得 `accept` 时会拒绝，去掉它再读一次。
 - `post`（`run: true`）：输入 `{ text, parts?, replyTo?, mentions? }`，以 `self` 发一条消息。发一条可能要十几秒到几十秒（排队、按真人节奏输入、发出后确认），所以开运行：
   - 发送者固定是 `self`；重发同一个 `requestId`，得到的是同一个运行，只发一次；
   - 运行 `completed` 时，`result` 是 `{ message: { id, cursor } }`，就是以后 `read` 会读到的那条消息；
   - 发送失败时运行为 `failed`，`result` 是 `{ code, message }`；不确定发没发出去时（例如输入到一半进程没了）`code` 为 `unknown`，调用方显示「结果未知」，不自动重发；
   - 输入里有 `status.accepts` 没声明的媒体 part，或超出它声明的限制（比如语音长过 `maxDuration`）时，运行 `failed`，`code` 为 `unsupported`；
   - 输入里的媒体 part 可以用 `upload` 引用记录持有方的上传，见下；
+  - 输入里可以带 `reference`；不收它的一方在发之前整条拒绝，不去掉它照发。它不是媒体，不写进 `status.accepts`；
   - 取消沿用 `coda/run@1` 的 `cancel`：还没开始发的停下，得到 `canceled`；已经开始发的，Provider 可以不停，是否停下看 status；
   - 全文总在 `post` 的输入里；没有先写过草稿的 `post` 也照常发出去。
 - `draft`（`idempotent`，**将退役，改用流 `draft`**）：设定 `self` 在这个会话里还没发出去的文字，结果 `{}`。输入 `{ text, version, steps? }`：
@@ -1029,7 +1060,15 @@ Cache-Control: no-store
 
 - `{ type: "text", text }`；
 - `{ type: "image"|"video"|"file"|"audio", name, size?, mime?, width?, height?, duration?, thumb?, blob?, preview?, service?, path?, upload? }`：媒体，大文件只给引用，字段见下；
-- `{ type: "thinking"|"tool", text }`。
+- `{ type: "thinking"|"tool", text }`；
+- `{ type: "reference", kindTitle, symbol, title, machine, target? }`：引用，消息里 @ 到的一样东西，见下。
+
+`reference` 的 `kindTitle` 是种类的名字，`symbol` 是 SF Symbol 名（种类没声明图标时，写发送方 @ 列表里画的那个），`title` 是这样东西的名字，`machine` 是它所在机器的名字，只供显示。`target` 是 `{ kind, id, holder }`，写法同 `coda/resource-grant@1` 的 `resource`：`kind` 是协议名或宿主原生模型服务的接口名；只是提到时不写。**引用没有权力**：它不带授权号，也不写给了谁，能不能用按消息作者与 `target` 现查。同一条消息的 `text` 总把它写成「@<title> · <machine>」：
+
+```json
+{"type": "reference", "kindTitle": "远程浏览器", "symbol": "globe", "title": "远程浏览器", "machine": "dickda1",
+ "target": {"kind": "remote-browser/browser@1", "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b", "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"}}
+```
 
 媒体 part 的 `type`、`name` 以外都可选。`read` 的消息用指针（`blob`、`preview`）指向文件；`post` 的输入用 `upload`，不收指针：
 
@@ -1268,7 +1307,7 @@ status：
 | `grantId` | 授权号：持有机首次授出时生成的不透明字符串（1–2048 个字符），之后查询、改范围、撤销都凭它定位。它不是幂等键：同一份授权多次改范围共用同一个 `grantId` |
 | `requestId` | 调用方为每一次写操作各自生成的幂等键，就是调用信封的 `requestId`（1–2048 个字符），不写在写操作的输入里 |
 | `resource` | `{ kind, id, holder }`：`kind` 是协议名（写法同定义的 `name`），或宿主原生模型服务的接口名（见下）；`id` 是资源记录的 ID，`holder` 是持有它、保存正本的机器（后端 ID）；都必填，不收别的键 |
-| `subject` | `{ kind: "rootAuthor", key }`：`key` 是 `ed25519:` 加 64 位小写十六进制；不收别的键 |
+| `subject` | 受让方，`{ kind: "rootAuthor", key }`：`key` 是 `ed25519:` 加 64 位小写十六进制；或 `{ kind: "group", key }`：`key` 是群 ID，`grp:` 加 32 位小写十六进制（见下）。都不收别的键 |
 | Grant | `{ grantId, resource, subject, capability, conditions?, expiresAt?, state, createdAt, updatedAt, revokedAt?, display? }`，不收别的键 |
 
 `resource.kind` 二选一，别的写法（含 `openai-speech`、`gemini-generate` 等其他接口名，以及大写或带 `@N` 的写法）都拒绝：
@@ -1280,6 +1319,8 @@ status：
 {"resource": {"kind": "openai-completions", "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b", "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"},
  "subject": {"kind": "rootAuthor", "key": "ed25519:0a0a…0a"}, "capability": "model-use"}
 ```
+
+**群作受让方**（6.94.0 起）目前只保证读得进、留得住，**不表示可以放行**：Grant（各操作的结果）与 `list` 的筛选收 `group`，`issue` 的输入仍只收 `rootAuthor`；准入时 `group` 的授权不匹配任何人，机主能查看、能撤销。先收下这种格式，是为了以后写过群授权的授权簿退回这一版时，整本仍读得出。比对受让方须先比 `kind` 再比 `key`；不认识的受让方单独显示，不让整页失败。
 
 **兼容风险**：原生模型接口名是 6.66.0 新加的。仍按旧 schema 校验授权簿的旧后端，读到一份原生模型授权就可能判整本授权簿不合法、整本加载失败（不只是那一份授权），具体行为以宿主的说明为准。
 
@@ -1313,6 +1354,21 @@ Grant 里：`capability` 是资源种类声明的一项能力名（写法同操�
 持有机不可达时调用本身失败，不是 `not-found`：调用方保持「结果待确认」，保留原 `requestId`，稍后恢复可达再查，不借机重发写请求。
 
 权限组只有只读的 `inspect`（`get`、`list`、`lookup-request`，标 `trial`）。写操作不进任何权限组，不对插件开放，只由机主入口或本人批准后执行。
+
+## coda/share-receiver@1
+
+好友分享给机主的东西，由收到通知的那台机器答。每台机器一条记录，只由宿主写，只答同一机主的机器；没有权限组，不对插件开放。本包提供定义 `SHARE_RECEIVER_PROTOCOL`，由宿主实现后自己登记，不在 `CORE_PROTOCOLS` 里。它只说有什么、还在不在，**不放行任何使用**：能不能用，由持有机按 `coda/resource-grant@1` 的正本判断。
+
+spec 是空对象。status 是 `{ revision, until, holder: { root, cert } }`：`revision` 在收到的东西变化时增大，别的机器据此重新 `list`；`until` 是这条记录有效到何时（Unix 毫秒）；`holder` 是机主的个人根与它签给这台机器的证书，别的机器据此核对是不是同一机主。
+
+| 操作 | 输入 | 结果 | 标记 |
+| --- | --- | --- | --- |
+| `list` | `{}` | `{ revision, shares }`，此刻有效的全部分享，不分页 | `safe` |
+| `state` | `{ issuer, target }` | `{ state }`：`active` 有效；`stopped` 收到过，已停止或到期；`unknown` 从没见过 | `safe` |
+
+`shares` 每项是 `{ issuer, target, kindTitle, symbol, title, machine, open, label?, agents, expiresAt? }`：`issuer` 是签发人的个人根公钥，`target` 同引用片段的 `target`，两者合起来认一样东西；`open` 说能不能打开界面，为 `true` 时必有按钮上的字 `label`；`agents` 说能不能在会话里 @ 给自己的 Agent 用；`expiresAt` 不写就是不到期。
+
+status 与结果不封闭，以后可能加键，读的一方忽略不认识的；输入不收别的键。
 
 ## Accord 身份的显示
 

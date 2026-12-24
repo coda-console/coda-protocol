@@ -119,7 +119,7 @@
   },
   "operations": {
     "read": {
-      "description": "读消息，limit 为 1 到 100，消息总按先后排（旧在前）；立即结果。都不带游标时读最新的 limit 条，more 表示更早还有没有；带 after 读这个游标之后的，more 表示之后还有没有；带 before 读这个游标之前最新的 limit 条，more 表示更早还有没有。after 与 before 不能同时带。",
+      "description": "读消息，limit 为 1 到 100，消息总按先后排（旧在前）；立即结果。都不带游标时读最新的 limit 条，more 表示更早还有没有；带 after 读这个游标之后的，more 表示之后还有没有；带 before 读这个游标之前最新的 limit 条，more 表示更早还有没有。after 与 before 不能同时带。accept 写明读的一方认得 reference 片段；没要就不给这种片段，只给文字（text 里已写着），旧的读法因此不受影响。",
       "safe": true,
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -127,7 +127,8 @@
         "properties": {
           "after": {"type": "string", "minLength": 1, "maxLength": 2048},
           "before": {"type": "string", "minLength": 1, "maxLength": 2048},
-          "limit": {"type": "integer", "minimum": 1, "maximum": 100}
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+          "accept": {"type": "array", "uniqueItems": true, "items": {"enum": ["reference"]}, "description": "读的一方另外认得哪些 part，目前只有 reference；没要的不给，那条消息只给文字"}
         },
         "not": {"required": ["after", "before"]},
         "additionalProperties": false
@@ -155,6 +156,19 @@
             },
             "required": ["owner", "path"],
             "additionalProperties": false
+          },
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名"},
+          "target": {
+            "type": "object",
+            "description": "它指的是哪一样；只是提到时不写",
+            "properties": {
+              "kind": {"anyOf": [{"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"}, {"$ref": "#/$defs/modelKind"}], "description": "协议名，或宿主原生模型服务的接口名"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "记录 ID；kind 是模型接口名时须是小写 UUID"},
+              "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有它的机器（后端 ID）"}
+            },
+            "required": ["kind", "id", "holder"],
+            "additionalProperties": false,
+            "if": {"properties": {"kind": {"$ref": "#/$defs/modelKind"}}, "required": ["kind"]}, "then": {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}}
           },
           "part": {
             "oneOf": [
@@ -203,6 +217,20 @@
                 "properties": {"type": {"enum": ["thinking", "tool"]}, "text": {"type": "string"}},
                 "required": ["type", "text"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "description": "引用：消息里 @ 到的一样东西。它没有权力，不带授权号，也不写给了谁：能不能用，按消息作者与 target 现查。同一条消息的 text 总把它写成「@<title> · <machine>」",
+                "properties": {
+                  "type": {"const": "reference"},
+                  "kindTitle": {"type": "string", "minLength": 1, "maxLength": 100, "description": "种类的名字，如「远程浏览器」"},
+                  "symbol": {"type": "string", "minLength": 1, "maxLength": 64, "description": "SF Symbol 名；种类没声明图标时，写发送方 @ 列表里画的那个"},
+                  "title": {"type": "string", "minLength": 1, "maxLength": 200, "description": "这样东西的名字"},
+                  "machine": {"type": "string", "minLength": 1, "maxLength": 200, "description": "它所在机器的名字，只供显示；认机器用 target.holder"},
+                  "target": {"$ref": "#/$defs/target"}
+                },
+                "required": ["type", "kindTitle", "symbol", "title", "machine"],
+                "additionalProperties": false
               }
             ]
           },
@@ -244,12 +272,25 @@
       }
     },
     "post": {
-      "description": "以 self 发一条消息，开运行；重发同一个 requestId 得到同一个运行，只发一次。completed 的 result 是 { message: { id, cursor } }，即以后 read 读到的那条；failed 的 result 是 { code, message }，不确定发没发出去时 code 为 unknown，收到 status.accepts 没声明的媒体 part 或超出它的限制时 code 为 unsupported；不确定时调用方显示结果未知、不自动重发。还没开始发时取消得到 canceled，已开始的看 status。没先写草稿也照常发。",
+      "description": "以 self 发一条消息，开运行；重发同一个 requestId 得到同一个运行，只发一次。completed 的 result 是 { message: { id, cursor } }，即以后 read 读到的那条；failed 的 result 是 { code, message }，不确定发没发出去时 code 为 unknown，收到 status.accepts 没声明的媒体 part 或超出它的限制时 code 为 unsupported；不确定时调用方显示结果未知、不自动重发。还没开始发时取消得到 canceled，已开始的看 status。没先写草稿也照常发。parts 可带 reference 片段；不收它的一方在发之前整条拒绝，不去掉片段照发。",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "$defs": {
           "id": {"type": "string", "minLength": 1, "maxLength": 2048},
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名"},
+          "target": {
+            "type": "object",
+            "description": "它指的是哪一样；只是提到时不写",
+            "properties": {
+              "kind": {"anyOf": [{"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"}, {"$ref": "#/$defs/modelKind"}], "description": "协议名，或宿主原生模型服务的接口名"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "记录 ID；kind 是模型接口名时须是小写 UUID"},
+              "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有它的机器（后端 ID）"}
+            },
+            "required": ["kind", "id", "holder"],
+            "additionalProperties": false,
+            "if": {"properties": {"kind": {"$ref": "#/$defs/modelKind"}}, "required": ["kind"]}, "then": {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}}
+          },
           "part": {
             "oneOf": [
               {
@@ -283,6 +324,20 @@
                 "type": "object",
                 "properties": {"type": {"enum": ["thinking", "tool"]}, "text": {"type": "string"}},
                 "required": ["type", "text"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "description": "引用：消息里 @ 到的一样东西。它没有权力，不带授权号，也不写给了谁：能不能用，按消息作者与 target 现查。同一条消息的 text 总把它写成「@<title> · <machine>」",
+                "properties": {
+                  "type": {"const": "reference"},
+                  "kindTitle": {"type": "string", "minLength": 1, "maxLength": 100, "description": "种类的名字，如「远程浏览器」"},
+                  "symbol": {"type": "string", "minLength": 1, "maxLength": 64, "description": "SF Symbol 名；种类没声明图标时，写发送方 @ 列表里画的那个"},
+                  "title": {"type": "string", "minLength": 1, "maxLength": 200, "description": "这样东西的名字"},
+                  "machine": {"type": "string", "minLength": 1, "maxLength": 200, "description": "它所在机器的名字，只供显示；认机器用 target.holder"},
+                  "target": {"$ref": "#/$defs/target"}
+                },
+                "required": ["type", "kindTitle", "symbol", "title", "machine"],
                 "additionalProperties": false
               }
             ]

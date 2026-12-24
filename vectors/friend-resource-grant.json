@@ -481,6 +481,63 @@
               }
             }
           }
+        },
+        {
+          "name": "given to open a view",
+          "friendCapabilities": {
+            "tail": {
+              "title": "看日志",
+              "streams": [
+                "log"
+              ],
+              "give": {
+                "agents": false,
+                "open": {
+                  "view": "log",
+                  "label": "打开"
+                },
+                "note": "TA 看得到全部日志"
+              }
+            }
+          }
+        },
+        {
+          "name": "given to the other's agents, no view",
+          "friendCapabilities": {
+            "tail": {
+              "title": "看日志",
+              "streams": [
+                "log"
+              ],
+              "give": {
+                "agents": true
+              }
+            }
+          }
+        },
+        {
+          "name": "one of two capabilities given",
+          "friendCapabilities": {
+            "look": {
+              "title": "查看",
+              "operations": [
+                "peek"
+              ]
+            },
+            "tail": {
+              "title": "看日志",
+              "streams": [
+                "log"
+              ],
+              "give": {
+                "agents": true,
+                "open": {
+                  "view": "log",
+                  "label": "打开"
+                }
+              }
+            }
+          }
         }
       ],
       "invalid": [
@@ -595,6 +652,97 @@
             }
           },
           "at": "friendCapabilities.look.conditions"
+        },
+        {
+          "name": "two capabilities given",
+          "friendCapabilities": {
+            "look": {
+              "title": "查看",
+              "operations": [
+                "peek"
+              ],
+              "give": {
+                "agents": true
+              }
+            },
+            "tail": {
+              "title": "看日志",
+              "streams": [
+                "log"
+              ],
+              "give": {
+                "agents": true
+              }
+            }
+          },
+          "at": "friendCapabilities.tail.give"
+        },
+        {
+          "name": "given with neither a view nor agents",
+          "friendCapabilities": {
+            "tail": {
+              "title": "看日志",
+              "streams": [
+                "log"
+              ],
+              "give": {
+                "agents": false
+              }
+            }
+          },
+          "at": "friendCapabilities.tail.give"
+        },
+        {
+          "name": "given without agents",
+          "friendCapabilities": {
+            "tail": {
+              "title": "看日志",
+              "streams": [
+                "log"
+              ],
+              "give": {
+                "open": {
+                  "view": "log",
+                  "label": "打开"
+                }
+              }
+            }
+          },
+          "at": "friendCapabilities.tail.give"
+        },
+        {
+          "name": "a view with no label",
+          "friendCapabilities": {
+            "tail": {
+              "title": "看日志",
+              "streams": [
+                "log"
+              ],
+              "give": {
+                "agents": false,
+                "open": {
+                  "view": "log"
+                }
+              }
+            }
+          },
+          "at": "friendCapabilities.tail.give"
+        },
+        {
+          "name": "a scope: not taken yet",
+          "friendCapabilities": {
+            "tail": {
+              "title": "看日志",
+              "streams": [
+                "log"
+              ],
+              "give": {
+                "agents": true,
+                "scope": "dirs"
+              }
+            }
+          },
+          "at": "friendCapabilities.tail.give"
         }
       ]
     }
@@ -648,6 +796,61 @@
               "dirs"
             ],
             "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "name": "remote-browser/browser@1",
+      "title": "远程浏览器",
+      "spec": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "名字"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "status": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "operations": {},
+      "streams": {
+        "page": {
+          "input": {
+            "type": "object"
+          },
+          "shape": "http",
+          "subprotocol": "remote-browser/1"
+        }
+      },
+      "resource": {
+        "columns": [
+          "name"
+        ],
+        "symbol": "globe"
+      },
+      "friendCapabilities": {
+        "use": {
+          "title": "使用这台机器上的远程浏览器",
+          "streams": [
+            "page"
+          ],
+          "give": {
+            "agents": false,
+            "open": {
+              "view": "browser",
+              "label": "连接"
+            },
+            "note": "TA 也能打开这台机器本机和它所在网络里的网页"
           }
         }
       }
@@ -721,6 +924,21 @@
                 "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
               },
               "capability": "model-use"
+            }
+          },
+          {
+            "name": "a remote browser, by its protocol's give",
+            "value": {
+              "resource": {
+                "kind": "remote-browser/browser@1",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "use"
             }
           }
         ],
@@ -842,6 +1060,21 @@
                 "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
               },
               "capability": "model-use"
+            }
+          },
+          {
+            "name": "a group as the subject: kept and read, not issued yet",
+            "value": {
+              "resource": {
+                "kind": "remote-browser/browser@1",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "group",
+                "key": "grp:3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
+              },
+              "capability": "use"
             }
           }
         ],
@@ -1397,6 +1630,26 @@
               "expiresAt": 1797000000000,
               "revokedAt": 1795000000003
             }
+          },
+          {
+            "name": "a group's grant revoked",
+            "value": {
+              "grantId": "grant-6",
+              "resource": {
+                "kind": "remote-browser/browser@1",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "group",
+                "key": "grp:3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
+              },
+              "capability": "use",
+              "state": "revoked",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000001,
+              "revokedAt": 1795000000001
+            }
           }
         ],
         "invalid": [
@@ -1612,6 +1865,25 @@
               "createdAt": 1795000000000,
               "updatedAt": 1795000000000
             }
+          },
+          {
+            "name": "a group's grant: read and kept, which admits no one yet",
+            "value": {
+              "grantId": "grant-6",
+              "resource": {
+                "kind": "remote-browser/browser@1",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "group",
+                "key": "grp:3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
+              },
+              "capability": "use",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
+            }
           }
         ],
         "invalid": [
@@ -1670,6 +1942,63 @@
               "createdAt": 1795000000000,
               "updatedAt": 1795000000000
             }
+          },
+          {
+            "name": "a group with a person's key",
+            "value": {
+              "grantId": "grant-6",
+              "resource": {
+                "kind": "remote-browser/browser@1",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "group",
+                "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              },
+              "capability": "use",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
+            }
+          },
+          {
+            "name": "a person with a group's ID",
+            "value": {
+              "grantId": "grant-6",
+              "resource": {
+                "kind": "remote-browser/browser@1",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "rootAuthor",
+                "key": "grp:3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
+              },
+              "capability": "use",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
+            }
+          },
+          {
+            "name": "a group ID in uppercase",
+            "value": {
+              "grantId": "grant-6",
+              "resource": {
+                "kind": "remote-browser/browser@1",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              },
+              "subject": {
+                "kind": "group",
+                "key": "grp:3C3C3C3C3C3C3C3C3C3C3C3C3C3C3C3C"
+              },
+              "capability": "use",
+              "state": "active",
+              "createdAt": 1795000000000,
+              "updatedAt": 1795000000000
+            }
           }
         ]
       }
@@ -1707,6 +2036,15 @@
               "resource": {
                 "kind": "openai-responses",
                 "id": "c3e1a2b4-5d6f-4a7b-8c9d-0e1f2a3b4c5d"
+              }
+            }
+          },
+          {
+            "name": "by a group",
+            "value": {
+              "subject": {
+                "kind": "group",
+                "key": "grp:3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
               }
             }
           }
@@ -1849,6 +2187,29 @@
                     "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
                   },
                   "capability": "model-use",
+                  "state": "active",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000000
+                }
+              ]
+            }
+          },
+          {
+            "name": "a group's grant",
+            "value": {
+              "grants": [
+                {
+                  "grantId": "grant-6",
+                  "resource": {
+                    "kind": "remote-browser/browser@1",
+                    "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "group",
+                    "key": "grp:3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
+                  },
+                  "capability": "use",
                   "state": "active",
                   "createdAt": 1795000000000,
                   "updatedAt": 1795000000000
@@ -2060,6 +2421,32 @@
                   "state": "active",
                   "createdAt": 1795000000000,
                   "updatedAt": 1795000000000
+                }
+              }
+            }
+          },
+          {
+            "name": "found: revoke and a group's grant",
+            "value": {
+              "status": "found",
+              "operation": "revoke",
+              "outcome": {
+                "result": {
+                  "grantId": "grant-6",
+                  "resource": {
+                    "kind": "remote-browser/browser@1",
+                    "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "subject": {
+                    "kind": "group",
+                    "key": "grp:3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
+                  },
+                  "capability": "use",
+                  "state": "revoked",
+                  "createdAt": 1795000000000,
+                  "updatedAt": 1795000000001,
+                  "revokedAt": 1795000000001
                 }
               }
             }

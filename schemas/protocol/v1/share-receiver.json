@@ -1,0 +1,107 @@
+{
+  "name": "coda/share-receiver@1",
+  "title": "收到的分享",
+  "description": "好友分享给机主的东西，由收到通知的这台机器答：每台机器一条记录，只由宿主写，只答同一机主的机器。它只说有什么、还在不在，不放行任何使用；能不能用由持有机按 coda/resource-grant@1 的正本判断。状态与结果以后可能加键，读的一方忽略不认识的。",
+  "spec": {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "description": "空对象，不收别的键", "additionalProperties": false},
+  "status": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "revision": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "收到的东西每变一次就增大，据此重新 list"},
+      "until": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "这条记录有效到何时，Unix 毫秒"},
+      "holder": {
+        "type": "object",
+        "description": "这台机器是谁的：别的机器据此核对是不是同一机主",
+        "properties": {
+          "root": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$", "description": "机主的个人根公钥"},
+          "cert": {"type": "object", "description": "机主签给这台机器的个人证书，原样"}
+        },
+        "required": ["root", "cert"]
+      }
+    },
+    "required": ["revision", "until", "holder"]
+  },
+  "operations": {
+    "list": {
+      "description": "列出此刻有效的分享；已停止、已到期的不列。",
+      "safe": true,
+      "input": {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "additionalProperties": false},
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名"},
+          "target": {
+            "type": "object",
+            "description": "分享的是哪一样",
+            "properties": {
+              "kind": {"anyOf": [{"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"}, {"$ref": "#/$defs/modelKind"}], "description": "协议名，或宿主原生模型服务的接口名"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "记录 ID；kind 是模型接口名时须是小写 UUID"},
+              "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有它的机器（后端 ID）"}
+            },
+            "required": ["kind", "id", "holder"],
+            "if": {"properties": {"kind": {"$ref": "#/$defs/modelKind"}}, "required": ["kind"]}, "then": {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}}
+          },
+          "share": {
+            "type": "object",
+            "description": "收到的一样东西；同一签发人的同一目标只有一项",
+            "properties": {
+              "issuer": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$", "description": "签发人的个人根公钥"},
+              "target": {"$ref": "#/$defs/target"},
+              "kindTitle": {"type": "string", "minLength": 1, "maxLength": 100, "description": "种类的名字"},
+              "symbol": {"type": "string", "minLength": 1, "maxLength": 64, "description": "SF Symbol 名"},
+              "title": {"type": "string", "minLength": 1, "maxLength": 200, "description": "这样东西的名字"},
+              "machine": {"type": "string", "minLength": 1, "maxLength": 200, "description": "它所在机器的名字，只供显示；认机器用 target.holder"},
+              "open": {"type": "boolean", "description": "能不能打开界面"},
+              "label": {"type": "string", "minLength": 1, "maxLength": 100, "description": "打开它的按钮上的字；open 为 true 时必有"},
+              "agents": {"type": "boolean", "description": "能不能在会话里 @ 给自己的 Agent 用"},
+              "expiresAt": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "到期时刻，Unix 毫秒；不写就是不到期"}
+            },
+            "required": ["issuer", "target", "kindTitle", "symbol", "title", "machine", "open", "agents"],
+            "if": {"properties": {"open": {"const": true}}}, "then": {"properties": {"label": true}, "required": ["label"]}
+          }
+        },
+        "type": "object",
+        "properties": {
+          "revision": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "列出时 status 的 revision"},
+          "shares": {"type": "array", "items": {"$ref": "#/$defs/share"}}
+        },
+        "required": ["revision", "shares"]
+      }
+    },
+    "state": {
+      "description": "按签发人与目标答一样东西此刻的状态：active 有效；stopped 收到过，已停止或到期；unknown 从没见过。",
+      "safe": true,
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名"},
+          "target": {
+            "type": "object",
+            "description": "问的是哪一样",
+            "properties": {
+              "kind": {"anyOf": [{"type": "string", "maxLength": 61, "pattern": "^[a-z][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,39}@[1-9][0-9]*$"}, {"$ref": "#/$defs/modelKind"}], "description": "协议名，或宿主原生模型服务的接口名"},
+              "id": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "记录 ID；kind 是模型接口名时须是小写 UUID"},
+              "holder": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "持有它的机器（后端 ID）"}
+            },
+            "required": ["kind", "id", "holder"],
+            "additionalProperties": false,
+            "if": {"properties": {"kind": {"$ref": "#/$defs/modelKind"}}, "required": ["kind"]}, "then": {"properties": {"id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"}}}
+          }
+        },
+        "type": "object",
+        "properties": {
+          "issuer": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$", "description": "签发人的个人根公钥"},
+          "target": {"$ref": "#/$defs/target"}
+        },
+        "required": ["issuer", "target"],
+        "additionalProperties": false
+      },
+      "result": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {"state": {"enum": ["active", "stopped", "unknown"], "description": "有效、已停止、从没见过"}},
+        "required": ["state"]
+      }
+    }
+  }
+}
