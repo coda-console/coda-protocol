@@ -14,7 +14,7 @@ const declared = [...source.matchAll(/^export (?:type|interface|declare \w+|cons
 test('the public types of a plugin are all declared', () => {
   for (const name of ['Json', 'Ref', 'KeyRef', 'HandledRef', 'Effects', 'BlobPointer', 'CallError', 'QueryOptions', 'CallOptions', 'Caller', 'CallerOrigin', 'CallerPrincipal', 'DelegatedFriend', 'Context',
     'Handler', 'StreamCaller', 'ServeContext', 'StreamContext', 'ServeHandler', 'StreamHandler', 'Interrupted', 'Resume', 'Disposable',
-    'SpawnOptions', 'Process', 'Settings', 'SettingsGetOptions', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'EventScope', 'EventOrigin', 'MachineEvent', 'ProtocolEvent', 'EmitEventOptions', 'EmitEventResult', 'Coda', 'ProtocolObject',
+    'SpawnOptions', 'Process', 'NamedProcess', 'NamedProcesses', 'Settings', 'SettingsGetOptions', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'EventScope', 'EventOrigin', 'MachineEvent', 'ProtocolEvent', 'EmitEventOptions', 'EmitEventResult', 'Coda', 'ProtocolObject',
     'Contribution', 'ViewInstance', 'TransactInput', 'TransactScope', 'TransactResult', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller', 'ModelServiceApi', 'PhysicalModelService', 'LocalModelServiceHandle',
     'TunnelNode', 'TunnelEndpoint', 'TunnelError', 'OpenTunnelOptions', 'TunnelRelayOpening', 'TunnelRelayDecision', 'TunnelPeer', 'TunnelEndpointHandler', 'ServeTunnelHandlers',
     'ManifestContributions', 'AgentDeclaration', 'PackagedAgentDeclaration']) assert.ok(declared.includes(name), `${name} 没有导出`);
