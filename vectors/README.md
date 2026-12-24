@@ -176,7 +176,7 @@ header 恰好是 11 个字段。
 
 - `delegatedFriend`：宿主注入的委托好友身份 `DelegatedFriend`（`plugin.d.mts`）。`schema` 是它的 JSON Schema，字段与 `plugin.d.mts` 逐一对应。宿主按绑定核验公钥（主库 `backend/src/domain/friend-delegation.mjs` 的 `receiveDelegation`）：`author` 恒等于 `bindingAuthor`；个人绑定带 `rootAuthor`，且 `rootAuthor`、`author`、`bindingAuthor` 是同一个键，`machine` 是好友这次发起请求的设备，可以不同；裸机器绑定没有 `rootAuthor`，且 `author`、`bindingAuthor`、`machine` 是同一个键。`valid` 都符合 schema 也都满足这条绑定关系，其中 `grantSubject` 为真的（带个人根身份 `rootAuthor`）才能是资源授权的 `subject`，裸机器绑定没有 `rootAuthor`，任何授权都放不进来；`invalid` 都不符合 schema（`rootAuthor` 写成 `null`、键不是 `ed25519:` 小写十六进制、缺字段、通道不是 `link:`/`node:`、多出二次转授的 `delegatedFriend` 或本机人证 `principal`）；`semanticInvalid` 是语义反例：字段齐全、格式都合法、符合 schema，但破坏绑定关系（有 `rootAuthor` 而它不等于 `author`、有 `rootAuthor` 而 `author` 不等于 `bindingAuthor`、裸机器绑定而 `author` 不等于 `machine` 或 `bindingAuthor`），宿主必须拒绝、不注入。
 - `friendCapabilities`：好友共享能力默认关闭，`closed` 列出本包里没写 `friendCapabilities` 的定义；`admit` 的每一例，当且仅当 `kind` 的定义声明了 `capability`、且这项能力列了那个 `operation` 或 `stream` 时放行（`admitted`），权限组名不是能力名，权限组里的操作也不因此放行；`declare` 把 `valid`、`invalid` 里的 `friendCapabilities` 放进 `definition`，前者 `definitionProblem` 通过，后者被拒、报错落在 `at` 或它下面（未知的操作与流、缺 `operations` 与 `streams`、`conditions` 的外部 `$ref`、元 schema、异步）。
-- `testProtocols`：仅供测试的协议定义，各自通过 `definitionProblem`。现有一份 `demo/exec@1`：它的好友共享能力 `restricted-exec` 声明了 `conditions`（`{ dirs: string[] }`），带条件的授权样例都挂在它上面；`coda/session@1` 的 `session-read` 没有声明 `conditions`。
+- `testProtocols`：仅供测试的协议定义，各自通过 `definitionProblem`。`remote-browser/browser@1` 是带 `give` 的完整样例；`demo/exec@1` 的好友共享能力 `restricted-exec` 声明了 `conditions`（`{ dirs: string[] }`），带条件的授权样例都挂在它上面；`coda/session@1` 的 `session-read` 没有声明 `conditions`。
 - `resourceGrant`：`coda/resource-grant@1` 六个操作的 `input`、`result` 各自的 `valid` 与 `invalid`，判的是通用报文 schema。`valid` 里资源种类是版本化协议名的授出请求与结果里的每份授权（`update-scope` 的输入按 `grantId` 对上同一份授权，同一个 `grantId` 全文件是同一份授权）还都满足目标协议的能力约束：`capability` 是那个协议（本包的定义或 `testProtocols`）在 `friendCapabilities` 里声明的一项；这项没声明 `conditions` 就不写 `conditions`；声明了的，授出请求与授权都必须写、且合它的 schema，`update-scope` 的输入可以不写（原条件不变，如只改 `grant-3` 的 `expiresAt`），写了也须合它。每个操作还有资源种类为原生模型接口名（`openai-completions`、`openai-responses`、`anthropic-messages`，`resource.id` 是小写 UUID）的样例：`grant-4`、`grant-5` 是模型服务授权：三种原生模型接口的能力由宿主模型服务组件声明（`model-use` 只是举例），不在 `friendCapabilities` 里，所以不参与上面的能力约束核对，反例有非 UUID 或大写的 `id`、`openai-speech` 等既不是协议名也不是这三个接口名的种类。部分操作另有 `semanticInvalid`：符合通用报文 schema，却违反上面的能力约束（`session-read` 带 `dirs` 条件、`coda/session@1` 没声明的能力、不合 `restricted-exec` 条件 schema 的 `conditions`、`restricted-exec` 的授出请求与授权省略 `conditions`），持有机核验时必须拒绝。写操作不带自己的 `requestId`；撤销成功（`revoke` 的结果，以及 `lookup-request` 查回 `found`、`operation: "revoke"` 的 `outcome.result`）的 `state` 恒为 `revoked`，`active`、`expired` 都被拒，撤销失败的 `{ error }` 照收；`lookup-request` 的 `found` 与 `not-found` 两支都有正反例。
 
 这份文件是这几条约定唯一的样例正本，后端与客户端不另留一份。
@@ -185,9 +185,22 @@ header 恰好是 11 个字段。
 
 **接入**：
 
-- 本包：`test/vectors.test.mjs` 断言 `delegatedFriend.schema` 的字段与必填项正是 `plugin.d.mts` 里 `DelegatedFriend` 的，正反样例各如其分，`valid` 都满足绑定关系、`semanticInvalid` 都符合 schema 而不满足，`grantSubject` 恰在带 `rootAuthor` 时为真；`testProtocols` 都通过 `definitionProblem`；`resourceGrant` 的 `valid` 都过通用报文 schema 且满足能力约束（原生模型接口名的种类不核能力；授权的 `subject` 是某个 `valid` 好友的 `rootAuthor`），`semanticInvalid` 都过通用报文 schema 而不满足能力约束；`test/protocol.test.mjs` 断言 `closed` 正是本包没写 `friendCapabilities` 的定义，`admit` 按本包的定义判得出 `admitted`，`declare` 经 `definitionProblem` 与 `ownedProtocolsProblem` 判得出，`resourceGrant` 的每个值经 `RESOURCE_GRANT_PROTOCOL` 对应的 schema 判得出。
+- 本包：`test/vectors.test.mjs` 断言 `delegatedFriend.schema` 的字段与必填项正是 `plugin.d.mts` 里 `DelegatedFriend` 的，正反样例各如其分，`valid` 都满足绑定关系、`semanticInvalid` 都符合 schema 而不满足，`grantSubject` 恰在带 `rootAuthor` 时为真；`testProtocols` 都通过 `definitionProblem`；`resourceGrant` 的 `valid` 都过通用报文 schema 且满足能力约束（原生模型接口名的种类不核能力；授权的 `subject` 是某个 `valid` 好友的 `rootAuthor`，或一个群），`semanticInvalid` 都过通用报文 schema 而不满足能力约束；`test/protocol.test.mjs` 断言 `closed` 正是本包没写 `friendCapabilities` 的定义，`admit` 按本包的定义判得出 `admitted`，`declare` 经 `definitionProblem` 与 `ownedProtocolsProblem` 判得出，`resourceGrant` 的每个值经 `RESOURCE_GRANT_PROTOCOL` 对应的 schema 判得出。
 - 后端：登记 `coda/resource-grant@1`、注入 `delegatedFriend` 与接管 `friend-read` 时，测试读这份向量，断言注入的身份符合 `delegatedFriend.schema`、`semanticInvalid` 的好友不被注入、裸机器绑定不被任何授权放行，`resourceGrant` 的 `semanticInvalid` 被持有机拒绝，准入只放行 `admit` 里 `admitted` 的组合，各操作的输入与结果按 `resourceGrant` 收拒，撤销与查回撤销从不答 `active`、`expired`。
 - 客户端：解码资源授权的检查读 `resourceGrant` 的结果样例，断言 `valid` 都解得出、撤销成功只认 `revoked`，查回分得清 `found` 的 `result`、`error` 与 `not-found`。
+
+## friend-share
+
+**用途**：好友对话里的引用片段，和收到分享的一方怎样答。
+
+- `session.exchange`：同一条消息读两次，`accepted` 带 `accept: ["reference"]`，得到 `reference` 片段；`plain` 没带，只得到文字。
+- `session.read.input`：`coda/session@1` 的 `read` 输入收（`valid`）与拒（`invalid`）的值。
+- `session.part`：片段的正反例，放进 `read` 结果的消息里、放进 `post` 的输入里，收拒一致。
+- `shareReceiver`：`coda/share-receiver@1` 的 status 与两个操作的输入、结果各自收与拒的值。
+
+**来源**：`schemas/protocol/v1/session.json`、`schemas/protocol/v1/share-receiver.json`。
+
+**接入**：本包 `test/vectors.test.mjs` 逐例核对，并断言 `plain` 的结果合加 `reference` 之前的 schema、`accepted` 的不合。后端用 `exchange` 核对没要就只给文字，用 `shareReceiver` 核对应答；客户端用 `session.part` 与 `shareReceiver` 核对解码，不认识的键忽略。
 
 ## agent-runtime
 

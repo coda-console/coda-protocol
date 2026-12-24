@@ -9,9 +9,9 @@ import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import { manifestProblem } from '../validate.mjs';
 import pkg from '../package.json' with { type: 'json' };
-import { RUNTIME_CATALOG_FIELDS, CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, compileFriendConditions, definitionProblem, invocationRequestProblem, invocationResponseProblem, ownedProtocolsProblem } from '../protocol.mjs';
+import { RUNTIME_CATALOG_FIELDS, CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, SESSION_PROTOCOL, SHARE_RECEIVER_PROTOCOL, compileFriendConditions, definitionProblem, invocationRequestProblem, invocationResponseProblem, ownedProtocolsProblem } from '../protocol.mjs';
 
-const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'resource-calls', 'agent-runtime', 'work-environment', 'work-environment-blueprint'];
+const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'friend-share', 'resource-calls', 'agent-runtime', 'work-environment', 'work-environment-blueprint'];
 const read = file => JSON.parse(readFileSync(new URL(`../vectors/${file}`, import.meta.url), 'utf8'));
 const vector = Object.fromEntries(NAMES.map(name => [name, read(`${name}.json`)]));
 const fail = message => { throw new Error(message); };
@@ -269,7 +269,7 @@ test('friend resource grant: each grant names a capability its kind declares, wi
       assert.equal(check(value), true, `${operation}.${side}: ${name}: the wire`);
       for (const item of named(operation, side, value)) {
         assert.equal(capabilityProblem(item), null, `${operation}.${side}: ${name}: the kind`);
-        if (Object.hasOwn(item, 'subject')) assert.ok(rootAuthors.has(item.subject.key), `${operation}.${side}: ${name}: a friend's rootAuthor`);
+        if (item.subject?.kind === 'rootAuthor') assert.ok(rootAuthors.has(item.subject.key), `${operation}.${side}: ${name}: a friend's rootAuthor`);
       }
     }
     for (const { name, value } of sides[side].semanticInvalid ?? []) {
@@ -313,6 +313,40 @@ test('friend resource grant: grant-2 is issued, its scope updated and revoked in
   const step = { issue: issued, 'update-scope': changed, revoke: revoked };
   for (const { operation, outcome } of values('lookup-request', 'result'))
     if (outcome?.result?.grantId === 'grant-2') assert.deepEqual(outcome.result, step[operation], operation);
+});
+
+test('friend share: a reference is read by who accepts it, and by the rest as text the schema before references takes; the receiver answers by its schemas', () => {
+  const { session, shareReceiver } = vector['friend-share'];
+  // as the host compiles a protocol's schemas
+  const compile = schema => new Ajv({ allErrors: true, strict: true, strictTypes: false, strictRequired: false }).compile(schema);
+  const { read, post } = SESSION_PROTOCOL.operations;
+  const input = compile(read.input), result = compile(read.result), posted = compile(post.input);
+  const agree = (check, { valid, invalid }, wrap = value => value) => {
+    for (const { name, value } of valid) assert.equal(check(wrap(value)), true, name);
+    for (const { name, value } of invalid) assert.equal(check(wrap(value)), false, name);
+  };
+  agree(input, session.read.input);
+  agree(result, session.part, part => ({ messages: [{ id: 'm', cursor: 'c', sender: 'u', text: '', parts: [part] }], cursor: 'c', more: false }));
+  agree(posted, session.part, part => ({ text: '', parts: [part] }));
+  // the result as 6.93.0 has it: the same but for the reference part
+  const old = structuredClone(read.result);
+  old.$defs.part.oneOf = old.$defs.part.oneOf.filter(({ properties }) => properties.type.const !== 'reference');
+  assert.equal(old.$defs.part.oneOf.length, read.result.$defs.part.oneOf.length - 1);
+  const before = compile(old), { accepted, plain } = session.exchange;
+  for (const { input: asked, result: answer } of [accepted, plain]) assert.ok(input(asked) && result(answer));
+  assert.equal(before(plain.result), true);
+  assert.equal(before(accepted.result), false);
+  const [{ parts, ...rest }] = accepted.result.messages, { title, machine } = parts.find(({ type }) => type === 'reference');
+  assert.deepEqual(plain.result.messages, [rest]);
+  assert.ok(rest.text.includes(`@${title} · ${machine}`));
+
+  assert.equal(definitionProblem(SHARE_RECEIVER_PROTOCOL), null);
+  assert.ok(!Object.hasOwn(CORE_PROTOCOLS, SHARE_RECEIVER_PROTOCOL.name));
+  const { status, ...operations } = shareReceiver;
+  assert.deepEqual(Object.keys(operations), Object.keys(SHARE_RECEIVER_PROTOCOL.operations));
+  agree(compile(SHARE_RECEIVER_PROTOCOL.status), status);
+  for (const [name, sides] of Object.entries(operations)) for (const side of ['input', 'result'])
+    agree(compile(SHARE_RECEIVER_PROTOCOL.operations[name][side]), sides[side]);
 });
 
 test('runtime metadata: each field is independently valid or invalid, regardless of readiness to execute', () => {

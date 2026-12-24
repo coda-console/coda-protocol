@@ -135,10 +135,32 @@
         "title": {"$ref": "#/$defs/title"},
         "operations": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": {"$ref": "#/$defs/operationName"}, "description": "这项能力放行的操作名，不重复，都在本定义的 operations 里"},
         "streams": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": {"$ref": "#/$defs/operationName"}, "description": "这项能力放行的流名，不重复，都在本定义的 streams 里"},
-        "conditions": {"$ref": "#/$defs/schema"}
+        "conditions": {"$ref": "#/$defs/schema"},
+        "give": {"$ref": "#/$defs/give"}
       },
       "required": ["title"],
       "anyOf": [{"required": ["operations"]}, {"required": ["streams"]}],
+      "additionalProperties": false
+    },
+    "give": {
+      "description": "怎样经 @ 给好友：open 与 agents: true 至少有一个；一个种类至多一项能力写它（definitionProblem 查）",
+      "type": "object",
+      "properties": {
+        "agents": {"type": "boolean", "description": "对方能不能在会话里 @ 给自己的 Agent 用"},
+        "open": {
+          "type": "object",
+          "description": "对方打开的界面：它只能用所在能力列出的流",
+          "properties": {
+            "view": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$", "description": "同一个插件 contributes.views 里的界面 ID"},
+            "label": {"$ref": "#/$defs/title", "description": "打开它的按钮上的字，如「连接」"}
+          },
+          "required": ["view", "label"],
+          "additionalProperties": false
+        },
+        "note": {"type": "string", "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$", "description": "给之前画在输入框上方的一句话，说清给出去会带来什么"}
+      },
+      "required": ["agents"],
+      "anyOf": [{"required": ["open"]}, {"properties": {"agents": {"const": true}}}],
       "additionalProperties": false
     },
     "event": {

@@ -58,7 +58,7 @@ pointProblem(valueSchema, value, 'contributes.panels', 'plugin');
 ```js
 import {
   RUN_PROTOCOL, AGENT_PROTOCOL, AGENT_GATEWAY_PROTOCOL, SESSION_PROTOCOL, ENVIRONMENT_PROTOCOL, CARD_PROTOCOL, RESOURCE_PROTOCOL, CORE_PROTOCOLS,
-  RESOURCE_GRANT_PROTOCOL, WORK_ENVIRONMENT_PROTOCOL, WORK_ENVIRONMENT_BLUEPRINT, AGENT_RUNTIME_PROTOCOL, RUNTIME_CATALOG_FIELDS, LOCAL_SEALED_BINDING,
+  RESOURCE_GRANT_PROTOCOL, SHARE_RECEIVER_PROTOCOL, WORK_ENVIRONMENT_PROTOCOL, WORK_ENVIRONMENT_BLUEPRINT, AGENT_RUNTIME_PROTOCOL, RUNTIME_CATALOG_FIELDS, LOCAL_SEALED_BINDING,
   definitionProblem, ownedProtocolsProblem, runStatusProblem,
   invocationRequestProblem, invocationResponseProblem,
   parseProtocolName, formatProtocolName, protocolShortName,
@@ -211,7 +211,8 @@ agentValueProblem('review.json', review, '工具的审核');
 - **[本机 Agent 沙箱](docs/protocol.md#codaagent-sandbox1)**（宿主登记，不进 `CORE_PROTOCOLS`）：`coda/agent-sandbox@1`（`AGENT_SANDBOX_PROTOCOL`）由出借机本机持有，宿主内置 MCP 和外部插件可同时提供实现。`coda/agent-runtime@1` 保留 `app-sealed`，将 `process-sandbox` 和 `vm` 统一展示为 `os-sandbox`。`init` 仅限持有机本人原生入口。
 - **[本机运行时](docs/protocol.md#codaagent-runtime1)**（宿主登记，不进 `CORE_PROTOCOLS`）：[工作环境配方清单](docs/protocol.md#工作环境配方清单)（`schemas/protocol/v1/work-environment-blueprint.json`）、`coda/agent-runtime@1`、本机净室绑定、共用运行时目录字段和 [测试向量](vectors/README.md#agent-runtime)。客户端接入见 [HTTP 契约](client/README.md)。
 - **[工作环境](docs/protocol.md#codawork-environment3)**（宿主登记，不进 `CORE_PROTOCOLS`）：`coda/work-environment@3`，机器、分组、目录、无目录环境都是这同一种记录，由宿主持有。下面可以挂别的环境或目录，插件配置往下继承，生效结果由宿主算好给出。
-- **`coda/resource-grant@1`**（不是核心协议，不在 `CORE_PROTOCOLS` 里，由宿主实现后自己登记）：资源授权（Resource Grant），把一份资源的一项好友共享能力授给经个人证书认证的根身份 `rootAuthor`，正本只在持有机。写操作 `issue`、`update-scope`、`revoke` 不标 `safe`、`idempotent`，按信封的 `requestId` 在持有机的幂等保留窗口内去重：自动重发只限调用方能确认仍在窗口内的短时连接重试；无法确认仍在窗口内（进程重启、离线恢复、跨会话恢复或超窗）时不得自动重发，须先用 `lookup-request` 查回，命中就采用它的 `result` 或 `error`，明确 `not-found` 就进入「结果无法确认」、由用户核对目标实际状态后再决定是否以新的 `requestId` 重新发起，持有机不可达就保持待确认、稍后再查；只读操作 `get`、`list`、`lookup-request`（`safe`）归权限组 `inspect`，`lookup-request` 凭原写请求的 `requestId` 查回结局，不受窗口限制。写操作不进任何权限组。
+- **`coda/resource-grant@1`**（不是核心协议，不在 `CORE_PROTOCOLS` 里，由宿主实现后自己登记）：资源授权（Resource Grant），把一份资源的一项好友共享能力授给经个人证书认证的根身份 `rootAuthor`，正本只在持有机。写操作 `issue`、`update-scope`、`revoke` 不标 `safe`、`idempotent`，按信封的 `requestId` 在持有机的幂等保留窗口内去重：自动重发只限调用方能确认仍在窗口内的短时连接重试；无法确认仍在窗口内（进程重启、离线恢复、跨会话恢复或超窗）时不得自动重发，须先用 `lookup-request` 查回，命中就采用它的 `result` 或 `error`，明确 `not-found` 就进入「结果无法确认」、由用户核对目标实际状态后再决定是否以新的 `requestId` 重新发起，持有机不可达就保持待确认、稍后再查；只读操作 `get`、`list`、`lookup-request`（`safe`）归权限组 `inspect`，`lookup-request` 凭原写请求的 `requestId` 查回结局，不受窗口限制。写操作不进任何权限组。受让方的格式另收群 `group`，目前只保证读得进、留得住，不表示可以放行。
+- **[收到的分享](docs/protocol.md#codashare-receiver1)**（宿主登记，不进 `CORE_PROTOCOLS`）：`coda/share-receiver@1`，每台机器一条，列出好友分享来的东西，并按签发人与目标答有效、已停止或从没见过。
 
 统一调用是 `{ record: {kind,id}, operation, input, requestId, parent: {kind,id}, awaited }`，回答恰为 `{ result }` 或 `{ run: {kind,id} }` 之一。同一 `requestId` 重发只做一次（协议可以给写操作声明例外：只在持有机幂等保留窗口内去重，重发边界以那份协议的规范为准，如 `coda/resource-grant@1`）；慢操作返回运行引用，调用方 watch 运行记录取结果，没有推送或回写。
 

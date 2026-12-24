@@ -1,0 +1,517 @@
+{
+  "$schema": "./friend-share.schema.json",
+  "session": {
+    "exchange": {
+      "accepted": {
+        "input": {
+          "limit": 50,
+          "accept": [
+            "reference"
+          ]
+        },
+        "result": {
+          "messages": [
+            {
+              "id": "m1",
+              "cursor": "c1",
+              "sender": "u1",
+              "text": "给你用 @远程浏览器 · dickda1",
+              "parts": [
+                {
+                  "type": "text",
+                  "text": "给你用 "
+                },
+                {
+                  "type": "reference",
+                  "kindTitle": "远程浏览器",
+                  "symbol": "globe",
+                  "title": "远程浏览器",
+                  "machine": "dickda1",
+                  "target": {
+                    "kind": "remote-browser/browser@1",
+                    "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  }
+                }
+              ]
+            }
+          ],
+          "cursor": "c1",
+          "more": false
+        }
+      },
+      "plain": {
+        "input": {
+          "limit": 50
+        },
+        "result": {
+          "messages": [
+            {
+              "id": "m1",
+              "cursor": "c1",
+              "sender": "u1",
+              "text": "给你用 @远程浏览器 · dickda1"
+            }
+          ],
+          "cursor": "c1",
+          "more": false
+        }
+      }
+    },
+    "read": {
+      "input": {
+        "valid": [
+          {
+            "name": "references asked for",
+            "value": {
+              "after": "c0",
+              "accept": [
+                "reference"
+              ]
+            }
+          },
+          {
+            "name": "nothing asked for",
+            "value": {
+              "accept": []
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "a part not known",
+            "value": {
+              "accept": [
+                "video"
+              ]
+            }
+          },
+          {
+            "name": "twice",
+            "value": {
+              "accept": [
+                "reference",
+                "reference"
+              ]
+            }
+          },
+          {
+            "name": "no array",
+            "value": {
+              "accept": "reference"
+            }
+          }
+        ]
+      }
+    },
+    "part": {
+      "valid": [
+        {
+          "name": "with its target",
+          "value": {
+            "type": "reference",
+            "kindTitle": "远程浏览器",
+            "symbol": "globe",
+            "title": "远程浏览器",
+            "machine": "dickda1",
+            "target": {
+              "kind": "remote-browser/browser@1",
+              "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+              "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+            }
+          }
+        },
+        {
+          "name": "only mentioned: no target",
+          "value": {
+            "type": "reference",
+            "kindTitle": "远程浏览器",
+            "symbol": "globe",
+            "title": "远程浏览器",
+            "machine": "dickda1"
+          }
+        },
+        {
+          "name": "a model service",
+          "value": {
+            "type": "reference",
+            "kindTitle": "模型",
+            "symbol": "cpu",
+            "title": "GPT",
+            "machine": "dickda1",
+            "target": {
+              "kind": "openai-completions",
+              "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+              "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+            }
+          }
+        }
+      ],
+      "invalid": [
+        {
+          "name": "a reference with a grant ID",
+          "value": {
+            "type": "reference",
+            "kindTitle": "远程浏览器",
+            "symbol": "globe",
+            "title": "远程浏览器",
+            "machine": "dickda1",
+            "target": {
+              "kind": "remote-browser/browser@1",
+              "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+              "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+            },
+            "grantId": "grant-1"
+          }
+        },
+        {
+          "name": "a reference that says whom it is given to",
+          "value": {
+            "type": "reference",
+            "kindTitle": "远程浏览器",
+            "symbol": "globe",
+            "title": "远程浏览器",
+            "machine": "dickda1",
+            "target": {
+              "kind": "remote-browser/browser@1",
+              "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+              "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+            },
+            "subject": {
+              "kind": "rootAuthor",
+              "key": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+            }
+          }
+        },
+        {
+          "name": "a reference with no title",
+          "value": {
+            "type": "reference",
+            "kindTitle": "远程浏览器",
+            "symbol": "globe",
+            "machine": "dickda1",
+            "target": {
+              "kind": "remote-browser/browser@1",
+              "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+              "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+            }
+          }
+        },
+        {
+          "name": "a target with no holder",
+          "value": {
+            "type": "reference",
+            "kindTitle": "远程浏览器",
+            "symbol": "globe",
+            "title": "远程浏览器",
+            "machine": "dickda1",
+            "target": {
+              "kind": "remote-browser/browser@1",
+              "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b"
+            }
+          }
+        },
+        {
+          "name": "a target of an unversioned kind that is no model interface",
+          "value": {
+            "type": "reference",
+            "kindTitle": "远程浏览器",
+            "symbol": "globe",
+            "title": "远程浏览器",
+            "machine": "dickda1",
+            "target": {
+              "kind": "openai-speech",
+              "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+              "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+            }
+          }
+        },
+        {
+          "name": "a model target whose id is no UUID",
+          "value": {
+            "type": "reference",
+            "kindTitle": "远程浏览器",
+            "symbol": "globe",
+            "title": "远程浏览器",
+            "machine": "dickda1",
+            "target": {
+              "kind": "openai-completions",
+              "id": "chat-1",
+              "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "shareReceiver": {
+    "status": {
+      "valid": [
+        {
+          "name": "a machine of its owner",
+          "value": {
+            "revision": 3,
+            "until": 1795000600000,
+            "holder": {
+              "root": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+              "cert": {}
+            }
+          }
+        },
+        {
+          "name": "a key added later is let be",
+          "value": {
+            "revision": 3,
+            "until": 1795000600000,
+            "holder": {
+              "root": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+              "cert": {}
+            },
+            "later": 1
+          }
+        }
+      ],
+      "invalid": [
+        {
+          "name": "no holder",
+          "value": {
+            "revision": 3,
+            "until": 1795000600000
+          }
+        }
+      ]
+    },
+    "list": {
+      "input": {
+        "valid": [
+          {
+            "name": "everything",
+            "value": {}
+          }
+        ],
+        "invalid": [
+          {
+            "name": "by issuer",
+            "value": {
+              "issuer": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+            }
+          }
+        ]
+      },
+      "result": {
+        "valid": [
+          {
+            "name": "nothing received",
+            "value": {
+              "revision": 0,
+              "shares": []
+            }
+          },
+          {
+            "name": "one to open",
+            "value": {
+              "revision": 3,
+              "shares": [
+                {
+                  "issuer": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+                  "target": {
+                    "kind": "remote-browser/browser@1",
+                    "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "kindTitle": "远程浏览器",
+                  "symbol": "globe",
+                  "title": "远程浏览器",
+                  "machine": "dickda1",
+                  "open": true,
+                  "label": "连接",
+                  "agents": false
+                }
+              ]
+            }
+          },
+          {
+            "name": "a model service for agents only, which expires",
+            "value": {
+              "revision": 4,
+              "shares": [
+                {
+                  "issuer": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+                  "target": {
+                    "kind": "openai-completions",
+                    "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "kindTitle": "远程浏览器",
+                  "symbol": "globe",
+                  "title": "远程浏览器",
+                  "machine": "dickda1",
+                  "open": false,
+                  "agents": true,
+                  "expiresAt": 1795000600000
+                }
+              ]
+            }
+          },
+          {
+            "name": "a key added later is let be",
+            "value": {
+              "revision": 3,
+              "shares": [
+                {
+                  "issuer": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+                  "target": {
+                    "kind": "remote-browser/browser@1",
+                    "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "kindTitle": "远程浏览器",
+                  "symbol": "globe",
+                  "title": "远程浏览器",
+                  "machine": "dickda1",
+                  "open": true,
+                  "label": "连接",
+                  "agents": false,
+                  "later": 1
+                }
+              ]
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "no revision",
+            "value": {
+              "shares": []
+            }
+          },
+          {
+            "name": "to open, with no label",
+            "value": {
+              "revision": 3,
+              "shares": [
+                {
+                  "issuer": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+                  "target": {
+                    "kind": "remote-browser/browser@1",
+                    "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "kindTitle": "远程浏览器",
+                  "symbol": "globe",
+                  "title": "远程浏览器",
+                  "machine": "dickda1",
+                  "open": true,
+                  "agents": false
+                }
+              ]
+            }
+          },
+          {
+            "name": "no issuer",
+            "value": {
+              "revision": 3,
+              "shares": [
+                {
+                  "target": {
+                    "kind": "remote-browser/browser@1",
+                    "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                    "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+                  },
+                  "kindTitle": "远程浏览器",
+                  "symbol": "globe",
+                  "title": "远程浏览器",
+                  "machine": "dickda1",
+                  "open": true,
+                  "label": "连接",
+                  "agents": false
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "state": {
+      "input": {
+        "valid": [
+          {
+            "name": "by issuer and target",
+            "value": {
+              "issuer": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+              "target": {
+                "kind": "remote-browser/browser@1",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              }
+            }
+          },
+          {
+            "name": "a model service",
+            "value": {
+              "issuer": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+              "target": {
+                "kind": "openai-completions",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              }
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "no issuer",
+            "value": {
+              "target": {
+                "kind": "remote-browser/browser@1",
+                "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+                "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
+              }
+            }
+          },
+          {
+            "name": "a machine's title as the target",
+            "value": {
+              "issuer": "ed25519:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+              "target": "dickda1"
+            }
+          }
+        ]
+      },
+      "result": {
+        "valid": [
+          {
+            "name": "in force",
+            "value": {
+              "state": "active"
+            }
+          },
+          {
+            "name": "stopped or expired",
+            "value": {
+              "state": "stopped"
+            }
+          },
+          {
+            "name": "never seen",
+            "value": {
+              "state": "unknown"
+            }
+          }
+        ],
+        "invalid": [
+          {
+            "name": "none of the three",
+            "value": {
+              "state": "revoked"
+            }
+          },
+          {
+            "name": "no state",
+            "value": {}
+          }
+        ]
+      }
+    }
+  }
+}

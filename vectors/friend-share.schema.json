@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/friend-share.schema.json",
+  "title": "Friend share vectors: the reference part and coda/share-receiver@1",
+  "description": "What a thing shared with a friend looks like in a conversation and where it is received. `session.exchange`: one message of `coda/session@1` read twice, by a reader that accepts `reference` parts and by one that does not, who is given the text alone. `session.read.input`: values the input schema of `read` takes (`valid`) and refuses (`invalid`). `session.part`: parts, each taken or refused alike in a message `read` answers and in the input of `post`. `shareReceiver`: values the status of `coda/share-receiver@1` and the input and result of each of its operations take and refuse.",
+  "type": "object",
+  "required": [
+    "session",
+    "shareReceiver"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "session": {
+      "type": "object",
+      "required": [
+        "exchange",
+        "read",
+        "part"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "exchange": {
+          "type": "object",
+          "required": [
+            "accepted",
+            "plain"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "accepted": {
+              "$ref": "#/$defs/read"
+            },
+            "plain": {
+              "$ref": "#/$defs/read"
+            }
+          }
+        },
+        "read": {
+          "type": "object",
+          "required": [
+            "input"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/cases"
+            }
+          }
+        },
+        "part": {
+          "$ref": "#/$defs/cases"
+        }
+      }
+    },
+    "shareReceiver": {
+      "type": "object",
+      "required": [
+        "status",
+        "list",
+        "state"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/cases"
+        },
+        "list": {
+          "$ref": "#/$defs/operation"
+        },
+        "state": {
+          "$ref": "#/$defs/operation"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "read": {
+      "type": "object",
+      "required": [
+        "input",
+        "result"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "required": [
+        "input",
+        "result"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/cases"
+        },
+        "result": {
+          "$ref": "#/$defs/cases"
+        }
+      }
+    },
+    "cases": {
+      "type": "object",
+      "required": [
+        "valid",
+        "invalid"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "valid": {
+          "$ref": "#/$defs/list"
+        },
+        "invalid": {
+          "$ref": "#/$defs/list"
+        }
+      }
+    },
+    "list": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": true
+        }
+      }
+    }
+  }
+}

@@ -2,6 +2,16 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.94.0 — 2026-12-24
+
+在好友对话里用 @ 把一样东西发给好友所需的格式。全是新增，没有字段变成必填；协议定义是内部面，稳定面未变。
+
+- `friendCapabilities.<能力>` 加可选的 `give`：`{ agents, open?: { view, label }, note? }`。`open` 与 `agents: true` 至少有一个；一个种类至多一项能力写它，由 `definitionProblem` 查。更早的校验不收这个键，写了它的插件须提高 `engines.coda`。
+- `coda/session@1`：消息与 `post` 的输入放行 `reference` 片段，`read` 的输入加可选 `accept`（目前只有 `"reference"`）。读的一方没要就只给文字，结果仍合旧版 schema。`status.accepts` 未改。
+- `coda/resource-grant@1`：受让方的格式另收 `{ kind: "group", key: "grp:…" }`，目前只保证读得进、留得住，不表示可以放行；`issue` 仍只收 `rootAuthor`。
+- 新增 `coda/share-receiver@1`（`SHARE_RECEIVER_PROTOCOL`、`schemas/protocol/v1/share-receiver.json`）：每台机器一条，由宿主写，`list` 列出收到的分享，`state` 按签发人与目标答 `active`、`stopped`、`unknown`。
+- 新增共用向量 `friend-share`；`friend-resource-grant` 加 `give`、群受让方的样例与完整定义 `remote-browser/browser@1`。
+
 ## 6.93.0 — 2026-12-23
 
 插件清单根新增可选字段 `requires`，列出安装机器必须自己实现的协议。它不授予调用权限，与 `uses` 独立。协议包只校验清单形状，本机是否实现由支持 `requires` 的 Coda 判断，更早的 Coda 不会据此拦截安装。稳定面新增 `requires[]`，`stable/manifest.json` 的 revision 升至 17。
