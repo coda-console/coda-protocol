@@ -19,6 +19,11 @@ coda.views.register('panel', {});
 // @ts-expect-error A transaction must return synchronously.
 coda.views.register('async', { async transact() { return { error: 'unsupported' }; } });
 
+coda.onDispose(() => {});
+coda.onDispose(async () => {});
+// @ts-expect-error A cleanup is a function.
+coda.onDispose({ dispose() {} });
+
 // The host maps callback codes to wire errors.
 declare const callbackCode: string;
 const rejection: TransactResult = { error: callbackCode };

@@ -630,6 +630,18 @@ export interface Coda {
   /** This plugin's own settings. */
   settings: Settings;
   /**
+   * Trial. Registers a cleanup of what the module made itself (timers, file watchers, database handles), run once: when
+   * this activation fails (`activate` throws or rejects), or when the module is stopped normally. The last registered runs
+   * first, each done before the next; one that throws or rejects is logged, the rest still run. One registered after
+   * cleanup has begun runs at once. Stopping normally, they run after the module's `deactivate`, if it has one, within the
+   * plugin host's 2 seconds to stop, past which the process is ended. After a failed activation (which calls no
+   * `deactivate`), the module is not activated again before they are done, or the wait, which is bounded, runs out. What
+   * is registered through `coda` (`handle`, `watch`, `on`, `settings.onChange`, `serve`, …) the host withdraws itself and
+   * needs no cleanup here; the manifest's named processes (`contributes.processes`) are not cleaned up with the plugin.
+   * Throws a `TypeError` for an `fn` that is no function.
+   */
+  onDispose(fn: () => void | Promise<void>): void;
+  /**
    * One record of a kind, of its ID (a record's ID is the space's one): this machine's, else the one another machine
    * holds; `null` for none. Read after what the module wrote before.
    */
