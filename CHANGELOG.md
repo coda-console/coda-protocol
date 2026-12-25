@@ -2,6 +2,14 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.99.0 — 2026-12-25
+
+外部会话可以引用回复、@、撤回与表情回应。全是新增的可选项，协议定义是内部面，稳定面未变。
+
+- `coda/session@1` 的 `read`：输入的 `accept` 另收 `"interactions"`。要了它，结果才可以带 `interactions: { reply?, mention?, recall?, reactions? }`，消息上才可以带 `quote`、`recalled`、`reactions`，`about` 里才可以带 `reactions`。没要就绝不给，结果仍合旧版 schema。
+- `post`：输入另收 `about`（撤回、回应、取消回应）。带它时 `text` 是空串，不能有 `parts`、`replyTo`、`mentions`；不带它时输入的规矩不变。不收的 `unsupported`，目标不对的 `invalid_input`，都是 `effects: "none"`。
+- 新增共用向量 `session-interactions`。
+
 ## 6.98.0 — 2026-12-25
 
 具名进程可以跨代接回和停止。`plugin.d.mts` 只新增类型声明，执行在宿主（API Level 105）；是内部面新增，稳定面未变。

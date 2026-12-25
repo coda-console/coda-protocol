@@ -11,7 +11,7 @@ import { manifestProblem } from '../validate.mjs';
 import pkg from '../package.json' with { type: 'json' };
 import { RUNTIME_CATALOG_FIELDS, CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, SESSION_PROTOCOL, SHARE_RECEIVER_PROTOCOL, compileFriendConditions, definitionProblem, invocationRequestProblem, invocationResponseProblem, ownedProtocolsProblem } from '../protocol.mjs';
 
-const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'friend-share', 'session-attachments', 'resource-calls', 'agent-runtime', 'work-environment', 'work-environment-blueprint'];
+const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'friend-share', 'session-attachments', 'session-interactions', 'resource-calls', 'agent-runtime', 'work-environment', 'work-environment-blueprint'];
 const read = file => JSON.parse(readFileSync(new URL(`../vectors/${file}`, import.meta.url), 'utf8'));
 const vector = Object.fromEntries(NAMES.map(name => [name, read(`${name}.json`)]));
 const fail = message => { throw new Error(message); };
@@ -332,6 +332,7 @@ test('friend share: a reference is read by who accepts it, and by the rest as te
   // the result as 6.93.0 has it: without the reference part and attachments
   const old = structuredClone(read.result);
   delete old.properties.attachments;
+  delete old.properties.interactions;
   old.$defs.part.oneOf = old.$defs.part.oneOf.filter(({ properties }) => properties.type.const !== 'reference');
   assert.equal(old.$defs.part.oneOf.length, read.result.$defs.part.oneOf.length - 1);
   const before = compile(old), { accepted, plain } = session.exchange;
@@ -356,13 +357,34 @@ test('session attachments: what a conversation takes is told to who asks for it,
   const input = compile(read.input), result = compile(read.result);
   takes(input, sides.input);
   takes(result, sides.result);
-  const { attachments: _, ...properties } = read.result.properties, before = compile({ ...read.result, properties });
+  const { attachments: _, interactions: __, ...properties } = read.result.properties, before = compile({ ...read.result, properties });
   for (const [name, { input: asked, result: answer }] of Object.entries(exchange)) {
     assert.ok(input(asked) && result(answer), name);
     const wanted = Boolean(asked.accept?.includes('attachments'));
     assert.equal(Object.hasOwn(answer, 'attachments'), wanted, name);
     assert.equal(before(answer), !wanted, name);
   }
+});
+
+test('session interactions: who asks for them gets them, the rest get what the schema before them takes; a change posts no text', () => {
+  const { exchange, ...sides } = vector['session-interactions'], { read, post } = SESSION_PROTOCOL.operations;
+  const input = compile(read.input), result = compile(read.result), posted = compile(post.input);
+  takes(input, sides.input);
+  takes(result, sides.result);
+  takes(posted, sides.post);
+  const old = structuredClone(read.result), { message } = old.$defs;
+  delete old.properties.interactions;
+  for (const key of ['quote', 'recalled', 'reactions']) delete message.properties[key];
+  delete message.properties.about.properties.reactions;
+  const before = compile(old);
+  for (const { name, value } of sides.result.valid) assert.equal(before(value), false, name);
+  for (const [name, { input: asked, result: answer }] of Object.entries(exchange)) {
+    assert.ok(input(asked) && result(answer), name);
+    assert.equal(before(answer), !asked.accept?.includes('interactions'), name);
+  }
+  const { about: _, ...properties } = post.input.properties, { dependentSchemas: __, ...rest } = post.input;
+  const postedBefore = compile({ ...rest, properties });
+  for (const { name, value } of sides.post.valid) assert.equal(postedBefore(value), !value.about, name);
 });
 
 test('runtime metadata: each field is independently valid or invalid, regardless of readiness to execute', () => {

@@ -1,0 +1,1295 @@
+{
+  "$schema": "./session-interactions.schema.json",
+  "exchange": {
+    "interactions": {
+      "input": {
+        "limit": 50,
+        "accept": [
+          "interactions"
+        ]
+      },
+      "result": {
+        "messages": [
+          {
+            "id": "m1",
+            "cursor": "c1",
+            "sender": "u1",
+            "senderName": "小王",
+            "text": "@Coda 看下构建",
+            "mentions": [
+              "bot"
+            ]
+          },
+          {
+            "id": "m2",
+            "cursor": "c2",
+            "sender": "bot",
+            "text": "构建过了",
+            "replyTo": "m1",
+            "mentions": [
+              "u1"
+            ],
+            "quote": {
+              "sender": "u1",
+              "senderName": "小王",
+              "text": "@Coda 看下构建"
+            },
+            "reactions": [
+              {
+                "emoji": "👍",
+                "by": [
+                  {
+                    "id": "u1",
+                    "name": "小王"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "m3",
+            "cursor": "c3",
+            "sender": "u1",
+            "text": "消息已撤回",
+            "recalled": true
+          },
+          {
+            "id": "m4",
+            "cursor": "c4",
+            "sender": "bot",
+            "text": "好",
+            "replyTo": "m3",
+            "quote": {
+              "sender": "u1",
+              "recalled": true
+            }
+          },
+          {
+            "id": "m5",
+            "cursor": "c5",
+            "sender": "u1",
+            "text": "撤回了一条消息",
+            "about": {
+              "message": "m3",
+              "change": "recall"
+            }
+          },
+          {
+            "id": "m6",
+            "cursor": "c6",
+            "sender": "u1",
+            "text": "回应了 👍",
+            "about": {
+              "message": "m2",
+              "change": "reaction",
+              "value": "👍",
+              "reactions": [
+                {
+                  "emoji": "👍",
+                  "by": [
+                    {
+                      "id": "u1",
+                      "name": "小王"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "cursor": "c6",
+        "more": false,
+        "interactions": {
+          "reply": true,
+          "mention": true,
+          "recall": true,
+          "reactions": [
+            "👍",
+            "❤️",
+            "😂",
+            "😮",
+            "😢",
+            "🙏"
+          ]
+        }
+      }
+    },
+    "plain": {
+      "input": {
+        "limit": 50
+      },
+      "result": {
+        "messages": [
+          {
+            "id": "m1",
+            "cursor": "c1",
+            "sender": "u1",
+            "senderName": "小王",
+            "text": "@Coda 看下构建",
+            "mentions": [
+              "bot"
+            ]
+          },
+          {
+            "id": "m2",
+            "cursor": "c2",
+            "sender": "bot",
+            "text": "构建过了",
+            "replyTo": "m1",
+            "mentions": [
+              "u1"
+            ]
+          },
+          {
+            "id": "m3",
+            "cursor": "c3",
+            "sender": "u1",
+            "text": "消息已撤回"
+          },
+          {
+            "id": "m4",
+            "cursor": "c4",
+            "sender": "bot",
+            "text": "好",
+            "replyTo": "m3"
+          },
+          {
+            "id": "m5",
+            "cursor": "c5",
+            "sender": "u1",
+            "text": "撤回了一条消息",
+            "about": {
+              "message": "m3",
+              "change": "recall"
+            }
+          },
+          {
+            "id": "m6",
+            "cursor": "c6",
+            "sender": "u1",
+            "text": "回应了 👍",
+            "about": {
+              "message": "m2",
+              "change": "reaction",
+              "value": "👍"
+            }
+          }
+        ],
+        "cursor": "c6",
+        "more": false
+      }
+    }
+  },
+  "input": {
+    "valid": [
+      {
+        "name": "interactions alone",
+        "value": {
+          "accept": [
+            "interactions"
+          ]
+        }
+      },
+      {
+        "name": "all three",
+        "value": {
+          "accept": [
+            "reference",
+            "attachments",
+            "interactions"
+          ]
+        }
+      },
+      {
+        "name": "nothing asked",
+        "value": {}
+      },
+      {
+        "name": "asked before interactions",
+        "value": {
+          "after": "c1",
+          "accept": [
+            "reference",
+            "attachments"
+          ]
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "interactions twice",
+        "value": {
+          "accept": [
+            "interactions",
+            "interactions"
+          ]
+        }
+      },
+      {
+        "name": "one not known besides",
+        "value": {
+          "accept": [
+            "interactions",
+            "edits"
+          ]
+        }
+      }
+    ]
+  },
+  "result": {
+    "valid": [
+      {
+        "name": "every interaction",
+        "value": {
+          "messages": [
+            {
+              "id": "m1",
+              "cursor": "c1",
+              "sender": "u1",
+              "senderName": "小王",
+              "text": "@Coda 看下构建",
+              "mentions": [
+                "bot"
+              ]
+            }
+          ],
+          "cursor": "c1",
+          "more": false,
+          "interactions": {
+            "reply": true,
+            "mention": true,
+            "recall": true,
+            "reactions": [
+              "👍",
+              "❤️",
+              "😂",
+              "😮",
+              "😢",
+              "🙏"
+            ]
+          }
+        }
+      },
+      {
+        "name": "none taken",
+        "value": {
+          "messages": [
+            {
+              "id": "m1",
+              "cursor": "c1",
+              "sender": "u1",
+              "senderName": "小王",
+              "text": "@Coda 看下构建",
+              "mentions": [
+                "bot"
+              ]
+            }
+          ],
+          "cursor": "c1",
+          "more": false,
+          "interactions": {}
+        }
+      },
+      {
+        "name": "replies only",
+        "value": {
+          "messages": [
+            {
+              "id": "m1",
+              "cursor": "c1",
+              "sender": "u1",
+              "senderName": "小王",
+              "text": "@Coda 看下构建",
+              "mentions": [
+                "bot"
+              ]
+            }
+          ],
+          "cursor": "c1",
+          "more": false,
+          "interactions": {
+            "reply": true
+          }
+        }
+      },
+      {
+        "name": "a quote",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "quote": {
+                "sender": "u1",
+                "senderName": "小王",
+                "text": "[图片]"
+              }
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "a quote of 200 characters",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "quote": {
+                "text": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+              }
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "a quote of a recalled message",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "quote": {
+                "sender": "u1",
+                "senderName": "小王",
+                "recalled": true
+              }
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "a recalled message",
+        "value": {
+          "messages": [
+            {
+              "id": "m3",
+              "cursor": "c3",
+              "sender": "u1",
+              "text": "消息已撤回",
+              "recalled": true,
+              "senderName": "小王",
+              "createdAt": "2026-12-25T08:00:00Z"
+            }
+          ],
+          "cursor": "c3",
+          "more": false
+        }
+      },
+      {
+        "name": "reactions, one without a name",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "reactions": [
+                {
+                  "emoji": "👍",
+                  "by": [
+                    {
+                      "id": "u1",
+                      "name": "小王"
+                    },
+                    {
+                      "id": "bot"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "a change with the reactions now",
+        "value": {
+          "messages": [
+            {
+              "id": "m6",
+              "cursor": "c6",
+              "sender": "u1",
+              "text": "",
+              "about": {
+                "message": "m2",
+                "change": "reaction",
+                "value": "👍",
+                "reactions": [
+                  {
+                    "emoji": "👍",
+                    "by": [
+                      {
+                        "id": "u1",
+                        "name": "小王"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "cursor": "c6",
+          "more": false
+        }
+      },
+      {
+        "name": "a change that left no reaction",
+        "value": {
+          "messages": [
+            {
+              "id": "m6",
+              "cursor": "c6",
+              "sender": "u1",
+              "text": "",
+              "about": {
+                "message": "m2",
+                "change": "reaction",
+                "value": "👍",
+                "reactions": []
+              }
+            }
+          ],
+          "cursor": "c6",
+          "more": false
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "reply false",
+        "value": {
+          "messages": [
+            {
+              "id": "m1",
+              "cursor": "c1",
+              "sender": "u1",
+              "senderName": "小王",
+              "text": "@Coda 看下构建",
+              "mentions": [
+                "bot"
+              ]
+            }
+          ],
+          "cursor": "c1",
+          "more": false,
+          "interactions": {
+            "reply": false
+          }
+        }
+      },
+      {
+        "name": "mention false",
+        "value": {
+          "messages": [
+            {
+              "id": "m1",
+              "cursor": "c1",
+              "sender": "u1",
+              "senderName": "小王",
+              "text": "@Coda 看下构建",
+              "mentions": [
+                "bot"
+              ]
+            }
+          ],
+          "cursor": "c1",
+          "more": false,
+          "interactions": {
+            "mention": false
+          }
+        }
+      },
+      {
+        "name": "recall false",
+        "value": {
+          "messages": [
+            {
+              "id": "m1",
+              "cursor": "c1",
+              "sender": "u1",
+              "senderName": "小王",
+              "text": "@Coda 看下构建",
+              "mentions": [
+                "bot"
+              ]
+            }
+          ],
+          "cursor": "c1",
+          "more": false,
+          "interactions": {
+            "recall": false
+          }
+        }
+      },
+      {
+        "name": "no reaction to choose",
+        "value": {
+          "messages": [
+            {
+              "id": "m1",
+              "cursor": "c1",
+              "sender": "u1",
+              "senderName": "小王",
+              "text": "@Coda 看下构建",
+              "mentions": [
+                "bot"
+              ]
+            }
+          ],
+          "cursor": "c1",
+          "more": false,
+          "interactions": {
+            "reactions": []
+          }
+        }
+      },
+      {
+        "name": "a reaction twice",
+        "value": {
+          "messages": [
+            {
+              "id": "m1",
+              "cursor": "c1",
+              "sender": "u1",
+              "senderName": "小王",
+              "text": "@Coda 看下构建",
+              "mentions": [
+                "bot"
+              ]
+            }
+          ],
+          "cursor": "c1",
+          "more": false,
+          "interactions": {
+            "reactions": [
+              "👍",
+              "👍"
+            ]
+          }
+        }
+      },
+      {
+        "name": "an empty reaction",
+        "value": {
+          "messages": [
+            {
+              "id": "m1",
+              "cursor": "c1",
+              "sender": "u1",
+              "senderName": "小王",
+              "text": "@Coda 看下构建",
+              "mentions": [
+                "bot"
+              ]
+            }
+          ],
+          "cursor": "c1",
+          "more": false,
+          "interactions": {
+            "reactions": [
+              ""
+            ]
+          }
+        }
+      },
+      {
+        "name": "an interaction not known",
+        "value": {
+          "messages": [
+            {
+              "id": "m1",
+              "cursor": "c1",
+              "sender": "u1",
+              "senderName": "小王",
+              "text": "@Coda 看下构建",
+              "mentions": [
+                "bot"
+              ]
+            }
+          ],
+          "cursor": "c1",
+          "more": false,
+          "interactions": {
+            "edit": true
+          }
+        }
+      },
+      {
+        "name": "a quote of two lines",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "quote": {
+                "text": "看下\n构建"
+              }
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "a quote too long",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "quote": {
+                "text": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+              }
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "a recalled quote with its text",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "quote": {
+                "recalled": true,
+                "text": "看下构建"
+              }
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "recalled false in a quote",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "quote": {
+                "recalled": false
+              }
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "a quote with parts",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "quote": {
+                "parts": []
+              }
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "a quote without replyTo",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "quote": {
+                "sender": "u1",
+                "text": "看下构建"
+              }
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "recalled false",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "recalled": false
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "a recalled message with parts",
+        "value": {
+          "messages": [
+            {
+              "id": "m3",
+              "cursor": "c3",
+              "sender": "u1",
+              "text": "消息已撤回",
+              "recalled": true,
+              "parts": [
+                {
+                  "type": "text",
+                  "text": "看下构建"
+                }
+              ]
+            }
+          ],
+          "cursor": "c3",
+          "more": false
+        }
+      },
+      {
+        "name": "a recalled message with replyTo",
+        "value": {
+          "messages": [
+            {
+              "id": "m3",
+              "cursor": "c3",
+              "sender": "u1",
+              "text": "消息已撤回",
+              "recalled": true,
+              "replyTo": "m1"
+            }
+          ],
+          "cursor": "c3",
+          "more": false
+        }
+      },
+      {
+        "name": "a recalled message with mentions",
+        "value": {
+          "messages": [
+            {
+              "id": "m3",
+              "cursor": "c3",
+              "sender": "u1",
+              "text": "消息已撤回",
+              "recalled": true,
+              "mentions": [
+                "bot"
+              ]
+            }
+          ],
+          "cursor": "c3",
+          "more": false
+        }
+      },
+      {
+        "name": "a recalled message with a quote",
+        "value": {
+          "messages": [
+            {
+              "id": "m3",
+              "cursor": "c3",
+              "sender": "u1",
+              "text": "消息已撤回",
+              "recalled": true,
+              "quote": {
+                "sender": "u1"
+              }
+            }
+          ],
+          "cursor": "c3",
+          "more": false
+        }
+      },
+      {
+        "name": "a recalled message with reactions",
+        "value": {
+          "messages": [
+            {
+              "id": "m3",
+              "cursor": "c3",
+              "sender": "u1",
+              "text": "消息已撤回",
+              "recalled": true,
+              "reactions": [
+                {
+                  "emoji": "👍",
+                  "by": [
+                    {
+                      "id": "u1",
+                      "name": "小王"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "cursor": "c3",
+          "more": false
+        }
+      },
+      {
+        "name": "empty reactions on a message",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "reactions": []
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "a reaction by nobody",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "reactions": [
+                {
+                  "emoji": "👍",
+                  "by": []
+                }
+              ]
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "a reaction without its emoji",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "reactions": [
+                {
+                  "by": [
+                    {
+                      "id": "u1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "someone without an id",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "reactions": [
+                {
+                  "emoji": "👍",
+                  "by": [
+                    {
+                      "name": "小王"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "a count instead of who",
+        "value": {
+          "messages": [
+            {
+              "id": "m2",
+              "cursor": "c2",
+              "sender": "bot",
+              "text": "构建过了",
+              "replyTo": "m1",
+              "mentions": [
+                "u1"
+              ],
+              "reactions": [
+                {
+                  "emoji": "👍",
+                  "count": 1,
+                  "by": [
+                    {
+                      "id": "u1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "cursor": "c2",
+          "more": false
+        }
+      },
+      {
+        "name": "reactions on a recall",
+        "value": {
+          "messages": [
+            {
+              "id": "m6",
+              "cursor": "c6",
+              "sender": "u1",
+              "text": "",
+              "about": {
+                "message": "m2",
+                "change": "recall",
+                "reactions": []
+              }
+            }
+          ],
+          "cursor": "c6",
+          "more": false
+        }
+      }
+    ]
+  },
+  "post": {
+    "valid": [
+      {
+        "name": "a recall",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "recall"
+          }
+        }
+      },
+      {
+        "name": "a reaction",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "reaction",
+            "value": "👍"
+          }
+        }
+      },
+      {
+        "name": "a reaction taken back",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "reaction",
+            "value": "👍",
+            "remove": true
+          }
+        }
+      },
+      {
+        "name": "a reply that mentions, with a part",
+        "value": {
+          "text": "看图",
+          "parts": [
+            {
+              "type": "file",
+              "name": "a.zip",
+              "upload": "up_1"
+            }
+          ],
+          "replyTo": "m1",
+          "mentions": [
+            "u1"
+          ]
+        }
+      },
+      {
+        "name": "text alone",
+        "value": {
+          "text": "收到"
+        }
+      },
+      {
+        "name": "empty text without about",
+        "value": {
+          "text": ""
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "a change with text",
+        "value": {
+          "text": "撤回",
+          "about": {
+            "message": "m1",
+            "change": "recall"
+          }
+        }
+      },
+      {
+        "name": "a change without text",
+        "value": {
+          "about": {
+            "message": "m1",
+            "change": "recall"
+          }
+        }
+      },
+      {
+        "name": "a change with parts",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "recall"
+          },
+          "parts": [
+            {
+              "type": "text",
+              "text": "x"
+            }
+          ]
+        }
+      },
+      {
+        "name": "a change with no parts in the list",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "reaction",
+            "value": "👍"
+          },
+          "parts": []
+        }
+      },
+      {
+        "name": "a change that replies",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "reaction",
+            "value": "👍"
+          },
+          "replyTo": "m1"
+        }
+      },
+      {
+        "name": "a change that mentions",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "reaction",
+            "value": "👍"
+          },
+          "mentions": [
+            "u1"
+          ]
+        }
+      },
+      {
+        "name": "a recall with a value",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "recall",
+            "value": "👍"
+          }
+        }
+      },
+      {
+        "name": "a recall taken back",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "recall",
+            "remove": true
+          }
+        }
+      },
+      {
+        "name": "a reaction without its value",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "reaction"
+          }
+        }
+      },
+      {
+        "name": "an empty value",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "reaction",
+            "value": ""
+          }
+        }
+      },
+      {
+        "name": "remove false",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "reaction",
+            "value": "👍",
+            "remove": false
+          }
+        }
+      },
+      {
+        "name": "an edit",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "edit",
+            "value": "改过"
+          }
+        }
+      },
+      {
+        "name": "no target",
+        "value": {
+          "text": "",
+          "about": {
+            "change": "recall"
+          }
+        }
+      },
+      {
+        "name": "an empty target",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "",
+            "change": "recall"
+          }
+        }
+      },
+      {
+        "name": "reactions in a post",
+        "value": {
+          "text": "",
+          "about": {
+            "message": "m1",
+            "change": "reaction",
+            "value": "👍",
+            "reactions": []
+          }
+        }
+      }
+    ]
+  }
+}
