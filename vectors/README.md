@@ -213,6 +213,18 @@ header 恰好是 11 个字段。
 
 **接入**：本包 `test/vectors.test.mjs` 逐例核对，并断言 `plain` 的结果合加 `attachments` 之前的 schema、另两个的不合。后端用 `exchange` 核对没要就不带 `attachments`，用 `result` 核对 Provider 的应答；客户端用 `result` 核对解码，没有 `attachments` 就不显示附件入口。
 
+## session-interactions
+
+**用途**：引用回复、@、撤回与表情回应在 `coda/session@1` 里的形状。
+
+- `exchange`：同一页读两次，`interactions` 要了 `"interactions"`，`plain` 没要：结果里没有 `interactions`，消息上没有 `quote`、`recalled`、`reactions`，`about` 里没有 `reactions`；撤回了的消息照样只有兜底文字。
+- `input`、`result`：`read` 的输入与结果各自收（`valid`）与拒（`invalid`）的值。`result.valid` 每一例都带着加 `interactions` 之前的 schema 不收的键。
+- `post`：`post` 的输入收与拒的值，含带 `about` 的三种形状和不能同带的组合。
+
+**来源**：`schemas/protocol/v1/session.json`。
+
+**接入**：本包 `test/vectors.test.mjs` 逐例核对，并断言只有 `plain` 的结果、不带 `about` 的 `post` 输入合旧版 schema。后端用 `exchange` 核对没要就不带这些键，用 `post` 核对转发前的结构检查；客户端用 `result` 核对解码，没有 `interactions` 就不显示这几样入口。
+
 ## agent-runtime
 
 **用途**　对每个 case，取 `RUNTIME_CATALOG_FIELDS[field]` 单独校验 value，结果应为 valid。覆盖两种隔离、三种重载、就绪与未就绪、非法状态与额外字段。valid 只表示字段合法。

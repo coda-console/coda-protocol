@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/session-interactions.schema.json",
+  "title": "Session interactions vectors: replies, mentions, recall and reactions of coda/session@1",
+  "description": "How a reader learns which interactions the `post` of a conversation takes, and what messages then carry. `exchange`: one page of one conversation read twice: asking for `interactions`, and for nothing, whose result has none of the new keys. `input` and `result`: values the input and the result schema of `read` take (`valid`) and refuse (`invalid`); every valid result has something the schema before interactions refuses. `post`: the same for the input of `post`.",
+  "type": "object",
+  "required": [
+    "exchange",
+    "input",
+    "result",
+    "post"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "exchange": {
+      "type": "object",
+      "required": [
+        "interactions",
+        "plain"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "interactions": {
+          "$ref": "#/$defs/read"
+        },
+        "plain": {
+          "$ref": "#/$defs/read"
+        }
+      }
+    },
+    "input": {
+      "$ref": "#/$defs/cases"
+    },
+    "result": {
+      "$ref": "#/$defs/cases"
+    },
+    "post": {
+      "$ref": "#/$defs/cases"
+    }
+  },
+  "$defs": {
+    "read": {
+      "type": "object",
+      "required": [
+        "input",
+        "result"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    },
+    "cases": {
+      "type": "object",
+      "required": [
+        "valid",
+        "invalid"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "valid": {
+          "$ref": "#/$defs/list"
+        },
+        "invalid": {
+          "$ref": "#/$defs/list"
+        }
+      }
+    },
+    "list": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": true
+        }
+      }
+    }
+  }
+}

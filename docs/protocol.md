@@ -929,21 +929,23 @@ status：
 
 观察方 watch 这条记录，`head` 变了就用 `read` 读游标之后的消息。`read` 与 `draft` 是立即结果，`read` 是 `safe` 的，`draft` 是 `idempotent` 的；`post` 开运行；击键走流 `draft`，见下：
 
-- `read`：输入 `{ after?, before?, limit?, accept? }`，`after`、`before` 是游标，`limit` 为 1 到 100；结果 `{ messages, cursor, more, attachments? }`，没有消息时 `cursor` 为 `null`。`messages` 总按先后排，旧的在前：
+- `read`：输入 `{ after?, before?, limit?, accept? }`，`after`、`before` 是游标，`limit` 为 1 到 100；结果 `{ messages, cursor, more, attachments?, interactions? }`，没有消息时 `cursor` 为 `null`。`messages` 总按先后排，旧的在前：
   - 都不带游标：最新的 `limit` 条，`more` 表示更早还有没有；客户端打开会话时先读这一页；
   - 只带 `after`：这个游标之后的，`more` 表示之后还有没有；
   - 只带 `before`：这个游标之前最新的 `limit` 条，`more` 表示更早还有没有；往前翻页就拿这一页第一条的 `cursor` 作下一次的 `before`；
   - `after` 与 `before` 不能同时带；
-  - `accept` 是读的一方另外要的东西，有 `"reference"` 与 `"attachments"`，可以同时写，各写一次。没要就绝不给，所以旧的读法不受影响。持有会话的机器或 Provider 旧、不认得 `accept` 或其中一项时会拒绝：每被拒一次，就按 `"attachments"`、`"reference"` 的顺序去掉请求里还写着的一项再读，一项不剩时整个省略 `accept`（更旧的实现不认这个字段）；
+  - `accept` 是读的一方另外要的东西，有 `"reference"`、`"attachments"` 与 `"interactions"`，可以同时写，各写一次。没要就绝不给，所以旧的读法不受影响。持有会话的机器或 Provider 旧、不认得 `accept` 或其中一项时会拒绝：每被拒一次，就按 `"interactions"`、`"attachments"`、`"reference"` 的顺序去掉请求里还写着的一项再读，一项不剩时整个省略 `accept`（更旧的实现不认这个字段）；
   - 没要 `"reference"` 就只给文字：结果里不带 `reference`，`text` 里已写着它；
-  - 要了 `"attachments"`，结果才可以带 `attachments: { types, maxSize, maxCount }`，说这个对话的 `post` 收哪些用 `upload` 引用的附件：`types` 是 `image`、`video`、`file` 里的几种，不空、不重复；`maxSize` 是单个附件最多多少字节，`maxCount` 是一条消息最多几个，都是正整数。三项都要有。它说的是整个对话，与读哪一页无关；要了而结果里没有，或去掉它才读得成，都是不收，客户端不显示附件入口。语音不在这里，只看 `status.accepts.audio`。
-- `post`（`run: true`）：输入 `{ text, parts?, replyTo?, mentions? }`，以 `self` 发一条消息。发一条可能要十几秒到几十秒（排队、按真人节奏输入、发出后确认），所以开运行：
+  - 要了 `"attachments"`，结果才可以带 `attachments: { types, maxSize, maxCount }`，说这个对话的 `post` 收哪些用 `upload` 引用的附件：`types` 是 `image`、`video`、`file` 里的几种，不空、不重复；`maxSize` 是单个附件最多多少字节，`maxCount` 是一条消息最多几个，都是正整数。三项都要有。它说的是整个对话，与读哪一页无关；要了而结果里没有，或去掉它才读得成，都是不收，客户端不显示附件入口。语音不在这里，只看 `status.accepts.audio`；
+  - 要了 `"interactions"`，结果和消息上才可以带引用预览、撤回与回应，见下面的[引用回复、@、撤回与表情回应](#引用回复撤回与表情回应)。
+- `post`（`run: true`）：输入 `{ text, parts?, replyTo?, mentions?, about? }`，以 `self` 发一条消息。发一条可能要十几秒到几十秒（排队、按真人节奏输入、发出后确认），所以开运行：
   - 发送者固定是 `self`；重发同一个 `requestId`，得到的是同一个运行，只发一次；
   - 运行 `completed` 时，`result` 是 `{ message: { id, cursor } }`，就是以后 `read` 会读到的那条消息；
   - 发送失败时运行为 `failed`，`result` 是 `{ code, message }`；不确定发没发出去时（例如输入到一半进程没了）`code` 为 `unknown`，调用方显示「结果未知」，不自动重发；
   - 输入里有没声明收的媒体 part（语音看 `status.accepts`，其余看 `read` 结果的 `attachments`），或超出声明的限制（比如语音长过 `maxDuration`）时，运行 `failed`，`code` 为 `unsupported`；
   - 输入里的媒体 part 可以用 `upload` 引用记录持有方的上传，见下；
   - 输入里可以带 `reference`；不收它的一方在发之前整条拒绝，不去掉它照发。它不是媒体，不写进 `status.accepts`；
+  - 带 `about` 的是撤回、回应或取消回应，见下面的[引用回复、@、撤回与表情回应](#引用回复撤回与表情回应)；
   - 取消沿用 `coda/run@1` 的 `cancel`：还没开始发的停下，得到 `canceled`；已经开始发的，Provider 可以不停，是否停下看 status；
   - 全文总在 `post` 的输入里；没有先写过草稿的 `post` 也照常发出去。
 - `draft`（`idempotent`，**将退役，改用流 `draft`**）：设定 `self` 在这个会话里还没发出去的文字，结果 `{}`。输入 `{ text, version, steps? }`：
@@ -1190,13 +1192,52 @@ parseBlobPath('plugins/wechat/services/media/../secret'); // null
 ```json
 {
   "messages": [
-    {"id": "m1", "cursor": "c1", "sender": "u1", "text": "@Coda 看下构建", "mentions": ["bot"]},
+    {"id": "m1", "cursor": "c1", "sender": "u1", "text": "消息已撤回"},
     {"id": "m2", "cursor": "c2", "sender": "u1", "text": "", "about": {"message": "m1", "change": "recall"}}
   ],
   "cursor": "c2",
   "more": false
 }
 ```
+
+### 引用回复、@、撤回与表情回应
+
+`replyTo`、`mentions`、`about` 是消息上一直有的键，含义不变，读它们不用协商。下面这些只在 `read` 的 `accept` 要了 `"interactions"` 时给，没要就绝不给，所以结果仍合旧版 schema：
+
+| 在哪 | 键 | 含义 |
+| --- | --- | --- |
+| 结果 | `interactions` | 这个对话的 `post` 现在收哪些互动：`{ reply?, mention?, recall?, reactions? }`，前三个只写 `true`，`reactions` 是允许的表情，不空、不重复。没给的键就是不收，要了而结果里没有就是都不收 |
+| 消息 | `quote` | `replyTo` 那条的短预览 `{ sender?, senderName?, text?, recalled? }`：`text` 是一行纯文字，至多 200 字，媒体写兜底文字（如「[图片]」）。目标找不到就不给；目标撤回了只给 `recalled: true` 与发送者，不给 `text` |
+| 消息 | `recalled` | `true` 表示这条已撤回：`text` 写「消息已撤回」，不得含原内容；不带 `parts`、`replyTo`、`mentions`、`quote`、`reactions`；`id`、`cursor`、`sender`、`createdAt` 不变 |
+| 消息 | `reactions` | 当前的回应 `[{ emoji, by: [{ id, name? }] }]`，按第一次出现的先后；没有就不给，不给空数组 |
+| `about` | `reactions` | `change` 是 `reaction` 的行必给，别的行不给：目标消息**现在**的全部回应，形状同上；空数组表示现在一个都没有 |
+
+客户端只按这次 `read` 答的 `interactions` 显示入口、发消息，表情照 `reactions` 画，不自己写死。
+
+发的一方：`post` 的 `replyTo`、`mentions` 照旧，可与 `parts` 同时给；回复一条消息时，Provider 照 `mentions` 的说明把被回复者也写进去，回复自己的不写。改旧消息用 `about`，与 `read` 的同名：
+
+| 做什么 | `about` |
+| --- | --- |
+| 撤回 | `{ message, change: "recall" }` |
+| 回应 | `{ message, change: "reaction", value: "<表情>" }` |
+| 取消回应 | `{ message, change: "reaction", value: "<表情>", remove: true }` |
+
+带 `about` 时 `text` 必须是空串，不能带 `parts`、`replyTo`、`mentions`。
+
+**改动那一行与目标消息**：每次改动是一条新消息，有自己的 `id`、`cursor`，推进 `head`；运行 `completed` 的 `result.message` 指的是它，不是目标。目标消息原位不动，之后读到它时是现在的样子。读到带 `about` 的行，用它更新已载入的目标（撤回则连同引文；回应则拿 `about.reactions` 直接替换，不自己加减，万一没给就不动已载入的回应）；目标没载入就跳过，翻到时读出来的本来就是最新的。
+
+没要 `"interactions"` 的读法，改动那一行照旧给 `text`，意思要对（取消回应不能显示成回应了）；带 `about` 会让旧读法显示错的就不带。撤回了的内容任何读法都读不到，没要 `"interactions"` 的也一样。
+
+**失败**：下面几种运行 `failed`，`result` 是 `{ code, message, effects: "none" }`，`message` 写给人看：
+
+| `code` | 什么时候 |
+| --- | --- |
+| `unsupported` | 这个对话不收这种互动 |
+| `invalid_input` | 目标不存在；撤回的不是自己的；回应或回复的目标已撤回 |
+
+重复撤回同一条算成功，不再追加，`result.message` 指第一次撤回的那一条。
+
+**旧实现**：持有机或 Provider 不认 `"interactions"` 时拒绝 `read`，按上面的顺序去掉它再读，当作什么互动都不收。更早的 Provider 的 `post` 不认 `about`，整条拒绝；更早的持有机可能丢掉不认识的字段，所以没答 `interactions` 就不发。
 
 ## coda/environment@1
 
