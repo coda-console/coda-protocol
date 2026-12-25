@@ -19,7 +19,7 @@ Coda 与插件之间的约定，Coda 和插件都引用它，独立演进：
 
 流程方言的 **挂点**是流程之间互相找到的方式：被调用的流程在自己的 extensionElements 里写 `<coda:join hook name? detail? default? order?/>` 加入一个挂点（`hook` 是小写字母开头的名字，一个流程每个挂点只加入一次），`name`、`detail` 是它作为勾选项时的名字与说明，`default` 是否默认勾上（只写 true 或 false：挂点的列表在任何运行之外读出），`order` 是整数，小的在前；`inputs` 是它要从卡片拿的自己的文字参数（`coda:input`，type 为 string，逗号或空格分隔，最多 4 个，读流程时检查），`joinInputNames(join)` 读出这些名字。宿主用动作 `hook-joiners` 列出一个挂点的加入者（勾选项形状，带上各自的 `inputs`，可直接给 `coda:optionList`），用 `run-workflows` 的 `hook`（必写）调用它们，`only` 只调用勾中的几个。挂点名是普通字符串，传哪些参数、怎么选由声明它的宿主写在自己的说明里。流程属性 `coda:mergedOnly` 说它是否只运行已合并进默认分支的提交，不写为 false（任何提交都能跑）。`callActivity` 另有两个可选属性指明被调用的流程在哪里找：`coda:project` 是目标项目名或项目 ID（非空；不写则沿用父运行所在的项目），`coda:commit` 是目标提交（7–40 位小写十六进制 SHA；不写则同项目沿用既有的查找规则，跨项目取目标仓远端默认分支）。两者都可写静态值，或「=」开头的 FEEL 表达式（如 `=inputs.project`、`=prepare.client_sha`），文字里不收 `{{ … }}`；可只写 `coda:commit` 而不写 `coda:project`，也可与 `calledElement`、`coda:param` 并用；仍须有合法的 `calledElement`，仍不能在 `callActivity` 上写 `coda:output`，写在 `callActivity` 之外的节点或 process 上算无法识别。方言只检查写法与 FEEL 语法：项目与提交能否解析、提交是否在目标仓里、以及被调用流程声明了 `coda:mergedOnly` 时它是否已合并进默认分支，都由宿主在调用时按目标项目核对。这两个属性是 6.48.0 新增的，旧宿主读到会当作无法识别的内容，要运行写了它们的流程，宿主须已实现这一语义。
 
-加入挂点时可以写 **触发条件**：触发方只说发生了什么，要不要跑由流程自己用一行 FEEL 判断。**目前宿主只检查和读出，不按它决定跑不跑；没写就是要跑；更早的 Coda 会忽略它。** 条件写在独立的命名空间里，根元素上声明 `xmlns:trigger="https://coda.pub/schema/trigger/1.0"`（前缀可以换，认的是 URI）：
+加入挂点时可以写 **触发条件**：触发方只说发生了什么，要不要跑由流程自己用一行 FEEL 判断。**目前宿主只检查和读出，不按它决定跑不跑；没写就是要跑；更早的 Coda 会忽略它。** 触发方用 `hook-joiners`、`run-workflows` 的 `before`、`commit`、`pr` 说清这次改动，条件只在写了 `before` 时求值，宿主接上以后才有。 条件写在独立的命名空间里，根元素上声明 `xmlns:trigger="https://coda.pub/schema/trigger/1.0"`（前缀可以换，认的是 URI）：
 
 ```xml
 <coda:join hook="check" trigger:when="=event.repo = source.repo" />
