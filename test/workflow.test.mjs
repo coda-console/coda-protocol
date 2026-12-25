@@ -58,10 +58,10 @@ test('what the dialect does not have is said: not BPMN, an attribute or element 
   assert.match(await workflowProblem(workflow(`${'<task/>'.repeat(140_000)}<serviceTask id="wide" coda:action="nope" />`), 'w'), /^wide：coda:action 只能是 /);
   const run = params => workflow(`<serviceTask id="go" coda:action="run-workflows"><extensionElements>${params}</extensionElements></serviceTask>`);
   assert.equal(await workflowProblem(run('<coda:param name="hook" value="check" /><coda:param name="branch" value="main" />'), 'w'),
-    'go：coda:action run-workflows 只接受参数 hook、only、commit、inputs、project、expectedOptions');
+    'go：coda:action run-workflows 只接受参数 hook、only、commit、inputs、project、expectedOptions、before、pr');
   // Workflows are found by the hooks they join: there are no kinds to run, list or declare, and no coda:deploy.
   assert.equal(await workflowProblem(run('<coda:param name="hook" value="deploy" /><coda:param name="kind" value="deploy" />'), 'w'),
-    'go：coda:action run-workflows 只接受参数 hook、only、commit、inputs、project、expectedOptions');
+    'go：coda:action run-workflows 只接受参数 hook、only、commit、inputs、project、expectedOptions、before、pr');
   assert.equal(await workflowProblem(run('<coda:param name="only" value="a" /><coda:param name="commit" value="=inputs.head" />'), 'w'),
     'go：coda:action run-workflows 须写参数 hook');
   assert.equal(await workflowProblem(workflow('<serviceTask id="go" coda:action="run-workflows" />'), 'w'), 'go：coda:action run-workflows 须写参数 hook');
@@ -351,8 +351,8 @@ test('hook-joiners and run-workflows take an optional project, which needs the c
     <sequenceFlow id="f" sourceRef="start" targetRef="go" />
     <serviceTask id="go" coda:action="${action}"><extensionElements>${params}</extensionElements></serviceTask>`);
   const param = (name, value) => `<coda:param name="${name}" value="${value}" />`;
-  assert.deepEqual(CODA_ACTIONS['hook-joiners'], ['hook', 'commit', 'project']);
-  assert.deepEqual(CODA_ACTIONS['run-workflows'], ['hook', 'only', 'commit', 'inputs', 'project', 'expectedOptions']);
+  assert.deepEqual(CODA_ACTIONS['hook-joiners'], ['hook', 'commit', 'project', 'before', 'pr']);
+  assert.deepEqual(CODA_ACTIONS['run-workflows'], ['hook', 'only', 'commit', 'inputs', 'project', 'expectedOptions', 'before', 'pr']);
   // hook-joiners: the old use stays, project needs commit and hook, as a value or an expression.
   const joiners = params => workflowProblem(task('hook-joiners', params), 'w');
   assert.equal(await joiners(param('hook', 'after-merge')), null);
@@ -378,6 +378,22 @@ test('hook-joiners and run-workflows take an optional project, which needs the c
   assert.equal(await run(param('hook', 'after-merge') + param('only', 'a') + param('expectedOptions', '=joiners.optionsDigest')),
     'go：coda:action run-workflows 写了参数 expectedOptions 就须写参数 project、only');
   assert.equal(await run(param('hook', 'after-merge') + param('expectedOptions', 'x')), 'go：coda:action run-workflows 写了参数 expectedOptions 就须写参数 project、only');
+});
+
+test('hook-joiners and run-workflows take the start of a change, which needs its end, and its PR, which needs the start', async () => {
+  const task = (action, params) => workflow(`<startEvent id="start" />
+    <sequenceFlow id="f" sourceRef="start" targetRef="go" />
+    <serviceTask id="go" coda:action="${action}"><extensionElements>${params}</extensionElements></serviceTask>`);
+  const param = (name, value) => `<coda:param name="${name}" value="${value}" />`;
+  const hook = param('hook', 'after-merge'), commit = param('commit', '=inputs.head'), before = param('before', '=inputs.before'), pr = param('pr', '=inputs.pr');
+  for (const [action, needs] of [['hook-joiners', 'commit、hook'], ['run-workflows', 'commit']]) {
+    const problem = params => workflowProblem(task(action, params), 'w');
+    assert.equal(await problem(hook + commit + before), null);
+    assert.equal(await problem(hook + commit + before + pr), null);
+    assert.equal(await problem(hook + commit + param('project', 'p1') + before + pr), null);
+    assert.equal(await problem(hook + before), `go：coda:action ${action} 写了参数 before 就须写参数 ${needs}`);
+    assert.equal(await problem(hook + commit + pr), `go：coda:action ${action} 写了参数 pr 就须写参数 before`);
+  }
 });
 
 test('fast-forward-repo requires branch and commit, with optional project and repo', async () => {
