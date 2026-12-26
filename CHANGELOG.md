@@ -9,6 +9,8 @@
 - 新增 `coda/work-environment@4`（`WORK_ENVIRONMENT_V4_PROTOCOL`、`schemas/protocol/v1/work-environment-v4.json`）：`list`、`contents`、`act`、`write`、`remove`、`write-secrets`、`sources`。访客只能调 `contents`，回包是独立、封闭的一份。
 - `submissions` 新增环境开场：`defaultTarget:{kind:"thread",open:true,environmentId,answers}`，不能同时带旧目标的字段；记录的结果可带 `environment`、`workspace` 与 `details:{parameter,field}`。
 - 会话行与详情新增可选的 `environment`、`workspace`；详情的 `environment.fields` 列出会话中途能改的几项，改动沿用现有的设置入口。
+- 环境会话重试与原有会话同义：`requestId` 用详情的 `operation.requestId` 选中失败的写入，`commandId` 原样用持有机给的 `workspace.retryCommandId`。
+- `http.json` 的 `thread-detail` 补登记可选、可为 null 的 `operation`（`requestId`、`stage`，其余不限制）。这是线上已有的字段，不是新行为。详情带 `workspace.retryCommandId` 时必须同时有 `operation.requestId`。
 - `access-grants` 新增可选的 `environmentGrants`、`environmentInvites`；快照与变化登记了访客的 `access`，其中 `environments` 是新增的。
 - `http.json` 登记了已有的入口：`access-invite-create`、`access-invite-cancel`、`access-grant-revoke`、`access-claim`，前后两个新增环境的形状；`environment-calls`、`environment-visitor-contents` 是 `POST /v1/calls` 上的新调用。没有新路由。
 - 错误体登记了可选的 `details`；`environment_in_use` 恒带最新的删除阻挡。

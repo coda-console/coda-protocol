@@ -724,12 +724,38 @@
                   }
                 }
               }
+            },
+            {
+              "if": {
+                "type": "object",
+                "required": ["thread"],
+                "properties": {
+                  "thread": {
+                    "type": "object",
+                    "required": ["workspace"],
+                    "properties": {"workspace": {"type": "object", "required": ["retryCommandId"], "properties": {"retryCommandId": true}}}
+                  }
+                }
+              },
+              "then": {
+                "type": "object",
+                "required": ["operation"],
+                "properties": {"operation": {"type": "object", "required": ["requestId"], "properties": {"requestId": true}}}
+              }
             }],
           "properties": {
             "thread": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" },
             "checkout": { "type": ["object", "null"] },
             "requests": { "type": "array" },
             "workflow": { "type": ["object", "null"] },
+            "operation": {
+              "description": "这个会话的一次写入。同一会话有多条时，先取失败的，再取最近的；没有时为 null 或不出现。其余内容不限制。",
+              "type": ["object", "null"],
+              "properties": {
+                "requestId": { "description": "这次写入的身份：重试时原样作 thread-retry 的 requestId。", "type": "string", "minLength": 1 },
+                "stage": { "description": "这次写入到了哪一步；failed 是准备失败。会增加，遇到不认识的不要报错。", "type": "string" }
+              }
+            },
             "loops": { "type": "array" },
             "readVersion": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion" }
           }
@@ -926,6 +952,7 @@
                   "retryCommandId": "command-failed"
                 }
               },
+              "operation": {"requestId": "submission-failed", "stage": "failed"},
               "readVersion": {"epoch": "epoch-demo", "revision": 12, "itemCursor": 0}
             }
           }
@@ -4586,7 +4613,7 @@
       "path": "/v1/threads/{thread}/retry",
       "auth": "bearer",
       "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；何时可用见 client/README.md 的第 3 版的使用条件。","type":"string","enum":["3"]}}},
-      "description": "只重试确认还没投递给 Agent 的准备失败（操作 stage 为 failed、输入还没投递）。请求里有两个身份，各管一件事：requestId 选中要重试的那次失败的写入（发消息或新建会话时的 requestId），不是这次重试的身份；commandId 是这一次重试的身份，由客户端在用户决定重试时生成一次并存下，这次重试的每一次投递（超时、断线后的重发）都带同一个 commandId 原样重发。同一 commandId、同一会话、同一 requestId 再到达时，不再重试，回此刻重新读出的回执（stage 可能已推进或又失败）；同一 commandId 用在别的会话或别的 requestId 上回 409 idempotency_conflict。用户之后再决定重试一次（比如这次准备又失败了），生成新的 commandId。不带 commandId（旧客户端）时每次到达都当作新的重试：第一次重试已执行、回执丢了再重发，可能回 409 unsafe_retry，若准备又失败了还会再重试一遍，所以客户端总要带 commandId。 成品席位会话照常可用：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，什么也不做；带了之后、检查请求体形状与身份之前，请求体任何深度出现执行字段（presetSealedKeys，agent 的各种形态与带查询串的 URI 都算）即回 400 invalid_input（presetRefusal：reason preset_sealed、effects none、message 固定为「该助手不接受运行配置参数」），什么也不做。成功应答与其他错误同样任何深度都没有执行字段（threadWriteProblem）。重试按会话当前席位重新解析执行对象，并像 POST /v1/submissions 的投递一样重验私密绑定与现行准入：不退回自由选型、不改用其他席位、不静默换绑；回执的 thread 带 preset。 开在环境里的会话工作区没准备好时（workspace.state 为 failed、详情带 workspace.retryCommandId），两个身份换了用法：commandId 原样用 retryCommandId，指明重试哪一次失败；requestId 是这次重试的新身份，超时重发带同一个。持有机只做没完成的步骤，会话 ID 与文本不变。",
+      "description": "只重试确认还没投递给 Agent 的准备失败（操作 stage 为 failed、输入还没投递）。请求里有两个身份，各管一件事：requestId 选中要重试的那次失败的写入（发消息或新建会话时的 requestId），不是这次重试的身份；commandId 是这一次重试的身份，由客户端在用户决定重试时生成一次并存下，这次重试的每一次投递（超时、断线后的重发）都带同一个 commandId 原样重发。同一 commandId、同一会话、同一 requestId 再到达时，不再重试，回此刻重新读出的回执（stage 可能已推进或又失败）；同一 commandId 用在别的会话或别的 requestId 上回 409 idempotency_conflict。用户之后再决定重试一次（比如这次准备又失败了），生成新的 commandId。不带 commandId（旧客户端）时每次到达都当作新的重试：第一次重试已执行、回执丢了再重发，可能回 409 unsafe_retry，若准备又失败了还会再重试一遍，所以客户端总要带 commandId。 成品席位会话照常可用：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，什么也不做；带了之后、检查请求体形状与身份之前，请求体任何深度出现执行字段（presetSealedKeys，agent 的各种形态与带查询串的 URI 都算）即回 400 invalid_input（presetRefusal：reason preset_sealed、effects none、message 固定为「该助手不接受运行配置参数」），什么也不做。成功应答与其他错误同样任何深度都没有执行字段（threadWriteProblem）。重试按会话当前席位重新解析执行对象，并像 POST /v1/submissions 的投递一样重验私密绑定与现行准入：不退回自由选型、不改用其他席位、不静默换绑；回执的 thread 带 preset。 开在环境里的会话工作区没准备好时（workspace.state 为 failed、详情带 workspace.retryCommandId），requestId 取详情的 operation.requestId，commandId 不自己生成，原样用 retryCommandId：它由持有机按这一次失败给出，几台设备同时点也只重试一次，再失败会给新的。持有机只做没完成的步骤，会话 ID 与文本不变。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -4663,7 +4690,7 @@
         },
         {
           "name": "重试环境会话的工作区",
-          "request": {"method": "POST", "path": "/v1/threads/thread-failed/retry", "body": {"requestId": "retry-map", "commandId": "command-failed"}},
+          "request": {"method": "POST", "path": "/v1/threads/thread-failed/retry", "body": {"requestId": "submission-failed", "commandId": "command-failed"}},
           "response": {
             "status": 200,
             "body": {
@@ -4686,7 +4713,7 @@
         },
         {
           "name": "工作区已回收，不能重试",
-          "request": {"method": "POST", "path": "/v1/threads/thread-old/retry", "body": {"requestId": "retry-map", "commandId": "command-failed"}},
+          "request": {"method": "POST", "path": "/v1/threads/thread-old/retry", "body": {"requestId": "submission-old", "commandId": "command-old"}},
           "response": {"status": 400, "body": {"error": {"code": "invalid_state", "message": "工作区现在不能重试", "effects": "none"}}}
         }
       ]

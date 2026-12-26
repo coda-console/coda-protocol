@@ -219,7 +219,7 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 - **回执**：记录是 `environmentOpenRecord`。受理前的拒绝是 HTTP 错误；受理后、会话建立前没开成的是 `results[0].state:"refused"`，都可能带 `details:{parameter,field}`，据此定位并保留输入。`done` 带会话 ID、`environment` 和 `workspace`，工作区还在准备就能进会话。工作区后来没准备好是会话的状态，不改这条回执。
 - **会话行与详情**：`environment` 与 `workspace` 同时出现，都没有的走原界面。行里只有 `{id,name}` 与 `{id,state}`；详情另有 `environment.values`、`workspace.mounts`（都必有），可能有 `workspace.error`、`workspace.retryCommandId`、`environment.fields`。访客的会话里，`values` 与 `fields` 只列访客开场表单里看得到的。
 - **会话中途改设置**：`environment.fields` 只列现在能改的，没有这个字段就只显示 `values`。改动仍发 `POST /v1/threads/<id>/settings`：`model`、`effort`、`mode` 放同名键，`option.<配置项 ID>` 放 `options[<配置项 ID>]`；只写改了的，没写的由持有机保留，改完重读详情。
-- **工作区**：`preparing` 时照常发消息，排队到 `ready` 才派发。`failed` 且有 `retryCommandId` 时用 `thread-retry`：`commandId` 原样用它，`requestId` 是这次重试的新身份。`reclaimed` 只读，发送和重试都回 `invalid_state`。归档沿用 `POST /v1/threads/<id>/archive`，回收工作区并回更新后的行。
+- **工作区**：`preparing` 时照常发消息，排队到 `ready` 才派发。`failed` 且有 `retryCommandId` 时用 `thread-retry`：`requestId` 照旧选中失败的那次写入，取详情的 `operation.requestId`；`commandId` 是这一次重试的身份，原样用 `retryCommandId`。它由持有机按这一次失败给出，几台设备同时点也只重试一次；再失败会给新的。`reclaimed` 只读，发送和重试都回 `invalid_state`。归档沿用 `POST /v1/threads/<id>/archive`，回收工作区并回更新后的行。
 - **授权**：`access-grants` 有 `environmentGrants` 才显示「谁能用」。授权只对那一层，不往下继承。发码、取消、撤销、认领是 `access-invite-create`、`access-invite-cancel`、`access-grant-revoke`、`access-claim`。
 - **访客**：快照与变化的 `access.environments` 是他现在能开场的环境，有这个字段就支持，空数组是现在没有。
 - **环境变了**：看变化流第 2 版的 `records["coda/work-environment@4"]`。机主收到就重读 `list`，打开着的层在里面就重读 `contents`，有未保存的编辑时保留草稿、提示已变。访客的 `records` 只有获授的环境，收到就重取快照、重读打开着的表单；`access.revision` 变了也重取快照。
@@ -356,7 +356,7 @@ JS 从 `@coda-console/protocol/validate` 导入下列函数，传 JSON 请求体
 - **发消息清草稿**：带 `draftRevision` 发消息时，以下都满足才在同一事务里清掉草稿：服务端草稿的当前版本正好等于 `draftRevision`；草稿文字与消息文字去掉首尾空白后相同；草稿附件的 ID 与消息的 `attachments` 相同、顺序一致。清掉时 `clearedDraftRevision` 是清除后的版本（`draftRevision + 1`）。不满足时消息照样发送成功，草稿不动，`clearedDraftRevision` 为 null：比如另一台设备把草稿改掉又改回同样的内容，版本已经前进，用旧版本发出的消息不清草稿。
 - **写版本**：路径以 `/v1/threads`、`/v1/projects`、`/v1/plugins`、`/v1/machine` 开头的 POST，只要应答是对象，就带 `writeVersion { epoch, revision }`：本机列表到达这个版本时已含这次写入的效果，客户端的本地预期由列表接替，不必整份重读。没带的（旧后端）由确认之后发出的读取接替。
 - **草稿**（`thread-draft-read`、`thread-draft-save`）：存草稿带基于的 `revision`。内容与服务端相同算成功；版本不对且内容不同时不覆盖，仍回 200，带当前草稿与 `conflict: true`。
-- **重试**：准备失败、确认还没投递给 Agent 的写入，用 `thread-retry` 重试。请求里两个身份各管一件事：`requestId` 选中那次失败的写入（原来的 `requestId`），不是这次重试的身份（开在环境里的会话另有规定，见[按环境开场](#按环境开场codawork-environment4)）；`commandId` 是这一次重试的身份，客户端在用户决定重试时生成一次并存下，这次重试的每一次投递都带同一个 `commandId` 原样重发。同一 `commandId` 再到达时不再重试，回此刻的回执；同一 `commandId` 用在别的会话或别的 `requestId` 上回 409 `idempotency_conflict`。用户再决定重试一次时生成新的 `commandId`。不带 `commandId` 时每次到达都是新的重试：第一次已执行而回执丢了，只带 `requestId` 重发可能回 409 `unsafe_retry`，准备又失败了还会再重试一遍，所以客户端总要带它。
+- **重试**：准备失败、确认还没投递给 Agent 的写入，用 `thread-retry` 重试。请求里两个身份各管一件事：`requestId` 选中那次失败的写入（原来的 `requestId`），不是这次重试的身份；`commandId` 是这一次重试的身份，客户端在用户决定重试时生成一次并存下，这次重试的每一次投递都带同一个 `commandId` 原样重发。同一 `commandId` 再到达时不再重试，回此刻的回执；同一 `commandId` 用在别的会话或别的 `requestId` 上回 409 `idempotency_conflict`。用户再决定重试一次时生成新的 `commandId`。环境会话的 `commandId` 不自己生成，用持有机给的 `workspace.retryCommandId`。不带 `commandId` 时每次到达都是新的重试：第一次已执行而回执丢了，只带 `requestId` 重发可能回 409 `unsafe_retry`，准备又失败了还会再重试一遍，所以客户端总要带它。
 - **取消**：先读 `thread-cancel-preview` 拿到计划与 `fingerprint`，再 `thread-cancel` 带上它；计划变了回 409 `plan_changed`，什么也不做；相同就在后台执行、立即回答。**停止**（`thread-stop`）停整个会话，用户排着、随之取消的消息回到草稿。
 
 ## 附件与文件

@@ -102,6 +102,19 @@ test('what a schema cannot say: targets named twice, repeated IDs, and answers o
   assert.equal(typeof submissionRecordProblem(post.success, { request: { ...post.request, text: 'other' } }), 'string');
 });
 
+test('a retry names the failed write of the detail, by the identity the holder gave for this failure', () => {
+  const { failed, unattributed } = sections.sessions, { retry } = sections['session-actions'];
+  const body = (id, path) => operation(id).examples.find(({ request, response }) => request.path === path && response.status === 200);
+  const detail = body('thread-detail', '/v1/threads/thread-failed').response.body, sent = body('thread-retry', '/v1/threads/thread-failed/retry').request.body;
+  for (const [{ thread, operation: { requestId } }, asked] of [[failed.success, retry.request.body], [unattributed.success, retry.request.body], [detail, sent]])
+    assert.deepEqual(asked, { requestId, commandId: thread.workspace.retryCommandId });
+  assert.equal(retry.success.operation.requestId, retry.request.body.requestId);
+  // With nothing to retry, the detail may lack the operation, say null, or say a stage not known here.
+  const { ready } = sections.sessions;
+  for (const said of [{}, { operation: null }, { operation: { stage: 'new-stage', other: 1 } }]) assert.equal(answer('thread-detail')({ ...ready.success, ...said }), null);
+  assert.equal(typeof answer('thread-detail')({ ...failed.success, operation: null }), 'string');
+});
+
 test('a source with no branches has neither the worktree nor where it starts', () => {
   const [{ configuration }] = sections.sources.noBranches.success.sources;
   assert.ok(!configuration.some(({ options = [] }) => options.some(({ id }) => id === 'worktree')));

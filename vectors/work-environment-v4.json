@@ -4335,6 +4335,7 @@
             "retryCommandId": "command-failed"
           }
         },
+        "operation": {"requestId": "submission-failed", "stage": "failed"},
         "readVersion": {"epoch": "epoch-demo", "revision": 12, "itemCursor": 0}
       },
       "refusals": {"not_found": {"code": "not_found", "message": "会话不存在", "effects": "none"}}
@@ -4361,6 +4362,7 @@
           "environment": {"id": "env-harbor", "name": "港口调度", "values": [{"title": "港口", "text": "北港"}, {"title": "泊位", "text": "3 号泊位"}]},
           "workspace": {"id": "workspace-thread-failed", "state": "failed", "mounts": [], "retryCommandId": "command-failed", "error": "磁盘空间不够"}
         },
+        "operation": {"requestId": "submission-failed", "stage": "failed"},
         "readVersion": {"epoch": "epoch-demo", "revision": 12, "itemCursor": 0}
       },
       "refusals": {"not_found": {"code": "not_found", "message": "会话不存在", "effects": "none"}}
@@ -4378,7 +4380,7 @@
       "refusals": {"invalid_state": {"code": "invalid_state", "message": "工作区尚未完成回收", "effects": "none"}}
     },
     "retry": {
-      "request": {"id": "thread-failed", "body": {"requestId": "retry-map", "commandId": "command-failed"}},
+      "request": {"id": "thread-failed", "body": {"requestId": "submission-failed", "commandId": "command-failed"}},
       "success": {
         "operation": {"requestId": "submission-failed", "threadId": "thread-failed", "inputId": "input-failed", "stage": "preparing", "clearedDraftRevision": null},
         "thread": {
@@ -4780,6 +4782,8 @@
     {"at": "/sessions/ready/success", "name": "详情缺 values", "path": "/thread/environment/values", "remove": true},
     {"at": "/sessions/ready/success", "name": "详情缺 mounts", "path": "/thread/workspace/mounts", "remove": true},
     {"at": "/sessions/ready/success", "name": "列出现有入口改不了的字段", "path": "/thread/environment/fields/0/id", "value": "executor"},
-    {"at": "/sessions/ready/success", "name": "可改字段缺所属参数", "path": "/thread/environment/fields/0/parameter", "remove": true}
+    {"at": "/sessions/ready/success", "name": "可改字段缺所属参数", "path": "/thread/environment/fields/0/parameter", "remove": true},
+    {"at": "/sessions/failed/success", "name": "能重试却没有 operation", "path": "/operation", "remove": true},
+    {"at": "/sessions/failed/success", "name": "能重试却缺 operation.requestId", "path": "/operation/requestId", "remove": true}
   ]
 }

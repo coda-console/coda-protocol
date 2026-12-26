@@ -2220,7 +2220,7 @@
           }
         },
         "error": {"description": "不属于哪一个挂载的失败原因。", "type": "string", "minLength": 1},
-        "retryCommandId": {"description": "可以重试时才有：原样作 thread-retry 的 commandId。", "type": "string", "minLength": 1, "maxLength": 100, "pattern": "\\S"}
+        "retryCommandId": {"description": "可以重试时才有：这一次重试的身份，原样作 thread-retry 的 commandId；requestId 用详情的 operation.requestId。由持有机按这一次失败给出，几台设备同时点也只重试一次；再失败会给新的。", "type": "string", "minLength": 1, "maxLength": 100, "pattern": "\\S"}
       }
     },
     "hasEnvironmentId": {"type": "object", "required": ["environmentId"], "properties": {"environmentId": true}},
