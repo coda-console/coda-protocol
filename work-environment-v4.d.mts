@@ -79,11 +79,12 @@ export type OpenTarget = { kind: 'thread'; open: true; environmentId: string; an
 export type OpenRequest = { requestId: string; composer: `new-environment:${string}`; text: string; attachments?: string[]; quotes?: string[]; defaultTarget: OpenTarget };
 /** What can be changed as a session goes on, by POST /v1/threads/<id>/settings. */
 export type SessionField = Filled & { parameter: string; id: 'model' | 'effort' | 'mode' | `option.${string}` };
-/** `values` and `mounts` are there in a session's detail, never in its row. */
-export type SessionEnvironment = { id: string; name: string; values?: { title: string; text: string }[]; fields?: SessionField[] };
-export type SessionWorkspace = {
-  id: string; state: 'preparing' | 'ready' | 'reclaimed' | 'failed';
-  mounts?: { name: string; icon: Icon | null; summary: string | null; state: 'pending' | 'done' | 'failed' }[]; error?: string; retryCommandId?: string;
+/** What a session's row has of each; its detail, more. */
+export type SessionEnvironment = { id: string; name: string };
+export type SessionWorkspace = { id: string; state: 'preparing' | 'ready' | 'reclaimed' | 'failed' };
+export type SessionEnvironmentDetail = SessionEnvironment & { values: { title: string; text: string }[]; fields?: SessionField[] };
+export type SessionWorkspaceDetail = SessionWorkspace & {
+  mounts: { name: string; icon: Icon | null; summary: string | null; state: 'pending' | 'done' | 'failed' }[]; error?: string; retryCommandId?: string;
 };
 export type AccessEnvironmentGrant = { id: string; subject: string; environmentId: string; label: string; createdAt: number };
 export type AccessEnvironmentInvite = { id: string; environmentId: string; label: string; createdAt: number; expiresAt: number };

@@ -4778,12 +4778,17 @@
     {"at": "/submissions/post/success", "name": "结果缺工作区", "path": "/status/results/0/workspace", "remove": true},
     {"at": "/submissions/deliveryRefused/success", "name": "定位缺字段", "path": "/status/results/0/details/field", "remove": true},
     {"at": "/sessions/list/success", "name": "行里只有环境没有工作区", "path": "/threads/0/workspace", "remove": true},
+    {"at": "/sessions/list/success", "name": "行里带详情的 values", "path": "/threads/0/environment/values", "value": []},
+    {"at": "/sessions/list/success", "name": "行里带详情的 mounts", "path": "/threads/0/workspace/mounts", "value": []},
+    {"at": "/session-actions/retry/success", "name": "回执的行带详情的 retryCommandId", "path": "/thread/workspace/retryCommandId", "value": "command-failed"},
+    {"at": "/access/claim/success", "name": "认领回包外层夹带 label", "path": "/label", "value": "港口同事"},
     {"at": "/sessions/list/success", "name": "不认识的工作区状态", "path": "/threads/0/workspace/state", "value": "broken"},
     {"at": "/sessions/ready/success", "name": "详情缺 values", "path": "/thread/environment/values", "remove": true},
     {"at": "/sessions/ready/success", "name": "详情缺 mounts", "path": "/thread/workspace/mounts", "remove": true},
     {"at": "/sessions/ready/success", "name": "列出现有入口改不了的字段", "path": "/thread/environment/fields/0/id", "value": "executor"},
     {"at": "/sessions/ready/success", "name": "可改字段缺所属参数", "path": "/thread/environment/fields/0/parameter", "remove": true},
     {"at": "/sessions/failed/success", "name": "能重试却没有 operation", "path": "/operation", "remove": true},
-    {"at": "/sessions/failed/success", "name": "能重试却缺 operation.requestId", "path": "/operation/requestId", "remove": true}
+    {"at": "/sessions/failed/success", "name": "能重试却缺 operation.requestId", "path": "/operation/requestId", "remove": true},
+    {"at": "/sessions/failed/success", "name": "能重试而 operation.requestId 有 101 个字符", "path": "/operation/requestId", "value": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"}
   ]
 }

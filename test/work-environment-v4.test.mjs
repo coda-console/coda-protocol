@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv/dist/2020.js';
 import { CORE_PROTOCOLS, WORK_ENVIRONMENT_V4_PROTOCOL as environment, definitionProblem } from '@coda-console/protocol/protocol';
-import { environmentCallProblem, submissionRecordProblem, submissionRequestProblem } from '@coda-console/protocol/validate';
+import { composerListingProblem, environmentCallProblem, submissionRecordProblem, submissionRequestProblem, threadChangesProblem, threadDetailProblem, threadRowProblem } from '@coda-console/protocol/validate';
 import common from '../client/common.schema.json' with { type: 'json' };
 import http from '../client/http.json' with { type: 'json' };
 import plugin from '../schemas/plugin/plugin.json' with { type: 'json' };
@@ -102,6 +102,48 @@ test('what a schema cannot say: targets named twice, repeated IDs, and answers o
   assert.equal(typeof submissionRecordProblem(post.success, { request: { ...post.request, text: 'other' } }), 'string');
 });
 
+test('the whole answer is held to its shape, not what is inside `result` or `error` alone', () => {
+  const { spec } = sections.contents['env-harbor'].success, own = sections.contents['env-harbor'], guest = sections.visitor.contents;
+  for (const [id, request, result, visitor] of [['environment-calls', call('contents', own.request), own.success, false], ['environment-visitor-contents', guest.request, guest.success, true]]) {
+    const said = response => environmentCallProblem(request, response, { holder, visitor }), error = { code: 'not_found', message: '环境不存在' };
+    assert.equal(said({ result }), null);
+    assert.equal(said({ error }), null);
+    for (const response of [{ result, spec }, { error, spec }, { result, error }, null, [], 'text', {}]) assert.equal(typeof said(response), 'string', JSON.stringify(response)?.slice(0, 40));
+    for (const response of [{ result, spec }, null]) assert.equal(typeof answer(id)(response), 'string');
+    assert.equal(typeof shaped(operation(id).errors.find(each => each.code === 'not_found').schema, { error, spec }), 'string');
+  }
+});
+
+test('read as the history of a session, an opening is of that session and done', () => {
+  const { get, accepted, deliveryRefused } = sections.submissions, listing = record => ({ 'coda/composer@1': [], 'coda/submission@1': [record] });
+  for (const problem of [submissionRecordProblem, (record, context) => composerListingProblem(listing(record), context)]) {
+    for (const { success } of [get, accepted, deliveryRefused]) for (const context of [{}, { threadId: null }]) assert.equal(problem(success, context), null);
+    assert.equal(problem(get.success, { threadId: 'thread-new' }), null);
+    assert.equal(typeof problem(get.success, { threadId: 'thread-other' }), 'string', 'another session');
+    assert.equal(typeof problem(accepted.success, { threadId: 'thread-new' }), 'string', 'no result yet');
+    assert.equal(typeof problem(deliveryRefused.success, { threadId: 'thread-new' }), 'string', 'refused');
+  }
+});
+
+test('a row has nothing of the detail wherever rows are, and the detail has it', () => {
+  const [row] = sections.sessions.list.success.threads, { ready, failed } = sections.sessions;
+  const more = [['environment', { values: [] }], ['environment', { fields: [] }], ['workspace', { mounts: [] }], ['workspace', { error: '磁盘空间不够' }], ['workspace', { retryCommandId: 'command-failed' }]];
+  const wrong = more.map(([key, added]) => ({ ...row, [key]: { ...row[key], ...added } }));
+  const receipt = sections['session-actions'].retry.success, { success: snapshot } = sections.sessions.list, changes = sections.changes.machineChanged;
+  for (const [name, problem] of Object.entries({
+    row: threadRowProblem,
+    snapshot: thread => answer('snapshot')({ ...snapshot, threads: [thread] }),
+    changes: thread => answer('changes')({ ...changes, threads: [thread] }) ?? threadChangesProblem({ ...changes, threads: [thread] }),
+    ...Object.fromEntries(['thread-children', 'thread-archives'].map(id => [id, thread => answer(id)({ ...operation(id).examples.find(({ response }) => response.status === 200 && !response.body.listing).response.body, threads: [thread] })])),
+    ...Object.fromEntries(['thread-create', 'thread-message', 'thread-retry'].map(id => [id, thread => answer(id)({ ...receipt, thread })])),
+  })) {
+    assert.equal(problem(row), null, name);
+    for (const thread of wrong) assert.equal(typeof problem(thread), 'string', name);
+  }
+  for (const { success } of [ready, failed]) assert.equal(threadDetailProblem(success), null);
+  assert.equal(typeof threadDetailProblem({ ...ready.success, thread: row }), 'string');
+});
+
 test('a retry names the failed write of the detail, by the identity the holder gave for this failure', () => {
   const { failed, unattributed } = sections.sessions, { retry } = sections['session-actions'];
   const body = (id, path) => operation(id).examples.find(({ request, response }) => request.path === path && response.status === 200);
@@ -111,7 +153,7 @@ test('a retry names the failed write of the detail, by the identity the holder g
   assert.equal(retry.success.operation.requestId, retry.request.body.requestId);
   // With nothing to retry, the detail may lack the operation, say null, or say a stage not known here.
   const { ready } = sections.sessions;
-  for (const said of [{}, { operation: null }, { operation: { stage: 'new-stage', other: 1 } }]) assert.equal(answer('thread-detail')({ ...ready.success, ...said }), null);
+  for (const said of [{}, { operation: null }, { operation: { stage: 'new-stage', other: 1 } }, { operation: { requestId: 'r'.repeat(101) } }]) assert.equal(answer('thread-detail')({ ...ready.success, ...said }), null);
   assert.equal(typeof answer('thread-detail')({ ...failed.success, operation: null }), 'string');
 });
 
@@ -137,9 +179,10 @@ test('the types take every shared sample', () => {
   takes('T.VisitorContents', sections.visitor.contents.success);
   takes('T.OpenRequest', sections.submissions.post.request);
   for (const { success: { thread } } of Object.values(sections.sessions).filter(({ success }) => success.thread)) {
-    takes('T.SessionEnvironment', thread.environment);
-    takes('T.SessionWorkspace', thread.workspace);
+    takes('T.SessionEnvironmentDetail', thread.environment);
+    takes('T.SessionWorkspaceDetail', thread.workspace);
   }
+  for (const { environment, workspace } of sections.sessions.list.success.threads) { takes('T.SessionEnvironment', environment); takes('T.SessionWorkspace', workspace); }
   takes('T.AccessEnvironmentGrant[]', sections.access.list.success.environmentGrants);
   try {
     writeFileSync(file, `import type * as T from ${JSON.stringify(fileURLToPath(new URL('../work-environment-v4.d.mts', import.meta.url)).replace(/\.d\.mts$/, '.mjs'))};\n${samples.join('\n')}\n`);

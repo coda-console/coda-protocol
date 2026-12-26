@@ -796,6 +796,18 @@
       }
     },
     "threadRow": {
+      "description": "列表里的一行会话：快照、变化、归档、子会话分页与写入回执里的 thread。environment、workspace 只有封闭的 {id,name}、{id,state}；详情用 threadDetail。",
+      "type": "object",
+      "$ref": "#/$defs/threadFields",
+      "properties": {"environment": {"$ref": "#/$defs/sessionEnvironment"}, "workspace": {"$ref": "#/$defs/sessionWorkspace"}}
+    },
+    "threadDetail": {
+      "description": "thread-detail 里的 thread：列表行加上只在详情里给的 values、fields、mounts、error、retryCommandId。",
+      "type": "object",
+      "$ref": "#/$defs/threadFields",
+      "properties": {"environment": {"$ref": "#/$defs/sessionEnvironmentDetail"}, "workspace": {"$ref": "#/$defs/sessionWorkspaceDetail"}}
+    },
+    "threadFields": {
       "dependentRequired": { "environment": ["workspace"], "workspace": ["environment"] },
       "allOf": [{
         "if": { "type": "object", "required": ["environment"], "properties": { "environment": true } },
@@ -813,7 +825,7 @@
         }
       },
       "else": { "properties": { "workspaceMounted": { "const": true }, "runtime": false } },
-      "description": "列表里的一行会话。这里只列客户端依赖的字段；第 1 版另有只在打开会话时才用的厚字段，第 2 版去掉它们并可能带 childCount、agentTarget。",
+      "description": "threadRow 与 threadDetail 共有的部分，不单独使用。这里只列客户端依赖的字段；第 1 版另有只在打开会话时才用的厚字段，第 2 版去掉它们并可能带 childCount、agentTarget。",
       "type": "object",
       "required": ["id"],
       "properties": {
@@ -821,8 +833,8 @@
         "title": { "type": "string" },
         "projectId": { "type": "string" },
         "workEnvironment": { "$ref": "#/$defs/workEnvironmentRef" },
-        "environment": { "description": "会话开在 coda/work-environment@4 的环境里时才有，与 workspace 同时出现；都没有的照旧显示。", "$ref": "#/$defs/sessionEnvironmentDetail" },
-        "workspace": { "$ref": "#/$defs/sessionWorkspaceDetail" },
+        "environment": { "description": "会话开在 coda/work-environment@4 的环境里时才有，与 workspace 同时出现；都没有的照旧显示。形状见 threadRow 与 threadDetail。" },
+        "workspace": true,
         "runtime": { "$ref": "#/$defs/runtimeRef" },
         "preset": { "description": "成品席位会话当前的席位（只在第 3 版与带 listing=3 的读取里出现）。带它的行在任何深度都没有执行字段。", "$ref": "#/$defs/presetRef" },
         "workspaceMounted": { "description": "无目录恒 false，目录为 true。旧数据缺省沿用原目录语义，不从 checkout 推断。", "type": "boolean" },
@@ -2145,7 +2157,20 @@
       "then": {"type": "object", "required": ["effects", "details"], "properties": {"effects": {"const": "none"}, "details": {"$ref": "#/$defs/env4Removal"}}},
       "else": {"type": "object", "properties": {"details": {"$ref": "#/$defs/fieldDetails"}}}
     },
-    "env4RefusalBody": {"type": "object", "required": ["error"], "properties": {"error": {"$ref": "#/$defs/env4Refusal"}}},
+    "env4ResultBody": {
+      "description": "@4 操作成功的整个回包。封闭：result 之外多一个键就不合法。result 的形状由操作与调用方定。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result"],
+      "properties": {"result": true}
+    },
+    "env4RefusalBody": {
+      "description": "@4 操作与环境授权被拒的整个回包。封闭：error 之外多一个键就不合法。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {"error": {"$ref": "#/$defs/env4Refusal"}}
+    },
     "sessionEnvironment": {
       "description": "会话开在哪个环境里。环境在时是现在的名字，删除后是开场时冻结的名字，都没有时是 ID。",
       "type": "object",
@@ -2177,10 +2202,10 @@
       }
     },
     "sessionEnvironmentDetail": {
-      "description": "列表行只有 id、name；详情另有 values，可能有 fields。",
+      "description": "只在会话详情里用：sessionEnvironment 加 values，可能有 fields。",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name"],
+      "required": ["id", "name", "values"],
       "properties": {
         "id": {"$ref": "#/$defs/env4Id"},
         "name": {"type": "string"},
@@ -2198,10 +2223,10 @@
       }
     },
     "sessionWorkspaceDetail": {
-      "description": "列表行只有 id、state；详情另有 mounts，失败时可能有 error 与 retryCommandId。",
+      "description": "只在会话详情里用：sessionWorkspace 加 mounts，失败时可能有 error 与 retryCommandId。",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "state"],
+      "required": ["id", "state", "mounts"],
       "properties": {
         "id": {"type": "string", "minLength": 1},
         "state": {"enum": ["preparing", "ready", "reclaimed", "failed"]},

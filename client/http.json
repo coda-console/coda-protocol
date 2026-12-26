@@ -711,21 +711,6 @@
               "then": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetSealed"}
             },{ "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadCheckout" },
             {
-              "if": {"type": "object", "properties": {"thread": {"type": "object", "required": ["environment"], "properties": {"environment": true}}}},
-              "then": {
-                "type": "object",
-                "properties": {
-                  "thread": {
-                    "type": "object",
-                    "properties": {
-                      "environment": {"type": "object", "required": ["values"], "properties": {"values": true}},
-                      "workspace": {"type": "object", "required": ["mounts"], "properties": {"mounts": true}}
-                    }
-                  }
-                }
-              }
-            },
-            {
               "if": {
                 "type": "object",
                 "required": ["thread"],
@@ -740,11 +725,11 @@
               "then": {
                 "type": "object",
                 "required": ["operation"],
-                "properties": {"operation": {"type": "object", "required": ["requestId"], "properties": {"requestId": true}}}
+                "properties": {"operation": {"type": "object", "required": ["requestId"], "properties": {"requestId": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/requestId"}}}}
               }
             }],
           "properties": {
-            "thread": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" },
+            "thread": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadDetail" },
             "checkout": { "type": ["object", "null"] },
             "requests": { "type": "array" },
             "workflow": { "type": ["object", "null"] },
@@ -5584,9 +5569,8 @@
         "status": [200],
         "contentType": "application/json",
         "schema": {
+          "$ref": "https://coda.pub/client/common.schema.json#/$defs/env4ResultBody",
           "type": "object",
-          "additionalProperties": false,
-          "required": ["result"],
           "properties": {
             "result": {
               "anyOf": [
@@ -6444,9 +6428,8 @@
         "status": [200],
         "contentType": "application/json",
         "schema": {
+          "$ref": "https://coda.pub/client/common.schema.json#/$defs/env4ResultBody",
           "type": "object",
-          "additionalProperties": false,
-          "required": ["result"],
           "properties": {"result": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4VisitorContents"}}
         }
       },
@@ -6809,6 +6792,8 @@
         "schema": {
           "type": "object",
           "required": ["ok", "revision", "grant"],
+          "if": {"type": "object", "properties": {"grant": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/hasEnvironmentId"}}},
+          "then": {"type": "object", "additionalProperties": false, "properties": {"ok": true, "revision": true, "grant": true}},
           "properties": {
             "ok": {"const": true},
             "revision": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},

@@ -36,8 +36,11 @@ export function environmentCallProblem(request, response, { holder, visitor = fa
   const written = operation === 'write' ? specProblem(input.spec) : null;
   if (written) return written;
   if (response === undefined) return null;
-  if (Object.hasOwn(response, 'error')) return shape('env4RefusalBody', response) ||
-    (response.error.code === 'environment_in_use' && operation !== 'remove' ? '只有删除会答 environment_in_use' : null);
+  // The whole answer first: what is beside `result` or `error` is as much a leak as what is inside.
+  const refusal = response !== null && typeof response === 'object' && Object.hasOwn(response, 'error');
+  const outside = shape(refusal ? 'env4RefusalBody' : 'env4ResultBody', response);
+  if (outside) return outside;
+  if (refusal) return response.error.code === 'environment_in_use' && operation !== 'remove' ? '只有删除会答 environment_in_use' : null;
   const { result } = response, invalid = shape(visitor ? 'env4VisitorContents' : RESULTS[operation], result);
   if (invalid) return invalid;
   if (operation === 'list') return repeated(result.environments) ? '重复的环境 ID' : null;

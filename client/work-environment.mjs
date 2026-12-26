@@ -203,6 +203,11 @@ export function submissionRequestProblem(request, context = {}) {
   return targetProblem(request, ref, context);
 }
 
+// A first submission has no thread at acceptance. On a thread-scoped
+// history read, only its successful result can prove which thread it opened.
+const openedElsewhere = ({ spec, status }, { threadId }) =>
+  spec.thread === null && threadId != null && status.results[0]?.thread !== threadId ? '首投结果与已知会话不符' : null;
+
 // POST, GET and composer listings all pass through here, including pending
 // records that have no result to compare yet. Context comes from the caller.
 export function submissionRecordProblem(record, context = {}) {
@@ -211,17 +216,16 @@ export function submissionRecordProblem(record, context = {}) {
   const { id, spec, status } = record, { request, requestId } = context;
   if ((requestId !== undefined && id !== requestId) || (request && id !== request.requestId))
     return '提交 ID 与 requestId 不符';
-  if (opening(spec.defaultTarget)) return context.workEnvironment ? '目标与已知的工作环境不符' : environmentOpenRecordProblem(record, request);
+  if (opening(spec.defaultTarget)) return context.workEnvironment ? '目标与已知的工作环境不符'
+    : openedElsewhere(record, context) || environmentOpenRecordProblem(record, request);
   const ref = spec.workEnvironment;
   const ownership = ownerProblem(ref, context);
   if (ownership) return ownership;
   if (!ref) return request?.defaultTarget?.workEnvironment || request?.defaultTarget?.nextRuntime || opening(request?.defaultTarget) ? '缺少工作环境归属' : null;
   const target = spec.defaultTarget, sealed = Object.hasOwn(spec, 'preset');
   if (sealed ? context.agentRef !== undefined || context.runtime !== undefined : context.presets) return '提交的选型方式与已知环境不符';
-  // A first submission has no thread at acceptance. On a thread-scoped
-  // history read, only its successful result can prove which thread it opened.
-  if (spec.thread === null && context.threadId != null && status.results[0]?.thread !== context.threadId)
-    return '首投结果与已知会话不符';
+  const elsewhere = openedElsewhere(record, context);
+  if (elsewhere) return elsewhere;
   const accepted = spec.thread === null ? { ...context, threadId: null } : context;
   const mismatch = sealed ? presetRecordProblem(record, ref, accepted) : targetProblem(spec, ref, accepted);
   if (mismatch) return mismatch;
@@ -432,15 +436,20 @@ export function workEnvironmentCallProblem(request, response, context = {}) {
   return workEnvironmentRecordProblem({ spec: result.spec }, { holder: record.id });
 }
 
-export function threadRowProblem(row, context = {}) {
-  return shape('threadRow', row) || ownerProblem(row.workEnvironment, context) ||
+// What a row and a detail's thread are both held to, past their shapes.
+function threadProblem(row, context) {
+  return ownerProblem(row.workEnvironment, context) ||
     (row.runtime && row.runtime.holder !== row.workEnvironment.holder ? '会话运行时与环境持有机不符' : null) ||
     (context.threadId !== undefined && row.id !== context.threadId ? '会话 ID 不符' : null) ||
     presetSessionProblem(row.preset, context);
 }
 
+export function threadRowProblem(row, context = {}) {
+  return shape('threadRow', row) || threadProblem(row, context);
+}
+
 export function threadDetailProblem(detail, context = {}) {
-  return shape('threadDetail', detail) || threadRowProblem(detail.thread, context);
+  return shape('threadDetail', detail) || threadProblem(detail.thread, context);
 }
 
 // The entries of a change are sealed by the session they belong to: a preset

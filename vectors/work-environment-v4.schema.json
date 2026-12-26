@@ -358,7 +358,7 @@
               "properties": {
                 "readVersion": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion"},
                 "thread": {
-                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"}],
+                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadDetail"}],
                   "type": "object",
                   "required": ["environment", "workspace"],
                   "properties": {
@@ -383,7 +383,7 @@
               "properties": {
                 "readVersion": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion"},
                 "thread": {
-                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"}],
+                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadDetail"}],
                   "type": "object",
                   "required": ["environment", "workspace"],
                   "properties": {
@@ -408,7 +408,7 @@
               "properties": {
                 "readVersion": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion"},
                 "thread": {
-                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"}],
+                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadDetail"}],
                   "type": "object",
                   "required": ["environment", "workspace"],
                   "properties": {
@@ -433,7 +433,7 @@
               "properties": {
                 "readVersion": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion"},
                 "thread": {
-                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"}],
+                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadDetail"}],
                   "type": "object",
                   "required": ["environment", "workspace"],
                   "properties": {
@@ -458,7 +458,7 @@
               "properties": {
                 "readVersion": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion"},
                 "thread": {
-                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"}],
+                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadDetail"}],
                   "type": "object",
                   "required": ["environment", "workspace"],
                   "properties": {
