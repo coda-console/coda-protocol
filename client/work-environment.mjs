@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual as equal } from 'node:util';
 import Ajv from 'ajv/dist/2020.js';
+import { environmentOpenProblem, environmentOpenRecordProblem } from './work-environment-v4.mjs';
 
 const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 let validators;
@@ -56,6 +57,8 @@ function shape(name, value, check = (validators ??= compile())[name]) {
   return name + instancePath + ' ' + message;
 }
 
+// A session opened in a coda/work-environment@4 environment (./work-environment-v4.mjs), which is asked nothing of @3's.
+const opening = target => target !== null && typeof target === 'object' && Object.hasOwn(target, 'environmentId');
 const draft = ref => 'new-work:' + ref.holder + ':' + ref.id;
 // Whether two references name one environment. One of coda/work-environment@2 is the @3 one of its ID. One of @1 has an old ID of its
 // own: `legacy` maps those to the environments' IDs now ({ [legacy.environmentId]: id }, of the environments as listed); not in it, an
@@ -185,6 +188,7 @@ function targetProblem({ composer, defaultTarget: target, agent }, ref, context)
 
 export function submissionRequestProblem(request, context = {}) {
   if (context.presets) return presetRequestProblem(request, context);
+  if (opening(request?.defaultTarget)) return context.workEnvironment ? '目标与已知的工作环境不符' : environmentOpenProblem(request);
   const problem = shape('request', request);
   if (problem) return problem;
   // Without agent, only a preset environment or session takes it.
@@ -207,10 +211,11 @@ export function submissionRecordProblem(record, context = {}) {
   const { id, spec, status } = record, { request, requestId } = context;
   if ((requestId !== undefined && id !== requestId) || (request && id !== request.requestId))
     return '提交 ID 与 requestId 不符';
+  if (opening(spec.defaultTarget)) return context.workEnvironment ? '目标与已知的工作环境不符' : environmentOpenRecordProblem(record, request);
   const ref = spec.workEnvironment;
   const ownership = ownerProblem(ref, context);
   if (ownership) return ownership;
-  if (!ref) return request?.defaultTarget?.workEnvironment || request?.defaultTarget?.nextRuntime ? '缺少工作环境归属' : null;
+  if (!ref) return request?.defaultTarget?.workEnvironment || request?.defaultTarget?.nextRuntime || opening(request?.defaultTarget) ? '缺少工作环境归属' : null;
   const target = spec.defaultTarget, sealed = Object.hasOwn(spec, 'preset');
   if (sealed ? context.agentRef !== undefined || context.runtime !== undefined : context.presets) return '提交的选型方式与已知环境不符';
   // A first submission has no thread at acceptance. On a thread-scoped

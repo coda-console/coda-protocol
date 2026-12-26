@@ -860,6 +860,36 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 
 值的形状看不出它是不是本机引用或密文，所以持有机解析插件锁后，还须按插件设置定义校验（`workEnvironmentBlueprintSettingsProblem(blueprint, definitions)`）：配方写死的每个键都须有定义，所指字段连同列表 items、表格 additionalProperties 及其列都不得含 `coda-record`、`coda-model-provider`、`coda-model-url`、`coda-directory`、`coda-agent` 格式或 `writeOnly`；首版设置槽位只能指向 `type: "string"`、格式为 `coda-record`、`coda-model-provider`、`coda-model-url` 或 `coda-directory` 的设置，绑定一段文本；指向列表、表格或对象（含 `coda-agent`）设置的槽位一律拒绝，后续再扩。密文槽位须指向含 writeOnly 的字段。不合一律拒绝。
 
+## coda/work-environment@4
+
+[定义](../schemas/protocol/v1/work-environment-v4.json)导出为 `WORK_ENVIRONMENT_V4_PROTOCOL`，形状的正本是 `client/common.schema.json` 里 `env4` 开头的定义，类型在 `@coda-console/protocol/types/work-environment-v4`。一台机器上的环境是一棵树：根没有上级，每层有自己的实例、开关、参数和说明，往下传。它与 `@3` 各是各的记录，`@3` 照旧。
+
+宿主自己登记，只在本机，只给机主的原生客户端，访客另有一条窄口。机器把整条新入口都开放了才在 `coda/control@1:protocols` 里列出它，客户端凭这个决定用新界面还是旧界面。
+
+调用走 `POST /v1/calls`（[`environment-calls`](../client/README.md#按环境开场codawork-environment4)）。`record.id` 是目标：`list`、`sources` 和新建用持有机 ID，其余用环境 ID，且与 `input.id` 或 `input.action.layer` 相同。`revision` 是不透明字符串，原样带回。
+
+| 操作 | input | result | 要点 |
+| --- | --- | --- | --- |
+| `list` | `{}` | `{environments[]}` | 每行 `id,parentId,name,icon,summary,revision`，根的 `parentId` 是 null |
+| `contents` | `{id,answers?}` | 机主得 `env4Contents`，访客得 `env4VisitorContents` | 答案变了带 `answers` 再读，`open` 随之变。`open` 必有 |
+| `act` | `{revision,action}` | `{id,revision}` | `switch-layer`、`switch-instance`、`switch-item`、`write-field`；`mode` 为 `ask` 时不带 `value` |
+| `write` | `{id,revision,spec}` | `{id,revision,spec}` | `revision:null` 是新建，ID 由客户端生成。更新发整层 |
+| `remove` | `{id,revision}` | `{id}` | 还有下层、有效授权或在用定时，拒绝 `environment_in_use`，`details` 是最新的 `removal` |
+| `write-secrets` | `{id,revision,instanceId,changes[]}` | `{id,revision}` | 值是非空字符串，null 清除；表格单元格另带 `row`、`column` |
+| `sources` | `{}`、`{path}` 或 `{id}` | `{sources[]}`；`{id}` 得 `{branches,default}` | 候选从来源行的 `configuration` 取。`{id}` 只为兼容 |
+
+**拒绝**　形状是 `env4Refusal`。都可能是 `forbidden`、`invalid_input`；已有的层可能是 `not_found`、`revision_conflict`。上层写死、项没传到本层、依赖没选、删根、工作区回收失败是 `invalid_state`；增装或卸载挂载以外的实例是 `unsupported`。能定位到字段的带 `details:{parameter,field}`。
+
+**整层保存**　客户端以读到的原始 JSON `spec` 为底稿，只改编辑过的键，不认识的键（顶层、实例、参数声明里）原样带回；持有机不得丢掉。新增的实例不带 ID，由持有机给。移除挂载只需从 `instances` 删掉那一项，引用它的开关由持有机清理，客户端不用管，留在 `switches` 里也不算错。加参数时按 `parameterTypes[].fields` 一次写好声明和 `defaults`；`defaults` 只给默认值，写死由下层 `fills` 表达。只有 `choice` 类型带 `options`，它的字段是 `value`。
+
+**设置描述**　`configuration` 只说怎么画、能填什么，不带值：普通值读 `spec` 里的 `config`，密钥在那里只有 `{secret:true}`，表格里填过的密钥单元格列在 `presentSecrets`。上层来的实例到它的来源层改。挂载带 `placement:"workspace"` 和 `path`，上层挂的也带。来源行的 `configuration` 是同一个形状；没有分支的目录没有 worktree 这个放法，也没有起点。
+
+**密钥**　与今天写插件密文同一条路：机主的原生调用，请求不留账，不另加连接要求。值不进回包、错误、草稿和日志。它不按 `requestId` 去重：成功后原样重发得 `revision_conflict`，重读再看。
+
+**访客**　只能调 `contents`。先核身份与授权，再看答案；没有这个环境和没有授权是同一份 404。回包是独立、封闭的 `env4VisitorContents`，多一个字段就不合法，持有机发出前按它校验（操作的 result 同时容得下两种回包，单靠它挡不住漏裁剪）。
+
+**变了怎么知道**　没有新通道：变化流第 2 版的 `records["coda/work-environment@4"]` 列出变过的环境 ID，上层一改，受影响的下层也列出。见[变化流](../client/README.md#变化流changes)。
+
 ## coda/agent-sandbox@1
 
 [定义](../schemas/protocol/v1/agent-sandbox.json)导出为 `AGENT_SANDBOX_PROTOCOL`，由宿主登记，不进 `CORE_PROTOCOLS`。出借机只在本机持有沙箱记录，宿主内置 MCP（`mcp-builtin`）和外部插件（`lend@1`）可各自提供记录。跨机和好友只经运行时目录看到实际可用的能力。`spec.isolation` 投影到 `coda/agent-runtime@1` 的 `spec.capabilities.isolation` 时，`app-sealed` 保持原值，`process-sandbox` 和 `vm` 都映射为 `os-sandbox`。

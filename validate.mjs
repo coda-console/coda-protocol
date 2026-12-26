@@ -438,3 +438,4 @@ export {
   threadChangesProblem, threadPageProblem, threadHistoryProblem, threadDraftSaveProblem, threadWriteProblem,
   presetUserPayload, presetExecutionFieldsProblem,
 } from './client/work-environment.mjs';
+export { environmentCallProblem } from './client/work-environment-v4.mjs';

@@ -40,6 +40,10 @@
           "type": "string",
           "enum": ["none", "some", "unknown"]
         },
+        "details": {
+          "description": "机器可读的补充，形状由 code 与操作定，各操作写明的才有。环境开场与 @4 操作的见 env4Refusal。",
+          "type": "object"
+        },
         "retryAfterMs": {
           "description": "建议至少等多久再问（毫秒）。",
           "type": "number",
@@ -792,7 +796,11 @@
       }
     },
     "threadRow": {
+      "dependentRequired": { "environment": ["workspace"], "workspace": ["environment"] },
       "allOf": [{
+        "if": { "type": "object", "required": ["environment"], "properties": { "environment": true } },
+        "then": { "type": "object", "properties": { "workEnvironment": false, "runtime": false, "preset": false } }
+      }, {
         "if": { "type": "object", "required": ["preset"], "properties": { "preset": true } },
         "then": { "$ref": "#/$defs/presetSealed", "type": "object", "required": ["workEnvironment"], "properties": { "workEnvironment": true, "runtime": false } }
       }],
@@ -813,6 +821,8 @@
         "title": { "type": "string" },
         "projectId": { "type": "string" },
         "workEnvironment": { "$ref": "#/$defs/workEnvironmentRef" },
+        "environment": { "description": "会话开在 coda/work-environment@4 的环境里时才有，与 workspace 同时出现；都没有的照旧显示。", "$ref": "#/$defs/sessionEnvironmentDetail" },
+        "workspace": { "$ref": "#/$defs/sessionWorkspaceDetail" },
         "runtime": { "$ref": "#/$defs/runtimeRef" },
         "preset": { "description": "成品席位会话当前的席位（只在第 3 版与带 listing=3 的读取里出现）。带它的行在任何深度都没有执行字段。", "$ref": "#/$defs/presetRef" },
         "workspaceMounted": { "description": "无目录恒 false，目录为 true。旧数据缺省沿用原目录语义，不从 checkout 推断。", "type": "boolean" },
@@ -1020,6 +1030,16 @@
       "then": {"anyOf": [{"$ref": "#/$defs/frozenEnvironmentTarget"}, {"$ref": "#/$defs/frozenPresetEnvironmentTarget"}]}
     },
     "submissionRecord": {
+      "description": "coda/submission@1 记录。目标带 environmentId 的是 environmentOpenRecord，其余的是 boundSubmissionRecord，形状与从前相同。",
+      "type": "object",
+      "if": {
+        "type": "object", "required": ["spec"],
+        "properties": { "spec": { "type": "object", "required": ["defaultTarget"], "properties": { "defaultTarget": { "$ref": "#/$defs/hasEnvironmentId" } } } }
+      },
+      "then": { "$ref": "#/$defs/environmentOpenRecord" },
+      "else": { "$ref": "#/$defs/boundSubmissionRecord" }
+    },
+    "boundSubmissionRecord": {
       "description": "coda/submission@1 记录：一次提交的内容与每个目标的结果。注意它不是 common.schema.json 的 submission（写入回执）：没有 operation、thread、input、writeVersion。",
       "type": "object",
       "required": ["kind", "id", "revision", "spec", "status"],
@@ -1372,6 +1392,979 @@
       "additionalProperties": false,
       "if": { "properties": { "reason": { "enum": ["subject_invalid", "conditions_invalid"] } } },
       "then": { "properties": { "repairable": { "const": false } } }
+    },
+    "env4Id": {
+      "description": "coda/work-environment@4 的环境 ID。同一台机器内唯一，客户端以持有机加 ID 作键。新建时由客户端生成。",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\u0000\\r\\n]+$"
+    },
+    "env4Revision": {"description": "持有机发出的不透明字符串。只原样带回，不排序、不增算。", "type": "string", "minLength": 1},
+    "env4Name": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\n\\r]*\\S[^\\n\\r]*$"},
+    "env4Icon": {
+      "type": "object",
+      "properties": {
+        "symbol": {"description": "SF Symbols 的符号名，如 key.fill", "type": "string", "maxLength": 100, "pattern": "^[a-z0-9]+(\\.[a-z0-9]+)*$"},
+        "color": {
+          "description": "底色：系统色 red、orange、yellow、green、mint、teal、cyan、blue、indigo、purple、pink、brown、gray 之一",
+          "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]
+        }
+      },
+      "required": ["symbol", "color"],
+      "additionalProperties": false
+    },
+    "env4Value": {"description": "参数字段的值；有候选的填候选 ID。", "anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}]},
+    "env4Option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {"id": {"type": "string"}, "name": {"type": "string"}}
+    },
+    "env4Answers": {
+      "description": "开场的答案：{参数名: {字段 ID: 值}}。没有显式选择时是空对象。",
+      "type": "object",
+      "additionalProperties": {"type": "object", "additionalProperties": {"$ref": "#/$defs/env4Value"}}
+    },
+    "env4Path": {"description": "持有机上的绝对路径。", "type": "string", "minLength": 1, "pattern": "^/[^\\u0000]*$"},
+    "env4ConfigEntry": {
+      "description": "实例的一项配置：值、绑到参数，或密钥标记。密钥的值不在这里。",
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["value"], "properties": {"value": true}},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["parameter", "type"],
+          "properties": {"parameter": {"type": "string", "minLength": 1}, "type": {"type": "string", "minLength": 1}}
+        },
+        {"type": "object", "additionalProperties": false, "required": ["secret"], "properties": {"secret": {"const": true}}}
+      ]
+    },
+    "env4Parameter": {
+      "description": "本层声明的参数。type 是 parameterTypes 里的 ID，创建后不变。只有 choice 类型带 options，至少一项，ID 互不相同。defaults 只给默认值，写死由下层 fills 表达。",
+      "type": "object",
+      "required": ["name", "type"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "type": {"type": "string", "minLength": 1},
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name"],
+            "properties": {"id": {"type": "string", "minLength": 1}, "name": {"type": "string", "minLength": 1}}
+          }
+        },
+        "defaults": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value"],
+            "properties": {"value": {"$ref": "#/$defs/env4Value"}, "with": {"$ref": "#/$defs/env4Value"}}
+          }
+        }
+      },
+      "if": {"type": "object", "properties": {"type": {"const": "choice"}}},
+      "then": {"type": "object", "required": ["options"], "properties": {"options": true}},
+      "else": {"type": "object", "properties": {"options": false}}
+    },
+    "env4Instance": {
+      "type": "object",
+      "required": ["plugin"],
+      "properties": {
+        "id": {"description": "持有机分配。新增的实例省略它。", "type": "string", "minLength": 1},
+        "plugin": {"type": "string", "minLength": 1},
+        "name": {"$ref": "#/$defs/env4Name"},
+        "config": {"type": "object", "additionalProperties": {"$ref": "#/$defs/env4ConfigEntry"}}
+      }
+    },
+    "env4Spec": {
+      "description": "一层的完整定义。不认识的键（顶层、实例、参数声明里）原样保留：客户端以读到的原始 JSON 为底稿只改编辑过的键，持有机不得丢掉，只校验自己认识的。可选文本清空时省略键。根没有 parentId。",
+      "type": "object",
+      "required": ["name", "instances"],
+      "properties": {
+        "parentId": {"$ref": "#/$defs/env4Id"},
+        "name": {"$ref": "#/$defs/env4Name"},
+        "icon": {"$ref": "#/$defs/env4Icon"},
+        "summary": {"$ref": "#/$defs/env4Name"},
+        "instructions": {"type": "string", "minLength": 1},
+        "instances": {"type": "array", "items": {"$ref": "#/$defs/env4Instance"}},
+        "requires": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "switches": {"description": "只由 act 改；write 原样带回。移除挂载时连带的开关由持有机清理，客户端不用管。", "type": "object"},
+        "parameters": {"type": "array", "items": {"$ref": "#/$defs/env4Parameter"}},
+        "fills": {
+          "description": "上层声明的参数在本层的取值：{参数名: {字段 ID: 取值}}。",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["value"],
+              "properties": {"value": {"$ref": "#/$defs/env4Value"}, "fixed": {"type": "boolean"}, "with": {"$ref": "#/$defs/env4Value"}}
+            }
+          }
+        }
+      }
+    },
+    "env4StoredSpec": {
+      "description": "存下的一层：每个实例都有 ID。",
+      "allOf": [{"$ref": "#/$defs/env4Spec"}],
+      "type": "object",
+      "properties": {"instances": {"type": "array", "items": {"type": "object", "required": ["id"], "properties": {"id": true}}}}
+    },
+    "env4Switch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "later"],
+      "properties": {"state": {"enum": ["on", "partial", "off"]}, "later": {"description": "以后新加的项是不是默认开。", "type": "boolean"}}
+    },
+    "env4Field": {
+      "description": "参数的一个字段在这一层的样子。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "kind", "state", "value", "options", "waitsFor", "mode", "modes", "written", "changeable"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "title": {"type": "string"},
+        "kind": {"enum": ["choice", "levels", "switch", "text", "number"]},
+        "value": {"anyOf": [{"$ref": "#/$defs/env4Value"}, {"type": "null"}]},
+        "options": {"description": "候选。switch、text、number 是空数组：开关只有真假，后两种自由输入。", "type": "array", "items": {"$ref": "#/$defs/env4Option"}},
+        "waitsFor": {"description": "还没选、所以这一项现在选不了的那个字段的 ID；不在等是 null。", "type": ["string", "null"]},
+        "after": {"description": "直接依赖的字段 ID：那一项变了，这一项的答案要清掉重读。", "type": "string", "minLength": 1},
+        "state": {
+          "description": "choose：须由人选，value 为 null 时不能提交；default：有默认值，可以改；none：不用问；fixed：写死，value 为 null 表示写死的值现在用不了。",
+          "enum": ["choose", "default", "none", "fixed"]
+        },
+        "mode": {"description": "本层写了什么：ask 没写。", "enum": ["ask", "default", "fixed"]},
+        "modes": {"description": "这里能改成哪几档；上层写死时为空。", "type": "array", "uniqueItems": true, "items": {"enum": ["ask", "default", "fixed"]}},
+        "written": {
+          "description": "最近一处写下的取值。",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["layer", "fixed", "value"],
+              "properties": {"layer": {"$ref": "#/$defs/env4Id"}, "fixed": {"type": "boolean"}, "value": {"$ref": "#/$defs/env4Value"}}
+            },
+            {"type": "null"}
+          ]
+        },
+        "changeable": {"description": "会话开了以后还能不能改。", "type": "boolean"}
+      }
+    },
+    "env4ParameterType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "fields"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string"},
+        "fields": {
+          "description": "这个类型有哪些字段。客户端据此一次整层保存就能同时声明参数、写默认值。",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "kind"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "title": {"type": "string"},
+              "kind": {"enum": ["choice", "levels", "switch", "text", "number"]},
+              "after": {"description": "直接依赖的字段 ID：那一项变了，这一项的答案要清掉重读。", "type": "string", "minLength": 1}
+            }
+          }
+        }
+      }
+    },
+    "env4Column": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "title", "kind"],
+      "properties": {
+        "key": {"type": "string", "minLength": 1},
+        "title": {"type": "string"},
+        "required": {"type": "boolean"},
+        "options": {"type": "array", "items": {"$ref": "#/$defs/env4Option"}},
+        "kind": {"enum": ["text", "number", "choice", "switch", "secret"]}
+      },
+      "if": {"type": "object", "properties": {"kind": {"const": "choice"}}},
+      "then": {"type": "object", "required": ["options"], "properties": {"options": true}},
+      "else": {"type": "object", "properties": {"options": false}}
+    },
+    "env4Configuration": {
+      "description": "一项设置怎么画、能填什么。值不在这里：普通值读 spec 的 config，密钥只说有没有。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "title", "kind"],
+      "properties": {
+        "key": {"type": "string", "minLength": 1},
+        "title": {"type": "string"},
+        "required": {"type": "boolean"},
+        "options": {"type": "array", "items": {"$ref": "#/$defs/env4Option"}},
+        "kind": {"enum": ["text", "number", "choice", "switch", "secret", "table"]},
+        "readOnly": {"type": "boolean"},
+        "default": {"description": "提供方给的默认值，如起点的默认分支。", "$ref": "#/$defs/env4Value"},
+        "parameterType": {"description": "可以绑到这个类型的参数。", "type": "string", "minLength": 1},
+        "columns": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/env4Column"}},
+        "presentSecrets": {
+          "description": "表格里已经填了密钥的单元格：{行 ID: [列的 key]}。",
+          "type": "object",
+          "additionalProperties": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+        }
+      },
+      "allOf": [
+        {
+          "if": {"type": "object", "properties": {"kind": {"const": "table"}}},
+          "then": {"type": "object", "required": ["columns"], "properties": {"columns": true}},
+          "else": {"type": "object", "properties": {"columns": false, "presentSecrets": false}}
+        },
+        {
+          "if": {"type": "object", "properties": {"kind": {"const": "choice"}}},
+          "then": {
+            "anyOf": [
+              {"type": "object", "required": ["options"], "properties": {"options": true}},
+              {"type": "object", "required": ["parameterType"], "properties": {"parameterType": true}}
+            ]
+          },
+          "else": {"type": "object", "properties": {"options": false}}
+        },
+        {
+          "if": {"type": "object", "properties": {"kind": {"enum": ["secret", "table"]}}},
+          "then": {"type": "object", "properties": {"default": false, "parameterType": false}}
+        }
+      ]
+    },
+    "env4ShownInstance": {
+      "description": "一个实例，name 由持有机保证同屏互异。上层来的实例到它的来源层改配置。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "layer", "icon", "summary", "switch", "items"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string"},
+        "layer": {"$ref": "#/$defs/env4Id"},
+        "icon": {"anyOf": [{"$ref": "#/$defs/env4Icon"}, {"type": "null"}]},
+        "summary": {"type": ["string", "null"]},
+        "switch": {"$ref": "#/$defs/env4Switch"},
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "category", "name", "icon", "summary", "on", "shadedBy", "ambiguous"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "category": {"type": "string", "minLength": 1},
+              "name": {"type": "string"},
+              "icon": {"anyOf": [{"$ref": "#/$defs/env4Icon"}, {"type": "null"}]},
+              "summary": {"type": ["string", "null"]},
+              "on": {"type": "boolean"},
+              "shadedBy": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["instance", "item"],
+                  "properties": {"instance": {"type": "string", "minLength": 1}, "item": {"type": "string", "minLength": 1}}
+                }
+              },
+              "ambiguous": {"type": "boolean"}
+            }
+          }
+        },
+        "placement": {"description": "有它就是挂载。没有是普通实例。", "const": "workspace"},
+        "path": {"description": "挂载的目录在持有机上的绝对路径，本层和上层来的都带。", "$ref": "#/$defs/env4Path"},
+        "configuration": {"type": "array", "items": {"$ref": "#/$defs/env4Configuration"}}
+      },
+      "dependentRequired": {"placement": ["path"], "path": ["placement"]}
+    },
+    "env4Removal": {
+      "description": "现在能不能删。blockers 空才能删；workspaceCount 是删除时要回收的工作区的会话数，只用来提醒。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blockers", "workspaceCount"],
+      "properties": {
+        "blockers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "id", "name"],
+            "properties": {
+              "kind": {"enum": ["child", "grant", "schedule"]},
+              "id": {"type": "string", "minLength": 1},
+              "name": {"type": "string"},
+              "summary": {"type": "string"}
+            }
+          }
+        },
+        "workspaceCount": {"type": "integer", "minimum": 0}
+      }
+    },
+    "env4Blocker": {
+      "description": "现在为什么开不了场。no_candidate：没有能选的；invalid_state：写死的值用不了；missing_configuration：缺配置。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {"enum": ["no_candidate", "invalid_state", "missing_configuration"]},
+        "message": {"type": "string", "minLength": 1},
+        "parameter": {"type": "string", "minLength": 1},
+        "field": {"type": "string", "minLength": 1},
+        "instanceId": {"type": "string", "minLength": 1}
+      }
+    },
+    "env4Open": {
+      "description": "开场表单：只列这次要参与的参数，按依赖顺序。必有，没有要填的是空数组。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parameters", "blockers"],
+      "properties": {
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "fields"],
+            "properties": {"name": {"type": "string", "minLength": 1}, "fields": {"type": "array", "items": {"$ref": "#/$defs/env4Field"}}}
+          }
+        },
+        "blockers": {"type": "array", "items": {"$ref": "#/$defs/env4Blocker"}}
+      }
+    },
+    "env4Contents": {
+      "description": "机主读一层的回包。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["layer", "revision", "spec", "path", "switch", "categories", "instances", "parameters", "parameterTypes", "removal", "open"],
+      "properties": {
+        "layer": {"$ref": "#/$defs/env4Id"},
+        "revision": {"$ref": "#/$defs/env4Revision"},
+        "spec": {"$ref": "#/$defs/env4StoredSpec"},
+        "path": {
+          "description": "从根到这一层。",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name"],
+            "properties": {"id": {"$ref": "#/$defs/env4Id"}, "name": {"type": "string"}}
+          }
+        },
+        "switch": {"$ref": "#/$defs/env4Switch"},
+        "categories": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "icon"],
+            "properties": {"title": {"type": "string"}, "icon": {"anyOf": [{"$ref": "#/$defs/env4Icon"}, {"type": "null"}]}}
+          }
+        },
+        "instances": {"type": "array", "items": {"$ref": "#/$defs/env4ShownInstance"}},
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "type", "layer", "fields"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "type": {"description": "参数类型的 ID。", "type": "string", "minLength": 1},
+              "layer": {"description": "在哪一层声明。", "$ref": "#/$defs/env4Id"},
+              "fields": {"type": "array", "items": {"$ref": "#/$defs/env4Field"}}
+            }
+          }
+        },
+        "parameterTypes": {"description": "可以加的参数类型。", "type": "array", "items": {"$ref": "#/$defs/env4ParameterType"}},
+        "removal": {"$ref": "#/$defs/env4Removal"},
+        "open": {"$ref": "#/$defs/env4Open"}
+      }
+    },
+    "env4VisitorEnvironment": {
+      "description": "访客看到的一个环境，只有这四项。icon、summary 没有时是 null。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "icon", "summary"],
+      "properties": {
+        "id": {"$ref": "#/$defs/env4Id"},
+        "name": {"$ref": "#/$defs/env4Name"},
+        "icon": {"anyOf": [{"$ref": "#/$defs/env4Icon"}, {"type": "null"}]},
+        "summary": {"type": ["string", "null"]}
+      }
+    },
+    "env4VisitorField": {
+      "description": "访客表单的一个字段。封闭：没有 mode、modes、written、changeable 等机主字段。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "kind", "state", "value", "options", "waitsFor"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "title": {"type": "string"},
+        "kind": {"enum": ["choice", "levels", "switch", "text", "number"]},
+        "value": {"anyOf": [{"$ref": "#/$defs/env4Value"}, {"type": "null"}]},
+        "options": {"description": "候选。switch、text、number 是空数组：开关只有真假，后两种自由输入。", "type": "array", "items": {"$ref": "#/$defs/env4Option"}},
+        "waitsFor": {"description": "还没选、所以这一项现在选不了的那个字段的 ID；不在等是 null。", "type": ["string", "null"]},
+        "after": {"description": "直接依赖的字段 ID：那一项变了，这一项的答案要清掉重读。", "type": "string", "minLength": 1},
+        "state": {
+          "description": "choose：须由人选，value 为 null 时不能提交；default：有默认值，可以改；none：不用问；fixed：写死，value 为 null 表示写死的值现在用不了。",
+          "enum": ["choose", "default", "none", "fixed"]
+        }
+      }
+    },
+    "env4VisitorContents": {
+      "description": "访客读开场表单的回包。独立、封闭：多一个字段就不合法，持有机漏裁剪时校验会挡住。不带机主的 spec、开关、配置、removal、授权、上层名字与取值来源。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["environment", "open"],
+      "properties": {
+        "environment": {"$ref": "#/$defs/env4VisitorEnvironment"},
+        "open": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["parameters", "blockers"],
+          "properties": {
+            "parameters": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "fields"],
+                "properties": {"name": {"type": "string", "minLength": 1}, "fields": {"type": "array", "items": {"$ref": "#/$defs/env4VisitorField"}}}
+              }
+            },
+            "blockers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["code", "message"],
+                "properties": {
+                  "code": {"enum": ["no_candidate", "invalid_state", "missing_configuration"]},
+                  "message": {"type": "string", "minLength": 1},
+                  "parameter": {"type": "string", "minLength": 1},
+                  "field": {"type": "string", "minLength": 1}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "env4ListInput": {"type": "object", "additionalProperties": false, "required": [], "properties": {}},
+    "env4ListResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["environments"],
+      "properties": {
+        "environments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "icon", "summary", "parentId", "revision"],
+            "properties": {
+              "id": {"$ref": "#/$defs/env4Id"},
+              "name": {"$ref": "#/$defs/env4Name"},
+              "icon": {"anyOf": [{"$ref": "#/$defs/env4Icon"}, {"type": "null"}]},
+              "summary": {"type": ["string", "null"]},
+              "parentId": {"description": "根是 null，其余的上级在同一份清单里。", "anyOf": [{"$ref": "#/$defs/env4Id"}, {"type": "null"}]},
+              "revision": {"$ref": "#/$defs/env4Revision"}
+            }
+          }
+        }
+      }
+    },
+    "env4ContentsInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {"id": {"$ref": "#/$defs/env4Id"}, "answers": {"$ref": "#/$defs/env4Answers"}}
+    },
+    "env4ActInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["revision", "action"],
+      "properties": {
+        "revision": {"$ref": "#/$defs/env4Revision"},
+        "action": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["do", "layer", "on"],
+              "properties": {"do": {"const": "switch-layer"}, "layer": {"$ref": "#/$defs/env4Id"}, "on": {"type": "boolean"}}
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["do", "layer", "instance", "on"],
+              "properties": {
+                "do": {"const": "switch-instance"},
+                "layer": {"$ref": "#/$defs/env4Id"},
+                "instance": {"type": "string", "minLength": 1},
+                "on": {"type": "boolean"}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["do", "layer", "instance", "item", "on"],
+              "properties": {
+                "do": {"const": "switch-item"},
+                "layer": {"$ref": "#/$defs/env4Id"},
+                "instance": {"type": "string", "minLength": 1},
+                "item": {"type": "string", "minLength": 1},
+                "on": {"type": "boolean"}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["do", "layer", "parameter", "field", "mode"],
+              "properties": {
+                "do": {"const": "write-field"},
+                "layer": {"$ref": "#/$defs/env4Id"},
+                "parameter": {"type": "string", "minLength": 1},
+                "field": {"type": "string", "minLength": 1},
+                "mode": {"const": "ask"}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["do", "layer", "parameter", "field", "mode", "value"],
+              "properties": {
+                "do": {"const": "write-field"},
+                "layer": {"$ref": "#/$defs/env4Id"},
+                "parameter": {"type": "string", "minLength": 1},
+                "field": {"type": "string", "minLength": 1},
+                "mode": {"enum": ["default", "fixed"]},
+                "value": {"$ref": "#/$defs/env4Value"}
+              }
+            }
+          ]
+        }
+      }
+    },
+    "env4Changed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "revision"],
+      "properties": {"id": {"$ref": "#/$defs/env4Id"}, "revision": {"$ref": "#/$defs/env4Revision"}}
+    },
+    "env4WriteInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "revision", "spec"],
+      "properties": {
+        "id": {"$ref": "#/$defs/env4Id"},
+        "revision": {"description": "新建传 null，更新传读到的值。", "anyOf": [{"$ref": "#/$defs/env4Revision"}, {"type": "null"}]},
+        "spec": {"$ref": "#/$defs/env4Spec"}
+      }
+    },
+    "env4WriteResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "revision", "spec"],
+      "properties": {"id": {"$ref": "#/$defs/env4Id"}, "revision": {"$ref": "#/$defs/env4Revision"}, "spec": {"$ref": "#/$defs/env4StoredSpec"}}
+    },
+    "env4RemoveInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "revision"],
+      "properties": {"id": {"$ref": "#/$defs/env4Id"}, "revision": {"$ref": "#/$defs/env4Revision"}}
+    },
+    "env4RemoveResult": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"$ref": "#/$defs/env4Id"}}},
+    "env4WriteSecretsInput": {
+      "description": "value 是非空字符串，null 清除。key 是配置项的 key；表格的单元格另给 row（行 ID）和 column（列的 key）。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "revision", "instanceId", "changes"],
+      "properties": {
+        "id": {"$ref": "#/$defs/env4Id"},
+        "revision": {"$ref": "#/$defs/env4Revision"},
+        "instanceId": {"type": "string", "minLength": 1},
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["key", "value"],
+                "properties": {"key": {"type": "string", "minLength": 1}, "value": {"$ref": "#/$defs/env4Secret"}}
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["key", "row", "column", "value"],
+                "properties": {
+                  "key": {"type": "string", "minLength": 1},
+                  "row": {"type": "string", "minLength": 1},
+                  "column": {"type": "string", "minLength": 1},
+                  "value": {"$ref": "#/$defs/env4Secret"}
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "env4Secret": {"type": ["string", "null"], "minLength": 1},
+    "env4SourcesInput": {
+      "description": "都不给：列出来源。path：查这个目录。id：旧的分支查询，只为兼容，候选读来源行的 configuration。path 与 id 不能同时给。",
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": [], "properties": {}},
+        {"type": "object", "additionalProperties": false, "required": ["path"], "properties": {"path": {"$ref": "#/$defs/env4Path"}}},
+        {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1}}}
+      ]
+    },
+    "env4Source": {
+      "description": "可以挂的一个来源。instance 是可以直接加进 spec.instances 的草稿（没有 ID）；configuration 与 contents 里实例的同一形状，放法、起点的候选和默认值都在这里。没有分支的目录没有 worktree 这个放法，也没有起点。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "path", "projectId", "instance", "configuration"],
+      "properties": {
+        "id": {"description": "只在本机有效。", "type": "string", "minLength": 1},
+        "name": {"type": "string"},
+        "path": {"$ref": "#/$defs/env4Path"},
+        "projectId": {"description": "没登记的是 null。", "type": ["string", "null"], "minLength": 1},
+        "instance": {
+          "type": "object",
+          "required": ["plugin", "config"],
+          "properties": {
+            "id": false,
+            "plugin": {"type": "string", "minLength": 1},
+            "name": {"$ref": "#/$defs/env4Name"},
+            "config": {"type": "object", "additionalProperties": {"$ref": "#/$defs/env4ConfigEntry"}}
+          }
+        },
+        "configuration": {"type": "array", "items": {"$ref": "#/$defs/env4Configuration"}}
+      }
+    },
+    "env4SourcesResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sources"],
+          "properties": {"sources": {"type": "array", "items": {"$ref": "#/$defs/env4Source"}}}
+        },
+        {
+          "description": "只答 sources({id})。没有分支时 default 是 null。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["branches", "default"],
+          "properties": {
+            "branches": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+            "default": {"type": ["string", "null"], "minLength": 1}
+          }
+        }
+      ]
+    },
+    "env4Call": {
+      "description": "POST /v1/calls 的请求外层。record.id：list、sources 与新建（write 的 revision 为 null）是持有机 ID；其余是要操作的环境 ID，与 input.id 或 input.action.layer 相同。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record", "operation", "input", "requestId", "parent", "awaited"],
+      "properties": {
+        "record": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id"],
+          "properties": {"kind": {"const": "coda/work-environment@4"}, "id": {"$ref": "#/$defs/env4Id"}}
+        },
+        "operation": {"enum": ["list", "contents", "act", "write", "remove", "write-secrets", "sources"]},
+        "input": {"type": "object"},
+        "requestId": {"$ref": "#/$defs/requestId"},
+        "parent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id"],
+          "properties": {"kind": {"const": "devices"}, "id": {"type": "string", "minLength": 1, "maxLength": 2048}}
+        },
+        "awaited": {"const": true}
+      },
+      "allOf": [
+        {
+          "if": {"type": "object", "properties": {"operation": {"const": "list"}}},
+          "then": {"type": "object", "properties": {"input": {"$ref": "#/$defs/env4ListInput"}}}
+        },
+        {
+          "if": {"type": "object", "properties": {"operation": {"const": "contents"}}},
+          "then": {"type": "object", "properties": {"input": {"$ref": "#/$defs/env4ContentsInput"}}}
+        },
+        {
+          "if": {"type": "object", "properties": {"operation": {"const": "act"}}},
+          "then": {"type": "object", "properties": {"input": {"$ref": "#/$defs/env4ActInput"}}}
+        },
+        {
+          "if": {"type": "object", "properties": {"operation": {"const": "write"}}},
+          "then": {"type": "object", "properties": {"input": {"$ref": "#/$defs/env4WriteInput"}}}
+        },
+        {
+          "if": {"type": "object", "properties": {"operation": {"const": "remove"}}},
+          "then": {"type": "object", "properties": {"input": {"$ref": "#/$defs/env4RemoveInput"}}}
+        },
+        {
+          "if": {"type": "object", "properties": {"operation": {"const": "write-secrets"}}},
+          "then": {"type": "object", "properties": {"input": {"$ref": "#/$defs/env4WriteSecretsInput"}}}
+        },
+        {
+          "if": {"type": "object", "properties": {"operation": {"const": "sources"}}},
+          "then": {"type": "object", "properties": {"input": {"$ref": "#/$defs/env4SourcesInput"}}}
+        }
+      ]
+    },
+    "fieldDetails": {
+      "description": "错在哪个参数的哪个字段，界面据此定位。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parameter", "field"],
+      "properties": {"parameter": {"type": "string", "minLength": 1}, "field": {"type": "string", "minLength": 1}}
+    },
+    "env4Refusal": {
+      "description": "@4 操作与环境开场的拒绝。environment_in_use 恒带最新的 details（同 removal）；能定位到字段的带 {parameter, field}；其余不带。message 与 details 不含密钥。",
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": {"type": "string", "minLength": 1},
+        "message": {"type": "string"},
+        "effects": {"enum": ["none", "some", "unknown"]},
+        "details": {"type": "object"}
+      },
+      "if": {"type": "object", "properties": {"code": {"const": "environment_in_use"}}},
+      "then": {"type": "object", "required": ["effects", "details"], "properties": {"effects": {"const": "none"}, "details": {"$ref": "#/$defs/env4Removal"}}},
+      "else": {"type": "object", "properties": {"details": {"$ref": "#/$defs/fieldDetails"}}}
+    },
+    "env4RefusalBody": {"type": "object", "required": ["error"], "properties": {"error": {"$ref": "#/$defs/env4Refusal"}}},
+    "sessionEnvironment": {
+      "description": "会话开在哪个环境里。环境在时是现在的名字，删除后是开场时冻结的名字，都没有时是 ID。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {"id": {"$ref": "#/$defs/env4Id"}, "name": {"type": "string"}}
+    },
+    "sessionWorkspace": {
+      "description": "会话的工作区。preparing 准备中，消息排队；ready 可用；failed 没准备好；reclaimed 已回收，只读。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "state"],
+      "properties": {"id": {"type": "string", "minLength": 1}, "state": {"enum": ["preparing", "ready", "reclaimed", "failed"]}}
+    },
+    "sessionField": {
+      "description": "会话中途能改的一项，形状同开场表单的字段，另带所属参数名。id 只有 model、effort、mode 与 option.<配置项 ID>：经现有的 POST /v1/threads/<id>/settings 改，前三个放同名键，option.<配置项 ID> 放 options[<配置项 ID>]。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parameter", "id", "title", "kind", "value", "options", "waitsFor"],
+      "properties": {
+        "parameter": {"type": "string", "minLength": 1},
+        "id": {"type": "string", "pattern": "^(?:model|effort|mode|option\\..+)$"},
+        "title": {"type": "string"},
+        "kind": {"enum": ["choice", "levels", "switch", "text", "number"]},
+        "value": {"anyOf": [{"$ref": "#/$defs/env4Value"}, {"type": "null"}]},
+        "options": {"description": "候选。switch、text、number 是空数组：开关只有真假，后两种自由输入。", "type": "array", "items": {"$ref": "#/$defs/env4Option"}},
+        "waitsFor": {"description": "还没选、所以这一项现在选不了的那个字段的 ID；不在等是 null。", "type": ["string", "null"]},
+        "after": {"description": "直接依赖的字段 ID：那一项变了，这一项的答案要清掉重读。", "type": "string", "minLength": 1}
+      }
+    },
+    "sessionEnvironmentDetail": {
+      "description": "列表行只有 id、name；详情另有 values，可能有 fields。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": {"$ref": "#/$defs/env4Id"},
+        "name": {"type": "string"},
+        "values": {
+          "description": "开场时冻结的参数值，供显示。",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "text"],
+            "properties": {"title": {"type": "string"}, "text": {"type": "string"}}
+          }
+        },
+        "fields": {"description": "只列现在能改的。没有这个字段就只显示 values。", "type": "array", "items": {"$ref": "#/$defs/sessionField"}}
+      }
+    },
+    "sessionWorkspaceDetail": {
+      "description": "列表行只有 id、state；详情另有 mounts，失败时可能有 error 与 retryCommandId。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "state"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "state": {"enum": ["preparing", "ready", "reclaimed", "failed"]},
+        "mounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "icon", "summary", "state"],
+            "properties": {
+              "name": {"type": "string"},
+              "icon": {"anyOf": [{"$ref": "#/$defs/env4Icon"}, {"type": "null"}]},
+              "summary": {"description": "失败的这里是可以给人看的原因。", "type": ["string", "null"]},
+              "state": {"enum": ["pending", "done", "failed"]}
+            }
+          }
+        },
+        "error": {"description": "不属于哪一个挂载的失败原因。", "type": "string", "minLength": 1},
+        "retryCommandId": {"description": "可以重试时才有：原样作 thread-retry 的 commandId。", "type": "string", "minLength": 1, "maxLength": 100, "pattern": "\\S"}
+      }
+    },
+    "hasEnvironmentId": {"type": "object", "required": ["environmentId"], "properties": {"environmentId": true}},
+    "environmentOpenTarget": {
+      "description": "在 coda/work-environment@4 的环境里开会话。用哪个 Agent、怎么运行由环境的参数定，所以不带别的执行字段。请求、冻结和结果里都是这个形状。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "open", "environmentId", "answers"],
+      "properties": {"kind": {"const": "thread"}, "open": {"const": true}, "environmentId": {"$ref": "#/$defs/env4Id"}, "answers": {"$ref": "#/$defs/env4Answers"}}
+    },
+    "environmentOpenComposer": {"type": "string", "pattern": "^new-environment:.+$"},
+    "environmentOpenRequest": {
+      "description": "在 @4 环境里开会话的 POST /v1/submissions 请求。封闭：agent、projectId、members、workEnvironment、nextRuntime、presetId、handoffSource、trigger 与 draftRevision 一律不收。composer 是 new-environment:<环境 ID>，与 defaultTarget.environmentId 相同。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestId", "composer", "text", "defaultTarget"],
+      "properties": {
+        "requestId": {"$ref": "#/$defs/requestId"},
+        "composer": {"$ref": "#/$defs/environmentOpenComposer"},
+        "text": {"type": "string", "maxLength": 100000},
+        "attachments": {"type": "array", "maxItems": 20, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "quotes": {"type": "array", "maxItems": 20, "items": {"type": "string", "maxLength": 20000}},
+        "defaultTarget": {"$ref": "#/$defs/environmentOpenTarget"}
+      }
+    },
+    "environmentOpenRecord": {
+      "description": "环境开场的 coda/submission@1 记录。没有 agent 与 projectId。",
+      "type": "object",
+      "required": ["kind", "id", "revision", "spec", "status"],
+      "properties": {
+        "kind": {"const": "coda/submission@1"},
+        "id": {"type": "string", "minLength": 1},
+        "revision": {"type": "string", "pattern": "^[^:]+:[0-9]+$"},
+        "labels": {"type": "object"},
+        "spec": {
+          "type": "object",
+          "required": ["composer", "thread", "text", "attachments", "quotes", "modes", "defaultTarget"],
+          "properties": {
+            "composer": {"$ref": "#/$defs/environmentOpenComposer"},
+            "thread": {"const": null},
+            "text": {"type": "string"},
+            "attachments": {"type": "array", "items": {"type": "string", "minLength": 1}},
+            "quotes": {"type": "array", "items": {"type": "string"}},
+            "modes": {"const": []},
+            "defaultTarget": {"$ref": "#/$defs/environmentOpenTarget"},
+            "agent": false,
+            "projectId": false,
+            "workEnvironment": false,
+            "preset": false,
+            "trigger": false,
+            "targets": false,
+            "tell": false,
+            "divert": false
+          }
+        },
+        "status": {
+          "type": "object",
+          "required": ["clearedDraftRevision", "results"],
+          "properties": {
+            "clearedDraftRevision": {"const": null},
+            "results": {
+              "description": "还没投递完是空数组。",
+              "type": "array",
+              "maxItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["target", "requestId", "inputId", "state"],
+                "properties": {
+                  "target": {"$ref": "#/$defs/environmentOpenTarget"},
+                  "requestId": {"type": "string", "minLength": 1},
+                  "inputId": {"type": ["string", "null"], "minLength": 1},
+                  "state": {"enum": ["done", "refused"]},
+                  "thread": {"type": "string", "minLength": 1},
+                  "environment": {"$ref": "#/$defs/sessionEnvironment"},
+                  "workspace": {"$ref": "#/$defs/sessionWorkspace"},
+                  "code": {"type": "string", "minLength": 1},
+                  "message": {"type": "string"},
+                  "details": {"$ref": "#/$defs/fieldDetails"}
+                },
+                "if": {"type": "object", "properties": {"state": {"const": "done"}}},
+                "then": {
+                  "type": "object",
+                  "required": ["thread", "environment", "workspace"],
+                  "properties": {
+                    "thread": true,
+                    "environment": true,
+                    "workspace": true,
+                    "inputId": {"type": "string"},
+                    "code": false,
+                    "message": false,
+                    "details": false
+                  }
+                },
+                "else": {
+                  "type": "object",
+                  "required": ["code", "message"],
+                  "properties": {"code": true, "message": true, "inputId": {"type": "null"}, "thread": false, "environment": false, "workspace": false}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "accessProjection": {
+      "description": "受限访客的读取才有：他此刻有哪些授权。",
+      "type": "object",
+      "required": ["mode", "revision", "grants"],
+      "properties": {
+        "mode": {"type": "string"},
+        "revision": {"type": "integer", "minimum": 0},
+        "grants": {"type": "array", "items": {"type": "object"}},
+        "environments": {
+          "description": "这位访客有有效授权、现在还在的 @4 环境，按 ID 去重，只列精确获授的层。有这个字段就支持在环境里开场，空数组是现在没有能用的。",
+          "type": "array",
+          "items": {"$ref": "#/$defs/env4VisitorEnvironment"}
+        }
+      }
+    },
+    "accessEnvironmentGrant": {
+      "description": "机主读到的一条有效环境授权。只授这一层，不往下继承。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "subject", "environmentId", "label", "createdAt"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "subject": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$"},
+        "environmentId": {"$ref": "#/$defs/env4Id"},
+        "label": {"description": "机主自己的备注，没有是空串。", "type": "string", "maxLength": 200},
+        "createdAt": {"description": "Unix 毫秒。", "type": "integer", "minimum": 0, "maximum": 9007199254740991}
+      }
+    },
+    "accessEnvironmentInvite": {
+      "description": "机主读到的一条待认领环境邀请。不含 token。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "environmentId", "label", "createdAt", "expiresAt"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "environmentId": {"$ref": "#/$defs/env4Id"},
+        "label": {"type": "string", "maxLength": 200},
+        "createdAt": {"description": "Unix 毫秒。", "type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "expiresAt": {"description": "Unix 毫秒。", "type": "integer", "minimum": 0, "maximum": 9007199254740991}
+      }
     }
   }
 }

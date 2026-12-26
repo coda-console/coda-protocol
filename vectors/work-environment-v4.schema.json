@@ -1,0 +1,532 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/work-environment-v4.schema.json",
+  "title": "Environments (coda/work-environment@4) shared samples",
+  "description": "每段一组情景，情景之间互不为前提。request 是操作的 input（visitor 的是 POST /v1/calls 的整个请求体），success 是 result，refusals 按说法给 error 对象。invalid 每条把 at 指的那个样例在 path 处改成 value（remove 为 true 则删去），改完必须不合法。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "list",
+    "contents",
+    "act",
+    "write",
+    "remove",
+    "write-secrets",
+    "sources",
+    "access",
+    "visitor",
+    "submissions",
+    "sessions",
+    "session-actions",
+    "changes",
+    "invalid"
+  ],
+  "properties": {
+    "list": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request"],
+        "properties": {
+          "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4ListInput"},
+          "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4ListResult"},
+          "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+        }
+      }
+    },
+    "contents": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request"],
+        "properties": {
+          "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4ContentsInput"},
+          "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Contents"},
+          "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+        }
+      }
+    },
+    "act": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request"],
+        "properties": {
+          "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4ActInput"},
+          "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Changed"},
+          "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+        }
+      }
+    },
+    "write": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request"],
+        "properties": {
+          "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4WriteInput"},
+          "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4WriteResult"},
+          "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+        }
+      }
+    },
+    "remove": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request"],
+        "properties": {
+          "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RemoveInput"},
+          "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RemoveResult"},
+          "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+        }
+      }
+    },
+    "write-secrets": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request"],
+        "properties": {
+          "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4WriteSecretsInput"},
+          "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Changed"},
+          "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request"],
+        "properties": {
+          "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4SourcesInput"},
+          "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4SourcesResult"},
+          "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+        }
+      }
+    },
+    "access": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["list", "revoke", "invite", "claim", "cancelInvite"],
+      "properties": {
+        "list": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object", "additionalProperties": false, "required": [], "properties": {}},
+            "success": {
+              "type": "object",
+              "required": ["revision", "grants", "invites", "environmentGrants", "environmentInvites"],
+              "properties": {
+                "revision": true,
+                "grants": true,
+                "invites": true,
+                "environmentGrants": {"type": "array", "items": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/accessEnvironmentGrant"}},
+                "environmentInvites": {"type": "array", "items": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/accessEnvironmentInvite"}}
+              }
+            },
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "revoke": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1}}},
+            "success": {"type": "object"},
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "invite": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object"},
+            "success": {"type": "object"},
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "claim": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object"},
+            "success": {"type": "object"},
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "cancelInvite": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1}}},
+            "success": {"type": "object"},
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        }
+      }
+    },
+    "visitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["snapshot", "contents", "ungranted", "missing", "blocked"],
+      "properties": {
+        "snapshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object"},
+            "success": {
+              "type": "object",
+              "required": ["epoch", "revision", "itemCursor", "threads"],
+              "properties": {
+                "epoch": true,
+                "revision": true,
+                "itemCursor": true,
+                "access": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/accessProjection"},
+                "threads": {"type": "array", "items": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"}}
+              }
+            },
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "contents": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Call"},
+            "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4VisitorContents"},
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "ungranted": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Call"},
+            "success": false,
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "missing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Call"},
+            "success": false,
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "blocked": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Call"},
+            "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4VisitorContents"},
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        }
+      }
+    },
+    "submissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["post", "get", "deliveryRefused", "accepted"],
+      "properties": {
+        "post": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentOpenRequest"},
+            "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/submissionRecord"},
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "get": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1}}},
+            "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/submissionRecord"},
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "deliveryRefused": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentOpenRequest"},
+            "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/submissionRecord"},
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "accepted": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1}}},
+            "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/submissionRecord"},
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        }
+      }
+    },
+    "sessions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["list", "empty", "preparing", "ready", "failed", "reclaimed", "unattributed"],
+      "properties": {
+        "list": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object", "additionalProperties": false, "required": [], "properties": {}},
+            "success": {
+              "type": "object",
+              "required": ["epoch", "revision", "itemCursor", "threads"],
+              "properties": {
+                "epoch": true,
+                "revision": true,
+                "itemCursor": true,
+                "access": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/accessProjection"},
+                "threads": {"type": "array", "items": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"}}
+              }
+            },
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "empty": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object", "additionalProperties": false, "required": [], "properties": {}},
+            "success": {
+              "type": "object",
+              "required": ["epoch", "revision", "itemCursor", "threads"],
+              "properties": {
+                "epoch": true,
+                "revision": true,
+                "itemCursor": true,
+                "access": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/accessProjection"},
+                "threads": {"type": "array", "items": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"}}
+              }
+            },
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "preparing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1}}},
+            "success": {
+              "type": "object",
+              "required": ["thread", "readVersion"],
+              "properties": {
+                "readVersion": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion"},
+                "thread": {
+                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"}],
+                  "type": "object",
+                  "required": ["environment", "workspace"],
+                  "properties": {
+                    "environment": {"type": "object", "required": ["values"], "properties": {"values": true}},
+                    "workspace": {"type": "object", "required": ["mounts"], "properties": {"mounts": true}}
+                  }
+                }
+              }
+            },
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "ready": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1}}},
+            "success": {
+              "type": "object",
+              "required": ["thread", "readVersion"],
+              "properties": {
+                "readVersion": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion"},
+                "thread": {
+                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"}],
+                  "type": "object",
+                  "required": ["environment", "workspace"],
+                  "properties": {
+                    "environment": {"type": "object", "required": ["values"], "properties": {"values": true}},
+                    "workspace": {"type": "object", "required": ["mounts"], "properties": {"mounts": true}}
+                  }
+                }
+              }
+            },
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "failed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1}}},
+            "success": {
+              "type": "object",
+              "required": ["thread", "readVersion"],
+              "properties": {
+                "readVersion": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion"},
+                "thread": {
+                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"}],
+                  "type": "object",
+                  "required": ["environment", "workspace"],
+                  "properties": {
+                    "environment": {"type": "object", "required": ["values"], "properties": {"values": true}},
+                    "workspace": {"type": "object", "required": ["mounts"], "properties": {"mounts": true}}
+                  }
+                }
+              }
+            },
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "reclaimed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1}}},
+            "success": {
+              "type": "object",
+              "required": ["thread", "readVersion"],
+              "properties": {
+                "readVersion": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion"},
+                "thread": {
+                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"}],
+                  "type": "object",
+                  "required": ["environment", "workspace"],
+                  "properties": {
+                    "environment": {"type": "object", "required": ["values"], "properties": {"values": true}},
+                    "workspace": {"type": "object", "required": ["mounts"], "properties": {"mounts": true}}
+                  }
+                }
+              }
+            },
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "unattributed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1}}},
+            "success": {
+              "type": "object",
+              "required": ["thread", "readVersion"],
+              "properties": {
+                "readVersion": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion"},
+                "thread": {
+                  "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"}],
+                  "type": "object",
+                  "required": ["environment", "workspace"],
+                  "properties": {
+                    "environment": {"type": "object", "required": ["values"], "properties": {"values": true}},
+                    "workspace": {"type": "object", "required": ["mounts"], "properties": {"mounts": true}}
+                  }
+                }
+              }
+            },
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        }
+      }
+    },
+    "session-actions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["archive", "retry"],
+      "properties": {
+        "archive": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object"},
+            "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow"},
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        },
+        "retry": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": {"type": "object"},
+            "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/submission"},
+            "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+          }
+        }
+      }
+    },
+    "changes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["machineChanged"],
+      "properties": {
+        "machineChanged": {"type": "object", "required": ["epoch", "revision", "records"], "properties": {"epoch": true, "revision": true, "records": true}}
+      }
+    },
+    "invalid": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "name", "path"],
+        "properties": {
+          "at": {"type": "string", "pattern": "^/"},
+          "name": {"type": "string", "minLength": 1},
+          "path": {"type": "string", "pattern": "^/"},
+          "value": true,
+          "remove": {"const": true}
+        },
+        "oneOf": [
+          {"type": "object", "required": ["value"], "properties": {"value": true}},
+          {"type": "object", "required": ["remove"], "properties": {"remove": true}}
+        ]
+      }
+    }
+  }
+}

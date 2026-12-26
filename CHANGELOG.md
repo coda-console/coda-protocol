@@ -2,6 +2,19 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.101.0 — 2026-12-26
+
+新环境界面的接口：后端与 Mac、iPhone 客户端照同一份定义和样例对接。全是新增，`coda/work-environment@3` 与旧请求、旧应答的形状不变，稳定面未变。
+
+- 新增 `coda/work-environment@4`（`WORK_ENVIRONMENT_V4_PROTOCOL`、`schemas/protocol/v1/work-environment-v4.json`）：`list`、`contents`、`act`、`write`、`remove`、`write-secrets`、`sources`。访客只能调 `contents`，回包是独立、封闭的一份。
+- `submissions` 新增环境开场：`defaultTarget:{kind:"thread",open:true,environmentId,answers}`，不能同时带旧目标的字段；记录的结果可带 `environment`、`workspace` 与 `details:{parameter,field}`。
+- 会话行与详情新增可选的 `environment`、`workspace`；详情的 `environment.fields` 列出会话中途能改的几项，改动沿用现有的设置入口。
+- `access-grants` 新增可选的 `environmentGrants`、`environmentInvites`；快照与变化登记了访客的 `access`，其中 `environments` 是新增的。
+- `http.json` 登记了已有的入口：`access-invite-create`、`access-invite-cancel`、`access-grant-revoke`、`access-claim`，前后两个新增环境的形状；`environment-calls`、`environment-visitor-contents` 是 `POST /v1/calls` 上的新调用。没有新路由。
+- 错误体登记了可选的 `details`；`environment_in_use` 恒带最新的删除阻挡。
+- 环境变了用变化流已有的 `records["coda/work-environment@4"]` 通知，没有加字段。
+- 新增 `environmentCallProblem`、类型 `@coda-console/protocol/types/work-environment-v4` 和共用向量 `work-environment-v4`。
+
 ## 6.100.0 — 2026-12-26
 
 触发挂点时可以说清这次改动从哪里到哪里。全是新增的可选参数，稳定面未变。

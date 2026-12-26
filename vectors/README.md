@@ -293,6 +293,25 @@ header 恰好是 11 个字段。
 
 **接入**　后端与客户端按[语义校验](../client/README.md#工作环境的语义校验)核对各自读写的分组。协议包的 `test/work-environment-vectors.test.mjs` 演示如何组装正例和替换字段，成品席位分组见 `test/work-environment-presets.test.mjs`。
 
+## work-environment-v4
+
+**用途**　`coda/work-environment@4` 与它在 HTTP 里的各处：后端与两端客户端照同一份样例对接。
+
+| 段 | 内容 |
+| --- | --- |
+| list、contents、act、write、remove、write-secrets、sources | 每个操作的情景。`request` 是 input，`success` 是 result，`refusals` 是 `error` 对象 |
+| visitor | `snapshot` 是访客的快照，其余的 `request` 是 `POST /v1/calls` 的整个请求体，`success` 须合 `env4VisitorContents` |
+| access | 授权清单、发码、认领、取消、撤销 |
+| submissions、sessions、session-actions | 开场的请求与记录、会话行与详情、归档与重试 |
+| changes | 环境变了时的变化应答 |
+| invalid | 该判不合法的。每条把 `at` 指的样例在 `path` 处改成 `value`，或 `remove` 为 true 时删去，改完必须被拒 |
+
+情景各自独立，不是一串先后的请求。密钥都是占位文字。
+
+**来源**　coda-client `1aad73045` 的 `Tests/CodaCoreTests/Fixtures/environment-samples`，补齐了通用契约必有而它省略的字段。没有收进来的：`protocols`（属于 `coda/control@1`，不在本包）、`access.peopleView`（客户端算出来的）、`sources.registered`（现有的项目分支读取）。
+
+**接入**　后端按段核对自己的回包，访客的回包只按 `env4VisitorContents`；客户端按段解码，并确认不发出 `invalid` 里的请求。见 `test/work-environment-v4.test.mjs`。
+
 ## work-environment-blueprint
 
 **用途**　判定工作环境配方清单。`blueprint` 是 preset 配方正例，`free` 是 free 配方正例。`invalid` 的每组以同名正例为起点，对每个 JSON Pointer 独立添加或替换一个字段，必须拒绝；配方禁止项（记录 UUID、机器 ID、绝对路径、密文值、agentRef、运行时、model、effort、options、模型路由地址）与每条跨字段规则各有反例。`invalidEdits` 每条从原正例起，先删 remove 的全部路径，再写 set 的全部值，必须拒绝。
