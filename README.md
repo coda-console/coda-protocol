@@ -170,6 +170,16 @@ optionsProblem([{ id: 'release', name: '发布正式版', default: false, inputs
 
 `TYPES` 是清单 schema 自己校验的通用键（4.0.0 起不含 `agents` 等 Coda 业务键），`SCHEMAS` 是 `schemas/plugin/` 里的全部 schema（按文件名），包括业务键的。协议定义的 schema 在 `schemas/protocol/v1/`，由 `@coda-console/protocol/protocol` 导出。
 
+## 引用本插件视图的三个贡献点
+
+从 6.103.0 起，协议包提供这三个既有贡献点的 schema。和 `composerModes` 一样，提供方在登记表里按文件名引用 `@coda-console/protocol/validate` 导出的 `SCHEMAS`，用 `contributionProblem` 在整份清单中核对 `contributes.views` 里的视图 ID。三个键都不在通用清单 `plugin.json` 和 `TYPES` 里，`manifestProblem` 不查它们的值。
+
+| 清单键 | Schema | 用途与写法 |
+| --- | --- | --- |
+| `contributes.fileViewers` | [file-viewers.json](schemas/plugin/file-viewers.json) | 文件预览。每项写 `view` 和 `extensions`，同一视图只写一次。不同视图可以共用扩展名，只匹配最后一段后缀。 |
+| `contributes.directoryViews` | [directory-views.json](schemas/plugin/directory-views.json) | 共享目录的聚合视图。列出不重复的视图 ID，每个视图的 `in` 都须包含 `page`。 |
+| `contributes.settingsFloat` | [settings-float.json](schemas/plugin/settings-float.json) | 设置页的浮窗。用 `{ view }` 指定一个视图，该视图可以省略 `in`。 |
+
 ## 插件的类型
 
 `@coda-console/protocol/types`（`plugin.d.mts`）是插件模块的公开 TypeScript 类型：调用与处理（`Context`、`Handler`、`Caller`、`CallerOrigin`、`CallerPrincipal`；`principal` 是宿主从人证验签得到的只读调用人身份，缺省不代表访客有写权限；`DelegatedFriend` 是宿主在单跳委托验签或本机绑定复核后注入的只读委托好友身份，挂在 `Caller` 与 `StreamCaller` 非好友分支的 `delegatedFriend` 上，调用方自填无效、不随普通跨机调用转述、不可二次转授，与 `CallerPrincipal` 分开，自身不授予任何资源访问权）、记录（`Ref`、`KeyRef`、`RecordValue`、`RecordFilter`、`RecordChange`）、记录的流（`StreamCaller`、`FriendCaller`、`OpenStreamOptions`）、好友隧道（`TunnelNode`、`TunnelEndpoint`、`TunnelError`、`OpenTunnelOptions`、`TunnelRelayOpening`、`TunnelRelayDecision`、`TunnelPeer`、`TunnelEndpointHandler`、`ServeTunnelHandlers`，由 `coda.openTunnel`、`coda.serveTunnel` 用）、设置（`Settings`、`SettingsGetOptions`；`get` 与 `spawn` 的 `project` 可选，省略即机器级）、进程（`SpawnOptions`、`Process`、`NamedProcesses`、`NamedProcess`；可选的 `coda.processes` 从 API Level 105 起提供，插件用 `typeof coda.processes?.get === 'function'` 检测，`get(name)` 只读地接回本插件清单 `contributes.processes` 里还在跑的具名进程、没在跑返回 `null`，句柄的 `stop()` 只停这一个实例的整个进程组，`spawn` 随 `name` 带的 `tag` 由 `get` 交还）、模型服务（`ModelServiceApi`、`PhysicalModelService`、`LocalModelServiceHandle`）、页面（`ViewInstance`）和模块里的 `coda` 对象（`Coda`）等。它们属于内部面，随 Coda 的版本可能变。TypeScript 与 `// @ts-check` 的 JSDoc 都能解析（`moduleResolution` 为 `node16`、`nodenext` 或 `bundler`）：

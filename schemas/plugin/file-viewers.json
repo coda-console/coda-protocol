@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schemas/plugin/v2/file-viewers.json",
+  "title": "contributes.fileViewers：文件预览里由插件视图显示的文件类型",
+  "description": "每项让本插件的一个视图显示某几种扩展名的文件，至多 10 项，同一个视图只写一项；扩展名可以与别的插件、别的视图的相同",
+  "type": "array",
+  "maxItems": 10,
+  "x-unique-by": ["view"],
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["view", "extensions"],
+    "properties": {
+      "view": {
+        "description": "本插件 contributes.views 里声明过的一个视图 ID",
+        "type": "string",
+        "x-ref": {"pointer": "/contributes/views", "key": "id"}
+      },
+      "extensions": {
+        "description": "这个视图显示的文件扩展名，1 到 20 个，不重复；不带点的小写字母、数字、「_」和「-」，以字母或数字开头，至多 16 个字符；只对应文件名最后一段后缀（tar.gz 这样的不支持）",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "uniqueItems": true,
+        "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,15}$"}
+      }
+    }
+  }
+}

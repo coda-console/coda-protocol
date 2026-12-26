@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schemas/plugin/v2/settings-float.json",
+  "title": "contributes.settingsFloat：设置里以浮窗打开的视图",
+  "description": "本插件 contributes.views 里的一个视图 ID，客户端的设置页以浮窗打开它；每个插件至多一个，这个视图可以不写 in",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["view"],
+  "properties": {
+    "view": {
+      "description": "本插件 contributes.views 里声明过的一个视图 ID",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+      "x-ref": {"pointer": "/contributes/views", "key": "id"}
+    }
+  }
+}

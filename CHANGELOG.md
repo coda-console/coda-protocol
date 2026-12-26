@@ -2,6 +2,13 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.103.0 — 2026-12-26
+
+协议包收录后端已有的三个视图贡献点的 schema，供提供方像登记 `composerModes` 一样从 `SCHEMAS` 按文件名引用。插件写法、校验规则、API Level 和稳定面不变。
+
+- `contributes.fileViewers`（`file-viewers.json`）、`contributes.directoryViews`（`directory-views.json`）、`contributes.settingsFloat`（`settings-float.json`）分别用于文件预览、目录聚合与设置浮窗。
+- 三项仍由 `contributionProblem` 在整份清单中校验视图引用，均不加入通用清单 `plugin.json` 或 `TYPES`。
+
 ## 6.102.0 — 2026-12-26
 
 插件可以给文件菜单增加由自己视图处理的动作。全是新增，稳定面未变（`contributes.fileActions` 暂不进 `stable/manifest.json`）。
