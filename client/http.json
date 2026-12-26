@@ -141,6 +141,7 @@
             "apiLevel": { "description": "这台 Coda 的插件 API Level。没有这个字段的后端低于任何有它的后端。", "type": "integer", "minimum": 1 },
             "agents": {},
             "hostName": { "type": "string" },
+            "access": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/accessProjection" },
             "pendingUsageReceipts": { "description": "受限访客在宿主机有待签的资源消耗回执草稿时才有；旧后端或没有待签草稿时省略，旧客户端忽略这个字段。访客用根私钥签认后经 POST /v1/usage/receipts 交回，见 usage-receipt-submit。", "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/pendingUsageReceipt" } }
           }
         }
@@ -308,6 +309,25 @@
               }
             }
           }
+        },
+        {
+          "name": "访客：有一个能开场的环境",
+          "request": {"method": "GET", "path": "/v1/snapshot"},
+          "response": {
+            "status": 200,
+            "body": {
+              "epoch": "epoch-demo",
+              "itemCursor": 0,
+              "revision": 12,
+              "threads": [],
+              "access": {
+                "mode": "scoped",
+                "revision": 7,
+                "grants": [],
+                "environments": [{"id": "env-harbor", "name": "港口调度", "icon": {"symbol": "anchor", "color": "blue"}, "summary": "排船位、看潮位"}]
+              }
+            }
+          }
         }
       ]
     },
@@ -384,9 +404,10 @@
             "itemCursor": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/itemCursor" },
             "itemsMore": { "description": "一次最多 2000 条写入记录，还有剩余：不等待，接着再问。", "const": true },
             "itemsReset": { "description": "条目游标早于后端还保留的写入记录：打开着的会话重读历史，游标改用这里的 itemCursor。", "const": true },
-            "records": { "description": "只在第 2 版：不进列表的 kind 里变过的记录 ID，按 kind 分组。", "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
+            "records": { "description": "只在第 2 版：不进列表的 kind 里变过的记录 ID，按 kind 分组。coda/work-environment@4 的环境变了（增、改、删，以及上层改动影响到的下层），ID 列在 records[\"coda/work-environment@4\"] 里：机主重读 list，打开着的那一层重读 contents；访客只收到获授的环境，重取快照并重读打开着的表单。", "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
             "details": { "description": "详情可能变了、行却没变的会话 ID：打开着的重读详情。", "type": "array", "items": { "type": "string" } },
             "runDetails": { "description": "只在第 2 版：列表条目没变、运行本身变了的运行 ID。没有时当作空。", "type": "array", "items": { "type": "string" } },
+            "access": { "description": "受限访客的每次应答都有，与快照的 access 相同；revision 与手里的不同就重取快照。", "$ref": "https://coda.pub/client/common.schema.json#/$defs/accessProjection" },
             "pendingUsageReceipts": { "description": "受限访客在宿主机有待签的资源消耗回执草稿时才有；旧后端或没有待签草稿时省略，旧客户端忽略这个字段。访客用根私钥签认后经 POST /v1/usage/receipts 交回，见 usage-receipt-submit。", "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/pendingUsageReceipt" } }
           }
         }
@@ -603,6 +624,20 @@
               ]
             }
           }
+        },
+        {
+          "name": "环境变了：重读列出的几层",
+          "request": {"method": "GET", "path": "/v1/changes", "query": {"listing": "2", "epoch": "epoch-demo", "after": "12", "items": "0"}},
+          "response": {
+            "status": 200,
+            "body": {
+              "revision": 13,
+              "listing": 2,
+              "epoch": "epoch-demo",
+              "itemCursor": 0,
+              "records": {"coda/work-environment@4": ["env-harbor", "env-patrol"]}
+            }
+          }
         }
       ]
     },
@@ -674,12 +709,38 @@
             {
               "if": {"type": "object", "properties": {"thread": {"type": "object", "required": ["preset"], "properties": {"preset": true}}}},
               "then": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetSealed"}
-            },{ "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadCheckout" }],
+            },{ "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadCheckout" },
+            {
+              "if": {
+                "type": "object",
+                "required": ["thread"],
+                "properties": {
+                  "thread": {
+                    "type": "object",
+                    "required": ["workspace"],
+                    "properties": {"workspace": {"type": "object", "required": ["retryCommandId"], "properties": {"retryCommandId": true}}}
+                  }
+                }
+              },
+              "then": {
+                "type": "object",
+                "required": ["operation"],
+                "properties": {"operation": {"type": "object", "required": ["requestId"], "properties": {"requestId": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/requestId"}}}}
+              }
+            }],
           "properties": {
-            "thread": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadRow" },
+            "thread": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/threadDetail" },
             "checkout": { "type": ["object", "null"] },
             "requests": { "type": "array" },
             "workflow": { "type": ["object", "null"] },
+            "operation": {
+              "description": "这个会话的一次写入。同一会话有多条时，先取失败的，再取最近的；没有时为 null 或不出现。其余内容不限制。",
+              "type": ["object", "null"],
+              "properties": {
+                "requestId": { "description": "这次写入的身份：重试时原样作 thread-retry 的 requestId。", "type": "string", "minLength": 1 },
+                "stage": { "description": "这次写入到了哪一步；failed 是准备失败。会增加，遇到不认识的不要报错。", "type": "string" }
+              }
+            },
             "loops": { "type": "array" },
             "readVersion": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/readVersion" }
           }
@@ -790,6 +851,94 @@
                 "code": "not_found",
                 "message": "会话不存在"
               }
+            }
+          }
+        },
+        {
+          "name": "开在环境里，工作区可用，有中途能改的字段",
+          "request": {"method": "GET", "path": "/v1/threads/thread-ready"},
+          "response": {
+            "status": 200,
+            "body": {
+              "thread": {
+                "id": "thread-ready",
+                "title": "核对泊位表",
+                "environment": {
+                  "id": "env-harbor",
+                  "name": "港口调度",
+                  "values": [{"title": "港口", "text": "北港"}, {"title": "泊位", "text": "3 号泊位"}],
+                  "fields": [
+                    {
+                      "parameter": "执行",
+                      "id": "model",
+                      "title": "模型",
+                      "kind": "choice",
+                      "value": "demo-small",
+                      "options": [{"id": "demo-small", "name": "小型"}, {"id": "demo-large", "name": "大型"}],
+                      "waitsFor": null,
+                      "after": "executor"
+                    },
+                    {
+                      "parameter": "执行",
+                      "id": "effort",
+                      "title": "强度",
+                      "kind": "levels",
+                      "value": "normal",
+                      "options": [{"id": "normal", "name": "常规"}, {"id": "high", "name": "高"}],
+                      "waitsFor": null,
+                      "after": "model"
+                    },
+                    {
+                      "parameter": "执行",
+                      "id": "option.fast",
+                      "title": "快速",
+                      "kind": "switch",
+                      "value": false,
+                      "options": [],
+                      "waitsFor": null,
+                      "after": "model"
+                    },
+                    {
+                      "parameter": "执行",
+                      "id": "mode",
+                      "title": "审批",
+                      "kind": "choice",
+                      "value": "manual",
+                      "options": [{"id": "manual", "name": "人工"}, {"id": "auto", "name": "自动"}],
+                      "waitsFor": null,
+                      "after": "executor"
+                    }
+                  ]
+                },
+                "workspace": {
+                  "id": "workspace-thread-ready",
+                  "state": "ready",
+                  "mounts": [{"name": "岸线地图", "icon": {"symbol": "map", "color": "blue"}, "summary": "worktree · 从 main", "state": "done"}]
+                }
+              },
+              "readVersion": {"epoch": "epoch-demo", "revision": 12, "itemCursor": 0}
+            }
+          }
+        },
+        {
+          "name": "开在环境里，工作区没准备好，可以重试",
+          "request": {"method": "GET", "path": "/v1/threads/thread-failed"},
+          "response": {
+            "status": 200,
+            "body": {
+              "thread": {
+                "id": "thread-failed",
+                "title": "核对泊位表",
+                "environment": {"id": "env-harbor", "name": "港口调度", "values": [{"title": "港口", "text": "北港"}, {"title": "泊位", "text": "3 号泊位"}]},
+                "workspace": {
+                  "id": "workspace-thread-failed",
+                  "state": "failed",
+                  "mounts": [{"name": "岸线地图", "icon": {"symbol": "map", "color": "blue"}, "summary": "起点 charts 已不存在", "state": "failed"}],
+                  "retryCommandId": "command-failed"
+                }
+              },
+              "operation": {"requestId": "submission-failed", "stage": "failed"},
+              "readVersion": {"epoch": "epoch-demo", "revision": 12, "itemCursor": 0}
             }
           }
         }
@@ -1697,8 +1846,8 @@
       "method": "POST",
       "path": "/v1/submissions",
       "auth": "bearer",
-      "description": "输入框的提交：一次提交里的消息发往一个或几个目标，默认目标 kind 为 thread 的就是新建会话。请求体不是 POST /v1/threads 的：身份是 requestId，输入框是 composer，Agent 与新会话的设置在 agent 与 defaultTarget 里。模式的快照、改道与追加的目标由服务端按输入框里的模式决定，客户端不写。检查的顺序（与 POST /v1/threads 的「先形状、再身份」不同）：1) 顶层先看：多出不认识的字段（如 modes）、requestId 不是至多 100 个字符的非空文字，回 400 invalid_input；2) 再按 requestId 查身份：已经用于不同的内容（或别的操作）回 409 idempotency_conflict，此时 defaultTarget 里的东西一概不看，kind 改成不认识的值也先回 409；同一身份同一内容重发，不再做一遍，回此刻读出的记录；3) 身份没用过才往下：agent 的组合、composer 对应的项目、工作环境或会话（404 not_found）、draftRevision、trigger、整份提交的形状（含 defaultTarget，不合回 400 invalid_input）、消息是否为空，都在受理前，任何一条不合都不受理、不记下身份；4) 受理（记下身份）之后逐个目标投递，每个目标各自的成败写在 status.results 里：某个目标被拒时整个应答仍是 200，那一条 state 为 refused，带 code 与 message，其余目标照做。因为受理已经记下身份，被拒的目标原样重发还是同一条记录，改了内容再发要换新的 requestId。新建会话的结果 target.kind 为 thread，thread 是新会话的 ID；target.open 是客户端是否打开它的依据。受限访客（有项目授权的访客）也可以提交，但在检查之前先受 403 forbidden 的限制（所以访客的请求先是 403、后才是 409）：composer 须是被授权项目的 new:<projectId> 或自己的会话；不能带 trigger 与非空的 attachments（不能用插件的模式或附带文件）；defaultTarget.run 不能写，连 false 也不行（访客的发送不能作为命令执行）；会话的输入框只能发到这个会话；agent 须是对该项目授权的（目标自己写了 agent 也一样），封装 Agent 须与授权一致；目标只能是新会话（thread）或发给自己会话的消息（message），不能是 loop 或别人的会话。访客的提交不动输入框里的模式。应答是 coda/submission@1 记录，没有 writeVersion，也不是 common.schema.json 的 submission；也可用 GET /v1/submissions/<requestId> 再读一次它（受限访客只能读自己发出的）。defaultTarget.members：新建会话时现场合成匿名临时组合，见该字段的说明与 health.ephemeralCompositions；没有这个字段的旧后端不会认它，回 400 invalid_input，客户端不要展示多选组合入口；声明 ephemeralCompositions: true 的后端不接受访客带 members（403 forbidden）。 成品席位分支（presetSubmissionRequest，见 client/README.md 的第 3 版的使用条件）：首投 defaultTarget 只有环境引用与可选 presetId（只有一个席位时可省略，多席位须给），续投只有 kind 与 thread，同会话切换席位显式带 presetId，都不带 agent。持有机在请求体是 JSON 对象之后、上面第 1 步之前解析 composer（与 defaultTarget 的 workEnvironment、thread）：指向成品席位环境或会话时，请求体在扫描范围内（正文 text、附件 attachments、引用 quotes 是用户负载不扫，见 client/README.md「执行字段的扫描范围」）任意深度出现 presetSealedKeys 的键（含 agent 为空对象、null、带 ?model= 的 URI，agent.settings、runtime、nextRuntime、model、effort、mode、options）或运行时引用，即回 400 invalid_input、error.reason preset_sealed、error.effects none，message 固定为「该助手不接受运行配置参数」，不记提交、不查也不占用 requestId、不清草稿；所以无论 requestId 用没用过，夹带执行字段都只得到这一个应答。之后照第 1 至 4 步；成品分支的其余拒绝文案同样不回显请求值与锁定值。应答与 GET 查回都是 spec.preset 替代 spec.agent 的席位形态。",
-      "requires": "defaultTarget.members 只在 health.ephemeralCompositions 为 true 时使用。工作环境仅限机主原生入口，净室续投可带 defaultTarget.nextRuntime，见 client/README.md。成品席位分支须满足同一文件的第 3 版的使用条件。",
+      "description": "输入框的提交：一次提交里的消息发往一个或几个目标，默认目标 kind 为 thread 的就是新建会话。请求体不是 POST /v1/threads 的：身份是 requestId，输入框是 composer，Agent 与新会话的设置在 agent 与 defaultTarget 里。模式的快照、改道与追加的目标由服务端按输入框里的模式决定，客户端不写。检查的顺序（与 POST /v1/threads 的「先形状、再身份」不同）：1) 顶层先看：多出不认识的字段（如 modes）、requestId 不是至多 100 个字符的非空文字，回 400 invalid_input；2) 再按 requestId 查身份：已经用于不同的内容（或别的操作）回 409 idempotency_conflict，此时 defaultTarget 里的东西一概不看，kind 改成不认识的值也先回 409；同一身份同一内容重发，不再做一遍，回此刻读出的记录；3) 身份没用过才往下：agent 的组合、composer 对应的项目、工作环境或会话（404 not_found）、draftRevision、trigger、整份提交的形状（含 defaultTarget，不合回 400 invalid_input）、消息是否为空，都在受理前，任何一条不合都不受理、不记下身份；4) 受理（记下身份）之后逐个目标投递，每个目标各自的成败写在 status.results 里：某个目标被拒时整个应答仍是 200，那一条 state 为 refused，带 code 与 message，其余目标照做。因为受理已经记下身份，被拒的目标原样重发还是同一条记录，改了内容再发要换新的 requestId。新建会话的结果 target.kind 为 thread，thread 是新会话的 ID；target.open 是客户端是否打开它的依据。受限访客（有项目授权的访客）也可以提交，但在检查之前先受 403 forbidden 的限制（所以访客的请求先是 403、后才是 409）：composer 须是被授权项目的 new:<projectId> 或自己的会话；不能带 trigger 与非空的 attachments（不能用插件的模式或附带文件）；defaultTarget.run 不能写，连 false 也不行（访客的发送不能作为命令执行）；会话的输入框只能发到这个会话；agent 须是对该项目授权的（目标自己写了 agent 也一样），封装 Agent 须与授权一致；目标只能是新会话（thread）或发给自己会话的消息（message），不能是 loop 或别人的会话。访客的提交不动输入框里的模式。应答是 coda/submission@1 记录，没有 writeVersion，也不是 common.schema.json 的 submission；也可用 GET /v1/submissions/<requestId> 再读一次它（受限访客只能读自己发出的）。defaultTarget.members：新建会话时现场合成匿名临时组合，见该字段的说明与 health.ephemeralCompositions；没有这个字段的旧后端不会认它，回 400 invalid_input，客户端不要展示多选组合入口；声明 ephemeralCompositions: true 的后端不接受访客带 members（403 forbidden）。 成品席位分支（presetSubmissionRequest，见 client/README.md 的第 3 版的使用条件）：首投 defaultTarget 只有环境引用与可选 presetId（只有一个席位时可省略，多席位须给），续投只有 kind 与 thread，同会话切换席位显式带 presetId，都不带 agent。持有机在请求体是 JSON 对象之后、上面第 1 步之前解析 composer（与 defaultTarget 的 workEnvironment、thread）：指向成品席位环境或会话时，请求体在扫描范围内（正文 text、附件 attachments、引用 quotes 是用户负载不扫，见 client/README.md「执行字段的扫描范围」）任意深度出现 presetSealedKeys 的键（含 agent 为空对象、null、带 ?model= 的 URI，agent.settings、runtime、nextRuntime、model、effort、mode、options）或运行时引用，即回 400 invalid_input、error.reason preset_sealed、error.effects none，message 固定为「该助手不接受运行配置参数」，不记提交、不查也不占用 requestId、不清草稿；所以无论 requestId 用没用过，夹带执行字段都只得到这一个应答。之后照第 1 至 4 步；成品分支的其余拒绝文案同样不回显请求值与锁定值。应答与 GET 查回都是 spec.preset 替代 spec.agent 的席位形态。 环境开场（environmentOpenRequest）：defaultTarget 带 environmentId 的是在 coda/work-environment@4 的环境里开会话，机主，或有这个环境有效授权的访客本人可用。composer 是 new-environment:<环境 ID>。用哪个 Agent、怎么运行由环境的参数定，同时给旧目标的任何字段都回 400。受理后工作区还在准备就有会话 ID；建立会话之前没开成的，是 200 应答里那一条 refused 结果；能定位到字段的问题带 details {parameter, field}。",
+      "requires": "defaultTarget.members 只在 health.ephemeralCompositions 为 true 时使用。工作环境仅限机主原生入口，净室续投可带 defaultTarget.nextRuntime，见 client/README.md。成品席位分支须满足同一文件的第 3 版的使用条件。环境开场只在这台机器公布 coda/work-environment@4 时使用，访客看快照的 access.environments。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -1966,7 +2115,7 @@
             },
             "else": {"properties": {"defaultTarget": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/nonEnvironmentTarget"}}}
           }
-          }, {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetSubmissionRequest"}]
+          }, {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetSubmissionRequest"}, {"$ref": "https://coda.pub/client/common.schema.json#/$defs/environmentOpenRequest"}]
         }
       },
       "response": {
@@ -2000,7 +2149,7 @@
         {
           "status": 404,
           "code": "not_found",
-          "when": "composer 对应的项目或会话不存在，触发模式不存在，或 members 里有项目不是本机已登记的项目。"
+          "when": "composer 对应的项目或会话不存在，触发模式不存在，或 members 里有项目不是本机已登记的项目。环境开场：环境不存在，或访客没有它的有效授权，两种情况回同一份应答，先于答案的检查。"
         },
         {
           "status": 409,
@@ -3790,6 +3939,140 @@
               }
             }
           }
+        },
+        {
+          "name": "环境开场",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "submission-map",
+              "composer": "new-environment:env-harbor",
+              "text": "核对泊位表",
+              "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {"船位": {"port": "north"}}}
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "submission-map",
+              "revision": "demo:1",
+              "spec": {
+                "composer": "new-environment:env-harbor",
+                "thread": null,
+                "text": "核对泊位表",
+                "attachments": [],
+                "quotes": [],
+                "modes": [],
+                "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {"船位": {"port": "north"}}}
+              },
+              "status": {
+                "results": [
+                  {
+                    "target": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {"船位": {"port": "north"}}},
+                    "requestId": "submission-map",
+                    "inputId": "input-new",
+                    "state": "done",
+                    "thread": "thread-new",
+                    "environment": {"id": "env-harbor", "name": "港口调度"},
+                    "workspace": {"id": "workspace-thread-new", "state": "preparing"}
+                  }
+                ],
+                "clearedDraftRevision": null
+              }
+            }
+          }
+        },
+        {
+          "name": "环境开场：答案不对，定位到字段",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "submission-map",
+              "composer": "new-environment:env-harbor",
+              "text": "核对泊位表",
+              "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {"船位": {"port": "north", "berth": "nine"}}}
+            }
+          },
+          "response": {
+            "status": 400,
+            "body": {"error": {"code": "invalid_input", "message": "北港没有这个泊位", "effects": "none", "details": {"parameter": "船位", "field": "berth"}}}
+          }
+        },
+        {
+          "name": "环境开场：同时给了 agent",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "submission-map",
+              "composer": "new-environment:env-harbor",
+              "text": "核对泊位表",
+              "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {"船位": {"port": "north"}}},
+              "agent": {"agent": "coda://agents/44444444-4444-4444-4444-444444444444", "settings": {}}
+            }
+          },
+          "response": {"status": 400, "body": {"error": {"code": "invalid_input", "message": "不能同时指定旧目标", "effects": "none"}}}
+        },
+        {
+          "name": "环境开场：建立会话前没开成",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "submission-missing-answer",
+              "composer": "new-environment:env-harbor",
+              "text": "核对泊位表",
+              "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {}}
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "submission-missing-answer",
+              "revision": "demo:1",
+              "spec": {
+                "composer": "new-environment:env-harbor",
+                "thread": null,
+                "text": "核对泊位表",
+                "attachments": [],
+                "quotes": [],
+                "modes": [],
+                "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {}}
+              },
+              "status": {
+                "results": [
+                  {
+                    "target": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {}},
+                    "requestId": "submission-missing-answer",
+                    "inputId": null,
+                    "state": "refused",
+                    "code": "invalid_input",
+                    "message": "请选择港口",
+                    "details": {"parameter": "船位", "field": "port"}
+                  }
+                ],
+                "clearedDraftRevision": null
+              }
+            }
+          }
+        },
+        {
+          "name": "环境开场：没有这个环境的授权",
+          "request": {
+            "method": "POST",
+            "path": "/v1/submissions",
+            "body": {
+              "requestId": "submission-map",
+              "composer": "new-environment:env-patrol",
+              "text": "核对泊位表",
+              "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-patrol", "answers": {"船位": {"port": "north"}}}
+            }
+          },
+          "response": {"status": 404, "body": {"error": {"code": "not_found", "message": "环境不存在", "effects": "none"}}}
         }
       ]
     },
@@ -3988,6 +4271,41 @@
               "error": {
                 "code": "not_found",
                 "message": "提交不存在"
+              }
+            }
+          }
+        },
+        {
+          "name": "环境开场查回",
+          "request": {"method": "GET", "path": "/v1/submissions/submission-map"},
+          "response": {
+            "status": 200,
+            "body": {
+              "kind": "coda/submission@1",
+              "id": "submission-map",
+              "revision": "demo:1",
+              "spec": {
+                "composer": "new-environment:env-harbor",
+                "thread": null,
+                "text": "核对泊位表",
+                "attachments": [],
+                "quotes": [],
+                "modes": [],
+                "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {"船位": {"port": "north"}}}
+              },
+              "status": {
+                "results": [
+                  {
+                    "target": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {"船位": {"port": "north"}}},
+                    "requestId": "submission-map",
+                    "inputId": "input-new",
+                    "state": "done",
+                    "thread": "thread-new",
+                    "environment": {"id": "env-harbor", "name": "港口调度"},
+                    "workspace": {"id": "workspace-thread-new", "state": "preparing"}
+                  }
+                ],
+                "clearedDraftRevision": null
               }
             }
           }
@@ -4280,7 +4598,7 @@
       "path": "/v1/threads/{thread}/retry",
       "auth": "bearer",
       "query": {"type":"object","additionalProperties":false,"properties":{"listing":{"description":"3：调用方持有第 3 版列表。目标是成品席位会话时须带，否则按会话不存在回 404 not_found；何时可用见 client/README.md 的第 3 版的使用条件。","type":"string","enum":["3"]}}},
-      "description": "只重试确认还没投递给 Agent 的准备失败（操作 stage 为 failed、输入还没投递）。请求里有两个身份，各管一件事：requestId 选中要重试的那次失败的写入（发消息或新建会话时的 requestId），不是这次重试的身份；commandId 是这一次重试的身份，由客户端在用户决定重试时生成一次并存下，这次重试的每一次投递（超时、断线后的重发）都带同一个 commandId 原样重发。同一 commandId、同一会话、同一 requestId 再到达时，不再重试，回此刻重新读出的回执（stage 可能已推进或又失败）；同一 commandId 用在别的会话或别的 requestId 上回 409 idempotency_conflict。用户之后再决定重试一次（比如这次准备又失败了），生成新的 commandId。不带 commandId（旧客户端）时每次到达都当作新的重试：第一次重试已执行、回执丢了再重发，可能回 409 unsafe_retry，若准备又失败了还会再重试一遍，所以客户端总要带 commandId。 成品席位会话照常可用：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，什么也不做；带了之后、检查请求体形状与身份之前，请求体任何深度出现执行字段（presetSealedKeys，agent 的各种形态与带查询串的 URI 都算）即回 400 invalid_input（presetRefusal：reason preset_sealed、effects none、message 固定为「该助手不接受运行配置参数」），什么也不做。成功应答与其他错误同样任何深度都没有执行字段（threadWriteProblem）。重试按会话当前席位重新解析执行对象，并像 POST /v1/submissions 的投递一样重验私密绑定与现行准入：不退回自由选型、不改用其他席位、不静默换绑；回执的 thread 带 preset。",
+      "description": "只重试确认还没投递给 Agent 的准备失败（操作 stage 为 failed、输入还没投递）。请求里有两个身份，各管一件事：requestId 选中要重试的那次失败的写入（发消息或新建会话时的 requestId），不是这次重试的身份；commandId 是这一次重试的身份，由客户端在用户决定重试时生成一次并存下，这次重试的每一次投递（超时、断线后的重发）都带同一个 commandId 原样重发。同一 commandId、同一会话、同一 requestId 再到达时，不再重试，回此刻重新读出的回执（stage 可能已推进或又失败）；同一 commandId 用在别的会话或别的 requestId 上回 409 idempotency_conflict。用户之后再决定重试一次（比如这次准备又失败了），生成新的 commandId。不带 commandId（旧客户端）时每次到达都当作新的重试：第一次重试已执行、回执丢了再重发，可能回 409 unsafe_retry，若准备又失败了还会再重试一遍，所以客户端总要带 commandId。 成品席位会话照常可用：持有机解析出会话后、读请求体与身份（requestId、commandId、fingerprint）之前，没带 listing=3 回 404 not_found，什么也不做；带了之后、检查请求体形状与身份之前，请求体任何深度出现执行字段（presetSealedKeys，agent 的各种形态与带查询串的 URI 都算）即回 400 invalid_input（presetRefusal：reason preset_sealed、effects none、message 固定为「该助手不接受运行配置参数」），什么也不做。成功应答与其他错误同样任何深度都没有执行字段（threadWriteProblem）。重试按会话当前席位重新解析执行对象，并像 POST /v1/submissions 的投递一样重验私密绑定与现行准入：不退回自由选型、不改用其他席位、不静默换绑；回执的 thread 带 preset。 开在环境里的会话工作区没准备好时（workspace.state 为 failed、详情带 workspace.retryCommandId），requestId 取详情的 operation.requestId，commandId 不自己生成，原样用 retryCommandId：它由持有机按这一次失败给出，几台设备同时点也只重试一次，再失败会给新的。持有机只做没完成的步骤，会话 ID 与文本不变。",
       "request": {
         "contentType": "application/json",
         "schema": {
@@ -4296,6 +4614,7 @@
       "preset": {"response": {"allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetSealed"}], "type": "object", "required": ["thread"], "properties": {"thread": {"type": "object", "required": ["preset"], "properties": {"preset": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetRef"}}}}}, "refusal": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/presetInputRefusal"}},
       "errors": [
         { "status": 400, "code": "invalid_input", "when": "commandId 为空、全是空白或超过 100 个字符。目标是成品席位会话而请求体任何深度夹带执行字段时先于这些检查硬拒，应答必须是 presetRefusal（由已解析的会话与请求决定，不看应答是否带 reason），什么也不做。" },
+        { "status": 400, "code": "invalid_state", "when": "开在环境里的会话：工作区此刻不是能重试的失败，如已在准备、可用或已回收。" },
         { "status": 404, "code": "not_found", "when": "没有这个 requestId 的操作，或它不属于这个会话；或目标是成品席位会话而请求没带 listing=3（与不存在无从区分，什么也不做）。" },
         { "status": 409, "code": "unsafe_retry", "when": "这个操作此刻不是可以重试的准备失败（已在准备、已投递，或已经重试过而这次没带同一个 commandId）。" },
         { "status": 409, "code": "idempotency_conflict", "when": "commandId 已经用于别的会话或别的 requestId。" }
@@ -4353,6 +4672,34 @@
           "name": "成品席位会话的重试夹带执行字段：硬拒",
           "request": {"method": "POST", "path": "/v1/threads/t-preset/retry", "query": {"listing": "3"}, "body": {"requestId": "r-preset-next", "commandId": "c-preset-1", "agent": "coda://agents/44444444-4444-4444-4444-444444444444?model=model-a&effort=high"}},
           "response": { "status": 400, "body": {"error": {"code": "invalid_input", "message": "该助手不接受运行配置参数", "effects": "none", "reason": "preset_sealed"}} }
+        },
+        {
+          "name": "重试环境会话的工作区",
+          "request": {"method": "POST", "path": "/v1/threads/thread-failed/retry", "body": {"requestId": "submission-failed", "commandId": "command-failed"}},
+          "response": {
+            "status": 200,
+            "body": {
+              "operation": {
+                "requestId": "submission-failed",
+                "threadId": "thread-failed",
+                "inputId": "input-failed",
+                "stage": "preparing",
+                "clearedDraftRevision": null
+              },
+              "thread": {
+                "id": "thread-failed",
+                "title": "核对泊位表",
+                "environment": {"id": "env-harbor", "name": "港口调度"},
+                "workspace": {"id": "workspace-thread-failed", "state": "preparing"}
+              },
+              "input": {"id": "input-failed"}
+            }
+          }
+        },
+        {
+          "name": "工作区已回收，不能重试",
+          "request": {"method": "POST", "path": "/v1/threads/thread-old/retry", "body": {"requestId": "submission-old", "commandId": "command-old"}},
+          "response": {"status": 400, "body": {"error": {"code": "invalid_state", "message": "工作区现在不能重试", "effects": "none"}}}
         }
       ]
     },
@@ -5027,7 +5374,9 @@
             "revision": { "description": "访客账修订号。repair-access-grant 的 expectedRevision 取它。", "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
             "grants": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/accessGrant" } },
             "invites": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/accessInvite" } },
-            "unmigrated": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/unmigratedAccessGrant" } }
+            "unmigrated": { "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/unmigratedAccessGrant" } },
+            "environmentGrants": { "description": "对 coda/work-environment@4 环境的有效授权。没有这个字段的后端不支持按环境授权。旧的 grants、invites 不含它们。", "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/accessEnvironmentGrant" } },
+            "environmentInvites": { "description": "待认领的环境邀请。", "type": "array", "items": { "$ref": "https://coda.pub/client/common.schema.json#/$defs/accessEnvironmentInvite" } }
           }
         }
       },
@@ -5062,6 +5411,36 @@
           "name": "访客账状态不明，整本阻塞",
           "request": { "method": "GET", "path": "/v1/access/grants", "headers": { "Authorization": "Bearer <令牌>" } },
           "response": { "status": 503, "body": { "error": { "code": "service_unavailable", "message": "访客授权账状态不明，未改动", "effects": "none" } } }
+        },
+        {
+          "name": "有按环境的授权",
+          "request": {"method": "GET", "path": "/v1/access/grants"},
+          "response": {
+            "status": 200,
+            "body": {
+              "revision": 7,
+              "grants": [],
+              "invites": [],
+              "unmigrated": [],
+              "environmentGrants": [
+                {
+                  "id": "grant-amber",
+                  "subject": "ed25519:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "label": "琥珀",
+                  "environmentId": "env-harbor",
+                  "createdAt": 1798243200000
+                },
+                {
+                  "id": "grant-reed-other",
+                  "subject": "ed25519:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "label": "芦苇",
+                  "environmentId": "env-notes",
+                  "createdAt": 1798243200000
+                }
+              ],
+              "environmentInvites": []
+            }
+          }
         }
       ]
     },
@@ -5174,6 +5553,1306 @@
           "name": "同一目标已有有效授权：保留那一条，不发放",
           "request": { "method": "POST", "path": "/v1/calls", "body": { "record": { "kind": "coda/machine@1", "id": "11111111-1111-1111-1111-111111111111" }, "operation": "repair-access-grant", "input": { "sourceId": "already-covered", "expectedRevision": 7 }, "requestId": "call-9", "parent": { "kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555" }, "awaited": true } },
           "response": { "status": 409, "body": { "error": { "code": "conflict", "message": "这位访客在这个目录与 Agent 上已有有效授权，不需要修复", "effects": "none" } } }
+        }
+      ]
+    },
+    {
+      "id": "environment-calls",
+      "title": "环境（coda/work-environment@4）",
+      "method": "POST",
+      "path": "/v1/calls",
+      "auth": "bearer",
+      "description": "机主原生客户端调用 coda/work-environment@4 的七个操作：list、contents、act、write、remove、write-secrets、sources。成功在 result 里，失败是 HTTP 错误。请求与应答由 environmentCallProblem 一起核对（目标 ID 相同、按操作取对应的 result）。各操作见 docs/protocol.md。",
+      "requires": "这台机器的 coda/control@1:protocols 列出 coda/work-environment@4。没有就用旧界面。访客见 environment-visitor-contents；拒绝跨机、插件、会话及好友。",
+      "request": {"contentType": "application/json", "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Call"}},
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "$ref": "https://coda.pub/client/common.schema.json#/$defs/env4ResultBody",
+          "type": "object",
+          "properties": {
+            "result": {
+              "anyOf": [
+                {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4ListResult"},
+                {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Contents"},
+                {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Changed"},
+                {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4WriteResult"},
+                {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RemoveResult"},
+                {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4SourcesResult"}
+              ]
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_input",
+          "when": "信封或输入有误；候选、参数或设置不合法；上级不存在；写密钥的路径不是只写项。能定位到字段的带 details。",
+          "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
+        },
+        {
+          "status": 400,
+          "code": "invalid_state",
+          "when": "上层已写死、这一项没传到本层、依赖的字段还没选；删根环境；工作区回收失败，环境保留，可以重试。",
+          "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
+        },
+        {"status": 401, "code": "unauthorized", "when": "令牌无效。"},
+        {"status": 403, "code": "forbidden", "when": "入口拒绝。", "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}},
+        {
+          "status": 409,
+          "code": "forbidden",
+          "when": "不是本机机主的原生客户端。",
+          "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "when": "没有这个环境、实例、目录或来源。",
+          "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
+        },
+        {
+          "status": 409,
+          "code": "revision_conflict",
+          "when": "这一层已经变了：重读，保留编辑草稿，由用户再确认。",
+          "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
+        },
+        {
+          "status": 409,
+          "code": "unsupported",
+          "when": "手动增装或卸载挂载以外的插件实例。",
+          "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
+        },
+        {
+          "status": 409,
+          "code": "environment_in_use",
+          "when": "删除时还有下层、有效授权或在用定时，什么也没做。details 是最新的 removal。",
+          "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
+        },
+        {
+          "status": 409,
+          "code": "idempotency_conflict",
+          "when": "同一 requestId 换了内容。",
+          "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
+        }
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/components/protocols/calls.mjs"],
+      "examples": [
+        {
+          "name": "环境树",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "list",
+              "input": {},
+              "requestId": "call-list",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "environments": [
+                  {
+                    "id": "env-spruce",
+                    "parentId": null,
+                    "name": "云杉",
+                    "summary": "这台电脑",
+                    "icon": {"symbol": "desktopcomputer", "color": "blue"},
+                    "revision": "1"
+                  },
+                  {
+                    "id": "env-harbor",
+                    "parentId": "env-spruce",
+                    "name": "港口调度",
+                    "summary": "排船位、看潮位",
+                    "icon": {"symbol": "anchor", "color": "blue"},
+                    "revision": "1"
+                  },
+                  {
+                    "id": "env-patrol",
+                    "parentId": "env-harbor",
+                    "name": "夜间巡检",
+                    "summary": "每天检查泊位",
+                    "icon": {"symbol": "moon", "color": "blue"},
+                    "revision": "1"
+                  },
+                  {
+                    "id": "env-notes",
+                    "parentId": "env-spruce",
+                    "name": "制图笔记",
+                    "summary": "整理线稿",
+                    "icon": {"symbol": "note.text", "color": "blue"},
+                    "revision": "1"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "一层的详情",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "env-harbor"},
+              "operation": "contents",
+              "input": {"id": "env-harbor"},
+              "requestId": "call-contents",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "layer": "env-harbor",
+                "path": [{"id": "env-spruce", "name": "云杉"}, {"id": "env-harbor", "name": "港口调度"}],
+                "switch": {"state": "on", "later": true},
+                "categories": {"demo/run": {"title": "执行", "icon": null}, "demo/desk": {"title": "看板", "icon": null}, "demo/map": {"title": "目录", "icon": null}},
+                "instances": [
+                  {
+                    "id": "10000000-0000-4000-8000-000000000002",
+                    "name": "测潮台",
+                    "layer": "env-harbor",
+                    "icon": {"symbol": "cube", "color": "blue"},
+                    "summary": null,
+                    "switch": {"state": "on", "later": true},
+                    "items": [
+                      {
+                        "id": "items/desk",
+                        "category": "demo/desk",
+                        "name": "泊位板",
+                        "icon": null,
+                        "summary": null,
+                        "on": true,
+                        "shadedBy": [],
+                        "ambiguous": false
+                      }
+                    ],
+                    "configuration": [
+                      {"key": "demo-berth.endpoint", "title": "地址", "kind": "text", "required": true},
+                      {"key": "demo-berth.credential", "title": "密钥", "kind": "secret"},
+                      {
+                        "key": "demo-berth.sites",
+                        "title": "站点",
+                        "kind": "table",
+                        "columns": [{"key": "label", "title": "名称", "kind": "text"}, {"key": "key", "title": "密钥", "kind": "secret"}],
+                        "presentSecrets": {}
+                      },
+                      {"key": "demo-berth.berth", "title": "泊位", "kind": "choice", "parameterType": "demo-mooring@1"}
+                    ]
+                  },
+                  {
+                    "id": "10000000-0000-4000-8000-000000000003",
+                    "name": "测潮台 2",
+                    "layer": "env-harbor",
+                    "icon": {"symbol": "cube", "color": "blue"},
+                    "summary": null,
+                    "switch": {"state": "on", "later": true},
+                    "items": [
+                      {
+                        "id": "items/desk",
+                        "category": "demo/desk",
+                        "name": "泊位板",
+                        "icon": null,
+                        "summary": null,
+                        "on": true,
+                        "shadedBy": [],
+                        "ambiguous": false
+                      }
+                    ],
+                    "configuration": [{"key": "demo-berth.endpoint", "title": "地址", "kind": "text"}]
+                  },
+                  {
+                    "id": "10000000-0000-4000-8000-000000000001",
+                    "name": "岸线地图",
+                    "layer": "env-harbor",
+                    "icon": {"symbol": "cube", "color": "blue"},
+                    "summary": "worktree · 从 main",
+                    "switch": {"state": "on", "later": true},
+                    "items": [
+                      {
+                        "id": "items/map",
+                        "category": "demo/map",
+                        "name": "岸线地图",
+                        "icon": null,
+                        "summary": null,
+                        "on": true,
+                        "shadedBy": [],
+                        "ambiguous": false
+                      }
+                    ],
+                    "placement": "workspace",
+                    "configuration": [
+                      {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+                      {
+                        "key": "demo-mount.placement",
+                        "title": "放法",
+                        "kind": "choice",
+                        "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+                      },
+                      {
+                        "key": "demo-mount.start",
+                        "title": "起点",
+                        "kind": "choice",
+                        "parameterType": "demo-ref@1",
+                        "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                        "default": "refs/heads/main"
+                      }
+                    ],
+                    "path": "/demo/repos/shore-map"
+                  },
+                  {
+                    "id": "10000000-0000-4000-8000-000000000005",
+                    "name": "排班助手",
+                    "layer": "env-spruce",
+                    "icon": {"symbol": "cube", "color": "blue"},
+                    "summary": null,
+                    "switch": {"state": "on", "later": true},
+                    "items": [
+                      {
+                        "id": "items/run",
+                        "category": "demo/run",
+                        "name": "排班助手",
+                        "icon": null,
+                        "summary": null,
+                        "on": true,
+                        "shadedBy": [],
+                        "ambiguous": false
+                      }
+                    ]
+                  }
+                ],
+                "parameters": [
+                  {
+                    "name": "执行",
+                    "type": "demo-runner@1",
+                    "layer": "env-spruce",
+                    "fields": [
+                      {
+                        "id": "executor",
+                        "title": "Agent",
+                        "kind": "choice",
+                        "mode": "ask",
+                        "modes": ["ask", "default", "fixed"],
+                        "written": null,
+                        "state": "none",
+                        "value": "demo-dispatch",
+                        "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                        "waitsFor": null,
+                        "changeable": false
+                      },
+                      {
+                        "id": "model",
+                        "title": "模型",
+                        "kind": "choice",
+                        "mode": "ask",
+                        "modes": ["ask", "default", "fixed"],
+                        "written": null,
+                        "state": "none",
+                        "value": "demo-small",
+                        "options": [{"id": "demo-small", "name": "小型"}],
+                        "waitsFor": null,
+                        "changeable": false,
+                        "after": "executor"
+                      },
+                      {
+                        "id": "effort",
+                        "title": "强度",
+                        "kind": "choice",
+                        "mode": "ask",
+                        "modes": ["ask", "default", "fixed"],
+                        "written": null,
+                        "state": "none",
+                        "value": "normal",
+                        "options": [{"id": "normal", "name": "常规"}],
+                        "waitsFor": null,
+                        "changeable": false,
+                        "after": "model"
+                      },
+                      {
+                        "id": "approval",
+                        "title": "审批",
+                        "kind": "choice",
+                        "mode": "ask",
+                        "modes": ["ask", "default", "fixed"],
+                        "written": null,
+                        "state": "none",
+                        "value": "manual",
+                        "options": [{"id": "manual", "name": "人工"}],
+                        "waitsFor": null,
+                        "changeable": false,
+                        "after": "executor"
+                      }
+                    ]
+                  },
+                  {
+                    "name": "船位",
+                    "type": "demo-mooring@1",
+                    "layer": "env-spruce",
+                    "fields": [
+                      {
+                        "id": "port",
+                        "title": "港口",
+                        "kind": "choice",
+                        "mode": "ask",
+                        "modes": ["ask", "default", "fixed"],
+                        "written": null,
+                        "state": "choose",
+                        "value": null,
+                        "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                        "waitsFor": null,
+                        "changeable": false
+                      },
+                      {
+                        "id": "berth",
+                        "title": "泊位",
+                        "kind": "choice",
+                        "mode": "ask",
+                        "modes": ["ask", "default", "fixed"],
+                        "written": null,
+                        "state": "choose",
+                        "value": null,
+                        "options": [],
+                        "waitsFor": "port",
+                        "changeable": false,
+                        "after": "port"
+                      },
+                      {
+                        "id": "hours",
+                        "title": "停靠小时",
+                        "kind": "number",
+                        "mode": "ask",
+                        "modes": ["ask", "default", "fixed"],
+                        "written": null,
+                        "state": "default",
+                        "value": 6,
+                        "options": [],
+                        "waitsFor": null,
+                        "changeable": false
+                      }
+                    ]
+                  }
+                ],
+                "revision": "1",
+                "spec": {
+                  "parentId": "env-spruce",
+                  "name": "港口调度",
+                  "summary": "排船位、看潮位",
+                  "icon": {"symbol": "anchor", "color": "blue"},
+                  "instances": [
+                    {
+                      "id": "10000000-0000-4000-8000-000000000002",
+                      "plugin": "demo-berth",
+                      "name": "测潮台",
+                      "config": {
+                        "demo-berth.endpoint": {"value": "https://example.invalid"},
+                        "demo-berth.credential": {"secret": true},
+                        "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                        "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+                      }
+                    },
+                    {
+                      "id": "10000000-0000-4000-8000-000000000003",
+                      "plugin": "demo-berth",
+                      "name": "测潮台 2",
+                      "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+                    },
+                    {
+                      "id": "10000000-0000-4000-8000-000000000001",
+                      "plugin": "demo-mount",
+                      "name": "岸线地图",
+                      "config": {
+                        "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                        "demo-mount.placement": {"value": "worktree"},
+                        "demo-mount.start": {"value": "refs/heads/main"}
+                      }
+                    }
+                  ],
+                  "instructions": "先核对泊位再排班。"
+                },
+                "parameterTypes": [
+                  {"id": "text", "name": "文本", "fields": [{"id": "value", "title": "文本", "kind": "text"}]},
+                  {"id": "number", "name": "数字", "fields": [{"id": "value", "title": "数字", "kind": "number"}]},
+                  {"id": "choice", "name": "选项", "fields": [{"id": "value", "title": "选项", "kind": "choice"}]},
+                  {
+                    "id": "demo-mooring@1",
+                    "name": "船位",
+                    "fields": [
+                      {"id": "port", "title": "港口", "kind": "choice"},
+                      {"id": "berth", "title": "泊位", "kind": "choice", "after": "port"},
+                      {"id": "hours", "title": "停靠小时", "kind": "number"}
+                    ]
+                  },
+                  {"id": "demo-ref@1", "name": "起点", "fields": [{"id": "ref", "title": "起点", "kind": "choice"}]}
+                ],
+                "removal": {
+                  "blockers": [
+                    {"kind": "child", "id": "env-patrol", "name": "夜间巡检"},
+                    {"kind": "grant", "id": "grant-amber", "name": "琥珀"},
+                    {"kind": "schedule", "id": "schedule-dawn", "name": "潮位晨检", "summary": "每天 09:00"}
+                  ],
+                  "workspaceCount": 3
+                },
+                "open": {
+                  "parameters": [
+                    {
+                      "name": "执行",
+                      "fields": [
+                        {
+                          "id": "executor",
+                          "title": "Agent",
+                          "kind": "choice",
+                          "mode": "ask",
+                          "modes": ["ask", "default", "fixed"],
+                          "written": null,
+                          "state": "none",
+                          "value": "demo-dispatch",
+                          "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                          "waitsFor": null,
+                          "changeable": false
+                        },
+                        {
+                          "id": "model",
+                          "title": "模型",
+                          "kind": "choice",
+                          "mode": "ask",
+                          "modes": ["ask", "default", "fixed"],
+                          "written": null,
+                          "state": "none",
+                          "value": "demo-small",
+                          "options": [{"id": "demo-small", "name": "小型"}],
+                          "waitsFor": null,
+                          "changeable": false,
+                          "after": "executor"
+                        },
+                        {
+                          "id": "effort",
+                          "title": "强度",
+                          "kind": "choice",
+                          "mode": "ask",
+                          "modes": ["ask", "default", "fixed"],
+                          "written": null,
+                          "state": "none",
+                          "value": "normal",
+                          "options": [{"id": "normal", "name": "常规"}],
+                          "waitsFor": null,
+                          "changeable": false,
+                          "after": "model"
+                        },
+                        {
+                          "id": "approval",
+                          "title": "审批",
+                          "kind": "choice",
+                          "mode": "ask",
+                          "modes": ["ask", "default", "fixed"],
+                          "written": null,
+                          "state": "none",
+                          "value": "manual",
+                          "options": [{"id": "manual", "name": "人工"}],
+                          "waitsFor": null,
+                          "changeable": false,
+                          "after": "executor"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "船位",
+                      "fields": [
+                        {
+                          "id": "port",
+                          "title": "港口",
+                          "kind": "choice",
+                          "mode": "ask",
+                          "modes": ["ask", "default", "fixed"],
+                          "written": null,
+                          "state": "choose",
+                          "value": null,
+                          "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                          "waitsFor": null,
+                          "changeable": false
+                        },
+                        {
+                          "id": "berth",
+                          "title": "泊位",
+                          "kind": "choice",
+                          "mode": "ask",
+                          "modes": ["ask", "default", "fixed"],
+                          "written": null,
+                          "state": "choose",
+                          "value": null,
+                          "options": [],
+                          "waitsFor": "port",
+                          "changeable": false,
+                          "after": "port"
+                        },
+                        {
+                          "id": "hours",
+                          "title": "停靠小时",
+                          "kind": "number",
+                          "mode": "ask",
+                          "modes": ["ask", "default", "fixed"],
+                          "written": null,
+                          "state": "default",
+                          "value": 6,
+                          "options": [],
+                          "waitsFor": null,
+                          "changeable": false
+                        }
+                      ]
+                    }
+                  ],
+                  "blockers": []
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "关掉一项",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "env-harbor"},
+              "operation": "act",
+              "input": {
+                "revision": "1",
+                "action": {"do": "switch-item", "layer": "env-harbor", "instance": "10000000-0000-4000-8000-000000000002", "item": "items/desk", "on": false}
+              },
+              "requestId": "call-act",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {"status": 200, "body": {"result": {"id": "env-harbor", "revision": "2"}}}
+        },
+        {
+          "name": "新建一层",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "write",
+              "input": {
+                "id": "env-maps",
+                "revision": null,
+                "spec": {
+                  "parentId": "env-spruce",
+                  "name": "地图整理",
+                  "summary": "整理岸线图",
+                  "icon": {"symbol": "map", "color": "blue"},
+                  "instances": [
+                    {
+                      "plugin": "demo-mount",
+                      "name": "岸线地图",
+                      "config": {
+                        "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                        "demo-mount.placement": {"value": "worktree"},
+                        "demo-mount.start": {"value": "refs/heads/main"}
+                      }
+                    }
+                  ]
+                }
+              },
+              "requestId": "call-write",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "id": "env-maps",
+                "revision": "1",
+                "spec": {
+                  "parentId": "env-spruce",
+                  "name": "地图整理",
+                  "summary": "整理岸线图",
+                  "icon": {"symbol": "map", "color": "blue"},
+                  "instances": [
+                    {
+                      "id": "10000000-0000-4000-8000-000000000004",
+                      "plugin": "demo-mount",
+                      "name": "岸线地图",
+                      "config": {
+                        "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                        "demo-mount.placement": {"value": "worktree"},
+                        "demo-mount.start": {"value": "refs/heads/main"}
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "删除",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "env-notes"},
+              "operation": "remove",
+              "input": {"id": "env-notes", "revision": "1"},
+              "requestId": "call-remove",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {"status": 200, "body": {"result": {"id": "env-notes"}}}
+        },
+        {
+          "name": "写密钥",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "env-harbor"},
+              "operation": "write-secrets",
+              "input": {
+                "id": "env-harbor",
+                "revision": "1",
+                "instanceId": "10000000-0000-4000-8000-000000000002",
+                "changes": [{"key": "demo-berth.credential", "value": "DEMO_PLACEHOLDER"}]
+              },
+              "requestId": "call-write-secrets",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {"status": 200, "body": {"result": {"id": "env-harbor", "revision": "2"}}}
+        },
+        {
+          "name": "可以挂的来源",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "sources",
+              "input": {},
+              "requestId": "call-sources",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "sources": [
+                  {
+                    "id": "source-map",
+                    "name": "岸线地图",
+                    "path": "/demo/repos/shore-map",
+                    "projectId": "project-map",
+                    "instance": {
+                      "plugin": "demo-mount",
+                      "name": "岸线地图",
+                      "config": {
+                        "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                        "demo-mount.placement": {"value": "worktree"},
+                        "demo-mount.start": {"value": "refs/heads/main"}
+                      }
+                    },
+                    "configuration": [
+                      {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+                      {
+                        "key": "demo-mount.placement",
+                        "title": "放法",
+                        "kind": "choice",
+                        "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+                      },
+                      {
+                        "key": "demo-mount.start",
+                        "title": "起点",
+                        "kind": "choice",
+                        "parameterType": "demo-ref@1",
+                        "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                        "default": "refs/heads/main"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "source-unregistered",
+                    "name": "沙洲地图",
+                    "path": "/demo/repos/sandbar",
+                    "projectId": null,
+                    "instance": {
+                      "plugin": "demo-mount",
+                      "name": "沙洲地图",
+                      "config": {
+                        "demo-mount.source": {"value": "/demo/repos/sandbar"},
+                        "demo-mount.placement": {"value": "worktree"},
+                        "demo-mount.start": {"value": "refs/heads/main"}
+                      }
+                    },
+                    "configuration": [
+                      {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+                      {
+                        "key": "demo-mount.placement",
+                        "title": "放法",
+                        "kind": "choice",
+                        "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+                      },
+                      {
+                        "key": "demo-mount.start",
+                        "title": "起点",
+                        "kind": "choice",
+                        "parameterType": "demo-ref@1",
+                        "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                        "default": "refs/heads/main"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "还在用，不能删",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "env-harbor"},
+              "operation": "remove",
+              "input": {"id": "env-harbor", "revision": "1"},
+              "requestId": "call-remove",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 409,
+            "body": {
+              "error": {
+                "code": "environment_in_use",
+                "message": "环境仍在使用",
+                "effects": "none",
+                "details": {
+                  "blockers": [
+                    {"kind": "child", "id": "env-patrol", "name": "夜间巡检"},
+                    {"kind": "grant", "id": "grant-amber", "name": "琥珀"},
+                    {"kind": "schedule", "id": "schedule-dawn", "name": "潮位晨检", "summary": "每天 09:00"}
+                  ],
+                  "workspaceCount": 3
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "这一层已经变了",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "env-harbor"},
+              "operation": "act",
+              "input": {
+                "revision": "1",
+                "action": {"do": "switch-item", "layer": "env-harbor", "instance": "10000000-0000-4000-8000-000000000002", "item": "items/desk", "on": false}
+              },
+              "requestId": "call-act",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {"status": 409, "body": {"error": {"code": "revision_conflict", "message": "环境已更新，请重新读取", "effects": "none"}}}
+        },
+        {
+          "name": "根环境不能删",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "env-spruce"},
+              "operation": "remove",
+              "input": {"id": "env-spruce", "revision": "1"},
+              "requestId": "call-remove",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {"status": 400, "body": {"error": {"code": "invalid_state", "message": "根环境不能删除", "effects": "none"}}}
+        },
+        {
+          "name": "没有这个目录",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "11111111-1111-1111-1111-111111111111"},
+              "operation": "sources",
+              "input": {"path": "/demo/repos/shore-map"},
+              "requestId": "call-sources",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {"status": 404, "body": {"error": {"code": "not_found", "message": "找不到这个目录", "effects": "none"}}}
+        }
+      ]
+    },
+    {
+      "id": "environment-visitor-contents",
+      "title": "访客读环境的开场表单",
+      "method": "POST",
+      "path": "/v1/calls",
+      "auth": "bearer",
+      "description": "访客以本人签名读获授环境的开场表单，是访客唯一能调的 @4 操作。答案变了带 answers 再读。回包是独立、封闭的一份：持有机发出前按它校验，多一个字段就不发。没有这个环境与没有它的授权回同一份 404，先于答案的检查；之后重取快照，退回环境选择。",
+      "requires": "快照的 access.environments 里有这个环境。",
+      "request": {
+        "contentType": "application/json",
+        "schema": {
+          "allOf": [{"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Call"}],
+          "type": "object",
+          "properties": {"operation": {"const": "contents"}}
+        }
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "$ref": "https://coda.pub/client/common.schema.json#/$defs/env4ResultBody",
+          "type": "object",
+          "properties": {"result": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4VisitorContents"}}
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_input",
+          "when": "答案不合法。",
+          "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
+        },
+        {"status": 401, "code": "unauthorized", "when": "令牌无效。"},
+        {
+          "status": 403,
+          "code": "forbidden",
+          "when": "调别的操作。",
+          "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "when": "没有这个环境，或没有它的有效授权。",
+          "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
+        }
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/components/protocols/calls.mjs"],
+      "examples": [
+        {
+          "name": "开场表单",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "env-harbor"},
+              "operation": "contents",
+              "input": {"id": "env-harbor"},
+              "requestId": "visitor-form-env-harbor",
+              "parent": {"kind": "devices", "id": "device-visitor-demo"},
+              "awaited": true
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "result": {
+                "environment": {"id": "env-harbor", "name": "港口调度", "icon": {"symbol": "anchor", "color": "blue"}, "summary": "排船位、看潮位"},
+                "open": {
+                  "parameters": [
+                    {
+                      "name": "执行",
+                      "fields": [
+                        {
+                          "id": "executor",
+                          "title": "Agent",
+                          "kind": "choice",
+                          "state": "none",
+                          "value": "demo-dispatch",
+                          "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                          "waitsFor": null
+                        },
+                        {
+                          "id": "model",
+                          "title": "模型",
+                          "kind": "choice",
+                          "state": "none",
+                          "value": "demo-small",
+                          "options": [{"id": "demo-small", "name": "小型"}],
+                          "waitsFor": null,
+                          "after": "executor"
+                        },
+                        {
+                          "id": "effort",
+                          "title": "强度",
+                          "kind": "choice",
+                          "state": "none",
+                          "value": "normal",
+                          "options": [{"id": "normal", "name": "常规"}],
+                          "waitsFor": null,
+                          "after": "model"
+                        },
+                        {
+                          "id": "approval",
+                          "title": "审批",
+                          "kind": "choice",
+                          "state": "none",
+                          "value": "manual",
+                          "options": [{"id": "manual", "name": "人工"}],
+                          "waitsFor": null,
+                          "after": "executor"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "船位",
+                      "fields": [
+                        {
+                          "id": "port",
+                          "title": "港口",
+                          "kind": "choice",
+                          "state": "choose",
+                          "value": null,
+                          "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                          "waitsFor": null
+                        },
+                        {
+                          "id": "berth",
+                          "title": "泊位",
+                          "kind": "choice",
+                          "state": "choose",
+                          "value": null,
+                          "options": [],
+                          "waitsFor": "port",
+                          "after": "port"
+                        },
+                        {"id": "hours", "title": "停靠小时", "kind": "number", "state": "default", "value": 6, "options": [], "waitsFor": null}
+                      ]
+                    }
+                  ],
+                  "blockers": []
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "没有它的授权",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "env-patrol"},
+              "operation": "contents",
+              "input": {"id": "env-patrol"},
+              "requestId": "visitor-form-env-patrol",
+              "parent": {"kind": "devices", "id": "device-visitor-demo"},
+              "awaited": true
+            }
+          },
+          "response": {"status": 404, "body": {"error": {"code": "not_found", "message": "环境不存在", "effects": "none"}}}
+        },
+        {
+          "name": "没有这个环境",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "env-does-not-exist"},
+              "operation": "contents",
+              "input": {"id": "env-does-not-exist"},
+              "requestId": "visitor-form-env-does-not-exist",
+              "parent": {"kind": "devices", "id": "device-visitor-demo"},
+              "awaited": true
+            }
+          },
+          "response": {"status": 404, "body": {"error": {"code": "not_found", "message": "环境不存在", "effects": "none"}}}
+        }
+      ]
+    },
+    {
+      "id": "access-invite-create",
+      "title": "发访客邀请",
+      "method": "POST",
+      "path": "/v1/access/invites",
+      "auth": "bearer",
+      "description": "机主发一个邀请码。旧邀请授一个目录和一个 Agent；带 environmentId 的授一个 coda/work-environment@4 的环境，不带旧目标的任何字段。关掉的人重新打开也是再发一次邀请，对方认领才生效。token 只在这一次应答里有。ttlSeconds 由持有机收进一分钟到一天之间。",
+      "requires": "机主身份。环境邀请只在 access-grants 的应答有 environmentGrants 时使用，对方的客户端也要支持。",
+      "request": {
+        "contentType": "application/json",
+        "schema": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["projectId", "agentRef"],
+              "properties": {
+                "projectId": {"type": "string", "minLength": 1},
+                "agentRef": {"type": "string", "minLength": 1},
+                "environmentId": false,
+                "ttlSeconds": {"type": "number"}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["environmentId"],
+              "properties": {
+                "environmentId": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Id"},
+                "label": {"type": "string", "maxLength": 200},
+                "ttlSeconds": {"type": "number"}
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["id", "token", "expiresAt", "machine", "serviceID", "projectId", "agentRef"],
+              "properties": {
+                "id": {"type": "string", "minLength": 1},
+                "token": {"type": "string", "minLength": 1},
+                "expiresAt": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                "machine": {"type": "string", "minLength": 1},
+                "serviceID": {"type": "string", "minLength": 1},
+                "projectId": {"type": "string", "minLength": 1},
+                "agentRef": {"type": "string", "minLength": 1},
+                "environmentId": false
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "token", "expiresAt", "machine", "serviceID", "environmentId", "label"],
+              "properties": {
+                "id": {"type": "string", "minLength": 1},
+                "token": {"type": "string", "minLength": 1},
+                "expiresAt": {"description": "Unix 毫秒。", "type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                "machine": {"description": "这台机器的身份公钥。", "type": "string", "minLength": 1},
+                "serviceID": {"type": "string", "minLength": 1},
+                "environmentId": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Id"},
+                "label": {"type": "string", "maxLength": 200}
+              }
+            }
+          ]
+        }
+      },
+      "errors": [
+        {"status": 400, "code": "invalid_input", "when": "两种目标同时给，或字段不合法。旧目标已停用时也是它，message 提示升级。"},
+        {"status": 401, "code": "unauthorized", "when": "令牌无效。"},
+        {"status": 403, "code": "forbidden", "when": "不是机主。"},
+        {"status": 404, "code": "not_found", "when": "没有这个目录、Agent 实例或环境。"},
+        {"status": 409, "code": "not_anchored", "when": "这台机器还没有锚定管理员。"}
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/transport/access-routes.mjs", "backend/src/components/access/grants.mjs"],
+      "examples": [
+        {
+          "name": "邀请进一个环境",
+          "request": {"method": "POST", "path": "/v1/access/invites", "body": {"environmentId": "env-harbor", "label": "芦苇", "ttlSeconds": 3600}},
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "invite-reed",
+              "environmentId": "env-harbor",
+              "label": "芦苇",
+              "expiresAt": 1798765200000,
+              "token": "DEMO_INVITE_TOKEN",
+              "machine": "demo-author",
+              "serviceID": "machine-spruce"
+            }
+          }
+        },
+        {
+          "name": "旧邀请：一个目录和一个 Agent",
+          "request": {
+            "method": "POST",
+            "path": "/v1/access/invites",
+            "body": {"projectId": "p-1", "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444", "label": "小王"}
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "77777777-7777-4777-8777-777777777777",
+              "token": "DEMO_INVITE_TOKEN",
+              "expiresAt": 1796861400000,
+              "machine": "demo-author",
+              "serviceID": "machine-spruce",
+              "projectId": "p-1",
+              "agentRef": "coda://agents/44444444-4444-4444-4444-444444444444",
+              "packaged": null,
+              "model": null,
+              "effort": null,
+              "options": null,
+              "name": null,
+              "packagedLocked": true,
+              "label": "小王"
+            }
+          }
+        },
+        {
+          "name": "环境不存在",
+          "request": {"method": "POST", "path": "/v1/access/invites", "body": {"environmentId": "env-gone"}},
+          "response": {"status": 404, "body": {"error": {"code": "not_found", "message": "环境不存在", "effects": "none"}}}
+        }
+      ]
+    },
+    {
+      "id": "access-invite-cancel",
+      "title": "取消待认领的邀请",
+      "method": "DELETE",
+      "path": "/v1/access/invites/{invite}",
+      "auth": "bearer",
+      "description": "旧邀请与环境邀请共用。成功或 not_found 都重读 access-grants。",
+      "response": {"status": [200], "contentType": "application/json", "schema": {"type": "object", "required": ["ok"], "properties": {"ok": {"const": true}}}},
+      "errors": [
+        {"status": 401, "code": "unauthorized", "when": "令牌无效。"},
+        {"status": 403, "code": "forbidden", "when": "不是机主。"},
+        {"status": 404, "code": "not_found", "when": "没有这个邀请，或已被认领、已过期。"}
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/transport/access-routes.mjs", "backend/src/components/access/grants.mjs"],
+      "examples": [
+        {"name": "取消", "request": {"method": "DELETE", "path": "/v1/access/invites/invite-reed"}, "response": {"status": 200, "body": {"ok": true}}},
+        {
+          "name": "已经不在了",
+          "request": {"method": "DELETE", "path": "/v1/access/invites/invite-gone"},
+          "response": {"status": 404, "body": {"error": {"code": "not_found", "message": "邀请不存在", "effects": "none"}}}
+        }
+      ]
+    },
+    {
+      "id": "access-grant-revoke",
+      "title": "撤销访客授权",
+      "method": "DELETE",
+      "path": "/v1/access/grants/{grant}",
+      "auth": "bearer",
+      "description": "旧授权与环境授权共用，按授权 ID。revision 是访客账修订号，与环境的 revision 无关。成功或 not_found 都重读 access-grants。",
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["ok", "revision"],
+          "properties": {"ok": {"const": true}, "revision": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}}
+        }
+      },
+      "errors": [
+        {"status": 401, "code": "unauthorized", "when": "令牌无效。"},
+        {"status": 403, "code": "forbidden", "when": "不是机主。"},
+        {"status": 404, "code": "not_found", "when": "没有这条有效授权。"}
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/transport/access-routes.mjs", "backend/src/components/access/grants.mjs"],
+      "examples": [
+        {
+          "name": "撤销",
+          "request": {"method": "DELETE", "path": "/v1/access/grants/grant-amber"},
+          "response": {"status": 200, "body": {"ok": true, "revision": 8}}
+        },
+        {
+          "name": "已经不在了",
+          "request": {"method": "DELETE", "path": "/v1/access/grants/grant-gone"},
+          "response": {"status": 404, "body": {"error": {"code": "not_found", "message": "授权不存在", "effects": "none"}}}
+        }
+      ]
+    },
+    {
+      "id": "access-claim",
+      "title": "认领访客邀请",
+      "method": "POST",
+      "path": "/v1/access/claim",
+      "auth": "bearer",
+      "description": "访客以本次请求的本人签名认领。授给什么由邀请决定。环境授权的应答是封闭的，不带机主的备注。",
+      "request": {
+        "contentType": "application/json",
+        "schema": {"type": "object", "required": ["token"], "properties": {"token": {"type": "string", "minLength": 1}}}
+      },
+      "response": {
+        "status": [200],
+        "contentType": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["ok", "revision", "grant"],
+          "if": {"type": "object", "properties": {"grant": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/hasEnvironmentId"}}},
+          "then": {"type": "object", "additionalProperties": false, "properties": {"ok": true, "revision": true, "grant": true}},
+          "properties": {
+            "ok": {"const": true},
+            "revision": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "grant": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": ["id", "projectId", "agentRef"],
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "projectId": {"type": "string", "minLength": 1},
+                    "agentRef": {"type": "string", "minLength": 1},
+                    "environmentId": false
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "subject", "environmentId"],
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "subject": {"type": "string", "pattern": "^ed25519:[0-9a-f]{64}$"},
+                    "environmentId": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Id"}
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "errors": [
+        {"status": 400, "code": "invalid_input", "when": "没给 token，或认领的是机主自己。"},
+        {"status": 401, "code": "proof_invalid", "when": "没带本次请求的本人签名。"},
+        {"status": 401, "code": "unauthorized", "when": "令牌无效。"},
+        {"status": 404, "code": "invalid_invite", "when": "邀请无效、已过期或已被使用。"},
+        {"status": 409, "code": "conflict", "when": "旧邀请：已有条件不同的有效授权。"}
+      ],
+      "source": ["backend/src/transport/http.mjs", "backend/src/transport/access-routes.mjs", "backend/src/components/access/grants.mjs"],
+      "examples": [
+        {
+          "name": "认领一个环境",
+          "request": {"method": "POST", "path": "/v1/access/claim", "body": {"token": "DEMO_INVITE_TOKEN"}},
+          "response": {
+            "status": 200,
+            "body": {
+              "ok": true,
+              "revision": 9,
+              "grant": {
+                "id": "grant-reed",
+                "subject": "ed25519:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "environmentId": "env-harbor"
+              }
+            }
+          }
+        },
+        {
+          "name": "邀请码不能用了",
+          "request": {"method": "POST", "path": "/v1/access/claim", "body": {"token": "DEMO_INVITE_TOKEN"}},
+          "response": {"status": 404, "body": {"error": {"code": "invalid_invite", "message": "邀请无效、已过期或已被使用", "effects": "none"}}}
         }
       ]
     },

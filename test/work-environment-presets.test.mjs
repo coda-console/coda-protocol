@@ -297,7 +297,7 @@ test('writes to a preset session: the legacy message refuses, every other write 
       continue;
     }
     const allowed = answer(id, name);
-    assert.ok(!op.errors.some(e => e.code === 'invalid_state'), id + ': a session control is not refused');
+    assert.ok(!op.errors.some(e => e.code === 'invalid_state' && e.schema?.$ref?.endsWith('presetRefusal')), id + ': a session control is not refused');
     assert.equal(allowed.response.status, 200, id);
     assert.equal(presetProjectionProblem(allowed.response.body), null, id);
     assert.equal(threadWriteProblem(id, allowed.request, allowed.response, {}), null, id + ': without presets the route schema alone');

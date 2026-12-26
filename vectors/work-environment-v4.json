@@ -1,0 +1,4794 @@
+{
+  "list": {
+    "tree": {
+      "request": {},
+      "success": {
+        "environments": [
+          {
+            "id": "env-spruce",
+            "parentId": null,
+            "name": "云杉",
+            "summary": "这台电脑",
+            "icon": {"symbol": "desktopcomputer", "color": "blue"},
+            "revision": "1"
+          },
+          {
+            "id": "env-harbor",
+            "parentId": "env-spruce",
+            "name": "港口调度",
+            "summary": "排船位、看潮位",
+            "icon": {"symbol": "anchor", "color": "blue"},
+            "revision": "1"
+          },
+          {
+            "id": "env-patrol",
+            "parentId": "env-harbor",
+            "name": "夜间巡检",
+            "summary": "每天检查泊位",
+            "icon": {"symbol": "moon", "color": "blue"},
+            "revision": "1"
+          },
+          {
+            "id": "env-notes",
+            "parentId": "env-spruce",
+            "name": "制图笔记",
+            "summary": "整理线稿",
+            "icon": {"symbol": "note.text", "color": "blue"},
+            "revision": "1"
+          }
+        ]
+      },
+      "refusals": {"forbidden": {"code": "forbidden", "message": "需要机主权限", "effects": "none"}}
+    },
+    "empty": {"request": {}, "success": {"environments": []}}
+  },
+  "contents": {
+    "env-spruce": {
+      "request": {"id": "env-spruce"},
+      "success": {
+        "layer": "env-spruce",
+        "path": [{"id": "env-spruce", "name": "云杉"}],
+        "switch": {"state": "on", "later": true},
+        "categories": {"demo/run": {"title": "执行", "icon": null}},
+        "instances": [
+          {
+            "id": "10000000-0000-4000-8000-000000000005",
+            "name": "排班助手",
+            "layer": "env-spruce",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/run",
+                "category": "demo/run",
+                "name": "排班助手",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "执行",
+            "type": "demo-runner@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "executor",
+                "title": "Agent",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-dispatch",
+                "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "model",
+                "title": "模型",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-small",
+                "options": [{"id": "demo-small", "name": "小型"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              },
+              {
+                "id": "effort",
+                "title": "强度",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "normal",
+                "options": [{"id": "normal", "name": "常规"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "model"
+              },
+              {
+                "id": "approval",
+                "title": "审批",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "manual",
+                "options": [{"id": "manual", "name": "人工"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              }
+            ]
+          },
+          {
+            "name": "船位",
+            "type": "demo-mooring@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "port",
+                "title": "港口",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "berth",
+                "title": "泊位",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [],
+                "waitsFor": "port",
+                "changeable": false,
+                "after": "port"
+              },
+              {
+                "id": "hours",
+                "title": "停靠小时",
+                "kind": "number",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "default",
+                "value": 6,
+                "options": [],
+                "waitsFor": null,
+                "changeable": false
+              }
+            ]
+          }
+        ],
+        "revision": "1",
+        "spec": {
+          "name": "云杉",
+          "summary": "这台电脑",
+          "icon": {"symbol": "desktopcomputer", "color": "blue"},
+          "instances": [{"id": "10000000-0000-4000-8000-000000000005", "plugin": "demo-runner", "name": "排班助手", "config": {}}],
+          "parameters": [{"name": "执行", "type": "demo-runner@1"}, {"name": "船位", "type": "demo-mooring@1"}]
+        },
+        "parameterTypes": [
+          {"id": "text", "name": "文本", "fields": [{"id": "value", "title": "文本", "kind": "text"}]},
+          {"id": "number", "name": "数字", "fields": [{"id": "value", "title": "数字", "kind": "number"}]},
+          {"id": "choice", "name": "选项", "fields": [{"id": "value", "title": "选项", "kind": "choice"}]},
+          {
+            "id": "demo-mooring@1",
+            "name": "船位",
+            "fields": [
+              {"id": "port", "title": "港口", "kind": "choice"},
+              {"id": "berth", "title": "泊位", "kind": "choice", "after": "port"},
+              {"id": "hours", "title": "停靠小时", "kind": "number"}
+            ]
+          },
+          {"id": "demo-ref@1", "name": "起点", "fields": [{"id": "ref", "title": "起点", "kind": "choice"}]}
+        ],
+        "removal": {"blockers": [], "workspaceCount": 0},
+        "open": {
+          "parameters": [
+            {
+              "name": "执行",
+              "fields": [
+                {
+                  "id": "executor",
+                  "title": "Agent",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-dispatch",
+                  "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                  "waitsFor": null,
+                  "changeable": false
+                },
+                {
+                  "id": "model",
+                  "title": "模型",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-small",
+                  "options": [{"id": "demo-small", "name": "小型"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                },
+                {
+                  "id": "effort",
+                  "title": "强度",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "normal",
+                  "options": [{"id": "normal", "name": "常规"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "model"
+                },
+                {
+                  "id": "approval",
+                  "title": "审批",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "manual",
+                  "options": [{"id": "manual", "name": "人工"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                }
+              ]
+            }
+          ],
+          "blockers": []
+        }
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "环境不存在", "effects": "none"}}
+    },
+    "env-harbor": {
+      "request": {"id": "env-harbor"},
+      "success": {
+        "layer": "env-harbor",
+        "path": [{"id": "env-spruce", "name": "云杉"}, {"id": "env-harbor", "name": "港口调度"}],
+        "switch": {"state": "on", "later": true},
+        "categories": {"demo/run": {"title": "执行", "icon": null}, "demo/desk": {"title": "看板", "icon": null}, "demo/map": {"title": "目录", "icon": null}},
+        "instances": [
+          {
+            "id": "10000000-0000-4000-8000-000000000002",
+            "name": "测潮台",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [
+              {"key": "demo-berth.endpoint", "title": "地址", "kind": "text", "required": true},
+              {"key": "demo-berth.credential", "title": "密钥", "kind": "secret"},
+              {
+                "key": "demo-berth.sites",
+                "title": "站点",
+                "kind": "table",
+                "columns": [{"key": "label", "title": "名称", "kind": "text"}, {"key": "key", "title": "密钥", "kind": "secret"}],
+                "presentSecrets": {}
+              },
+              {"key": "demo-berth.berth", "title": "泊位", "kind": "choice", "parameterType": "demo-mooring@1"}
+            ]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000003",
+            "name": "测潮台 2",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [{"key": "demo-berth.endpoint", "title": "地址", "kind": "text"}]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000001",
+            "name": "岸线地图",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": "worktree · 从 main",
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/map",
+                "category": "demo/map",
+                "name": "岸线地图",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "placement": "workspace",
+            "configuration": [
+              {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+              {
+                "key": "demo-mount.placement",
+                "title": "放法",
+                "kind": "choice",
+                "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+              },
+              {
+                "key": "demo-mount.start",
+                "title": "起点",
+                "kind": "choice",
+                "parameterType": "demo-ref@1",
+                "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                "default": "refs/heads/main"
+              }
+            ],
+            "path": "/demo/repos/shore-map"
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000005",
+            "name": "排班助手",
+            "layer": "env-spruce",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/run",
+                "category": "demo/run",
+                "name": "排班助手",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "执行",
+            "type": "demo-runner@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "executor",
+                "title": "Agent",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-dispatch",
+                "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "model",
+                "title": "模型",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-small",
+                "options": [{"id": "demo-small", "name": "小型"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              },
+              {
+                "id": "effort",
+                "title": "强度",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "normal",
+                "options": [{"id": "normal", "name": "常规"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "model"
+              },
+              {
+                "id": "approval",
+                "title": "审批",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "manual",
+                "options": [{"id": "manual", "name": "人工"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              }
+            ]
+          },
+          {
+            "name": "船位",
+            "type": "demo-mooring@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "port",
+                "title": "港口",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "berth",
+                "title": "泊位",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [],
+                "waitsFor": "port",
+                "changeable": false,
+                "after": "port"
+              },
+              {
+                "id": "hours",
+                "title": "停靠小时",
+                "kind": "number",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "default",
+                "value": 6,
+                "options": [],
+                "waitsFor": null,
+                "changeable": false
+              }
+            ]
+          }
+        ],
+        "revision": "1",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。"
+        },
+        "parameterTypes": [
+          {"id": "text", "name": "文本", "fields": [{"id": "value", "title": "文本", "kind": "text"}]},
+          {"id": "number", "name": "数字", "fields": [{"id": "value", "title": "数字", "kind": "number"}]},
+          {"id": "choice", "name": "选项", "fields": [{"id": "value", "title": "选项", "kind": "choice"}]},
+          {
+            "id": "demo-mooring@1",
+            "name": "船位",
+            "fields": [
+              {"id": "port", "title": "港口", "kind": "choice"},
+              {"id": "berth", "title": "泊位", "kind": "choice", "after": "port"},
+              {"id": "hours", "title": "停靠小时", "kind": "number"}
+            ]
+          },
+          {"id": "demo-ref@1", "name": "起点", "fields": [{"id": "ref", "title": "起点", "kind": "choice"}]}
+        ],
+        "removal": {
+          "blockers": [
+            {"kind": "child", "id": "env-patrol", "name": "夜间巡检"},
+            {"kind": "grant", "id": "grant-amber", "name": "琥珀"},
+            {"kind": "schedule", "id": "schedule-dawn", "name": "潮位晨检", "summary": "每天 09:00"}
+          ],
+          "workspaceCount": 3
+        },
+        "open": {
+          "parameters": [
+            {
+              "name": "执行",
+              "fields": [
+                {
+                  "id": "executor",
+                  "title": "Agent",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-dispatch",
+                  "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                  "waitsFor": null,
+                  "changeable": false
+                },
+                {
+                  "id": "model",
+                  "title": "模型",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-small",
+                  "options": [{"id": "demo-small", "name": "小型"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                },
+                {
+                  "id": "effort",
+                  "title": "强度",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "normal",
+                  "options": [{"id": "normal", "name": "常规"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "model"
+                },
+                {
+                  "id": "approval",
+                  "title": "审批",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "manual",
+                  "options": [{"id": "manual", "name": "人工"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                }
+              ]
+            },
+            {
+              "name": "船位",
+              "fields": [
+                {
+                  "id": "port",
+                  "title": "港口",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "choose",
+                  "value": null,
+                  "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                  "waitsFor": null,
+                  "changeable": false
+                },
+                {
+                  "id": "berth",
+                  "title": "泊位",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "choose",
+                  "value": null,
+                  "options": [],
+                  "waitsFor": "port",
+                  "changeable": false,
+                  "after": "port"
+                },
+                {
+                  "id": "hours",
+                  "title": "停靠小时",
+                  "kind": "number",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "default",
+                  "value": 6,
+                  "options": [],
+                  "waitsFor": null,
+                  "changeable": false
+                }
+              ]
+            }
+          ],
+          "blockers": []
+        }
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "环境不存在", "effects": "none"}}
+    },
+    "env-patrol": {
+      "request": {"id": "env-patrol"},
+      "success": {
+        "layer": "env-patrol",
+        "path": [{"id": "env-spruce", "name": "云杉"}, {"id": "env-harbor", "name": "港口调度"}, {"id": "env-patrol", "name": "夜间巡检"}],
+        "switch": {"state": "on", "later": true},
+        "categories": {"demo/run": {"title": "执行", "icon": null}, "demo/desk": {"title": "看板", "icon": null}, "demo/map": {"title": "目录", "icon": null}},
+        "instances": [
+          {
+            "id": "10000000-0000-4000-8000-000000000002",
+            "name": "测潮台",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [
+              {"key": "demo-berth.endpoint", "title": "地址", "kind": "text", "required": true},
+              {"key": "demo-berth.credential", "title": "密钥", "kind": "secret"},
+              {
+                "key": "demo-berth.sites",
+                "title": "站点",
+                "kind": "table",
+                "columns": [{"key": "label", "title": "名称", "kind": "text"}, {"key": "key", "title": "密钥", "kind": "secret"}],
+                "presentSecrets": {}
+              },
+              {"key": "demo-berth.berth", "title": "泊位", "kind": "choice", "parameterType": "demo-mooring@1"}
+            ]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000003",
+            "name": "测潮台 2",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [{"key": "demo-berth.endpoint", "title": "地址", "kind": "text"}]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000001",
+            "name": "岸线地图",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": "worktree · 从 main",
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/map",
+                "category": "demo/map",
+                "name": "岸线地图",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "placement": "workspace",
+            "configuration": [
+              {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+              {
+                "key": "demo-mount.placement",
+                "title": "放法",
+                "kind": "choice",
+                "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+              },
+              {
+                "key": "demo-mount.start",
+                "title": "起点",
+                "kind": "choice",
+                "parameterType": "demo-ref@1",
+                "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                "default": "refs/heads/main"
+              }
+            ],
+            "path": "/demo/repos/shore-map"
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000005",
+            "name": "排班助手",
+            "layer": "env-spruce",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/run",
+                "category": "demo/run",
+                "name": "排班助手",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "执行",
+            "type": "demo-runner@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "executor",
+                "title": "Agent",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-dispatch",
+                "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "model",
+                "title": "模型",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-small",
+                "options": [{"id": "demo-small", "name": "小型"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              },
+              {
+                "id": "effort",
+                "title": "强度",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "normal",
+                "options": [{"id": "normal", "name": "常规"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "model"
+              },
+              {
+                "id": "approval",
+                "title": "审批",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "manual",
+                "options": [{"id": "manual", "name": "人工"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              }
+            ]
+          },
+          {
+            "name": "船位",
+            "type": "demo-mooring@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "port",
+                "title": "港口",
+                "kind": "choice",
+                "mode": "fixed",
+                "modes": ["ask", "default", "fixed"],
+                "written": {"layer": "env-patrol", "fixed": true, "value": "north"},
+                "state": "fixed",
+                "value": "north",
+                "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "berth",
+                "title": "泊位",
+                "kind": "choice",
+                "mode": "fixed",
+                "modes": ["ask", "default", "fixed"],
+                "written": {"layer": "env-patrol", "fixed": true, "value": "three"},
+                "state": "fixed",
+                "value": "three",
+                "options": [{"id": "one", "name": "1 号泊位"}, {"id": "three", "name": "3 号泊位"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "port"
+              },
+              {
+                "id": "hours",
+                "title": "停靠小时",
+                "kind": "number",
+                "mode": "fixed",
+                "modes": ["ask", "default", "fixed"],
+                "written": {"layer": "env-patrol", "fixed": true, "value": 6},
+                "state": "fixed",
+                "value": 6,
+                "options": [],
+                "waitsFor": null,
+                "changeable": false
+              }
+            ]
+          }
+        ],
+        "revision": "1",
+        "spec": {
+          "parentId": "env-harbor",
+          "name": "夜间巡检",
+          "summary": "每天检查泊位",
+          "icon": {"symbol": "moon", "color": "blue"},
+          "instances": [],
+          "fills": {"船位": {"port": {"value": "north", "fixed": true}, "berth": {"value": "three", "fixed": true}, "hours": {"value": 6, "fixed": true}}}
+        },
+        "parameterTypes": [
+          {"id": "text", "name": "文本", "fields": [{"id": "value", "title": "文本", "kind": "text"}]},
+          {"id": "number", "name": "数字", "fields": [{"id": "value", "title": "数字", "kind": "number"}]},
+          {"id": "choice", "name": "选项", "fields": [{"id": "value", "title": "选项", "kind": "choice"}]},
+          {
+            "id": "demo-mooring@1",
+            "name": "船位",
+            "fields": [
+              {"id": "port", "title": "港口", "kind": "choice"},
+              {"id": "berth", "title": "泊位", "kind": "choice", "after": "port"},
+              {"id": "hours", "title": "停靠小时", "kind": "number"}
+            ]
+          },
+          {"id": "demo-ref@1", "name": "起点", "fields": [{"id": "ref", "title": "起点", "kind": "choice"}]}
+        ],
+        "removal": {"blockers": [], "workspaceCount": 0},
+        "open": {
+          "parameters": [
+            {
+              "name": "执行",
+              "fields": [
+                {
+                  "id": "executor",
+                  "title": "Agent",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-dispatch",
+                  "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                  "waitsFor": null,
+                  "changeable": false
+                },
+                {
+                  "id": "model",
+                  "title": "模型",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-small",
+                  "options": [{"id": "demo-small", "name": "小型"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                },
+                {
+                  "id": "effort",
+                  "title": "强度",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "normal",
+                  "options": [{"id": "normal", "name": "常规"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "model"
+                },
+                {
+                  "id": "approval",
+                  "title": "审批",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "manual",
+                  "options": [{"id": "manual", "name": "人工"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                }
+              ]
+            }
+          ],
+          "blockers": []
+        }
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "环境不存在", "effects": "none"}}
+    },
+    "env-notes": {
+      "request": {"id": "env-notes"},
+      "success": {
+        "layer": "env-notes",
+        "path": [{"id": "env-spruce", "name": "云杉"}, {"id": "env-notes", "name": "制图笔记"}],
+        "switch": {"state": "on", "later": true},
+        "categories": {"demo/run": {"title": "执行", "icon": null}},
+        "instances": [
+          {
+            "id": "10000000-0000-4000-8000-000000000005",
+            "name": "排班助手",
+            "layer": "env-spruce",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/run",
+                "category": "demo/run",
+                "name": "排班助手",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "执行",
+            "type": "demo-runner@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "executor",
+                "title": "Agent",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-dispatch",
+                "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "model",
+                "title": "模型",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-small",
+                "options": [{"id": "demo-small", "name": "小型"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              },
+              {
+                "id": "effort",
+                "title": "强度",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "normal",
+                "options": [{"id": "normal", "name": "常规"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "model"
+              },
+              {
+                "id": "approval",
+                "title": "审批",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "manual",
+                "options": [{"id": "manual", "name": "人工"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              }
+            ]
+          }
+        ],
+        "revision": "1",
+        "spec": {"parentId": "env-spruce", "name": "制图笔记", "summary": "整理线稿", "icon": {"symbol": "note.text", "color": "blue"}, "instances": []},
+        "parameterTypes": [
+          {"id": "text", "name": "文本", "fields": [{"id": "value", "title": "文本", "kind": "text"}]},
+          {"id": "number", "name": "数字", "fields": [{"id": "value", "title": "数字", "kind": "number"}]},
+          {"id": "choice", "name": "选项", "fields": [{"id": "value", "title": "选项", "kind": "choice"}]},
+          {
+            "id": "demo-mooring@1",
+            "name": "船位",
+            "fields": [
+              {"id": "port", "title": "港口", "kind": "choice"},
+              {"id": "berth", "title": "泊位", "kind": "choice", "after": "port"},
+              {"id": "hours", "title": "停靠小时", "kind": "number"}
+            ]
+          },
+          {"id": "demo-ref@1", "name": "起点", "fields": [{"id": "ref", "title": "起点", "kind": "choice"}]}
+        ],
+        "removal": {"blockers": [], "workspaceCount": 1},
+        "open": {
+          "parameters": [
+            {
+              "name": "执行",
+              "fields": [
+                {
+                  "id": "executor",
+                  "title": "Agent",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-dispatch",
+                  "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                  "waitsFor": null,
+                  "changeable": false
+                },
+                {
+                  "id": "model",
+                  "title": "模型",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-small",
+                  "options": [{"id": "demo-small", "name": "小型"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                },
+                {
+                  "id": "effort",
+                  "title": "强度",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "normal",
+                  "options": [{"id": "normal", "name": "常规"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "model"
+                },
+                {
+                  "id": "approval",
+                  "title": "审批",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "manual",
+                  "options": [{"id": "manual", "name": "人工"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                }
+              ]
+            }
+          ],
+          "blockers": []
+        }
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "环境不存在", "effects": "none"}}
+    },
+    "north": {
+      "request": {"id": "env-harbor", "answers": {"船位": {"port": "north"}}},
+      "success": {
+        "layer": "env-harbor",
+        "path": [{"id": "env-spruce", "name": "云杉"}, {"id": "env-harbor", "name": "港口调度"}],
+        "switch": {"state": "on", "later": true},
+        "categories": {"demo/run": {"title": "执行", "icon": null}, "demo/desk": {"title": "看板", "icon": null}, "demo/map": {"title": "目录", "icon": null}},
+        "instances": [
+          {
+            "id": "10000000-0000-4000-8000-000000000002",
+            "name": "测潮台",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [
+              {"key": "demo-berth.endpoint", "title": "地址", "kind": "text", "required": true},
+              {"key": "demo-berth.credential", "title": "密钥", "kind": "secret"},
+              {
+                "key": "demo-berth.sites",
+                "title": "站点",
+                "kind": "table",
+                "columns": [{"key": "label", "title": "名称", "kind": "text"}, {"key": "key", "title": "密钥", "kind": "secret"}],
+                "presentSecrets": {}
+              },
+              {"key": "demo-berth.berth", "title": "泊位", "kind": "choice", "parameterType": "demo-mooring@1"}
+            ]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000003",
+            "name": "测潮台 2",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [{"key": "demo-berth.endpoint", "title": "地址", "kind": "text"}]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000001",
+            "name": "岸线地图",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": "worktree · 从 main",
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/map",
+                "category": "demo/map",
+                "name": "岸线地图",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "placement": "workspace",
+            "configuration": [
+              {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+              {
+                "key": "demo-mount.placement",
+                "title": "放法",
+                "kind": "choice",
+                "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+              },
+              {
+                "key": "demo-mount.start",
+                "title": "起点",
+                "kind": "choice",
+                "parameterType": "demo-ref@1",
+                "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                "default": "refs/heads/main"
+              }
+            ],
+            "path": "/demo/repos/shore-map"
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000005",
+            "name": "排班助手",
+            "layer": "env-spruce",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/run",
+                "category": "demo/run",
+                "name": "排班助手",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "执行",
+            "type": "demo-runner@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "executor",
+                "title": "Agent",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-dispatch",
+                "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "model",
+                "title": "模型",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-small",
+                "options": [{"id": "demo-small", "name": "小型"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              },
+              {
+                "id": "effort",
+                "title": "强度",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "normal",
+                "options": [{"id": "normal", "name": "常规"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "model"
+              },
+              {
+                "id": "approval",
+                "title": "审批",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "manual",
+                "options": [{"id": "manual", "name": "人工"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              }
+            ]
+          },
+          {
+            "name": "船位",
+            "type": "demo-mooring@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "port",
+                "title": "港口",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "berth",
+                "title": "泊位",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [],
+                "waitsFor": "port",
+                "changeable": false,
+                "after": "port"
+              },
+              {
+                "id": "hours",
+                "title": "停靠小时",
+                "kind": "number",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "default",
+                "value": 6,
+                "options": [],
+                "waitsFor": null,
+                "changeable": false
+              }
+            ]
+          }
+        ],
+        "revision": "1",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。"
+        },
+        "parameterTypes": [
+          {"id": "text", "name": "文本", "fields": [{"id": "value", "title": "文本", "kind": "text"}]},
+          {"id": "number", "name": "数字", "fields": [{"id": "value", "title": "数字", "kind": "number"}]},
+          {"id": "choice", "name": "选项", "fields": [{"id": "value", "title": "选项", "kind": "choice"}]},
+          {
+            "id": "demo-mooring@1",
+            "name": "船位",
+            "fields": [
+              {"id": "port", "title": "港口", "kind": "choice"},
+              {"id": "berth", "title": "泊位", "kind": "choice", "after": "port"},
+              {"id": "hours", "title": "停靠小时", "kind": "number"}
+            ]
+          },
+          {"id": "demo-ref@1", "name": "起点", "fields": [{"id": "ref", "title": "起点", "kind": "choice"}]}
+        ],
+        "removal": {
+          "blockers": [
+            {"kind": "child", "id": "env-patrol", "name": "夜间巡检"},
+            {"kind": "grant", "id": "grant-amber", "name": "琥珀"},
+            {"kind": "schedule", "id": "schedule-dawn", "name": "潮位晨检", "summary": "每天 09:00"}
+          ],
+          "workspaceCount": 3
+        },
+        "open": {
+          "parameters": [
+            {
+              "name": "执行",
+              "fields": [
+                {
+                  "id": "executor",
+                  "title": "Agent",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-dispatch",
+                  "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                  "waitsFor": null,
+                  "changeable": false
+                },
+                {
+                  "id": "model",
+                  "title": "模型",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-small",
+                  "options": [{"id": "demo-small", "name": "小型"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                },
+                {
+                  "id": "effort",
+                  "title": "强度",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "normal",
+                  "options": [{"id": "normal", "name": "常规"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "model"
+                },
+                {
+                  "id": "approval",
+                  "title": "审批",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "manual",
+                  "options": [{"id": "manual", "name": "人工"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                }
+              ]
+            },
+            {
+              "name": "船位",
+              "fields": [
+                {
+                  "id": "port",
+                  "title": "港口",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "choose",
+                  "value": "north",
+                  "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                  "waitsFor": null,
+                  "changeable": false
+                },
+                {
+                  "id": "berth",
+                  "title": "泊位",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "default",
+                  "value": "three",
+                  "options": [{"id": "one", "name": "1 号泊位"}, {"id": "three", "name": "3 号泊位"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "port"
+                },
+                {
+                  "id": "hours",
+                  "title": "停靠小时",
+                  "kind": "number",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "default",
+                  "value": 6,
+                  "options": [],
+                  "waitsFor": null,
+                  "changeable": false
+                }
+              ]
+            }
+          ],
+          "blockers": []
+        }
+      },
+      "refusals": {"invalid_input": {"code": "invalid_input", "message": "参数答案不可用", "effects": "none"}}
+    },
+    "south": {
+      "request": {"id": "env-harbor", "answers": {"船位": {"port": "south"}}},
+      "success": {
+        "layer": "env-harbor",
+        "path": [{"id": "env-spruce", "name": "云杉"}, {"id": "env-harbor", "name": "港口调度"}],
+        "switch": {"state": "on", "later": true},
+        "categories": {"demo/run": {"title": "执行", "icon": null}, "demo/desk": {"title": "看板", "icon": null}, "demo/map": {"title": "目录", "icon": null}},
+        "instances": [
+          {
+            "id": "10000000-0000-4000-8000-000000000002",
+            "name": "测潮台",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [
+              {"key": "demo-berth.endpoint", "title": "地址", "kind": "text", "required": true},
+              {"key": "demo-berth.credential", "title": "密钥", "kind": "secret"},
+              {
+                "key": "demo-berth.sites",
+                "title": "站点",
+                "kind": "table",
+                "columns": [{"key": "label", "title": "名称", "kind": "text"}, {"key": "key", "title": "密钥", "kind": "secret"}],
+                "presentSecrets": {}
+              },
+              {"key": "demo-berth.berth", "title": "泊位", "kind": "choice", "parameterType": "demo-mooring@1"}
+            ]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000003",
+            "name": "测潮台 2",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [{"key": "demo-berth.endpoint", "title": "地址", "kind": "text"}]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000001",
+            "name": "岸线地图",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": "worktree · 从 main",
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/map",
+                "category": "demo/map",
+                "name": "岸线地图",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "placement": "workspace",
+            "configuration": [
+              {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+              {
+                "key": "demo-mount.placement",
+                "title": "放法",
+                "kind": "choice",
+                "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+              },
+              {
+                "key": "demo-mount.start",
+                "title": "起点",
+                "kind": "choice",
+                "parameterType": "demo-ref@1",
+                "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                "default": "refs/heads/main"
+              }
+            ],
+            "path": "/demo/repos/shore-map"
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000005",
+            "name": "排班助手",
+            "layer": "env-spruce",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/run",
+                "category": "demo/run",
+                "name": "排班助手",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "执行",
+            "type": "demo-runner@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "executor",
+                "title": "Agent",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-dispatch",
+                "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "model",
+                "title": "模型",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-small",
+                "options": [{"id": "demo-small", "name": "小型"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              },
+              {
+                "id": "effort",
+                "title": "强度",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "normal",
+                "options": [{"id": "normal", "name": "常规"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "model"
+              },
+              {
+                "id": "approval",
+                "title": "审批",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "manual",
+                "options": [{"id": "manual", "name": "人工"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              }
+            ]
+          },
+          {
+            "name": "船位",
+            "type": "demo-mooring@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "port",
+                "title": "港口",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "berth",
+                "title": "泊位",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [],
+                "waitsFor": "port",
+                "changeable": false,
+                "after": "port"
+              },
+              {
+                "id": "hours",
+                "title": "停靠小时",
+                "kind": "number",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "default",
+                "value": 6,
+                "options": [],
+                "waitsFor": null,
+                "changeable": false
+              }
+            ]
+          }
+        ],
+        "revision": "1",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。"
+        },
+        "parameterTypes": [
+          {"id": "text", "name": "文本", "fields": [{"id": "value", "title": "文本", "kind": "text"}]},
+          {"id": "number", "name": "数字", "fields": [{"id": "value", "title": "数字", "kind": "number"}]},
+          {"id": "choice", "name": "选项", "fields": [{"id": "value", "title": "选项", "kind": "choice"}]},
+          {
+            "id": "demo-mooring@1",
+            "name": "船位",
+            "fields": [
+              {"id": "port", "title": "港口", "kind": "choice"},
+              {"id": "berth", "title": "泊位", "kind": "choice", "after": "port"},
+              {"id": "hours", "title": "停靠小时", "kind": "number"}
+            ]
+          },
+          {"id": "demo-ref@1", "name": "起点", "fields": [{"id": "ref", "title": "起点", "kind": "choice"}]}
+        ],
+        "removal": {
+          "blockers": [
+            {"kind": "child", "id": "env-patrol", "name": "夜间巡检"},
+            {"kind": "grant", "id": "grant-amber", "name": "琥珀"},
+            {"kind": "schedule", "id": "schedule-dawn", "name": "潮位晨检", "summary": "每天 09:00"}
+          ],
+          "workspaceCount": 3
+        },
+        "open": {
+          "parameters": [
+            {
+              "name": "执行",
+              "fields": [
+                {
+                  "id": "executor",
+                  "title": "Agent",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-dispatch",
+                  "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                  "waitsFor": null,
+                  "changeable": false
+                },
+                {
+                  "id": "model",
+                  "title": "模型",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-small",
+                  "options": [{"id": "demo-small", "name": "小型"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                },
+                {
+                  "id": "effort",
+                  "title": "强度",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "normal",
+                  "options": [{"id": "normal", "name": "常规"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "model"
+                },
+                {
+                  "id": "approval",
+                  "title": "审批",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "manual",
+                  "options": [{"id": "manual", "name": "人工"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                }
+              ]
+            },
+            {
+              "name": "船位",
+              "fields": [
+                {
+                  "id": "port",
+                  "title": "港口",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "choose",
+                  "value": "south",
+                  "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                  "waitsFor": null,
+                  "changeable": false
+                },
+                {
+                  "id": "berth",
+                  "title": "泊位",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "choose",
+                  "value": null,
+                  "options": [{"id": "pier", "name": "长堤"}, {"id": "basin", "name": "内池"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "port"
+                },
+                {
+                  "id": "hours",
+                  "title": "停靠小时",
+                  "kind": "number",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "default",
+                  "value": 6,
+                  "options": [],
+                  "waitsFor": null,
+                  "changeable": false
+                }
+              ]
+            }
+          ],
+          "blockers": []
+        }
+      },
+      "refusals": {"invalid_input": {"code": "invalid_input", "message": "参数答案不可用", "effects": "none"}}
+    },
+    "unavailable": {
+      "request": {"id": "env-harbor"},
+      "success": {
+        "layer": "env-harbor",
+        "path": [{"id": "env-spruce", "name": "云杉"}, {"id": "env-harbor", "name": "港口调度"}],
+        "switch": {"state": "on", "later": true},
+        "categories": {"demo/run": {"title": "执行", "icon": null}, "demo/desk": {"title": "看板", "icon": null}, "demo/map": {"title": "目录", "icon": null}},
+        "instances": [
+          {
+            "id": "10000000-0000-4000-8000-000000000002",
+            "name": "测潮台",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [
+              {"key": "demo-berth.endpoint", "title": "地址", "kind": "text", "required": true},
+              {"key": "demo-berth.credential", "title": "密钥", "kind": "secret"},
+              {
+                "key": "demo-berth.sites",
+                "title": "站点",
+                "kind": "table",
+                "columns": [{"key": "label", "title": "名称", "kind": "text"}, {"key": "key", "title": "密钥", "kind": "secret"}],
+                "presentSecrets": {}
+              },
+              {"key": "demo-berth.berth", "title": "泊位", "kind": "choice", "parameterType": "demo-mooring@1"}
+            ]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000003",
+            "name": "测潮台 2",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [{"key": "demo-berth.endpoint", "title": "地址", "kind": "text"}]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000001",
+            "name": "岸线地图",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": "worktree · 从 main",
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/map",
+                "category": "demo/map",
+                "name": "岸线地图",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "placement": "workspace",
+            "configuration": [
+              {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+              {
+                "key": "demo-mount.placement",
+                "title": "放法",
+                "kind": "choice",
+                "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+              },
+              {
+                "key": "demo-mount.start",
+                "title": "起点",
+                "kind": "choice",
+                "parameterType": "demo-ref@1",
+                "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                "default": "refs/heads/main"
+              }
+            ],
+            "path": "/demo/repos/shore-map"
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000005",
+            "name": "排班助手",
+            "layer": "env-spruce",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/run",
+                "category": "demo/run",
+                "name": "排班助手",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "执行",
+            "type": "demo-runner@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "executor",
+                "title": "Agent",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-dispatch",
+                "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "model",
+                "title": "模型",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-small",
+                "options": [{"id": "demo-small", "name": "小型"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              },
+              {
+                "id": "effort",
+                "title": "强度",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "normal",
+                "options": [{"id": "normal", "name": "常规"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "model"
+              },
+              {
+                "id": "approval",
+                "title": "审批",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "manual",
+                "options": [{"id": "manual", "name": "人工"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              }
+            ]
+          },
+          {
+            "name": "船位",
+            "type": "demo-mooring@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "port",
+                "title": "港口",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "berth",
+                "title": "泊位",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [],
+                "waitsFor": "port",
+                "changeable": false,
+                "after": "port"
+              },
+              {
+                "id": "hours",
+                "title": "停靠小时",
+                "kind": "number",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "default",
+                "value": 6,
+                "options": [],
+                "waitsFor": null,
+                "changeable": false
+              }
+            ]
+          }
+        ],
+        "revision": "1",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。"
+        },
+        "parameterTypes": [
+          {"id": "text", "name": "文本", "fields": [{"id": "value", "title": "文本", "kind": "text"}]},
+          {"id": "number", "name": "数字", "fields": [{"id": "value", "title": "数字", "kind": "number"}]},
+          {"id": "choice", "name": "选项", "fields": [{"id": "value", "title": "选项", "kind": "choice"}]},
+          {
+            "id": "demo-mooring@1",
+            "name": "船位",
+            "fields": [
+              {"id": "port", "title": "港口", "kind": "choice"},
+              {"id": "berth", "title": "泊位", "kind": "choice", "after": "port"},
+              {"id": "hours", "title": "停靠小时", "kind": "number"}
+            ]
+          },
+          {"id": "demo-ref@1", "name": "起点", "fields": [{"id": "ref", "title": "起点", "kind": "choice"}]}
+        ],
+        "removal": {
+          "blockers": [
+            {"kind": "child", "id": "env-patrol", "name": "夜间巡检"},
+            {"kind": "grant", "id": "grant-amber", "name": "琥珀"},
+            {"kind": "schedule", "id": "schedule-dawn", "name": "潮位晨检", "summary": "每天 09:00"}
+          ],
+          "workspaceCount": 3
+        },
+        "open": {"parameters": [], "blockers": [{"code": "no_candidate", "message": "当前没有能用的候选", "parameter": "船位", "field": "port"}]}
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "环境不存在", "effects": "none"}}
+    },
+    "withUnknown": {
+      "request": {"id": "env-harbor"},
+      "success": {
+        "layer": "env-harbor",
+        "path": [{"id": "env-spruce", "name": "云杉"}, {"id": "env-harbor", "name": "港口调度"}],
+        "switch": {"state": "on", "later": true},
+        "categories": {"demo/run": {"title": "执行", "icon": null}, "demo/desk": {"title": "看板", "icon": null}, "demo/map": {"title": "目录", "icon": null}},
+        "instances": [
+          {
+            "id": "10000000-0000-4000-8000-000000000002",
+            "name": "测潮台",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [
+              {"key": "demo-berth.endpoint", "title": "地址", "kind": "text", "required": true},
+              {"key": "demo-berth.credential", "title": "密钥", "kind": "secret"},
+              {
+                "key": "demo-berth.sites",
+                "title": "站点",
+                "kind": "table",
+                "columns": [{"key": "label", "title": "名称", "kind": "text"}, {"key": "key", "title": "密钥", "kind": "secret"}],
+                "presentSecrets": {}
+              },
+              {"key": "demo-berth.berth", "title": "泊位", "kind": "choice", "parameterType": "demo-mooring@1"}
+            ]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000003",
+            "name": "测潮台 2",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [{"key": "demo-berth.endpoint", "title": "地址", "kind": "text"}]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000001",
+            "name": "岸线地图",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": "worktree · 从 main",
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/map",
+                "category": "demo/map",
+                "name": "岸线地图",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "placement": "workspace",
+            "configuration": [
+              {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+              {
+                "key": "demo-mount.placement",
+                "title": "放法",
+                "kind": "choice",
+                "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+              },
+              {
+                "key": "demo-mount.start",
+                "title": "起点",
+                "kind": "choice",
+                "parameterType": "demo-ref@1",
+                "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                "default": "refs/heads/main"
+              }
+            ],
+            "path": "/demo/repos/shore-map"
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000005",
+            "name": "排班助手",
+            "layer": "env-spruce",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/run",
+                "category": "demo/run",
+                "name": "排班助手",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "执行",
+            "type": "demo-runner@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "executor",
+                "title": "Agent",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-dispatch",
+                "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "model",
+                "title": "模型",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-small",
+                "options": [{"id": "demo-small", "name": "小型"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              },
+              {
+                "id": "effort",
+                "title": "强度",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "normal",
+                "options": [{"id": "normal", "name": "常规"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "model"
+              },
+              {
+                "id": "approval",
+                "title": "审批",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "manual",
+                "options": [{"id": "manual", "name": "人工"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              }
+            ]
+          },
+          {
+            "name": "船位",
+            "type": "demo-mooring@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "port",
+                "title": "港口",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "berth",
+                "title": "泊位",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [],
+                "waitsFor": "port",
+                "changeable": false,
+                "after": "port"
+              },
+              {
+                "id": "hours",
+                "title": "停靠小时",
+                "kind": "number",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "default",
+                "value": 6,
+                "options": [],
+                "waitsFor": null,
+                "changeable": false
+              }
+            ]
+          }
+        ],
+        "revision": "1",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。",
+          "viewHints": {"accent": "teal", "flags": ["demo", false]}
+        },
+        "parameterTypes": [
+          {"id": "text", "name": "文本", "fields": [{"id": "value", "title": "文本", "kind": "text"}]},
+          {"id": "number", "name": "数字", "fields": [{"id": "value", "title": "数字", "kind": "number"}]},
+          {"id": "choice", "name": "选项", "fields": [{"id": "value", "title": "选项", "kind": "choice"}]},
+          {
+            "id": "demo-mooring@1",
+            "name": "船位",
+            "fields": [
+              {"id": "port", "title": "港口", "kind": "choice"},
+              {"id": "berth", "title": "泊位", "kind": "choice", "after": "port"},
+              {"id": "hours", "title": "停靠小时", "kind": "number"}
+            ]
+          },
+          {"id": "demo-ref@1", "name": "起点", "fields": [{"id": "ref", "title": "起点", "kind": "choice"}]}
+        ],
+        "removal": {
+          "blockers": [
+            {"kind": "child", "id": "env-patrol", "name": "夜间巡检"},
+            {"kind": "grant", "id": "grant-amber", "name": "琥珀"},
+            {"kind": "schedule", "id": "schedule-dawn", "name": "潮位晨检", "summary": "每天 09:00"}
+          ],
+          "workspaceCount": 3
+        },
+        "open": {
+          "parameters": [
+            {
+              "name": "执行",
+              "fields": [
+                {
+                  "id": "executor",
+                  "title": "Agent",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-dispatch",
+                  "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                  "waitsFor": null,
+                  "changeable": false
+                },
+                {
+                  "id": "model",
+                  "title": "模型",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-small",
+                  "options": [{"id": "demo-small", "name": "小型"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                },
+                {
+                  "id": "effort",
+                  "title": "强度",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "normal",
+                  "options": [{"id": "normal", "name": "常规"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "model"
+                },
+                {
+                  "id": "approval",
+                  "title": "审批",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "manual",
+                  "options": [{"id": "manual", "name": "人工"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                }
+              ]
+            },
+            {
+              "name": "船位",
+              "fields": [
+                {
+                  "id": "port",
+                  "title": "港口",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "choose",
+                  "value": null,
+                  "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                  "waitsFor": null,
+                  "changeable": false
+                },
+                {
+                  "id": "berth",
+                  "title": "泊位",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "choose",
+                  "value": null,
+                  "options": [],
+                  "waitsFor": "port",
+                  "changeable": false,
+                  "after": "port"
+                },
+                {
+                  "id": "hours",
+                  "title": "停靠小时",
+                  "kind": "number",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "default",
+                  "value": 6,
+                  "options": [],
+                  "waitsFor": null,
+                  "changeable": false
+                }
+              ]
+            }
+          ],
+          "blockers": []
+        }
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "环境不存在", "effects": "none"}}
+    },
+    "withChoice": {
+      "request": {"id": "env-harbor"},
+      "success": {
+        "layer": "env-harbor",
+        "path": [{"id": "env-spruce", "name": "云杉"}, {"id": "env-harbor", "name": "港口调度"}],
+        "switch": {"state": "on", "later": true},
+        "categories": {"demo/run": {"title": "执行", "icon": null}, "demo/desk": {"title": "看板", "icon": null}, "demo/map": {"title": "目录", "icon": null}},
+        "instances": [
+          {
+            "id": "10000000-0000-4000-8000-000000000002",
+            "name": "测潮台",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [
+              {"key": "demo-berth.endpoint", "title": "地址", "kind": "text", "required": true},
+              {"key": "demo-berth.credential", "title": "密钥", "kind": "secret"},
+              {
+                "key": "demo-berth.sites",
+                "title": "站点",
+                "kind": "table",
+                "columns": [{"key": "label", "title": "名称", "kind": "text"}, {"key": "key", "title": "密钥", "kind": "secret"}],
+                "presentSecrets": {}
+              },
+              {"key": "demo-berth.berth", "title": "泊位", "kind": "choice", "parameterType": "demo-mooring@1"},
+              {
+                "key": "demo-berth.shift",
+                "title": "班次",
+                "kind": "choice",
+                "parameterType": "choice",
+                "options": [{"id": "morning", "name": "早班"}, {"id": "evening", "name": "晚班"}]
+              }
+            ]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000003",
+            "name": "测潮台 2",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/desk",
+                "category": "demo/desk",
+                "name": "泊位板",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "configuration": [{"key": "demo-berth.endpoint", "title": "地址", "kind": "text"}]
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000001",
+            "name": "岸线地图",
+            "layer": "env-harbor",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": "worktree · 从 main",
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/map",
+                "category": "demo/map",
+                "name": "岸线地图",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ],
+            "placement": "workspace",
+            "configuration": [
+              {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+              {
+                "key": "demo-mount.placement",
+                "title": "放法",
+                "kind": "choice",
+                "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+              },
+              {
+                "key": "demo-mount.start",
+                "title": "起点",
+                "kind": "choice",
+                "parameterType": "demo-ref@1",
+                "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                "default": "refs/heads/main"
+              }
+            ],
+            "path": "/demo/repos/shore-map"
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000005",
+            "name": "排班助手",
+            "layer": "env-spruce",
+            "icon": {"symbol": "cube", "color": "blue"},
+            "summary": null,
+            "switch": {"state": "on", "later": true},
+            "items": [
+              {
+                "id": "items/run",
+                "category": "demo/run",
+                "name": "排班助手",
+                "icon": null,
+                "summary": null,
+                "on": true,
+                "shadedBy": [],
+                "ambiguous": false
+              }
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "执行",
+            "type": "demo-runner@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "executor",
+                "title": "Agent",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-dispatch",
+                "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "model",
+                "title": "模型",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "demo-small",
+                "options": [{"id": "demo-small", "name": "小型"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              },
+              {
+                "id": "effort",
+                "title": "强度",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "normal",
+                "options": [{"id": "normal", "name": "常规"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "model"
+              },
+              {
+                "id": "approval",
+                "title": "审批",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "none",
+                "value": "manual",
+                "options": [{"id": "manual", "name": "人工"}],
+                "waitsFor": null,
+                "changeable": false,
+                "after": "executor"
+              }
+            ]
+          },
+          {
+            "name": "船位",
+            "type": "demo-mooring@1",
+            "layer": "env-spruce",
+            "fields": [
+              {
+                "id": "port",
+                "title": "港口",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                "waitsFor": null,
+                "changeable": false
+              },
+              {
+                "id": "berth",
+                "title": "泊位",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [],
+                "waitsFor": "port",
+                "changeable": false,
+                "after": "port"
+              },
+              {
+                "id": "hours",
+                "title": "停靠小时",
+                "kind": "number",
+                "mode": "ask",
+                "modes": ["ask", "default", "fixed"],
+                "written": null,
+                "state": "default",
+                "value": 6,
+                "options": [],
+                "waitsFor": null,
+                "changeable": false
+              }
+            ]
+          },
+          {
+            "name": "班次",
+            "type": "choice",
+            "layer": "env-harbor",
+            "fields": [
+              {
+                "id": "value",
+                "title": "班次",
+                "kind": "choice",
+                "mode": "ask",
+                "modes": ["ask", "default"],
+                "written": null,
+                "state": "choose",
+                "value": null,
+                "options": [{"id": "morning", "name": "早班"}, {"id": "evening", "name": "晚班"}],
+                "waitsFor": null,
+                "changeable": false
+              }
+            ]
+          }
+        ],
+        "revision": "2",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"},
+                "demo-berth.shift": {"parameter": "班次", "type": "choice"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。",
+          "parameters": [{"name": "班次", "type": "choice", "options": [{"id": "morning", "name": "早班"}, {"id": "evening", "name": "晚班"}]}]
+        },
+        "parameterTypes": [
+          {"id": "text", "name": "文本", "fields": [{"id": "value", "title": "文本", "kind": "text"}]},
+          {"id": "number", "name": "数字", "fields": [{"id": "value", "title": "数字", "kind": "number"}]},
+          {"id": "choice", "name": "选项", "fields": [{"id": "value", "title": "选项", "kind": "choice"}]},
+          {
+            "id": "demo-mooring@1",
+            "name": "船位",
+            "fields": [
+              {"id": "port", "title": "港口", "kind": "choice"},
+              {"id": "berth", "title": "泊位", "kind": "choice", "after": "port"},
+              {"id": "hours", "title": "停靠小时", "kind": "number"}
+            ]
+          },
+          {"id": "demo-ref@1", "name": "起点", "fields": [{"id": "ref", "title": "起点", "kind": "choice"}]}
+        ],
+        "removal": {
+          "blockers": [
+            {"kind": "child", "id": "env-patrol", "name": "夜间巡检"},
+            {"kind": "grant", "id": "grant-amber", "name": "琥珀"},
+            {"kind": "schedule", "id": "schedule-dawn", "name": "潮位晨检", "summary": "每天 09:00"}
+          ],
+          "workspaceCount": 3
+        },
+        "open": {
+          "parameters": [
+            {
+              "name": "执行",
+              "fields": [
+                {
+                  "id": "executor",
+                  "title": "Agent",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-dispatch",
+                  "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                  "waitsFor": null,
+                  "changeable": false
+                },
+                {
+                  "id": "model",
+                  "title": "模型",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "demo-small",
+                  "options": [{"id": "demo-small", "name": "小型"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                },
+                {
+                  "id": "effort",
+                  "title": "强度",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "normal",
+                  "options": [{"id": "normal", "name": "常规"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "model"
+                },
+                {
+                  "id": "approval",
+                  "title": "审批",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "none",
+                  "value": "manual",
+                  "options": [{"id": "manual", "name": "人工"}],
+                  "waitsFor": null,
+                  "changeable": false,
+                  "after": "executor"
+                }
+              ]
+            },
+            {
+              "name": "船位",
+              "fields": [
+                {
+                  "id": "port",
+                  "title": "港口",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "choose",
+                  "value": null,
+                  "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                  "waitsFor": null,
+                  "changeable": false
+                },
+                {
+                  "id": "berth",
+                  "title": "泊位",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "choose",
+                  "value": null,
+                  "options": [],
+                  "waitsFor": "port",
+                  "changeable": false,
+                  "after": "port"
+                },
+                {
+                  "id": "hours",
+                  "title": "停靠小时",
+                  "kind": "number",
+                  "mode": "ask",
+                  "modes": ["ask", "default", "fixed"],
+                  "written": null,
+                  "state": "default",
+                  "value": 6,
+                  "options": [],
+                  "waitsFor": null,
+                  "changeable": false
+                }
+              ]
+            },
+            {
+              "name": "班次",
+              "fields": [
+                {
+                  "id": "value",
+                  "title": "班次",
+                  "kind": "choice",
+                  "mode": "ask",
+                  "modes": ["ask", "default"],
+                  "written": null,
+                  "state": "choose",
+                  "value": null,
+                  "options": [{"id": "morning", "name": "早班"}, {"id": "evening", "name": "晚班"}],
+                  "waitsFor": null,
+                  "changeable": false
+                }
+              ]
+            }
+          ],
+          "blockers": []
+        }
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "环境不存在", "effects": "none"}}
+    }
+  },
+  "act": {
+    "switch-item": {
+      "request": {
+        "revision": "1",
+        "action": {"do": "switch-item", "layer": "env-harbor", "instance": "10000000-0000-4000-8000-000000000002", "item": "items/desk", "on": false}
+      },
+      "success": {"id": "env-harbor", "revision": "2"},
+      "refusals": {
+        "revision_conflict": {"code": "revision_conflict", "message": "环境已更新，请重新读取", "effects": "none"},
+        "invalid_state": {"code": "invalid_state", "message": "这一项现在不能改", "effects": "none"}
+      }
+    },
+    "switch-instance": {
+      "request": {"revision": "1", "action": {"do": "switch-instance", "layer": "env-harbor", "instance": "10000000-0000-4000-8000-000000000003", "on": false}},
+      "success": {"id": "env-harbor", "revision": "2"},
+      "refusals": {
+        "revision_conflict": {"code": "revision_conflict", "message": "环境已更新，请重新读取", "effects": "none"},
+        "invalid_state": {"code": "invalid_state", "message": "这一项现在不能改", "effects": "none"}
+      }
+    },
+    "switch-layer": {
+      "request": {"revision": "1", "action": {"do": "switch-layer", "layer": "env-harbor", "on": false}},
+      "success": {"id": "env-harbor", "revision": "2"},
+      "refusals": {
+        "revision_conflict": {"code": "revision_conflict", "message": "环境已更新，请重新读取", "effects": "none"},
+        "invalid_state": {"code": "invalid_state", "message": "这一项现在不能改", "effects": "none"}
+      }
+    },
+    "write-field": {
+      "request": {
+        "revision": "1",
+        "action": {"do": "write-field", "layer": "env-harbor", "parameter": "船位", "field": "port", "mode": "default", "value": "north"}
+      },
+      "success": {"id": "env-harbor", "revision": "2"},
+      "refusals": {
+        "revision_conflict": {"code": "revision_conflict", "message": "环境已更新，请重新读取", "effects": "none"},
+        "invalid_state": {"code": "invalid_state", "message": "这一项现在不能改", "effects": "none"}
+      }
+    },
+    "write-field-fixed": {
+      "request": {"revision": "2", "action": {"do": "write-field", "layer": "env-patrol", "parameter": "船位", "field": "hours", "mode": "fixed", "value": 6}},
+      "success": {"id": "env-patrol", "revision": "3"},
+      "refusals": {
+        "revision_conflict": {"code": "revision_conflict", "message": "环境已更新，请重新读取", "effects": "none"},
+        "invalid_state": {"code": "invalid_state", "message": "这一项现在不能改", "effects": "none"}
+      }
+    },
+    "write-field-ask": {
+      "request": {"revision": "2", "action": {"do": "write-field", "layer": "env-harbor", "parameter": "船位", "field": "port", "mode": "ask"}},
+      "success": {"id": "env-harbor", "revision": "3"},
+      "refusals": {
+        "revision_conflict": {"code": "revision_conflict", "message": "环境已更新，请重新读取", "effects": "none"},
+        "invalid_state": {"code": "invalid_state", "message": "这一项现在不能改", "effects": "none"}
+      }
+    }
+  },
+  "write": {
+    "create": {
+      "request": {
+        "id": "env-maps",
+        "revision": null,
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "地图整理",
+          "summary": "整理岸线图",
+          "icon": {"symbol": "map", "color": "blue"},
+          "instances": [
+            {
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ]
+        }
+      },
+      "success": {
+        "id": "env-maps",
+        "revision": "1",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "地图整理",
+          "summary": "整理岸线图",
+          "icon": {"symbol": "map", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000004",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ]
+        }
+      },
+      "refusals": {"invalid_input": {"code": "invalid_input", "message": "上级环境不存在", "effects": "none"}}
+    },
+    "edit": {
+      "request": {
+        "id": "env-harbor",
+        "revision": "1",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港湾调度",
+          "summary": "排班与测潮",
+          "icon": {"symbol": "map", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid/v2"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"parameter": "起点", "type": "demo-ref@1"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。",
+          "parameters": [{"name": "起点", "type": "demo-ref@1", "defaults": {"ref": {"value": "refs/heads/main"}}}]
+        }
+      },
+      "success": {
+        "id": "env-harbor",
+        "revision": "2",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港湾调度",
+          "summary": "排班与测潮",
+          "icon": {"symbol": "map", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid/v2"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"parameter": "起点", "type": "demo-ref@1"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。",
+          "parameters": [{"name": "起点", "type": "demo-ref@1", "defaults": {"ref": {"value": "refs/heads/main"}}}]
+        }
+      },
+      "refusals": {"revision_conflict": {"code": "revision_conflict", "message": "环境已更新，请重新读取", "effects": "none"}}
+    },
+    "removeParameter": {
+      "request": {
+        "id": "env-harbor",
+        "revision": "2",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港湾调度",
+          "summary": "排班与测潮",
+          "icon": {"symbol": "map", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid/v2"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。",
+          "parameters": []
+        }
+      },
+      "success": {
+        "id": "env-harbor",
+        "revision": "3",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港湾调度",
+          "summary": "排班与测潮",
+          "icon": {"symbol": "map", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid/v2"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。",
+          "parameters": []
+        }
+      },
+      "refusals": {"invalid_input": {"code": "invalid_input", "message": "仍有配置引用这个参数", "effects": "none"}}
+    },
+    "detach": {
+      "request": {
+        "id": "env-harbor",
+        "revision": "1",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            }
+          ],
+          "instructions": "先核对泊位再排班。"
+        }
+      },
+      "success": {
+        "id": "env-harbor",
+        "revision": "2",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            }
+          ],
+          "instructions": "先核对泊位再排班。"
+        }
+      },
+      "refusals": {"invalid_state": {"code": "invalid_state", "message": "当前不能移除挂载", "effects": "none"}}
+    },
+    "preserveUnknown": {
+      "request": {
+        "id": "env-harbor",
+        "revision": "1",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "看潮位并排班",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。",
+          "viewHints": {"accent": "teal", "flags": ["demo", false]}
+        }
+      },
+      "success": {
+        "id": "env-harbor",
+        "revision": "2",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "看潮位并排班",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。",
+          "viewHints": {"accent": "teal", "flags": ["demo", false]}
+        }
+      },
+      "refusals": {"revision_conflict": {"code": "revision_conflict", "message": "环境已更新，请重新读取", "effects": "none"}}
+    },
+    "addChoice": {
+      "request": {
+        "id": "env-harbor",
+        "revision": "1",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"},
+                "demo-berth.shift": {"parameter": "班次", "type": "choice"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。",
+          "parameters": [{"name": "班次", "type": "choice", "options": [{"id": "morning", "name": "早班"}, {"id": "evening", "name": "晚班"}]}]
+        }
+      },
+      "success": {
+        "id": "env-harbor",
+        "revision": "2",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"},
+                "demo-berth.shift": {"parameter": "班次", "type": "choice"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            }
+          ],
+          "instructions": "先核对泊位再排班。",
+          "parameters": [{"name": "班次", "type": "choice", "options": [{"id": "morning", "name": "早班"}, {"id": "evening", "name": "晚班"}]}]
+        }
+      },
+      "refusals": {"invalid_input": {"code": "invalid_input", "message": "选项参数至少要有一个候选，候选 ID 不能重复", "effects": "none"}}
+    }
+  },
+  "remove": {
+    "confirmed": {
+      "request": {"id": "env-notes", "revision": "1"},
+      "success": {"id": "env-notes"},
+      "refusals": {"revision_conflict": {"code": "revision_conflict", "message": "环境已更新，请重新读取", "effects": "none"}}
+    },
+    "blocked": {
+      "request": {"id": "env-harbor", "revision": "1"},
+      "refusals": {
+        "environment_in_use": {
+          "code": "environment_in_use",
+          "message": "环境仍在使用",
+          "effects": "none",
+          "details": {
+            "blockers": [
+              {"kind": "child", "id": "env-patrol", "name": "夜间巡检"},
+              {"kind": "grant", "id": "grant-amber", "name": "琥珀"},
+              {"kind": "schedule", "id": "schedule-dawn", "name": "潮位晨检", "summary": "每天 09:00"}
+            ],
+            "workspaceCount": 3
+          }
+        }
+      }
+    },
+    "root": {
+      "request": {"id": "env-spruce", "revision": "1"},
+      "refusals": {"invalid_state": {"code": "invalid_state", "message": "根环境不能删除", "effects": "none"}}
+    }
+  },
+  "write-secrets": {
+    "set": {
+      "request": {
+        "id": "env-harbor",
+        "revision": "1",
+        "instanceId": "10000000-0000-4000-8000-000000000002",
+        "changes": [{"key": "demo-berth.credential", "value": "DEMO_PLACEHOLDER"}]
+      },
+      "success": {"id": "env-harbor", "revision": "2"},
+      "refusals": {
+        "revision_conflict": {"code": "revision_conflict", "message": "环境已更新，请重新读取", "effects": "none"},
+        "forbidden": {"code": "forbidden", "message": "需要机主权限", "effects": "none"}
+      }
+    },
+    "clear": {
+      "request": {
+        "id": "env-harbor",
+        "revision": "2",
+        "instanceId": "10000000-0000-4000-8000-000000000002",
+        "changes": [{"key": "demo-berth.credential", "value": null}]
+      },
+      "success": {"id": "env-harbor", "revision": "3"},
+      "refusals": {"invalid_input": {"code": "invalid_input", "message": "该配置不是只写字段", "effects": "none"}}
+    },
+    "tableCell": {
+      "request": {
+        "id": "env-harbor",
+        "revision": "1",
+        "instanceId": "10000000-0000-4000-8000-000000000002",
+        "changes": [{"key": "demo-berth.sites", "row": "north", "column": "key", "value": "DEMO_CELL_PLACEHOLDER"}]
+      },
+      "success": {"id": "env-harbor", "revision": "2"},
+      "refusals": {"invalid_input": {"code": "invalid_input", "message": "该列不是只写字段", "effects": "none"}}
+    }
+  },
+  "sources": {
+    "list": {
+      "request": {},
+      "success": {
+        "sources": [
+          {
+            "id": "source-map",
+            "name": "岸线地图",
+            "path": "/demo/repos/shore-map",
+            "projectId": "project-map",
+            "instance": {
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            },
+            "configuration": [
+              {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+              {
+                "key": "demo-mount.placement",
+                "title": "放法",
+                "kind": "choice",
+                "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+              },
+              {
+                "key": "demo-mount.start",
+                "title": "起点",
+                "kind": "choice",
+                "parameterType": "demo-ref@1",
+                "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                "default": "refs/heads/main"
+              }
+            ]
+          },
+          {
+            "id": "source-unregistered",
+            "name": "沙洲地图",
+            "path": "/demo/repos/sandbar",
+            "projectId": null,
+            "instance": {
+              "plugin": "demo-mount",
+              "name": "沙洲地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/sandbar"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            },
+            "configuration": [
+              {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+              {
+                "key": "demo-mount.placement",
+                "title": "放法",
+                "kind": "choice",
+                "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+              },
+              {
+                "key": "demo-mount.start",
+                "title": "起点",
+                "kind": "choice",
+                "parameterType": "demo-ref@1",
+                "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                "default": "refs/heads/main"
+              }
+            ]
+          }
+        ]
+      },
+      "refusals": {"forbidden": {"code": "forbidden", "message": "需要机主权限", "effects": "none"}}
+    },
+    "lookup": {
+      "request": {"path": "/demo/repos/shore-map"},
+      "success": {
+        "sources": [
+          {
+            "id": "source-map",
+            "name": "岸线地图",
+            "path": "/demo/repos/shore-map",
+            "projectId": "project-map",
+            "instance": {
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            },
+            "configuration": [
+              {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+              {
+                "key": "demo-mount.placement",
+                "title": "放法",
+                "kind": "choice",
+                "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+              },
+              {
+                "key": "demo-mount.start",
+                "title": "起点",
+                "kind": "choice",
+                "parameterType": "demo-ref@1",
+                "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                "default": "refs/heads/main"
+              }
+            ]
+          }
+        ]
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "找不到这个目录", "effects": "none"}}
+    },
+    "unregistered": {
+      "request": {"id": "source-unregistered"},
+      "success": {"branches": ["refs/heads/main", "refs/heads/charts"], "default": "refs/heads/main"},
+      "refusals": {"not_found": {"code": "not_found", "message": "找不到这个仓", "effects": "none"}}
+    },
+    "noBranches": {
+      "request": {"path": "/demo/papers"},
+      "success": {
+        "sources": [
+          {
+            "id": "source-papers",
+            "name": "资料",
+            "path": "/demo/papers",
+            "projectId": null,
+            "instance": {
+              "plugin": "demo-mount",
+              "name": "资料",
+              "config": {"demo-mount.source": {"value": "/demo/papers"}, "demo-mount.placement": {"value": "original"}}
+            },
+            "configuration": [
+              {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+              {
+                "key": "demo-mount.placement",
+                "title": "放法",
+                "kind": "choice",
+                "options": [{"id": "original", "name": "原目录"}, {"id": "copy", "name": "副本"}]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "access": {
+    "list": {
+      "request": {},
+      "success": {
+        "revision": 7,
+        "grants": [],
+        "invites": [],
+        "unmigrated": [],
+        "environmentGrants": [
+          {
+            "id": "grant-amber",
+            "subject": "ed25519:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "label": "琥珀",
+            "environmentId": "env-harbor",
+            "createdAt": 1798243200000
+          },
+          {
+            "id": "grant-reed-other",
+            "subject": "ed25519:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "label": "芦苇",
+            "environmentId": "env-notes",
+            "createdAt": 1798243200000
+          }
+        ],
+        "environmentInvites": []
+      },
+      "refusals": {"forbidden": {"code": "forbidden", "message": "需要机主权限", "effects": "none"}}
+    },
+    "revoke": {
+      "request": {"id": "grant-amber"},
+      "success": {"ok": true, "revision": 8},
+      "refusals": {"not_found": {"code": "not_found", "message": "授权不存在", "effects": "none"}}
+    },
+    "invite": {
+      "request": {"environmentId": "env-harbor", "label": "芦苇", "ttlSeconds": 3600},
+      "success": {
+        "id": "invite-reed",
+        "environmentId": "env-harbor",
+        "label": "芦苇",
+        "expiresAt": 1798765200000,
+        "token": "DEMO_INVITE_TOKEN",
+        "machine": "demo-author",
+        "serviceID": "machine-spruce"
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "环境不存在", "effects": "none"}}
+    },
+    "claim": {
+      "request": {"token": "DEMO_INVITE_TOKEN"},
+      "success": {
+        "ok": true,
+        "revision": 9,
+        "grant": {"id": "grant-reed", "subject": "ed25519:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "environmentId": "env-harbor"}
+      },
+      "refusals": {"invalid_invite": {"code": "invalid_invite", "message": "邀请无效、已过期或已被使用", "effects": "none"}}
+    },
+    "cancelInvite": {
+      "request": {"id": "invite-reed"},
+      "success": {"ok": true},
+      "refusals": {"not_found": {"code": "not_found", "message": "邀请不存在", "effects": "none"}}
+    }
+  },
+  "visitor": {
+    "snapshot": {
+      "request": {"method": "GET", "path": "/v1/snapshot"},
+      "success": {
+        "epoch": "epoch-demo",
+        "itemCursor": 0,
+        "revision": 12,
+        "threads": [],
+        "access": {
+          "mode": "scoped",
+          "revision": 7,
+          "grants": [],
+          "environments": [{"id": "env-harbor", "name": "港口调度", "icon": {"symbol": "anchor", "color": "blue"}, "summary": "排船位、看潮位"}]
+        }
+      },
+      "refusals": {"forbidden": {"code": "forbidden", "message": "访客授权已失效", "effects": "none"}}
+    },
+    "contents": {
+      "request": {
+        "record": {"kind": "coda/work-environment@4", "id": "env-harbor"},
+        "operation": "contents",
+        "input": {"id": "env-harbor"},
+        "requestId": "visitor-form-env-harbor",
+        "parent": {"kind": "devices", "id": "device-visitor-demo"},
+        "awaited": true
+      },
+      "success": {
+        "environment": {"id": "env-harbor", "name": "港口调度", "icon": {"symbol": "anchor", "color": "blue"}, "summary": "排船位、看潮位"},
+        "open": {
+          "parameters": [
+            {
+              "name": "执行",
+              "fields": [
+                {
+                  "id": "executor",
+                  "title": "Agent",
+                  "kind": "choice",
+                  "state": "none",
+                  "value": "demo-dispatch",
+                  "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+                  "waitsFor": null
+                },
+                {
+                  "id": "model",
+                  "title": "模型",
+                  "kind": "choice",
+                  "state": "none",
+                  "value": "demo-small",
+                  "options": [{"id": "demo-small", "name": "小型"}],
+                  "waitsFor": null,
+                  "after": "executor"
+                },
+                {
+                  "id": "effort",
+                  "title": "强度",
+                  "kind": "choice",
+                  "state": "none",
+                  "value": "normal",
+                  "options": [{"id": "normal", "name": "常规"}],
+                  "waitsFor": null,
+                  "after": "model"
+                },
+                {
+                  "id": "approval",
+                  "title": "审批",
+                  "kind": "choice",
+                  "state": "none",
+                  "value": "manual",
+                  "options": [{"id": "manual", "name": "人工"}],
+                  "waitsFor": null,
+                  "after": "executor"
+                }
+              ]
+            },
+            {
+              "name": "船位",
+              "fields": [
+                {
+                  "id": "port",
+                  "title": "港口",
+                  "kind": "choice",
+                  "state": "choose",
+                  "value": null,
+                  "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+                  "waitsFor": null
+                },
+                {"id": "berth", "title": "泊位", "kind": "choice", "state": "choose", "value": null, "options": [], "waitsFor": "port", "after": "port"},
+                {"id": "hours", "title": "停靠小时", "kind": "number", "state": "default", "value": 6, "options": [], "waitsFor": null}
+              ]
+            }
+          ],
+          "blockers": []
+        }
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "环境不存在", "effects": "none"}}
+    },
+    "ungranted": {
+      "request": {
+        "record": {"kind": "coda/work-environment@4", "id": "env-patrol"},
+        "operation": "contents",
+        "input": {"id": "env-patrol"},
+        "requestId": "visitor-form-env-patrol",
+        "parent": {"kind": "devices", "id": "device-visitor-demo"},
+        "awaited": true
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "环境不存在", "effects": "none"}}
+    },
+    "missing": {
+      "request": {
+        "record": {"kind": "coda/work-environment@4", "id": "env-does-not-exist"},
+        "operation": "contents",
+        "input": {"id": "env-does-not-exist"},
+        "requestId": "visitor-form-env-does-not-exist",
+        "parent": {"kind": "devices", "id": "device-visitor-demo"},
+        "awaited": true
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "环境不存在", "effects": "none"}}
+    },
+    "blocked": {
+      "request": {
+        "record": {"kind": "coda/work-environment@4", "id": "env-harbor"},
+        "operation": "contents",
+        "input": {"id": "env-harbor"},
+        "requestId": "visitor-form-env-harbor",
+        "parent": {"kind": "devices", "id": "device-visitor-demo"},
+        "awaited": true
+      },
+      "success": {
+        "environment": {"id": "env-harbor", "name": "港口调度", "icon": {"symbol": "anchor", "color": "blue"}, "summary": "排船位、看潮位"},
+        "open": {
+          "parameters": [
+            {
+              "name": "船位",
+              "fields": [
+                {"id": "port", "title": "港口", "kind": "choice", "state": "choose", "value": null, "options": [], "waitsFor": null},
+                {"id": "berth", "title": "泊位", "kind": "choice", "state": "choose", "value": null, "options": [], "waitsFor": "port", "after": "port"},
+                {"id": "hours", "title": "停靠小时", "kind": "number", "state": "default", "value": 6, "options": [], "waitsFor": null}
+              ]
+            }
+          ],
+          "blockers": [{"code": "no_candidate", "message": "当前没有能用的候选", "parameter": "船位", "field": "port"}]
+        }
+      }
+    }
+  },
+  "submissions": {
+    "post": {
+      "request": {
+        "requestId": "submission-map",
+        "composer": "new-environment:env-harbor",
+        "text": "核对泊位表",
+        "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {"船位": {"port": "north"}}}
+      },
+      "success": {
+        "kind": "coda/submission@1",
+        "id": "submission-map",
+        "revision": "demo:1",
+        "spec": {
+          "composer": "new-environment:env-harbor",
+          "thread": null,
+          "text": "核对泊位表",
+          "attachments": [],
+          "quotes": [],
+          "modes": [],
+          "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {"船位": {"port": "north"}}}
+        },
+        "status": {
+          "results": [
+            {
+              "target": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {"船位": {"port": "north"}}},
+              "requestId": "submission-map",
+              "inputId": "input-new",
+              "state": "done",
+              "thread": "thread-new",
+              "environment": {"id": "env-harbor", "name": "港口调度"},
+              "workspace": {"id": "workspace-thread-new", "state": "preparing"}
+            }
+          ],
+          "clearedDraftRevision": null
+        }
+      },
+      "refusals": {
+        "invalid_input": {"code": "invalid_input", "message": "不能同时指定旧目标", "effects": "none"},
+        "idempotency_conflict": {"code": "idempotency_conflict", "message": "请求号已用于其他内容", "effects": "none"},
+        "forbidden": {"code": "forbidden", "message": "需要机主权限", "effects": "none"},
+        "invalid_answer": {"code": "invalid_input", "message": "北港没有这个泊位", "effects": "none", "details": {"parameter": "船位", "field": "berth"}}
+      }
+    },
+    "get": {
+      "request": {"id": "submission-map"},
+      "success": {
+        "kind": "coda/submission@1",
+        "id": "submission-map",
+        "revision": "demo:1",
+        "spec": {
+          "composer": "new-environment:env-harbor",
+          "thread": null,
+          "text": "核对泊位表",
+          "attachments": [],
+          "quotes": [],
+          "modes": [],
+          "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {"船位": {"port": "north"}}}
+        },
+        "status": {
+          "results": [
+            {
+              "target": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {"船位": {"port": "north"}}},
+              "requestId": "submission-map",
+              "inputId": "input-new",
+              "state": "done",
+              "thread": "thread-new",
+              "environment": {"id": "env-harbor", "name": "港口调度"},
+              "workspace": {"id": "workspace-thread-new", "state": "preparing"}
+            }
+          ],
+          "clearedDraftRevision": null
+        }
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "回执不存在", "effects": "none"}}
+    },
+    "deliveryRefused": {
+      "request": {
+        "requestId": "submission-missing-answer",
+        "composer": "new-environment:env-harbor",
+        "text": "核对泊位表",
+        "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {}}
+      },
+      "success": {
+        "kind": "coda/submission@1",
+        "id": "submission-missing-answer",
+        "revision": "demo:1",
+        "spec": {
+          "composer": "new-environment:env-harbor",
+          "thread": null,
+          "text": "核对泊位表",
+          "attachments": [],
+          "quotes": [],
+          "modes": [],
+          "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {}}
+        },
+        "status": {
+          "results": [
+            {
+              "target": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {}},
+              "requestId": "submission-missing-answer",
+              "inputId": null,
+              "state": "refused",
+              "code": "invalid_input",
+              "message": "请选择港口",
+              "details": {"parameter": "船位", "field": "port"}
+            }
+          ],
+          "clearedDraftRevision": null
+        }
+      }
+    },
+    "accepted": {
+      "request": {"id": "submission-map"},
+      "success": {
+        "kind": "coda/submission@1",
+        "id": "submission-map",
+        "revision": "demo:1",
+        "spec": {
+          "composer": "new-environment:env-harbor",
+          "thread": null,
+          "text": "核对泊位表",
+          "attachments": [],
+          "quotes": [],
+          "modes": [],
+          "defaultTarget": {"kind": "thread", "open": true, "environmentId": "env-harbor", "answers": {"船位": {"port": "north"}}}
+        },
+        "status": {"clearedDraftRevision": null, "results": []}
+      }
+    }
+  },
+  "sessions": {
+    "list": {
+      "request": {},
+      "success": {
+        "epoch": "epoch-demo",
+        "revision": 12,
+        "itemCursor": 0,
+        "threads": [
+          {
+            "id": "thread-new",
+            "title": "核对泊位表",
+            "environment": {"id": "env-harbor", "name": "港口调度"},
+            "workspace": {"id": "workspace-thread-new", "state": "preparing"}
+          },
+          {
+            "id": "thread-ready",
+            "title": "核对泊位表",
+            "environment": {"id": "env-harbor", "name": "港口调度"},
+            "workspace": {"id": "workspace-thread-ready", "state": "ready"}
+          },
+          {
+            "id": "thread-failed",
+            "title": "核对泊位表",
+            "environment": {"id": "env-harbor", "name": "港口调度"},
+            "workspace": {"id": "workspace-thread-failed", "state": "failed"}
+          },
+          {
+            "id": "thread-old",
+            "title": "核对泊位表",
+            "environment": {"id": "env-notes", "name": "制图笔记"},
+            "workspace": {"id": "workspace-thread-old", "state": "reclaimed"}
+          }
+        ]
+      },
+      "refusals": {"forbidden": {"code": "forbidden", "message": "需要机主权限", "effects": "none"}}
+    },
+    "empty": {"request": {}, "success": {"epoch": "epoch-demo", "revision": 1, "itemCursor": 0, "threads": []}},
+    "preparing": {
+      "request": {"id": "thread-new"},
+      "success": {
+        "thread": {
+          "id": "thread-new",
+          "title": "核对泊位表",
+          "environment": {"id": "env-harbor", "name": "港口调度", "values": [{"title": "港口", "text": "北港"}, {"title": "泊位", "text": "3 号泊位"}]},
+          "workspace": {
+            "id": "workspace-thread-new",
+            "state": "preparing",
+            "mounts": [{"name": "岸线地图", "icon": {"symbol": "map", "color": "blue"}, "summary": "worktree · 从 main", "state": "pending"}]
+          }
+        },
+        "readVersion": {"epoch": "epoch-demo", "revision": 12, "itemCursor": 0}
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "会话不存在", "effects": "none"}}
+    },
+    "ready": {
+      "request": {"id": "thread-ready"},
+      "success": {
+        "thread": {
+          "id": "thread-ready",
+          "title": "核对泊位表",
+          "environment": {
+            "id": "env-harbor",
+            "name": "港口调度",
+            "values": [{"title": "港口", "text": "北港"}, {"title": "泊位", "text": "3 号泊位"}],
+            "fields": [
+              {
+                "parameter": "执行",
+                "id": "model",
+                "title": "模型",
+                "kind": "choice",
+                "value": "demo-small",
+                "options": [{"id": "demo-small", "name": "小型"}, {"id": "demo-large", "name": "大型"}],
+                "waitsFor": null,
+                "after": "executor"
+              },
+              {
+                "parameter": "执行",
+                "id": "effort",
+                "title": "强度",
+                "kind": "levels",
+                "value": "normal",
+                "options": [{"id": "normal", "name": "常规"}, {"id": "high", "name": "高"}],
+                "waitsFor": null,
+                "after": "model"
+              },
+              {
+                "parameter": "执行",
+                "id": "option.fast",
+                "title": "快速",
+                "kind": "switch",
+                "value": false,
+                "options": [],
+                "waitsFor": null,
+                "after": "model"
+              },
+              {
+                "parameter": "执行",
+                "id": "mode",
+                "title": "审批",
+                "kind": "choice",
+                "value": "manual",
+                "options": [{"id": "manual", "name": "人工"}, {"id": "auto", "name": "自动"}],
+                "waitsFor": null,
+                "after": "executor"
+              }
+            ]
+          },
+          "workspace": {
+            "id": "workspace-thread-ready",
+            "state": "ready",
+            "mounts": [{"name": "岸线地图", "icon": {"symbol": "map", "color": "blue"}, "summary": "worktree · 从 main", "state": "done"}]
+          }
+        },
+        "readVersion": {"epoch": "epoch-demo", "revision": 12, "itemCursor": 0}
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "会话不存在", "effects": "none"}}
+    },
+    "failed": {
+      "request": {"id": "thread-failed"},
+      "success": {
+        "thread": {
+          "id": "thread-failed",
+          "title": "核对泊位表",
+          "environment": {"id": "env-harbor", "name": "港口调度", "values": [{"title": "港口", "text": "北港"}, {"title": "泊位", "text": "3 号泊位"}]},
+          "workspace": {
+            "id": "workspace-thread-failed",
+            "state": "failed",
+            "mounts": [{"name": "岸线地图", "icon": {"symbol": "map", "color": "blue"}, "summary": "起点 charts 已不存在", "state": "failed"}],
+            "retryCommandId": "command-failed"
+          }
+        },
+        "operation": {"requestId": "submission-failed", "stage": "failed"},
+        "readVersion": {"epoch": "epoch-demo", "revision": 12, "itemCursor": 0}
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "会话不存在", "effects": "none"}}
+    },
+    "reclaimed": {
+      "request": {"id": "thread-old"},
+      "success": {
+        "thread": {
+          "id": "thread-old",
+          "title": "核对泊位表",
+          "environment": {"id": "env-notes", "name": "制图笔记", "values": [{"title": "港口", "text": "北港"}, {"title": "泊位", "text": "3 号泊位"}]},
+          "workspace": {"id": "workspace-thread-old", "state": "reclaimed", "mounts": []}
+        },
+        "readVersion": {"epoch": "epoch-demo", "revision": 12, "itemCursor": 0}
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "会话不存在", "effects": "none"}}
+    },
+    "unattributed": {
+      "request": {"id": "thread-failed"},
+      "success": {
+        "thread": {
+          "id": "thread-failed",
+          "title": "核对泊位表",
+          "environment": {"id": "env-harbor", "name": "港口调度", "values": [{"title": "港口", "text": "北港"}, {"title": "泊位", "text": "3 号泊位"}]},
+          "workspace": {"id": "workspace-thread-failed", "state": "failed", "mounts": [], "retryCommandId": "command-failed", "error": "磁盘空间不够"}
+        },
+        "operation": {"requestId": "submission-failed", "stage": "failed"},
+        "readVersion": {"epoch": "epoch-demo", "revision": 12, "itemCursor": 0}
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "会话不存在", "effects": "none"}}
+    }
+  },
+  "session-actions": {
+    "archive": {
+      "request": {"id": "thread-ready", "body": {"archived": true}},
+      "success": {
+        "id": "thread-ready",
+        "title": "核对泊位表",
+        "environment": {"id": "env-harbor", "name": "港口调度"},
+        "workspace": {"id": "workspace-thread-ready", "state": "reclaimed"}
+      },
+      "refusals": {"invalid_state": {"code": "invalid_state", "message": "工作区尚未完成回收", "effects": "none"}}
+    },
+    "retry": {
+      "request": {"id": "thread-failed", "body": {"requestId": "submission-failed", "commandId": "command-failed"}},
+      "success": {
+        "operation": {"requestId": "submission-failed", "threadId": "thread-failed", "inputId": "input-failed", "stage": "preparing", "clearedDraftRevision": null},
+        "thread": {
+          "id": "thread-failed",
+          "title": "核对泊位表",
+          "environment": {"id": "env-harbor", "name": "港口调度"},
+          "workspace": {"id": "workspace-thread-failed", "state": "preparing"}
+        },
+        "input": {"id": "input-failed"}
+      },
+      "refusals": {"invalid_state": {"code": "invalid_state", "message": "工作区现在不能重试", "effects": "none"}}
+    }
+  },
+  "changes": {
+    "machineChanged": {"revision": 13, "listing": 2, "epoch": "epoch-demo", "itemCursor": 0, "records": {"coda/work-environment@4": ["env-harbor", "env-patrol"]}}
+  },
+  "invalid": [
+    {"at": "/contents/env-harbor/success", "name": "机主详情缺 open", "path": "/open", "remove": true},
+    {"at": "/contents/env-harbor/success", "name": "参数缺 type", "path": "/parameters/0/type", "remove": true},
+    {"at": "/contents/env-harbor/success", "name": "参数类型缺 fields", "path": "/parameterTypes/0/fields", "remove": true},
+    {"at": "/contents/env-harbor/success", "name": "挂载缺 path", "path": "/instances/2/path", "remove": true},
+    {"at": "/contents/env-harbor/success", "name": "存下的实例缺 ID", "path": "/spec/instances/0/id", "remove": true},
+    {
+      "at": "/contents/env-harbor/success",
+      "name": "密钥标记夹带值",
+      "path": "/spec/instances/0/config/demo-berth.credential/value",
+      "value": "DEMO_PLACEHOLDER"
+    },
+    {"at": "/contents/env-harbor/success", "name": "设置描述夹带值", "path": "/instances/0/configuration/1/value", "value": "DEMO_PLACEHOLDER"},
+    {"at": "/contents/env-harbor/success", "name": "表格设置缺列", "path": "/instances/0/configuration/2/columns", "remove": true},
+    {"at": "/contents/env-harbor/success", "name": "选择设置既没有候选也没有参数类型", "path": "/instances/2/configuration/1/options", "remove": true},
+    {"at": "/contents/env-harbor/success", "name": "不认识的阻挡种类", "path": "/removal/blockers/0/kind", "value": "session"},
+    {
+      "at": "/visitor/contents/success",
+      "name": "访客回包夹带 spec",
+      "path": "/spec",
+      "value": {
+        "parentId": "env-spruce",
+        "name": "港口调度",
+        "summary": "排船位、看潮位",
+        "icon": {"symbol": "anchor", "color": "blue"},
+        "instances": [
+          {
+            "id": "10000000-0000-4000-8000-000000000002",
+            "plugin": "demo-berth",
+            "name": "测潮台",
+            "config": {
+              "demo-berth.endpoint": {"value": "https://example.invalid"},
+              "demo-berth.credential": {"secret": true},
+              "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+              "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+            }
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000003",
+            "plugin": "demo-berth",
+            "name": "测潮台 2",
+            "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000001",
+            "plugin": "demo-mount",
+            "name": "岸线地图",
+            "config": {
+              "demo-mount.source": {"value": "/demo/repos/shore-map"},
+              "demo-mount.placement": {"value": "worktree"},
+              "demo-mount.start": {"value": "refs/heads/main"}
+            }
+          }
+        ],
+        "instructions": "先核对泊位再排班。"
+      }
+    },
+    {
+      "at": "/visitor/contents/success",
+      "name": "访客回包夹带 path",
+      "path": "/path",
+      "value": [{"id": "env-spruce", "name": "云杉"}, {"id": "env-harbor", "name": "港口调度"}]
+    },
+    {
+      "at": "/visitor/contents/success",
+      "name": "访客回包夹带 instances",
+      "path": "/instances",
+      "value": [
+        {
+          "id": "10000000-0000-4000-8000-000000000002",
+          "name": "测潮台",
+          "layer": "env-harbor",
+          "icon": {"symbol": "cube", "color": "blue"},
+          "summary": null,
+          "switch": {"state": "on", "later": true},
+          "items": [
+            {
+              "id": "items/desk",
+              "category": "demo/desk",
+              "name": "泊位板",
+              "icon": null,
+              "summary": null,
+              "on": true,
+              "shadedBy": [],
+              "ambiguous": false
+            }
+          ],
+          "configuration": [
+            {"key": "demo-berth.endpoint", "title": "地址", "kind": "text", "required": true},
+            {"key": "demo-berth.credential", "title": "密钥", "kind": "secret"},
+            {
+              "key": "demo-berth.sites",
+              "title": "站点",
+              "kind": "table",
+              "columns": [{"key": "label", "title": "名称", "kind": "text"}, {"key": "key", "title": "密钥", "kind": "secret"}],
+              "presentSecrets": {}
+            },
+            {"key": "demo-berth.berth", "title": "泊位", "kind": "choice", "parameterType": "demo-mooring@1"}
+          ]
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000003",
+          "name": "测潮台 2",
+          "layer": "env-harbor",
+          "icon": {"symbol": "cube", "color": "blue"},
+          "summary": null,
+          "switch": {"state": "on", "later": true},
+          "items": [
+            {
+              "id": "items/desk",
+              "category": "demo/desk",
+              "name": "泊位板",
+              "icon": null,
+              "summary": null,
+              "on": true,
+              "shadedBy": [],
+              "ambiguous": false
+            }
+          ],
+          "configuration": [{"key": "demo-berth.endpoint", "title": "地址", "kind": "text"}]
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000001",
+          "name": "岸线地图",
+          "layer": "env-harbor",
+          "icon": {"symbol": "cube", "color": "blue"},
+          "summary": "worktree · 从 main",
+          "switch": {"state": "on", "later": true},
+          "items": [{"id": "items/map", "category": "demo/map", "name": "岸线地图", "icon": null, "summary": null, "on": true, "shadedBy": [], "ambiguous": false}],
+          "placement": "workspace",
+          "configuration": [
+            {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+            {
+              "key": "demo-mount.placement",
+              "title": "放法",
+              "kind": "choice",
+              "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+            },
+            {
+              "key": "demo-mount.start",
+              "title": "起点",
+              "kind": "choice",
+              "parameterType": "demo-ref@1",
+              "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+              "default": "refs/heads/main"
+            }
+          ],
+          "path": "/demo/repos/shore-map"
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000005",
+          "name": "排班助手",
+          "layer": "env-spruce",
+          "icon": {"symbol": "cube", "color": "blue"},
+          "summary": null,
+          "switch": {"state": "on", "later": true},
+          "items": [{"id": "items/run", "category": "demo/run", "name": "排班助手", "icon": null, "summary": null, "on": true, "shadedBy": [], "ambiguous": false}]
+        }
+      ]
+    },
+    {"at": "/visitor/contents/success", "name": "访客回包夹带 switch", "path": "/switch", "value": {"state": "on", "later": true}},
+    {
+      "at": "/visitor/contents/success",
+      "name": "访客回包夹带 removal",
+      "path": "/removal",
+      "value": {
+        "blockers": [
+          {"kind": "child", "id": "env-patrol", "name": "夜间巡检"},
+          {"kind": "grant", "id": "grant-amber", "name": "琥珀"},
+          {"kind": "schedule", "id": "schedule-dawn", "name": "潮位晨检", "summary": "每天 09:00"}
+        ],
+        "workspaceCount": 3
+      }
+    },
+    {
+      "at": "/visitor/contents/success",
+      "name": "访客回包夹带 parameters",
+      "path": "/parameters",
+      "value": [
+        {
+          "name": "执行",
+          "type": "demo-runner@1",
+          "layer": "env-spruce",
+          "fields": [
+            {
+              "id": "executor",
+              "title": "Agent",
+              "kind": "choice",
+              "mode": "ask",
+              "modes": ["ask", "default", "fixed"],
+              "written": null,
+              "state": "none",
+              "value": "demo-dispatch",
+              "options": [{"id": "demo-dispatch", "name": "排班助手"}],
+              "waitsFor": null,
+              "changeable": false
+            },
+            {
+              "id": "model",
+              "title": "模型",
+              "kind": "choice",
+              "mode": "ask",
+              "modes": ["ask", "default", "fixed"],
+              "written": null,
+              "state": "none",
+              "value": "demo-small",
+              "options": [{"id": "demo-small", "name": "小型"}],
+              "waitsFor": null,
+              "changeable": false,
+              "after": "executor"
+            },
+            {
+              "id": "effort",
+              "title": "强度",
+              "kind": "choice",
+              "mode": "ask",
+              "modes": ["ask", "default", "fixed"],
+              "written": null,
+              "state": "none",
+              "value": "normal",
+              "options": [{"id": "normal", "name": "常规"}],
+              "waitsFor": null,
+              "changeable": false,
+              "after": "model"
+            },
+            {
+              "id": "approval",
+              "title": "审批",
+              "kind": "choice",
+              "mode": "ask",
+              "modes": ["ask", "default", "fixed"],
+              "written": null,
+              "state": "none",
+              "value": "manual",
+              "options": [{"id": "manual", "name": "人工"}],
+              "waitsFor": null,
+              "changeable": false,
+              "after": "executor"
+            }
+          ]
+        },
+        {
+          "name": "船位",
+          "type": "demo-mooring@1",
+          "layer": "env-spruce",
+          "fields": [
+            {
+              "id": "port",
+              "title": "港口",
+              "kind": "choice",
+              "mode": "ask",
+              "modes": ["ask", "default", "fixed"],
+              "written": null,
+              "state": "choose",
+              "value": null,
+              "options": [{"id": "north", "name": "北港"}, {"id": "south", "name": "南湾"}],
+              "waitsFor": null,
+              "changeable": false
+            },
+            {
+              "id": "berth",
+              "title": "泊位",
+              "kind": "choice",
+              "mode": "ask",
+              "modes": ["ask", "default", "fixed"],
+              "written": null,
+              "state": "choose",
+              "value": null,
+              "options": [],
+              "waitsFor": "port",
+              "changeable": false,
+              "after": "port"
+            },
+            {
+              "id": "hours",
+              "title": "停靠小时",
+              "kind": "number",
+              "mode": "ask",
+              "modes": ["ask", "default", "fixed"],
+              "written": null,
+              "state": "default",
+              "value": 6,
+              "options": [],
+              "waitsFor": null,
+              "changeable": false
+            }
+          ]
+        }
+      ]
+    },
+    {"at": "/visitor/contents/success", "name": "访客回包夹带 revision", "path": "/revision", "value": "1"},
+    {"at": "/visitor/contents/success", "name": "访客字段夹带 mode", "path": "/open/parameters/0/fields/0/mode", "value": "ask"},
+    {"at": "/visitor/contents/success", "name": "访客字段夹带 modes", "path": "/open/parameters/0/fields/0/modes", "value": ["ask"]},
+    {
+      "at": "/visitor/contents/success",
+      "name": "访客字段夹带 written",
+      "path": "/open/parameters/0/fields/0/written",
+      "value": {"layer": "env-spruce", "fixed": false, "value": "north"}
+    },
+    {"at": "/visitor/contents/success", "name": "访客字段夹带 changeable", "path": "/open/parameters/0/fields/0/changeable", "value": false},
+    {"at": "/visitor/contents/success", "name": "访客参数夹带声明它的层", "path": "/open/parameters/0/layer", "value": "env-spruce"},
+    {
+      "at": "/visitor/contents/success",
+      "name": "访客阻挡夹带实例",
+      "path": "/open/blockers",
+      "value": [{"code": "missing_configuration", "message": "缺少配置", "instanceId": "10000000-0000-4000-8000-000000000002"}]
+    },
+    {"at": "/visitor/contents/success", "name": "访客环境夹带上级", "path": "/environment/parentId", "value": "env-spruce"},
+    {"at": "/visitor/contents/request", "name": "访客调别的操作", "path": "/operation", "value": "list"},
+    {"at": "/visitor/snapshot/success", "name": "访客清单夹带上级", "path": "/access/environments/0/parentId", "value": "env-spruce"},
+    {"at": "/act/write-field/request", "name": "写默认值没有值", "path": "/action/value", "remove": true},
+    {"at": "/act/write-field-ask/request", "name": "改成问还带值", "path": "/action/value", "value": "north"},
+    {"at": "/act/switch-item/request", "name": "开关不是真假", "path": "/action/on", "value": "on"},
+    {"at": "/act/switch-item/request", "name": "不认识的动作", "path": "/action/do", "value": "uninstall"},
+    {"at": "/write/create/request", "name": "新建没写 revision", "path": "/revision", "remove": true},
+    {"at": "/write/addChoice/request", "name": "选项参数没有候选", "path": "/spec/parameters/0/options", "remove": true},
+    {"at": "/write/addChoice/request", "name": "选项参数的候选是空的", "path": "/spec/parameters/0/options", "value": []},
+    {"at": "/write/addChoice/request", "name": "候选名字是空的", "path": "/spec/parameters/0/options/0/name", "value": ""},
+    {"at": "/write/edit/request", "name": "别的类型带候选", "path": "/spec/parameters/0/options", "value": [{"id": "a", "name": "甲"}]},
+    {"at": "/write/edit/request", "name": "参数声明写死", "path": "/spec/parameters/0/defaults/ref/fixed", "value": true},
+    {
+      "at": "/write/edit/request",
+      "name": "密钥标记夹带值",
+      "path": "/spec/instances/0/config/demo-berth.credential",
+      "value": {"secret": true, "value": "DEMO_PLACEHOLDER"}
+    },
+    {"at": "/write-secrets/set/request", "name": "密钥是空串", "path": "/changes/0/value", "value": ""},
+    {"at": "/write-secrets/tableCell/request", "name": "单元格缺列", "path": "/changes/0/column", "remove": true},
+    {"at": "/write-secrets/set/request", "name": "没有要写的", "path": "/changes", "value": []},
+    {"at": "/write-secrets/set/success", "name": "回包带密钥", "path": "/value", "value": "DEMO_PLACEHOLDER"},
+    {"at": "/sources/lookup/request", "name": "path 与 id 同时给", "path": "/id", "value": "source-map"},
+    {"at": "/sources/lookup/success", "name": "来源行缺设置描述", "path": "/sources/0/configuration", "remove": true},
+    {"at": "/sources/lookup/success", "name": "草稿自带实例 ID", "path": "/sources/0/instance/id", "value": "x"},
+    {"at": "/remove/blocked/refusals/environment_in_use", "name": "在用拒绝缺 details", "path": "/details", "remove": true},
+    {"at": "/remove/blocked/refusals/environment_in_use", "name": "在用拒绝没说什么也没做", "path": "/effects", "value": "unknown"},
+    {"at": "/access/invite/request", "name": "邀请同时给目录", "path": "/projectId", "value": "p-1"},
+    {"at": "/access/claim/success", "name": "认领回包带机主备注", "path": "/grant/label", "value": "芦苇"},
+    {"at": "/access/list/success", "name": "环境授权行夹带目录", "path": "/environmentGrants/0/projectId", "value": "p-1"},
+    {
+      "at": "/submissions/post/request",
+      "name": "环境开场同时给 agent",
+      "path": "/agent",
+      "value": {"agent": "coda://agents/44444444-4444-4444-4444-444444444444", "settings": {}}
+    },
+    {"at": "/submissions/post/request", "name": "环境开场同时给 trigger", "path": "/trigger", "value": "plan/plan"},
+    {"at": "/submissions/post/request", "name": "环境开场同时给 draftRevision", "path": "/draftRevision", "value": 1},
+    {"at": "/submissions/post/request", "name": "环境开场同时给 projectId", "path": "/projectId", "value": "p-1"},
+    {
+      "at": "/submissions/post/request",
+      "name": "目标里同时给 agent",
+      "path": "/defaultTarget/agent",
+      "value": {"agent": "coda://agents/44444444-4444-4444-4444-444444444444"}
+    },
+    {"at": "/submissions/post/request", "name": "目标里同时给 projectId", "path": "/defaultTarget/projectId", "value": "p-1"},
+    {"at": "/submissions/post/request", "name": "目标里同时给 members", "path": "/defaultTarget/members", "value": ["p-1", "p-2"]},
+    {
+      "at": "/submissions/post/request",
+      "name": "目标里同时给 nextRuntime",
+      "path": "/defaultTarget/nextRuntime",
+      "value": {"kind": "coda/agent-runtime@1", "holder": "11111111-1111-1111-1111-111111111111", "id": "default"}
+    },
+    {"at": "/submissions/post/request", "name": "目标里同时给 presetId", "path": "/defaultTarget/presetId", "value": "editor"},
+    {
+      "at": "/submissions/post/request",
+      "name": "目标里同时给 workEnvironment",
+      "path": "/defaultTarget/workEnvironment",
+      "value": {"kind": "coda/work-environment@3", "holder": "11111111-1111-1111-1111-111111111111", "id": "22222222-2222-4222-8222-222222222222"}
+    },
+    {"at": "/submissions/post/request", "name": "目标里同时给 handoffSource", "path": "/defaultTarget/handoffSource", "value": "thread-old"},
+    {"at": "/submissions/post/request", "name": "目标里同时给 checkout", "path": "/defaultTarget/checkout", "value": {"kind": "original"}},
+    {"at": "/submissions/post/request", "name": "目标里同时给 settings", "path": "/defaultTarget/settings", "value": {}},
+    {"at": "/submissions/post/request", "name": "目标里同时给 packaged", "path": "/defaultTarget/packaged", "value": "demo/desk"},
+    {"at": "/submissions/post/request", "name": "目标里同时给 run", "path": "/defaultTarget/run", "value": false},
+    {"at": "/submissions/post/request", "name": "目标里同时给 parentThreadId", "path": "/defaultTarget/parentThreadId", "value": "thread-old"},
+    {"at": "/submissions/post/request", "name": "目标缺 answers", "path": "/defaultTarget/answers", "remove": true},
+    {"at": "/submissions/post/request", "name": "不打开的开场", "path": "/defaultTarget/open", "value": false},
+    {"at": "/submissions/post/request", "name": "草稿键不是环境的", "path": "/composer", "value": "new:p-1"},
+    {"at": "/submissions/post/success", "name": "记录夹带 Agent", "path": "/spec/agent", "value": {"agent": "x", "settings": {}}},
+    {"at": "/submissions/post/success", "name": "结果缺工作区", "path": "/status/results/0/workspace", "remove": true},
+    {"at": "/submissions/deliveryRefused/success", "name": "定位缺字段", "path": "/status/results/0/details/field", "remove": true},
+    {"at": "/sessions/list/success", "name": "行里只有环境没有工作区", "path": "/threads/0/workspace", "remove": true},
+    {"at": "/sessions/list/success", "name": "行里带详情的 values", "path": "/threads/0/environment/values", "value": []},
+    {"at": "/sessions/list/success", "name": "行里带详情的 mounts", "path": "/threads/0/workspace/mounts", "value": []},
+    {"at": "/session-actions/retry/success", "name": "回执的行带详情的 retryCommandId", "path": "/thread/workspace/retryCommandId", "value": "command-failed"},
+    {"at": "/access/claim/success", "name": "认领回包外层夹带 label", "path": "/label", "value": "港口同事"},
+    {"at": "/sessions/list/success", "name": "不认识的工作区状态", "path": "/threads/0/workspace/state", "value": "broken"},
+    {"at": "/sessions/ready/success", "name": "详情缺 values", "path": "/thread/environment/values", "remove": true},
+    {"at": "/sessions/ready/success", "name": "详情缺 mounts", "path": "/thread/workspace/mounts", "remove": true},
+    {"at": "/sessions/ready/success", "name": "列出现有入口改不了的字段", "path": "/thread/environment/fields/0/id", "value": "executor"},
+    {"at": "/sessions/ready/success", "name": "可改字段缺所属参数", "path": "/thread/environment/fields/0/parameter", "remove": true},
+    {"at": "/sessions/failed/success", "name": "能重试却没有 operation", "path": "/operation", "remove": true},
+    {"at": "/sessions/failed/success", "name": "能重试却缺 operation.requestId", "path": "/operation/requestId", "remove": true},
+    {"at": "/sessions/failed/success", "name": "能重试而 operation.requestId 有 101 个字符", "path": "/operation/requestId", "value": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"}
+  ]
+}
