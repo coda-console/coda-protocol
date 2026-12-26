@@ -81,6 +81,69 @@ test('fileActions: actions on files by suffix, each handled by one of the plugin
     assert.match(actions(fileActions), refused, JSON.stringify(fileActions)?.slice(0, 80));
 });
 
+test('fileViewers and directoryViews each accept zero to ten entries', () => {
+  // Check each point directly so the limit on views itself cannot mask a missing limit here.
+  const views = Array.from({ length: 11 }, (_, i) => ({ id: `v${i}`, in: ['page'] }));
+  for (const [key, file, entries] of [
+    ['fileViewers', 'file-viewers.json', views.map(({ id }) => ({ view: id, extensions: ['md'] }))],
+    ['directoryViews', 'directory-views.json', views.map(({ id }) => id)],
+  ]) {
+    const check = value => contributionProblem(SCHEMAS[file], { contributes: { views, [key]: value } }, key);
+    assert.equal(check([]), null);
+    assert.equal(check(entries.slice(0, 10)), null);
+    assert.equal(check(entries), `contributes.${key}：${SCHEMAS[file].description}`);
+    assert.match(check({}), /须为数组/);
+  }
+});
+
+test('fileViewers: one entry per declared view, with one to twenty distinct single extensions', () => {
+  const view = { id: 'desk', title: '桌面', entry: 'desk.html' };
+  const viewer = { view: 'desk', extensions: ['md'] };
+  const check = fileViewers => checked({ contributes: { views: [view], fileViewers } });
+  const one = extensions => check([{ ...viewer, extensions }]);
+  const many = n => Array.from({ length: n }, (_, i) => `x${i}`);
+  assert.equal(one(['7z', 'a_b-c', 'a'.repeat(16)]), null);
+  assert.equal(one(many(20)), null);
+  for (const extension of ['tar.gz', '.md', 'MD', '', '-md', '_md', 'a'.repeat(17), 1])
+    assert.match(one([extension]), /^contributes\.fileViewers\[0\]\.extensions\[0\]/, JSON.stringify(extension));
+  for (const extensions of [[], ['md', 'md'], many(21), 'md'])
+    assert.match(one(extensions), /^contributes\.fileViewers\[0\]\.extensions/, JSON.stringify(extensions));
+  assert.equal(check([viewer, { ...viewer, extensions: ['txt'] }]), 'contributes.fileViewers：view 不能重复：desk');
+  assert.equal(check([{ ...viewer, view: 'other' }]), 'contributes.fileViewers[0].view：本插件 contributes.views 里声明过的一个视图 ID');
+  assert.match(check(['desk']), /^contributes\.fileViewers\[0\] 须为对象/);
+  assert.equal(check([{}]), 'contributes.fileViewers[0] 缺 view');
+  assert.equal(check([{ view: 'desk' }]), 'contributes.fileViewers[0] 缺 extensions');
+  assert.equal(check([{ ...viewer, extra: true }]), 'contributes.fileViewers[0] 里有不认识的键：extra');
+});
+
+test('directoryViews: each ID must name a distinct view whose in includes page', () => {
+  const view = { id: 'desk', title: '桌面', entry: 'desk.html' };
+  const views = [view, { ...view, id: 'side', in: ['side'] }, { ...view, id: 'both', in: ['side', 'page'] }];
+  const check = directoryViews => checked({ contributes: { views, directoryViews } });
+  assert.equal(check(['both']), null);
+  for (const id of ['desk', 'side', 'missing'])
+    assert.equal(check(['both', id]), `contributes.directoryViews[1]：${SCHEMAS['directory-views.json'].description}`, id);
+  assert.equal(check(['both', 'both']), `contributes.directoryViews：${SCHEMAS['directory-views.json'].description}`);
+});
+
+test('settingsFloat: one declared view, which need not have in', () => {
+  const view = { id: 'prefs', title: '设置', entry: 'prefs.html' };
+  const check = settingsFloat => checked({ contributes: { views: [view], settingsFloat } });
+  assert.equal(check({ view: 'prefs' }), null);
+  assert.equal(check({ view: 'other' }), 'contributes.settingsFloat.view：本插件 contributes.views 里声明过的一个视图 ID');
+  assert.equal(check({}), 'contributes.settingsFloat 缺 view');
+  assert.equal(check({ view: 'prefs', extra: true }), 'contributes.settingsFloat 里有不认识的键：extra');
+  assert.match(check([{ view: 'prefs' }]), /^contributes\.settingsFloat 须为对象/);
+});
+
+test('directoryViews and settingsFloat check ID syntax even when the referenced ID exists', () => {
+  for (const id of ['Desk', 'a_b', 'a'.repeat(41), 1]) {
+    const contributes = { views: [{ id, in: ['page'] }], directoryViews: [id], settingsFloat: { view: id } };
+    assert.match(contributionProblem(SCHEMAS['directory-views.json'], { contributes }, 'directoryViews'), /^contributes\.directoryViews\[0\]/);
+    assert.match(contributionProblem(SCHEMAS['settings-float.json'], { contributes }, 'settingsFloat'), /^contributes\.settingsFloat\.view/);
+  }
+});
+
 test('a command may not take Coda\'s own name `coda`; the old `coda-run`, `coda-event`, `coda-resources` are free', () => {
   const commands = name => ({ contributes: { commands: [{ name, command: 'run.sh' }] } });
   for (const name of ['coda-run', 'coda-event', 'coda-resources', 'coda-x', 'codas'])
@@ -241,9 +304,10 @@ test('the manifest\'s schema names only the general types; those of Coda\'s poin
     'protocols', 'protocolImplementations', 'optionalProtocolImplementations', 'reservedAccordKinds', 'records']);
   for (const type of TYPES) assert.ok(SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref.endsWith('.json'), type);
   assert.deepEqual(Object.keys(SCHEMAS).filter(file => !TYPES.some(type => SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref === file)).sort(),
-    ['agents.json', 'capabilities.json', 'commands.json', 'common.json', 'composer-modes.json',
+    ['agents.json', 'capabilities.json', 'commands.json', 'common.json', 'composer-modes.json', 'directory-views.json', 'file-viewers.json',
       'friend-streams.json', 'friend-tunnels.json', 'git-credentials.json', 'instructions.json', 'mcp-servers.json', 'model-providers.json', 'packaged-agents.json',
-      'plugin.json', 'repositories.json', 'setting.json', 'skills.json']);
+      'plugin.json', 'repositories.json', 'setting.json', 'settings-float.json', 'skills.json']);
+  assert.equal(manifestProblem({ contributes: { fileViewers: {}, directoryViews: {}, settingsFloat: [] } }), null);
   for (const [file, schema] of Object.entries(SCHEMAS)) assert.equal(schema.$id, `https://coda.pub/schemas/plugin/v2/${file}`);
 });
 
