@@ -17,7 +17,7 @@ test('the public types of a plugin are all declared', () => {
     'SpawnOptions', 'Process', 'NamedProcess', 'NamedProcesses', 'Settings', 'SettingsGetOptions', 'Entry', 'RecordValue', 'RecordFilter', 'RecordChange', 'Event', 'EventScope', 'EventOrigin', 'MachineEvent', 'ProtocolEvent', 'EmitEventOptions', 'EmitEventResult', 'Coda', 'ProtocolObject',
     'Contribution', 'ViewInstance', 'TransactInput', 'TransactScope', 'TransactResult', 'OpenStreamOptions', 'ServiceCaller', 'FriendCaller', 'ModelServiceApi', 'PhysicalModelService', 'LocalModelServiceHandle',
     'TunnelNode', 'TunnelEndpoint', 'TunnelError', 'OpenTunnelOptions', 'TunnelRelayOpening', 'TunnelRelayDecision', 'TunnelPeer', 'TunnelEndpointHandler', 'ServeTunnelHandlers',
-    'ManifestContributions', 'AgentDeclaration', 'PackagedAgentDeclaration']) assert.ok(declared.includes(name), `${name} 没有导出`);
+    'ManifestContributions', 'PluginFileAction', 'AgentDeclaration', 'PackagedAgentDeclaration']) assert.ok(declared.includes(name), `${name} 没有导出`);
 });
 
 test('views.register requires open, synchronous transact or both', () => {
@@ -67,6 +67,16 @@ test('ManifestContributions types the optional manifest keys, all optional', () 
   assert.match(body, /\breservedAccordKinds\?: string\[\];/);
   assert.match(body, /\bfriendStreams\?: \{ kind: string; streams: string\[\] \}\[\];/);
   assert.match(body, /\bfriendTunnels\?: \{ relay\?: boolean; endpoints\?: string\[\] \};/);
+});
+
+test('ManifestContributions types fileActions, shaped as the schema has them', () => {
+  const body = /export interface ManifestContributions \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  assert.match(body, /\bfileActions\?: readonly PluginFileAction\[\];/);
+  const action = /export interface PluginFileAction \{([\s\S]*?)\n\}/.exec(source)?.[1];
+  const { properties, required } = SCHEMAS['file-actions.json'].items;
+  const members = [...action.matchAll(/^  (\w+)(\??):/gm)];
+  assert.deepEqual(members.map(([, name]) => name), Object.keys(properties));
+  assert.deepEqual(members.filter(([, , optional]) => !optional).map(([, name]) => name), required);
 });
 
 test('ManifestContributions types agents and packagedAgents, shaped as the schemas have them', () => {

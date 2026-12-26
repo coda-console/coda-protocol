@@ -1044,6 +1044,8 @@ export interface ViewInstance {
  * here yet. Their shape is checked by `schemas/plugin/`; whether a protocol is on this machine and who is refused is the host's.
  */
 export interface ManifestContributions {
+  /** Actions on files, up to 10, each handled by one of this plugin's views (`schemas/plugin/file-actions.json`). */
+  fileActions?: readonly PluginFileAction[];
   /** Protocols the plugin implements if they are on this machine (`namespace/name@major`); with one absent the plugin still runs, only that implementation does not take effect. */
   optionalProtocolImplementations?: string[];
   /** Accord signature record kinds (`namespace/name`, the namespace the plugin's own ID) that only this plugin may publish, revoke or read. */
@@ -1056,6 +1058,25 @@ export interface ManifestContributions {
   agents?: AgentDeclaration[];
   /** Packaged agents this plugin declares (API Level 48): an agent wrapped to do one thing, which may call only what `grants` names. `grants: []` means it can only chat. */
   packagedAgents?: PackagedAgentDeclaration[];
+}
+
+/**
+ * One `contributes.fileActions` entry (`schemas/plugin/file-actions.json`): a one-off action in a file's context, long-press
+ * and preview menus. It neither changes what a single click previews nor becomes the file's default way to open.
+ */
+export interface PluginFileAction {
+  /** The ID, unique in the plugin's `fileActions`. */
+  id: string;
+  /** The ID of the view that handles it, one of this plugin's `contributes.views`. */
+  view: string;
+  /** One line, up to 40 characters; without it the client words the menu item from the view's `title`. */
+  title?: string;
+  /** An SF Symbol; without it the view's `icon` is used. */
+  icon?: string;
+  /** The file name suffixes it matches, 1–20, once each: lowercase, no leading dot, one or two segments (`md`, `board.json`). */
+  suffixes: string[];
+  /** What the platform must provide or the action declares: `path` (the file's absolute path on its machine), `write` (it changes the file). */
+  needs?: ('path' | 'write')[];
 }
 
 /** One `contributes.agents` entry (`schemas/plugin/agents.json`): a program that speaks ACP, how clients draw it and how Coda starts it. */

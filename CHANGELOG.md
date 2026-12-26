@@ -2,6 +2,15 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.102.0 — 2026-12-26
+
+插件可以给文件菜单增加由自己视图处理的动作。全是新增，稳定面未变（`contributes.fileActions` 暂不进 `stable/manifest.json`）。
+
+- 新增清单通用键 `contributes.fileActions`（`schemas/plugin/file-actions.json`），至多 10 项：文件的右键、长按与预览菜单里的单次动作，不改变单点默认预览，也不记为默认打开方式。
+- 每项必填 `id`（不重复）、`view`（本插件 `contributes.views` 里的视图 ID）、`suffixes`（1–20 个小写文件名后缀，单段或两段，不带前导点，如 `md`、`board.json`）；可选 `title`、`icon`、`needs`（`path`、`write`）。
+- `plugin.d.mts` 新增 `PluginFileAction`，`ManifestContributions` 加可选的 `fileActions`。
+- 这里只定清单形状，菜单与打开行为由 Coda 宿主和客户端另行接上。
+
 ## 6.101.0 — 2026-12-26
 
 新环境界面的接口：后端与 Mac、iPhone 客户端照同一份定义和样例对接。全是新增，`coda/work-environment@3` 与旧请求、旧应答的形状不变，稳定面未变。
