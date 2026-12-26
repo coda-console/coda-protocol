@@ -41,6 +41,46 @@ test('a view may provide the part types a session accepts, the same words as sta
     Object.keys(schema('protocol/v1/session.json').status.properties.accepts.properties));
 });
 
+test('fileActions: actions on files by suffix, each handled by one of the plugin\'s own views, up to 10', () => {
+  const view = { id: 'desk', title: '桌面', entry: 'desk.html' };
+  const action = { id: 'open-board', view: 'desk', suffixes: ['md', 'board.json'] };
+  const actions = fileActions => checked({ contributes: { views: [view], fileActions } });
+  const one = fields => actions([{ ...action, ...fields }]);
+  const refused = /^contributes\.fileActions/;
+
+  assert.equal(actions([]), null);
+  assert.equal(actions([action]), null);
+  assert.equal(one({ title: '看板', icon: 'rectangle.3.group', needs: ['path', 'write'] }), null);
+  for (const suffixes of [['md'], ['board.json'], ['7z', 'tar.gz', 'a_b-c'], ['a'.repeat(16) + '.' + 'b'.repeat(16)],
+    Array.from({ length: 20 }, (_, i) => `s${i}`)])
+    assert.equal(one({ suffixes }), null, JSON.stringify(suffixes));
+  for (const needs of [['path'], ['write']]) assert.equal(one({ needs }), null, JSON.stringify(needs));
+  assert.equal(actions(Array.from({ length: 10 }, (_, i) => ({ ...action, id: `a${i}` }))), null);
+
+  for (const suffix of ['a.b.c', '.md', 'MD', 'board.JSON', 'md.', '', '-md', '_md', 'a b', '*.md', 'a'.repeat(17), 1])
+    assert.match(one({ suffixes: [suffix] }), /^contributes\.fileActions\[0\]\.suffixes\[0\]/, JSON.stringify(suffix));
+  for (const suffixes of [[], ['md', 'md'], Array.from({ length: 21 }, (_, i) => `s${i}`), 'md'])
+    assert.match(one({ suffixes }), /^contributes\.fileActions\[0\]\.suffixes/, JSON.stringify(suffixes));
+  for (const needs of [[], ['read'], ['path', 'path'], 'path'])
+    assert.match(one({ needs }), /^contributes\.fileActions\[0\]\.needs/, JSON.stringify(needs));
+  for (const title of ['', ' ', '两\n行', 'x'.repeat(41), 1])
+    assert.match(one({ title }), /^contributes\.fileActions\[0\]\.title/, JSON.stringify(title));
+  for (const icon of ['', 'Key.Fill', 'key fill', 1])
+    assert.match(one({ icon }), /^contributes\.fileActions\[0\]\.icon/, JSON.stringify(icon));
+  assert.match(one({ id: 'Open' }), /^contributes\.fileActions\[0\]\.id/);
+
+  assert.equal(actions([action, action]), 'contributes.fileActions：id 不能重复：open-board');
+  assert.match(one({ view: 'other' }), /^contributes\.fileActions\[0\]\.view/);
+  assert.match(checked({ contributes: { fileActions: [action] } }), /^contributes\.fileActions\[0\]\.view/);
+  for (const key of ['extensions', 'default']) assert.match(one({ [key]: ['md'] }), refused, key);
+  for (const key of ['id', 'view', 'suffixes']) {
+    const { [key]: _, ...rest } = action;
+    assert.match(actions([rest]), refused, key);
+  }
+  for (const fileActions of [{}, null, ['open-board'], Array.from({ length: 11 }, (_, i) => ({ ...action, id: `a${i}` }))])
+    assert.match(actions(fileActions), refused, JSON.stringify(fileActions)?.slice(0, 80));
+});
+
 test('a command may not take Coda\'s own name `coda`; the old `coda-run`, `coda-event`, `coda-resources` are free', () => {
   const commands = name => ({ contributes: { commands: [{ name, command: 'run.sh' }] } });
   for (const name of ['coda-run', 'coda-event', 'coda-resources', 'coda-x', 'codas'])
@@ -197,7 +237,7 @@ test('executors is no type of Coda\'s: no schema checks it', () => {
 });
 
 test('the manifest\'s schema names only the general types; those of Coda\'s points are kept beside them, by file', () => {
-  assert.deepEqual(TYPES, ['configuration', 'services', 'setup', 'environment', 'path', 'views',
+  assert.deepEqual(TYPES, ['configuration', 'services', 'setup', 'environment', 'path', 'views', 'fileActions',
     'protocols', 'protocolImplementations', 'optionalProtocolImplementations', 'reservedAccordKinds', 'records']);
   for (const type of TYPES) assert.ok(SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref.endsWith('.json'), type);
   assert.deepEqual(Object.keys(SCHEMAS).filter(file => !TYPES.some(type => SCHEMAS['plugin.json'].properties.contributes.properties[type].$ref === file)).sort(),

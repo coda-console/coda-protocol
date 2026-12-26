@@ -79,6 +79,7 @@
         "environment": {"$ref": "environment.json"},
         "path": {"$ref": "path.json"},
         "views": {"$ref": "views.json"},
+        "fileActions": {"$ref": "file-actions.json"},
         "protocols": {"$ref": "protocols.json"},
         "protocolImplementations": {"$ref": "protocol-implementations.json"},
         "optionalProtocolImplementations": {"$ref": "optional-protocol-implementations.json"},
