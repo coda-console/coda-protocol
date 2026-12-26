@@ -188,7 +188,8 @@ function targetProblem({ composer, defaultTarget: target, agent }, ref, context)
 
 export function submissionRequestProblem(request, context = {}) {
   if (context.presets) return presetRequestProblem(request, context);
-  if (opening(request?.defaultTarget)) return context.workEnvironment ? '目标与已知的工作环境不符' : environmentOpenProblem(request);
+  if (opening(request?.defaultTarget)) return context.workEnvironment ? '目标与已知的工作环境不符'
+    : environmentOpenProblem(request) || (context.threadId != null ? '环境草稿键、目标或归属不符' : null);
   const problem = shape('request', request);
   if (problem) return problem;
   // Without agent, only a preset environment or session takes it.

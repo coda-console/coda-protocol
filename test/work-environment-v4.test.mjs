@@ -125,6 +125,12 @@ test('read as the history of a session, an opening is of that session and done',
   }
 });
 
+test('an opening is not asked for from a session there is already', () => {
+  const { post: { request } } = sections.submissions;
+  for (const context of [{}, { threadId: null }]) assert.equal(submissionRequestProblem(request, context), null);
+  assert.equal(submissionRequestProblem(request, { threadId: 'thread-new' }), '环境草稿键、目标或归属不符');
+});
+
 test('a row has nothing of the detail wherever rows are, and the detail has it', () => {
   const [row] = sections.sessions.list.success.threads, { ready, failed } = sections.sessions;
   const more = [['environment', { values: [] }], ['environment', { fields: [] }], ['workspace', { mounts: [] }], ['workspace', { error: '磁盘空间不够' }], ['workspace', { retryCommandId: 'command-failed' }]];
