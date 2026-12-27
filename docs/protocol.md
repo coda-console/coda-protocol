@@ -1383,10 +1383,10 @@ status：
 | `subject` | 受让方，`{ kind: "rootAuthor", key }`：`key` 是 `ed25519:` 加 64 位小写十六进制；或 `{ kind: "group", key }`：`key` 是群 ID，`grp:` 加 32 位小写十六进制（见下）。都不收别的键 |
 | Grant | `{ grantId, resource, subject, capability, conditions?, expiresAt?, state, createdAt, updatedAt, revokedAt?, display? }`，不收别的键 |
 
-`resource.kind` 二选一，别的写法（含 `openai-speech`、`gemini-generate` 等其他接口名，以及大写或带 `@N` 的写法）都拒绝：
+`resource.kind` 二选一，别的写法（含 `gemini-generate` 等其他接口名，以及大写或带 `@N` 的写法）都拒绝：
 
 - **协议名**（`命名空间/名字@大版本`），能力由那份定义的 `resourceCapabilities`（原生调用）或 `friendCapabilities`（好友委托）声明；
-- **原生模型接口名** `openai-completions`、`openai-responses`、`anthropic-messages` 之一（schema 里的 `modelKind`）：资源是宿主的一项模型服务，机主可按它的引用 `coda://<接口名>/<UUID>` 逐人授给好友。这时 `resource.id` 必须是那项服务的记录 ID，小写 UUID（8-4-4-4-12，同本仓其他 UUID），非 UUID、大写都拒绝；`list` 的筛选 `resource` 写了原生接口名又写了 `id`，`id` 也须是小写 UUID。这类资源没有协议定义，能力由宿主的模型服务组件声明（例如 `model-use`），本包不规定能力名与它的 `conditions`，持有机照样按宿主的声明核对。例：
+- **原生模型接口名** `openai-completions`、`openai-responses`、`anthropic-messages`、`openai-speech`（6.104.0 起）之一（schema 里的 `modelKind`）：资源是宿主的一项模型服务，机主可按它的引用 `coda://<接口名>/<UUID>` 逐人授给好友。这时 `resource.id` 必须是那项服务的记录 ID，小写 UUID（8-4-4-4-12，同本仓其他 UUID），非 UUID、大写都拒绝；`list` 的筛选 `resource` 写了原生接口名又写了 `id`，`id` 也须是小写 UUID。这类资源没有协议定义，能力由宿主的模型服务组件声明（例如 `model-use`），本包不规定能力名与它的 `conditions`，持有机照样按宿主的声明核对。例：
 
 ```json
 {"resource": {"kind": "openai-completions", "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b", "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"},
@@ -1395,7 +1395,7 @@ status：
 
 **群作受让方**（6.94.0 起）目前只保证读得进、留得住，**不表示可以放行**：Grant（各操作的结果）与 `list` 的筛选收 `group`，`issue` 的输入仍只收 `rootAuthor`；准入时 `group` 的授权不匹配任何人，机主能查看、能撤销。先收下这种格式，是为了以后写过群授权的授权簿退回这一版时，整本仍读得出。比对受让方须先比 `kind` 再比 `key`；不认识的受让方单独显示，不让整页失败。
 
-**兼容风险**：原生模型接口名是 6.66.0 新加的。仍按旧 schema 校验授权簿的旧后端，读到一份原生模型授权就可能判整本授权簿不合法、整本加载失败（不只是那一份授权），具体行为以宿主的说明为准。
+**兼容风险**：原生模型接口名是 6.66.0 新加的，其中 `openai-speech` 是 6.104.0 新加的。仍按旧 schema 校验授权簿的旧后端，读到一份原生模型授权就可能判整本授权簿不合法、整本加载失败（不只是那一份授权），具体行为以宿主的说明为准。
 
 Grant 里：`capability` 是资源种类声明的一项能力名（写法同操作名）；`conditions` 按目标能力的声明由持有机核对（规则见下）；`expiresAt`、`createdAt`、`updatedAt`、`revokedAt` 是 Unix 毫秒时间戳，非负安全整数；`state` 是 `active`、`revoked`、`expired` 之一；`display` 是按受众裁剪的展示投影 `{ resourceTitle?, resourceKindTitle?, capabilityTitle?, scopeSummary? }`，只供显示，不作授权判断。
 

@@ -29,7 +29,7 @@
       "result": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
-          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名"},
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages", "openai-speech"], "description": "宿主原生模型服务的接口名"},
           "target": {
             "type": "object",
             "description": "分享的是哪一样",
@@ -74,7 +74,7 @@
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$defs": {
-          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages"], "description": "宿主原生模型服务的接口名"},
+          "modelKind": {"enum": ["openai-completions", "openai-responses", "anthropic-messages", "openai-speech"], "description": "宿主原生模型服务的接口名"},
           "target": {
             "type": "object",
             "description": "问的是哪一样",
