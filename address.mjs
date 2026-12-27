@@ -93,11 +93,11 @@ function partsOf(address, ...added) {
   let size = 'coda://.//'.length + publisher.length + module.length + type.length + id.length;
   for (const given of [own(address, 'parameters'), ...added]) {
     if (!Array.isArray(given)) return null;
-    const { length } = given;
+    const length = own(given, 'length');
     if (!Number.isInteger(length) || length < 0 || length > MAX_PARAMETERS - pairs.length) return null;
     for (let index = 0; index < length; index++) {
       const pair = own(given, index);
-      if (!Array.isArray(pair) || pair.length !== 2) return null;
+      if (!Array.isArray(pair) || own(pair, 'length') !== 2) return null;
       const key = own(pair, 0), value = own(pair, 1);
       if (typeof key !== 'string' || typeof value !== 'string' || !isKey(key) || !isValue(value)) return null;
       size += escapedLength(key) + escapedLength(value) + 2;
@@ -242,7 +242,8 @@ export function decodeReference(input, { registered, knownHolder } = {}) {
   const kind = lower(segments[0]);
   if (!KIND.test(kind)) return no('bad_kind');
   const id = kind === 'shared-sessions' ? segments[1] : lower(segments[1]);
-  if (!(kind === 'shared-sessions' ? isID(id) : UUID.test(id))) return no('bad_id');
+  // A shared session's ID is a binding's, taken as it was given: a UUID in upper case is one too.
+  if (!(kind === 'shared-sessions' ? ID.test(id) && !id.includes('..') : UUID.test(id))) return no('bad_id');
   const anchor = fragment === null ? null : lower(fragment);
   if (anchor !== null && (kind !== 'threads' || !ANCHOR.test(anchor))) return no('bad_anchor');
   const parts = mark < 0 ? [] : body.slice(mark + 1).split('&').filter(part => part !== ''), parameters = [], values = new Map();

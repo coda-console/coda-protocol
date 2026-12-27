@@ -192,6 +192,14 @@ test('nothing but an array of own pairs of own strings makes a parameter', () =>
     assert.equal(appendParameters(at, parameters), null, String(length));
     assert.equal(formatAddress({ ...at, parameters }), null, String(length));
   }
+  // A length the proxy only says: the list is read at the length it holds, and a triple is no pair.
+  const saying = (list, said) => new Proxy(list, { get: (target, key) => key === 'length' ? said : target[key] });
+  const shortened = saying([['a', '1'], ['b', '2']], 1);
+  assert.equal(formatAddress({ ...at, parameters: shortened }), `${AGENT}?a=1&b=2`, 'shortened list: formatted');
+  assert.equal(formatAddress(appendParameters(at, shortened)), `${AGENT}?a=1&b=2`, 'shortened list: appended');
+  const disguised = [saying(['a', '1', '2'], 2)];
+  assert.equal(formatAddress({ ...at, parameters: disguised }), null, 'triple as a pair: formatted');
+  assert.equal(appendParameters(at, disguised), null, 'triple as a pair: appended');
   assert.equal(appendParameters(parseAddress(`${AGENT}?a=1${'&a=1'.repeat(63)}`), [['a', '1']]), null);
   const { parameters, ...bare } = at;
   for (const [name, address] of Object.entries({ inherited: Object.create(at), 'inherited parameters': Object.assign(Object.create({ parameters: [['a', '1']] }), bare),
