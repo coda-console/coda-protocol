@@ -84,6 +84,7 @@ protocolShortName('coda/run@1'); // 'coda-1run-21'
 | `permissions` | 权限组名 → `{ title, trial?, operations?, streams?, events?, read?, sessions? }`，可选（见「权限组」） |
 | `resourceCapabilities` | 能力名 → `{ title, operations }`，可选（见「原生调用的资源能力」） |
 | `friendCapabilities` | 能力名 → `{ title, operations?, streams?, conditions?, give? }`，可选（见「好友共享能力」） |
+| `capabilities` | 能力名 → `{ title, operations?, streams?, events?, read?, audiences }`，可选；把上面三个键合成一种写法，不能与它们同时写（见「统一的能力声明」） |
 
 `spec`、`status`、`input`、`result` 都是 JSON Schema draft 2020-12，只引用自己文档里的 `#/$defs/...`，不引用别的文件。`input` 必有。操作的输出二选一：
 
@@ -318,6 +319,8 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 
 ### 权限组
 
+本节的 `permissions` 也可以改用 `capabilities` 写，给 `plugin`，见「统一的能力声明」。
+
 一切对插件开放的能力都以协议提供，权限挂在协议上：定义用 `permissions` 把自己的操作、流、事件与记录的读取分成组，插件在清单的 `uses`（必需）或 `optionalUses`（可选）里声明用到哪些组，没声明的调用被宿主拒绝。组名的写法同操作名（小写字母开头，只用小写字母、数字和「-」，至多 64 个字符）。每组：
 
 | 字段 | 含义 |
@@ -358,6 +361,8 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 
 ### 原生调用的资源能力
 
+本节的 `resourceCapabilities` 也可以改用 `capabilities` 写，给 `owner`，见「统一的能力声明」。
+
 插件在 `contributes.protocols` 的记录协议定义上写 `resourceCapabilities`，省略即关闭。能力名写法同操作名，至多 50 项。每项只写给人看的 `title` 和恰含一个本定义操作名的 `operations` 数组，不接流或条件。只有事件的协议不能写这个字段。两类能力共用授权簿，同一协议内不得与 `friendCapabilities` 重名。扩大范围要另起能力并重授。插件权限组和好友委托都不因此开放。
 
 | 定义 | `resourceCapabilities` 示例 |
@@ -372,6 +377,8 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 首期只允许经认证的原生机主调用已开放项，无需自授。持有机只在本机核对真实记录、提供方、操作实现和当前声明，不转发。其他个人根须等对应入口开放，届时按记录、能力和认证根现查有效授权。每次 `safe` 查询重新核权和求值，撤权中断在途读取，不交付结果。写操作在交付前重核，包括排队、恢复和重试。撤权阻止新执行，已交付的写不保证回滚。回包丢失见「原生写调用的只读查回」。
 
 ### 好友共享能力
+
+本节的 `friendCapabilities` 也可以改用 `capabilities` 写，给 `friend`，见「统一的能力声明」。
 
 定义可以写 `friendCapabilities`，**显式**声明这个种类的哪些操作与流可以经资源授权（`coda/resource-grant@1`）共享给好友。不写就是没有任何共享能力：好友经委托到不了这个种类的任何操作与流。它和 `permissions` 互不相干：权限组不会因此整组对好友开放，能力也不是插件可以申请的东西；一项能力只放行它自己列出的操作与流。键是能力名（写法同操作名，至多 50 项），值是：
 
@@ -446,6 +453,52 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
   "session-read": {"title": "查看会话（只读）", "streams": ["friend-read"]}
 }
 ```
+
+### 统一的能力声明
+
+`capabilities` 把 `permissions`、`resourceCapabilities`、`friendCapabilities` 合成一种写法：能做什么写一次，给谁在 `audiences` 里逐个写明，没写的受众一律没有。
+
+```json
+"capabilities": {
+  "read": {"title": "查看记录", "read": true, "audiences": {"plugin": {"trial": true}}},
+  "submit": {"title": "上报观测窗口", "operations": ["report"], "audiences": {"owner": {}, "plugin": {"sessions": true}}},
+  "session-read": {"title": "查看会话（只读）", "streams": ["friend-read"], "audiences": {"friend": {}}}
+}
+```
+
+每项必填 `title` 与 `audiences`（至少一个受众），`operations`、`streams`、`events`、`read` 至少写一个。三个数组写了就至少一项，`read` 只能写 `true`。各受众：
+
+| 受众 | 对应的旧键 | 可写的字段 | 限制 |
+| --- | --- | --- | --- |
+| `plugin` | `permissions` | `trial`、`sessions` | 与权限组相同：每个操作、流、事件至多属于一项；有 `events` 的只放事件，不能写 `sessions`；写了 `sessions` 的至少有一个操作或一条流。写成 `false` 也算写了 |
+| `owner` | `resourceCapabilities` | 无，写 `{}` | 恰好一个操作，没有 `streams`、`events`、`read` |
+| `friend` | `friendCapabilities` | `conditions`、`give` | 至少一个操作或一条流，没有 `events`、`read`；`conditions`、`give` 的规则见「好友共享能力」 |
+
+- **两种写法不能混用**：写了 `capabilities` 就不能再写任何一个旧键，写成 `{}` 也不行。Schema、`definitionProblem`、`normalizeCapabilities` 与 `loadDefinition` 都会拒绝。旧写法照旧可用。
+- **每种受众至多 50 项**，与旧键相同，由 `definitionProblem` 分受众数。
+- **`owner` 与 `friend` 不能同写在一项里**：两者共用授权簿，给已有的机主能力补上 `friend`，会让已签出的授权多出好友入口。要都开放就写成两项。
+- **一个名字只有一份内容**：同一能力名不能对不同受众有不同的标题、操作或流，要不同内容就取不同名字。只有旧键能写出这种同名异义的定义，它们照收，归一后各成一行、内容不变，但不能改写成 `capabilities`。
+- 没有记录的协议（只有 `events`）只能把事件开放给 `plugin`。
+- `conditions: false` 不等于没写：它是合法的 JSON Schema，任何取值都不合，所以这项能力授不出去。
+
+它与插件清单的 `contributes.capabilities`（流程用的能力名数组）只是同名，互不相干。6.104.0 及以前的校验不收 `capabilities`，后端目前也还没有接上；插件要用它，须等到支持它的 Level 并写进 `engines.coda`。本包自带的定义仍用旧写法。
+
+**归一**　`@coda-console/protocol/capabilities`（`capabilities.mjs`，类型在 `capabilities.d.mts`；`@coda-console/protocol/protocol` 也导出同一组函数）把两种写法读成同一种结果：
+
+```js
+import { capabilityFor, loadDefinition, normalizeCapabilities, olderDefinition } from '@coda-console/protocol/capabilities';
+
+const loaded = loadDefinition(definition); // 先过 definitionProblem；四个能力键都没了，只有 capabilityRows
+capabilityFor(loaded.capabilityRows, 'friend', 'session-read'); // 一行，或 null
+olderDefinition(loaded); // 改写成三个旧键，发给还不认识 capabilities 的机器
+```
+
+- 每行是一个受众的一项能力：`{ audience, name, title, operations, streams, events, read, trial, sessions, conditions, give }`，没写的给空数组、`false` 或 `null`。先按 `plugin`、`owner`、`friend`，再按声明顺序，结果深冻结。
+- 查找必须给受众，没有只按名字查的函数。权限组与好友能力同名时是两行，不会因为申请了权限组就有好友授权，反过来也一样。
+- `loadDefinition` 只认自己给出的对象，已装载的原样返回。别处写的 `capabilityRows`，包括把装载结果摊开复制的，一律抛 `TypeError`；要改就改原始定义再装载。
+- `olderDefinition` 只在发给旧机器时用。`definitionProblem` 收下的定义，投影后 6.104.0 的校验都收，再归一的结果与原来相等。
+
+共用测试向量是 `vectors/capabilities.json`，说明见 [`vectors/README.md`](../vectors/README.md)。
 
 ## 插件清单
 

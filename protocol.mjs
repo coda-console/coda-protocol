@@ -3,6 +3,7 @@
 // Nothing here reads a live Coda store or decides who may call what.
 import { readFileSync } from 'node:fs';
 import Ajv2020 from 'ajv/dist/2020.js';
+import { CAPABILITY_AUDIENCES, capabilityFormProblem } from './capabilities.mjs';
 import { RESOURCE_PROTOCOL } from './resource-protocol.mjs';
 import { explain, newAjv } from './validate.mjs';
 
@@ -34,6 +35,7 @@ export const AGENT_RUNTIME_PROTOCOL = read('agent-runtime.json');
 const { capabilities, readiness } = AGENT_RUNTIME_PROTOCOL.spec.properties;
 export const RUNTIME_CATALOG_FIELDS = Object.freeze({ capabilities, readiness });
 export { RESOURCE_PROTOCOL };
+export * from './capabilities.mjs';
 export const CORE_PROTOCOLS = Object.freeze(Object.fromEntries(
   [RUN_PROTOCOL, AGENT_PROTOCOL, AGENT_GATEWAY_PROTOCOL, SESSION_PROTOCOL, ENVIRONMENT_PROTOCOL, CARD_PROTOCOL, RESOURCE_PROTOCOL].map(protocol => [protocol.name, protocol])));
 
@@ -275,8 +277,42 @@ function resourceProblem({ spec, resource }, where) {
   return null;
 }
 
+// Written as `capabilities`: what only this way can say wrong is checked here; the rest as the older keys are, of the very
+// entries written (their conditions not copied), sorted by audience, each problem told where it was written. Each audience has
+// no more than an older key may hold, so that every definition taken can be said in them.
+const AUDIENCE_MAX = 50;
+function unifiedProblem(definition, where) {
+  const entries = Object.entries(definition.capabilities);
+  for (const audience of CAPABILITY_AUDIENCES) {
+    const count = entries.filter(([, { audiences }]) => Object.hasOwn(audiences, audience)).length;
+    if (count > AUDIENCE_MAX) return `${where}.capabilities：给 ${audience} 的能力至多 ${AUDIENCE_MAX} 项，现在有 ${count} 项`;
+  }
+  for (const [name, entry] of entries) {
+    const at = `${where}.capabilities.${name}`, { plugin, owner, friend } = entry.audiences;
+    if (plugin && Object.hasOwn(plugin, 'sessions') && entry.events)
+      return `${at}.audiences.plugin.sessions：有 events 的能力只放事件，不能写 sessions，写 false 也不行`;
+    if (plugin && Object.hasOwn(plugin, 'sessions') && !entry.operations && !entry.streams)
+      return `${at}.audiences.plugin.sessions：写了 sessions 的能力至少要有一个操作或一条流，只有 read 不够`;
+    if (owner && friend) return `${at}.audiences：owner 与 friend 共用授权簿，不能同写在一项能力里，请分成两项`;
+    if ((owner || friend) && !protocolHasRecords(definition)) return `${at}.audiences：没有记录的协议（没写 spec、status）只能把事件开放给 plugin`;
+    if (owner && (entry.operations?.length !== 1 || entry.streams || entry.events || entry.read))
+      return `${at}：owner 能力须恰好写一个操作，不能有 streams、events、read`;
+    if (friend && (entry.events || entry.read)) return `${at}：friend 能力不能有 events、read`;
+  }
+  const { spec, operations, streams, events } = definition;
+  const [permissions, resourceCapabilities, friendCapabilities] = CAPABILITY_AUDIENCES.map(audience => Object.fromEntries(entries
+    .filter(([, { audiences }]) => Object.hasOwn(audiences, audience)).map(([name, { audiences, ...does }]) => [name, { ...does, ...audiences[audience] }])));
+  const problem = recordsProblem({ spec, operations, streams, permissions }, where) ?? permissionsProblem({ operations, streams, events, permissions }, where)
+    ?? capabilitiesProblem({ operations, streams, resourceCapabilities, friendCapabilities }, where);
+  return problem && where + problem.slice(where.length)
+    .replace(/^\.friendCapabilities\.([a-z0-9-]+)\.(conditions|give)/, '.capabilities.$1.audiences.friend.$2')
+    .replace(/^\.(?:permissions|resourceCapabilities|friendCapabilities)\./, '.capabilities.');
+}
+
 // `namespace`: the plugin ID a manifest owns definitions under; omitted for core definitions and standalone checks.
 export function definitionProblem(definition, { namespace = null, where = '协议定义' } = {}) {
+  const form = capabilityFormProblem(definition, where);
+  if (form) return form;
   if (!definitionCheck(definition))
     return explain(definitionCheck.errors, where, [PROTOCOL_DEFINITION],
       { style: 'description', required: 'property', schemaBase: PROTOCOL_DEFINITION.$id, leadingDot: true });
@@ -286,7 +322,7 @@ export function definitionProblem(definition, { namespace = null, where = '协�
     return `${where}.name：命名空间须为「${namespace}」，不能在自己的命名空间之外定义协议`;
   const eventing = eventsProblem(definition, parsed.namespace, where);
   if (eventing) return eventing;
-  const recording = recordsProblem(definition, where);
+  const recording = definition.capabilities ? unifiedProblem(definition, where) : recordsProblem(definition, where);
   if (recording) return recording;
   const grouping = permissionsProblem(definition, where);
   if (grouping) return grouping;

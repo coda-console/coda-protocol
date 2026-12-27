@@ -363,6 +363,25 @@ header 恰好是 11 个字段。
 - 客户端：尚未接入。接入时除 `scopes`、`replays` 外每段都跑，`files` 的 `path` 对照 `CodaReference.Address.filePath`。
 - 后端：尚未接入。接入时 `replays` 用真实入口与验票代码跑。
 
+## capabilities
+
+**用途**：协议定义的能力声明，旧三键（`permissions`、`resourceCapabilities`、`friendCapabilities`）与 `capabilities` 怎样归一成同一种结果，哪些写法要拒绝。规则见[统一的能力声明](../docs/protocol.md#统一的能力声明)。只供 JS 用，客户端不读协议定义的能力，不用接入。
+
+| 段 | 每条的字段与断言 |
+| --- | --- |
+| `same` | 同一份定义的旧写法 `older` 与新写法 `unified`，都合法，归一都得 `rows` |
+| `older` | 只有旧键写得出的同名异义定义 `definition`，归一得 `rows`，各受众一行、互不覆盖 |
+| `limits` | 按 `plugin`、`owner`、`friend` 的项数造一份 `capabilities`，每项只给一个受众，`definitionProblem` 得 `problem`，`null` 是合法 |
+| `refused` | `definitionProblem(definition)` 的报错以 `problem` 开头 |
+| `conditions` | 好友能力的条件 `conditions` 归一后不变，编译后收 `accepts`、拒 `refuses` 里的每个值。`false` 不等于没写 |
+
+**来源**：能力合一的规格。`rows` 与 `problem` 照规格手写，不由实现生成。
+
+**接入**：
+
+- 本包：`test/capabilities.test.mjs` 跑全部各段。合法的定义还要经 `olderDefinition` 改写成旧键，由 npm 上的 6.104.0（开发依赖 `@coda-console/protocol-baseline`）校验，再归一与原来相等。
+- 后端：尚未接入。接入时装载入口对 `same`、`older` 得同样的 `rows`，对 `refused` 拒绝。
+
 ## friend-graph-v1
 
 **用途**为核对好友记录的原始签名、折叠、配额和分区合并。此文件保留两端现有 fixture 的全部字节，包括负例。SHA-256 为 `7bc7511a51650b4b6111d11eb608969ff832defa49a474d2512e362f08f16625`。不要重新排版。
