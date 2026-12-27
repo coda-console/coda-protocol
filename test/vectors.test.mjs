@@ -3,7 +3,7 @@
 // invitation envelope are run through the reference implementation below (node:crypto), the other vectors through their rules.
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
@@ -20,6 +20,7 @@ const ajv = () => new Ajv({ allErrors: true, strict: true, logger: { log() {}, w
 test('every vector is exported, is a file of the package, and conforms to its schema', async () => {
   assert.equal(pkg.exports['./vectors/*'], './vectors/*');
   assert.ok(pkg.files.includes('vectors'));
+  assert.deepEqual(readdirSync(new URL('../vectors/', import.meta.url)).filter(file => file.endsWith('.schema.json')).sort(), NAMES.map(name => `${name}.schema.json`).sort());
   const checker = ajv().addSchema(read('../client/common.schema.json'));
   for (const name of NAMES) {
     const exported = await import(`@coda-console/protocol/vectors/${name}.json`, { with: { type: 'json' } });

@@ -2,6 +2,18 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.105.0 — 2026-12-27
+
+对象有了统一的地址写法，协议定义的三套能力声明可以合写成一个 `capabilities`。全是新增，稳定面（`stable/`）没有改动；后端与客户端尚未接上。
+
+- 新增 `@coda-console/protocol/address`（`address.mjs`、`address.d.mts`，纯函数、零依赖）：对称对象地址 `coda://<发布者.模块>/<类型>/<ID>[?参数]`，只有一种写法，`formatAddress(parseAddress(x)) === x`；参数只能用 `appendParameters` 追加。`decodeReference` 新旧引用都收，插件的旧记录只查 `createRegistrations(holder, entries)` 给出的持有机登记；另有 `recordOf`，以及只供审计显示的 `decodeScope`。见[对象地址](docs/protocol.md#对象地址)。
+- 内置类型表 `BUILTIN_TYPES` 共 26 种，发布者都是 `coda`：`session/{thread,external}`、`agent/{instance,gateway,sandbox,runtime,runtime-gateway,quota}`（`gateway` 已退役）、`model/{source,receiver}`、`workflow/{workflow,run,group}`、`run/run`、`card/card`、`project/project`、`environment/{environment,external}`、`machine/{machine,inbox}`、`plugin/shared`、`resource/{type,sample}`、`access/{grant-book,share-receiver}`、`composer/composer`。没有地址的协议列在 `UNADDRESSABLE`。
+- 协议定义新增可选键 `capabilities`：能力写一次，给 `plugin`、`owner`、`friend` 哪个受众在 `audiences` 里写明，每种受众至多 50 项。见[统一的能力声明](docs/protocol.md#统一的能力声明)。
+- 新增 `@coda-console/protocol/capabilities`（`./protocol` 也导出同一组函数）在输入边界归一两种写法：`normalizeCapabilities` 读成按受众分开的行，`loadDefinition` 装载后只留 `capabilityRows`，查找用 `capabilitiesFor`、`capabilityFor`，都要给受众。
+- `permissions`、`resourceCapabilities`、`friendCapabilities` 照旧可用，但不能与 `capabilities` 混写；本包自带的定义仍是旧写法。发给只认旧键的机器时，用 `olderDefinition` 做出站投影，归一结果不变。
+- **兼容**：6.104.0 及以前的校验不收 `capabilities`，插件要等支持它的 Coda Level 并写进 `engines.coda` 后才能用。
+- 新增跨语言测试向量 `address`、`address-failures`，以及只供 JS 用的 `capabilities`，各带 schema。
+
 ## 6.104.0 — 2026-12-27
 
 好友授权的资源可以是语音合成服务。插件写法、稳定面不变。
