@@ -105,9 +105,11 @@ ACP 只允许在一轮（`session/prompt`）进行时交互。Agent 在两轮之
   不影响设置、分组与执行；插件应保留版本、上下文变体等辨认所需的信息。没声明时保持原有显示。
 - <a id="恢复会话"></a>**恢复会话**：`session/load` 会把整段历史重放一遍，`session/resume` 只接上上下文、不重放。会话在另一台机器借来的 Agent 上时，重放要整段跨机传，
   所以 Agent 声明了 `sessionCapabilities.resume` 就用 `session/resume`；没声明的，以及本机会话，用 `session/load`。两者带的参数相同（`cwd`、`mcpServers`、`additionalDirectories`、`systemPrompt`），
-  声明了 `resume` 的 Agent 对两者要同样处理：指令照样生效，MCP 工具照样连上，模型与配置项照样在结果里报出，命令列表与标题照样发。`session/resume` 回错误时，
-  Coda 改用 `session/load` 再问一次，以它的结果为准；回 -32000，或 `error.data.code` 写明暂不可用的除外。仍用 `session/load` 时，出借端在答复之前不转发重放的
-  用户消息、回复、思考、工具记录和计划，其他更新照常转发。
+  声明了 `resume` 的 Agent 对两者要同样处理：指令照样生效，MCP 工具照样连上，模型与配置项照样在结果里报出，命令列表与标题照样发。`session/resume` 回了
+  JSON-RPC 错误（整数 `code`）时，Coda 在同一条连接上改用 `session/load` 再问一次，以它的结果为准。两种错误不再问、直接按原错误处理：`code` 为 -32000（未登录），以及带了非空 `error.data.code` 的，
+  不论填的是什么值、`code` 是多少；所以想让 Coda 改用 `session/load`，就不要填 `error.data.code`。连接断开、超时不是 Agent 的回答，也不再问。
+  仍用 `session/load` 时，出借端在答复之前不转发重放的用户消息、回复、思考、工具记录和计划，其他更新照常转发。这由出借端的 Coda 后端过滤，要它更新到带这项过滤的版本才有；
+  更旧的出借端仍会把重放的历史整段传过来，借用端收到后丢弃，不当作会话内容。Agent 不用为此做什么，照 ACP 重放即可。
 - **未登录**：Agent 在 `initialize`、`session/new`、`session/load` 或 `session/resume` 回错误 -32000（ACP 的 `auth_required`）时，Coda 告诉用户这个 Agent 未登录，
   到「资源」里添加（面板的登录（Coda 的 docs/plugins.md「面板的登录」））；Coda 不调用 `authenticate`，也不按错误文字猜。
 - **Agent 版本**：`initialize` 结果的 `agentInfo`（ACP 的 `name`、`version`）填**实际运行的那个 Agent**：包装了别家 CLI 或 SDK 的插件，
