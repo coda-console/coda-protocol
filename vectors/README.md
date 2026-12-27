@@ -334,7 +334,7 @@ header 恰好是 11 个字段。
 | 段 | 每条的字段与断言 | 谁跑 |
 | --- | --- | --- |
 | `types`、`unaddressable` | 与 `BUILTIN_TYPES`、`UNADDRESSABLE` 逐项相等 | 两端 |
-| `holders`、`registered` | 下面引用用到的已知机器，与其中一台（`holder`）的登记 | 两端 |
+| `holders`、`registered` | 下面引用用到的已知机器，与其中一台（`holder`）的登记和插件复数名（`plurals`：复数名 → 协议名）。`plurals` 只对 `holder` 与没写机器的引用给出 | 两端 |
 | `addresses` | `text` 解析得 `address`，格式化回 `text` | 两端 |
 | `refused` | 解析给出 `code`。超长的用 `repeat`（前缀、单元、次数、后缀）代替 `text` | 两端 |
 | `references`、`refusedReferences` | 用上面的机器与登记读 `text`，得 `reference` 或 `code` | 两端 |

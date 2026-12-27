@@ -19,6 +19,9 @@ const lower = text => text.replace(/[A-Z]/g, letter => String.fromCharCode(lette
 const isText = (value, limit) => typeof value === 'string' && value.length <= limit && value.isWellFormed();
 const own = (object, key) => Object.getOwnPropertyDescriptor(object, key)?.value;
 const isID = value => ID.test(value) && !value.includes('..') && (UUID.test(value) || !UUID.test(lower(value)));
+const isPluginProtocol = value => isText(value, 200) && isProtocol(value) && !value.startsWith('coda/');
+// The ID of a plugin's older record, the same to register and to read: as it was written, its case kept.
+const isRecordID = value => isText(value, 200) && isID(value);
 const isKey = value => value !== '' && isText(value, MAX_KEY) && sizeOf(value) <= MAX_KEY && !HIDDEN.test(value);
 const isValue = value => isText(value, MAX_VALUE) && sizeOf(value) <= MAX_VALUE && !HIDDEN.test(value);
 const escaped = value => encodeURIComponent(value).replace(/[!'()*]/g, mark => `%${mark.charCodeAt(0).toString(16).toUpperCase()}`);
@@ -184,7 +187,7 @@ export function createRegistrations(holder, entries) {
     addresses.add(address);
     for (const record of given) {
       const { protocol, id } = record ?? {};
-      if (!isText(protocol, 200) || !isProtocol(protocol) || protocol.startsWith('coda/') || !isText(id, 200) || !isID(id)) return no('bad_registration');
+      if (!isPluginProtocol(protocol) || !isRecordID(id)) return no('bad_registration');
       if (records.has(`${protocol}/${id}`)) return no('duplicate_record');
       records.set(`${protocol}/${id}`, address);
     }
@@ -192,12 +195,15 @@ export function createRegistrations(holder, entries) {
   return yes((asked, protocol, id) => (asked === null || asked === holder ? records.get(`${protocol}/${id}`) ?? null : null));
 }
 
+const isInterface = kind => BUILTIN_TYPES.some(({ interfaces }) => interfaces.includes(kind));
+// The protocol an older reference's kind says of itself: by an alias of Coda's or by its escaped name.
+const namedProtocol = kind => BUILTIN_TYPES.flatMap(({ aliases }) => aliases).find(alias => alias.kind === kind)?.protocol ?? protocolOf(kind);
+
 // What an older reference names of its own: its protocol or model interface, and its object, or why that cannot be said here.
-function placed(holder, kind, id, registered) {
+function placed(holder, kind, protocol, id, registered) {
   const nowhere = (unresolved, protocol = null) => ({ protocol, interface: unresolved === 'interface' ? kind : null, address: null, unresolved });
   if (LOCATORS.includes(kind)) return nowhere('locator');
-  if (BUILTIN_TYPES.some(({ interfaces }) => interfaces.includes(kind))) return nowhere('interface');
-  const protocol = BUILTIN_TYPES.flatMap(({ aliases }) => aliases).find(alias => alias.kind === kind)?.protocol ?? protocolOf(kind);
+  if (isInterface(kind)) return nowhere('interface');
   if (!protocol) return nowhere('unknown-kind');
   if (UNADDRESSABLE.includes(protocol)) return nowhere('unaddressable', protocol);
   const found = typeOf(protocol);
@@ -216,7 +222,7 @@ function trimmed(text) {
   return text.slice(start, end);
 }
 const hasMessages = ({ publisher, module, type }) => publisher === 'coda' && module === 'session' && type === 'thread';
-export function decodeReference(input, { registered, knownHolder } = {}) {
+export function decodeReference(input, { registered, knownHolder, protocolForPlural } = {}) {
   if (typeof input !== 'string') return no('not_text');
   if (input.length > MAX_REFERENCE) return no('too_long');
   if (!input.isWellFormed()) return no('not_text');
@@ -241,9 +247,17 @@ export function decodeReference(input, { registered, knownHolder } = {}) {
   if (segments.length !== 2) return no('bad_path');
   const kind = lower(segments[0]);
   if (!KIND.test(kind)) return no('bad_kind');
-  const id = kind === 'shared-sessions' ? segments[1] : lower(segments[1]);
-  // A shared session's ID is a binding's, taken as it was given: a UUID in upper case is one too.
-  if (!(kind === 'shared-sessions' ? ID.test(id) && !id.includes('..') : UUID.test(id))) return no('bad_id');
+  // Coda's aliases, the escaped names, the locators and the model interfaces are reserved: the holder is asked for a plugin's plural
+  // of no such kind, so none takes one over, and of no machine it is not known to be.
+  const named = namedProtocol(kind), asks = !named && !LOCATORS.includes(kind) && !isInterface(kind) && protocolForPlural;
+  const stranger = () => holder !== null && knownHolder?.(holder) !== true;
+  if (asks && stranger()) return no('unknown_holder');
+  const said = asks ? protocolForPlural(holder, kind) : null, protocol = named ?? (isPluginProtocol(said) ? said : null);
+  const plugin = protocol !== null && !protocol.startsWith('coda/');
+  // A shared session's ID is a binding's, taken as it was given: a UUID in upper case is one too. A plugin record's keeps its case
+  // likewise, though a UUID of one is read in either.
+  const id = kind === 'shared-sessions' || (plugin && !UUID.test(lower(segments[1]))) ? segments[1] : lower(segments[1]);
+  if (!(kind === 'shared-sessions' ? ID.test(id) && !id.includes('..') : plugin ? isRecordID(id) : UUID.test(id))) return no('bad_id');
   const anchor = fragment === null ? null : lower(fragment);
   if (anchor !== null && (kind !== 'threads' || !ANCHOR.test(anchor))) return no('bad_anchor');
   const parts = mark < 0 ? [] : body.slice(mark + 1).split('&').filter(part => part !== ''), parameters = [], values = new Map();
@@ -254,9 +268,10 @@ export function decodeReference(input, { registered, knownHolder } = {}) {
     parameters.push(pair);
     if (pair[0] && pair[1]) values.set(...pair);
   }
-  if (holder !== null && knownHolder?.(holder) !== true) return no('unknown_holder');
-  const { protocol, interface: api, address, unresolved } = placed(holder, kind, id, registered);
-  return yes(Object.freeze({ form: 'legacy', original, kind, id, protocol, interface: api, holder, anchor, parameters: frozen(parameters), values: frozen([...values]), address, unresolved }));
+  if (!asks && stranger()) return no('unknown_holder');
+  const found = placed(holder, kind, protocol, id, registered);
+  return yes(Object.freeze({ form: 'legacy', original, kind, id, protocol: found.protocol, interface: found.interface, holder, anchor,
+    parameters: frozen(parameters), values: frozen([...values]), address: found.address, unresolved: found.unresolved }));
 }
 export const parseReference = (text, options) => { const read = decodeReference(text, options); return read.ok ? read.value : null; };
 export function formatReference(address, anchor = null) {

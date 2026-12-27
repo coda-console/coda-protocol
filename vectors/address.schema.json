@@ -17,8 +17,8 @@
           "properties": {"kind": {"type": "string"}, "protocol": {"type": "string"}}}}}}},
     "unaddressable": {"$ref": "#/$defs/texts"},
     "holders": {"$ref": "#/$defs/texts"},
-    "registered": {"type": "object", "required": ["holder", "entries"], "additionalProperties": false,
-      "properties": {"holder": {"type": "string"}, "entries": {"type": "array", "items": {
+    "registered": {"type": "object", "required": ["holder", "entries", "plurals"], "additionalProperties": false,
+      "properties": {"holder": {"type": "string"}, "plurals": {"type": "object", "additionalProperties": {"type": "string"}}, "entries": {"type": "array", "items": {
         "type": "object", "required": ["address", "records"], "additionalProperties": false,
         "properties": {"address": {"type": "string"}, "records": {"type": "array", "minItems": 1, "items": {
           "type": "object", "required": ["protocol", "id"], "additionalProperties": false, "properties": {"protocol": {"type": "string"}, "id": {"type": "string"}}}}}}}}},

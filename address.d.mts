@@ -57,6 +57,12 @@ export interface ReferenceOptions {
    * 只能查那一台的登记；引用没写机器（`coda://…`）时是 null。
    */
   registered?: (holder: string | null, protocol: string, id: string) => string | null | undefined;
+  /**
+   * 持有机按插件协议定义里声明的 `plural` 给出协议名；不认得或不能唯一确定就返回 null。`holder` 同 `registered`。
+   * 内置别名、定位器、模型接口名与合法转义短名是保留种类名，优先于复数名，从不问这个回调；插件的 `plural` 不得与它们相同，
+   * 持有机登记时应拒收。
+   */
+  protocolForPlural?: (holder: string | null, plural: string) => string | null | undefined;
   /** 这台机器是不是本空间已知的持有机。不给就拒绝一切 coda+space 地址。 */
   knownHolder?: (machine: string) => boolean;
 }

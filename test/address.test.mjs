@@ -17,7 +17,8 @@ const U = '0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b', [M, N] = vectors.holders;
 const AGENT = `coda://coda.agent/instance/${U}`;
 const inputOf = ({ text, repeat }) => text ?? repeat[0] + repeat[1].repeat(repeat[2]) + repeat[3];
 const isDeepFrozen = value => value === null || typeof value !== 'object' || (Object.isFrozen(value) && Object.values(value).every(isDeepFrozen));
-const options = { registered: createRegistrations(vectors.registered.holder, vectors.registered.entries).value, knownHolder: machine => vectors.holders.includes(machine) };
+const options = { registered: createRegistrations(vectors.registered.holder, vectors.registered.entries).value, knownHolder: machine => vectors.holders.includes(machine),
+  protocolForPlural: (holder, plural) => holder === null || holder === vectors.registered.holder ? vectors.registered.plurals[plural] : null };
 
 test('the module is pure, its types name the same exports, no short name is written, and the package ships it', () => {
   const source = read('address.mjs');
@@ -104,6 +105,39 @@ test('the registrations are asked with the holder already known, and what they a
   for (const answer of [`coda://coda.session/thread/${U}`, `coda://alice.a/thing/${U}?a=1`, new String(`coda://alice.a/thing/${U}`), 'a', 1, undefined])
     assert.equal(parseReference(`coda://a-1thing-21/${U}`, { registered: () => answer }).unresolved, 'registration');
   assert.equal(decodeReference(text(M)).code, 'unknown_holder');
+});
+
+test('a plural is asked of a known holder, for a kind nothing else says, and its answer is held to', () => {
+  const asked = [], protocolForPlural = (...given) => { asked.push(given); return null; };
+  for (const at of ['coda://inboxes', `coda+space://${M}/inboxes`, `coda+space://${U}/inboxes`, 'coda://threads', 'coda://a-1thing-21', 'coda://openai-speech',
+    'coda://plugin-views', 'coda://shared-sessions'])
+    decodeReference(`${at}/${U}`, { ...options, protocolForPlural });
+  assert.deepEqual(asked, [[null, 'inboxes'], [M, 'inboxes']]);
+  for (const answer of ['coda/thread@1', 'observe/inbox', new String('observe/inbox@1'), 1, undefined])
+    assert.equal(parseReference(`coda://inboxes/${U}`, { protocolForPlural: () => answer }).unresolved, 'unknown-kind');
+});
+
+test('a reserved kind reads the same whatever plural the holder claims for it', () => {
+  const protocolForPlural = () => 'observe/inbox@1';
+  for (const kind of ['threads', 'coda-1session-21', 'a-1thing-21', 'openai-speech', 'plugin-views', 'shared-sessions']) {
+    const text = `coda://${kind}/${U}`;
+    assert.deepEqual(parseReference(text, { ...options, protocolForPlural }), parseReference(text, options), kind);
+  }
+});
+
+test('a record ID is registered and read by one rule: found as it was registered, or refused by both', () => {
+  const protocol = 'observe/inbox@1', address = 'coda://alice.observe/inbox/x';
+  const register = id => createRegistrations(M, [{ address, records: [{ protocol, id }] }]);
+  const readers = ['observe-1inbox-21', 'inboxes'].map(kind => (id, registered) =>
+    decodeReference(`coda://${kind}/${id}`, { registered, protocolForPlural: () => protocol }));
+  for (const id of [U, 'Inbox-42', 'A.b_C-9', '9', 'a'.repeat(200)]) for (const reading of readers) {
+    const { value } = reading(id, register(id).value);
+    assert.deepEqual([value.id, value.address], [id, parseAddress(address)], id);
+  }
+  for (const id of ['', ' ', 'a b', 'a\u0001b', 'a/b', '..', 'a..b', '.a', '-a', 'a%2Fb', 'é', 'a'.repeat(201)]) {
+    assert.equal(register(id).code, 'bad_registration', id);
+    for (const reading of readers) assert.equal(reading(id).ok, false, id);
+  }
 });
 
 test('registrations: one table to a machine, answering for no other', () => {

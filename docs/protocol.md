@@ -1531,7 +1531,7 @@ appendParameters(thread, [['mode', 'read only']]); // …?mode=read%20only，返
 
 ### 旧引用
 
-`decodeReference(text, { registered, knownHolder })` 新旧都收：先去首尾 ASCII 空白，authority 里有点的按新地址严格读，其余按旧引用读。旧引用的结果各栏分开：
+`decodeReference(text, { registered, knownHolder, protocolForPlural })` 新旧都收：先去首尾 ASCII 空白，authority 里有点的按新地址严格读，其余按旧引用读。旧引用的结果各栏分开：
 
 | 栏 | 内容 |
 | --- | --- |
@@ -1555,6 +1555,8 @@ appendParameters(thread, [['mode', 'read only']]); // …?mode=read%20only，返
 
 - `coda+space` 的机器须是 UUID，且 `knownHolder(机器)` 为真；不给 `knownHolder` 就一律拒绝。入口已知请求发往哪台时，还须与 `holder` 一致。
 - 插件的旧记录只查 `registered(holder, protocol, id)`，不从协议名推导：`a/thing@1` 与 `a/thing@2` 可能是两家发布者的两个对象。`holder` 是引用里写明、已过 `knownHolder` 的机器，只能查那一台的登记；引用没写机器时是 `null`。查不到就是 `unresolved: 'registration'`。
+- 插件定义里声明的[复数名](#复数名)由 `protocolForPlural(holder, plural)` 换成协议名（`holder` 同上），再照上一条查登记。内置别名、定位器（`plugin-views`、`shared-sessions`）、模型接口名与合法转义短名是保留种类名，优先于复数名，从不问这个回调；插件的 `plural` 不得与它们相同，持有机登记时应拒收。问回调之前，`coda+space` 的机器须先过 `knownHolder`。未命中复数名的未知种类（不给回调、它返回 `null` 或返回的不是插件协议名）仍先过 UUID 校验，非 UUID 报 `bad_id`，通过后才返回 `unresolved: 'unknown-kind'`。一个复数名在那台机器上对不上唯一的协议时应返回 `null`。
+- 插件旧记录（经转义短名或复数名读出的）的 ID 与 `createRegistrations` 用同一套规则：1–200 个字母、数字、`.`、`_`、`-`，字母或数字开头，不含 `..`，区分大小写、原样保留；UUID 读时大小写都收、一律转小写，登记时须写小写。其余种类的旧引用仍只收 UUID（`shared-sessions` 除外）。
 - `createRegistrations(holder, entries)` 核对一台机器的整份登记并给出这个查表函数，问别的机器一律给 `null`。一个地址只能出现一项，它的全部旧记录写在同一项里。
 - 模型接口的旧引用没有 `address`（`unresolved: 'interface'`），只有持有机能解析。
 
