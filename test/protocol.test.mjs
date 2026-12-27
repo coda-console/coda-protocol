@@ -1176,7 +1176,7 @@ test('coda/resource-grant@1 is a whole definition, not a core protocol: three wr
   // A model service of the host's own is granted by its interface name, its id the record's lowercase UUID (coda://<name>/<UUID>); a
   // protocol name stays as it was, and an unversioned name that is none of the three, or a model one with an id that is no UUID, is refused.
   const uuid = '6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b';
-  for (const kind of ['openai-completions', 'openai-responses', 'anthropic-messages']) {
+  for (const kind of ['openai-completions', 'openai-responses', 'anthropic-messages', 'openai-speech']) {
     const model = { kind, id: uuid, holder: resource.holder };
     const held = { ...grant, grantId: 'grant-m', resource: model, capability: 'model-use' }, gone = { ...held, state: 'revoked', revokedAt: 1795000000001 };
     assert.equal(issue.input({ resource: model, subject, capability: 'model-use' }), true, kind);
@@ -1197,7 +1197,7 @@ test('coda/resource-grant@1 is a whole definition, not a core protocol: three wr
   }
   // a protocol name keeps any id, a UUID too
   assert.equal(issue.input({ resource: { ...resource, id: uuid }, subject, capability: 'session-read' }), true);
-  for (const kind of ['openai-speech', 'gemini-generate', 'OpenAI-completions', 'openai-completions@1', 'model', 'coda/openai-completions']) {
+  for (const kind of ['gemini-generate', 'OpenAI-completions', 'openai-completions@1', 'model', 'coda/openai-completions']) {
     const bad = { kind, id: uuid, holder: resource.holder };
     const held = { ...grant, resource: bad, capability: 'model-use' };
     assert.equal(issue.input({ resource: bad, subject, capability: 'model-use' }), false, kind);

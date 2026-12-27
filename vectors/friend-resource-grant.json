@@ -1048,10 +1048,10 @@
             }
           },
           {
-            "name": "an unversioned name that is none of the three model interfaces",
+            "name": "an unversioned name that is none of the model interfaces a friend may be granted",
             "value": {
               "resource": {
-                "kind": "openai-speech",
+                "kind": "gemini-generate",
                 "id": "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b",
                 "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"
               },
@@ -2083,7 +2083,7 @@
             "name": "by an unversioned kind that is no model interface",
             "value": {
               "resource": {
-                "kind": "openai-speech"
+                "kind": "gemini-generate"
               }
             }
           }

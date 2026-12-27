@@ -2,6 +2,13 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.104.0 — 2026-12-27
+
+好友授权的资源可以是语音合成服务。插件写法、稳定面不变。
+
+- `coda/resource-grant@1` 的 `resource.kind`、`coda/share-receiver@1` 与会话消息引用的 `target.kind`，可用的宿主原生模型接口名加 `openai-speech`；`id` 照旧须是小写 UUID，`gemini-generate` 等其余不带 `@N` 的名字照旧拒绝。
+- **兼容风险**：按旧 schema 校验授权簿的旧后端，读到一份 `openai-speech` 的授权会判整本不合法。签出这种授权的机器不要再退回旧版。
+
 ## 6.103.0 — 2026-12-26
 
 协议包收录后端已有的三个视图贡献点的 schema，供提供方像登记 `composerModes` 一样从 `SCHEMAS` 按文件名引用。插件写法、校验规则、API Level 和稳定面不变。
