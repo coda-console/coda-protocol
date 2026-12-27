@@ -325,6 +325,63 @@ header 恰好是 11 个字段。
 
 **接入**　后端读配方时用同组正反例核对校验结果。协议包的 `test/work-environment-blueprint.test.mjs` 演示组装与替换。
 
+## address、address-failures
+
+**用途**：对象地址 `coda://<发布者.模块>/<类型>/<ID>[?参数]` 与旧引用怎样读写，规则见[对象地址](../docs/protocol.md#对象地址)。两端给出的字段与错误码须逐项相同，字符串按 UTF-8 字节比较。
+
+`address.json`：
+
+| 段 | 每条的字段与断言 | 谁跑 |
+| --- | --- | --- |
+| `types`、`unaddressable` | 与 `BUILTIN_TYPES`、`UNADDRESSABLE` 逐项相等 | 两端 |
+| `holders`、`registered` | 下面引用用到的已知机器，与其中一台（`holder`）的登记和插件复数名（`plurals`：复数名 → 协议名）。`plurals` 只对 `holder` 与没写机器的引用给出 | 两端 |
+| `addresses` | `text` 解析得 `address`，格式化回 `text` | 两端 |
+| `refused` | 解析给出 `code`。超长的用 `repeat`（前缀、单元、次数、后缀）代替 `text` | 两端 |
+| `references`、`refusedReferences` | 用上面的机器与登记读 `text`，得 `reference` 或 `code` | 两端 |
+| `appends` | 在 `from` 后追加 `add` 得 `to`，`null` 是拒绝 | 两端 |
+| `relations` | `same` 是同一对象，`extends` 是父的参数为子的前缀 | 两端 |
+| `records` | `address` 在 `protocol` 下的记录，`null` 是没有。内置类型的 ID 不是小写 UUID 也没有 | 两端 |
+| `scopes` | 票据范围串的部分审计解析，`null` 是不认得，不说明票无效 | 仅 JS |
+
+`address-failures.json` 是看着像对、必须拒绝或分开的情形：
+
+| 段 | 每条的字段与断言 | 谁跑 |
+| --- | --- | --- |
+| `registrations` | 核对 `holder` 的登记 `entries` 得 `code`，`null` 是合法。合法的只答 `holder` 与没写机器的引用，问别的机器查不到 | 两端 |
+| `holders` | 只认 `known` 里的机器时读 `text`，得 `code` | 两端 |
+| `parameters` | 旧引用的 `parameters` 与 `values` | 两端 |
+| `files` | 机器文件的旧链接：`path` 是既有入口打开的文件（首个合法绝对路径，保留字面 `+`，`null` 是没有），`values` 是 `decodeReference` 的读法。两者不同，打开文件用前者 | 两端 |
+| `replays` | 入口 `entry` 按 `protocol` 收到 `text`，应算出范围串 `resource`（`null` 是没有这条记录），票里签的是 `signed`，`passes` 是放不放行 | JS |
+
+孤立代理项会让 Swift 的 `JSONDecoder` 拒收整份文件，不放进这里，由 `test/address.test.mjs` 单独查。
+
+**来源**：对象地址的规格。旧引用的写法取自主库 `backend/src/base/domain/resource-reference.mjs`、`backend/src/shared/contracts/thread-reference.mjs`，机器文件的既有入口取自客户端 `Sources/CodaCore/CodaReference.swift` 的 `filePath`。期望值照规格的表手写，不由实现生成。
+
+**接入**：
+
+- 本包：`test/address.test.mjs` 拿 `address.mjs` 对照全部各段，`replays` 用 `recordOf` 模拟入口，`files` 的 `path` 用测试里照既有入口写的读法。
+- 客户端：尚未接入。接入时除 `scopes`、`replays` 外每段都跑，`files` 的 `path` 对照 `CodaReference.Address.filePath`。
+- 后端：尚未接入。接入时 `replays` 用真实入口与验票代码跑。
+
+## capabilities
+
+**用途**：协议定义的能力声明，旧三键（`permissions`、`resourceCapabilities`、`friendCapabilities`）与 `capabilities` 怎样归一成同一种结果，哪些写法要拒绝。规则见[统一的能力声明](../docs/protocol.md#统一的能力声明)。只供 JS 用，客户端不读协议定义的能力，不用接入。
+
+| 段 | 每条的字段与断言 |
+| --- | --- |
+| `same` | 同一份定义的旧写法 `older` 与新写法 `unified`，都合法，归一都得 `rows` |
+| `older` | 只有旧键写得出的同名异义定义 `definition`，归一得 `rows`，各受众一行、互不覆盖 |
+| `limits` | 按 `plugin`、`owner`、`friend` 的项数造一份 `capabilities`，每项只给一个受众，`definitionProblem` 得 `problem`，`null` 是合法 |
+| `refused` | `definitionProblem(definition)` 的报错以 `problem` 开头 |
+| `conditions` | 好友能力的条件 `conditions` 归一后不变，编译后收 `accepts`、拒 `refuses` 里的每个值。`false` 不等于没写 |
+
+**来源**：能力合一的规格。`rows` 与 `problem` 照规格手写，不由实现生成。
+
+**接入**：
+
+- 本包：`test/capabilities.test.mjs` 跑全部各段。合法的定义还要经 `olderDefinition` 改写成旧键，由 npm 上的 6.104.0（开发依赖 `@coda-console/protocol-baseline`）校验，再归一与原来相等。
+- 后端：尚未接入。接入时装载入口对 `same`、`older` 得同样的 `rows`，对 `refused` 拒绝。
+
 ## friend-graph-v1
 
 **用途**为核对好友记录的原始签名、折叠、配额和分区合并。此文件保留两端现有 fixture 的全部字节，包括负例。SHA-256 为 `7bc7511a51650b4b6111d11eb608969ff832defa49a474d2512e362f08f16625`。不要重新排版。

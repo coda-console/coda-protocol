@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/address.schema.json",
+  "title": "Object address vectors",
+  "description": "How an object address, an older reference and a ticket scope are read. JS and Swift give the same fields and the same refusal codes, character for character.",
+  "type": "object",
+  "required": ["types", "unaddressable", "holders", "registered", "addresses", "refused", "references", "refusedReferences", "appends", "relations", "records", "scopes"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "types": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["module", "type", "traits", "interfaces", "aliases"], "additionalProperties": false,
+      "properties": {"module": {"type": "string"}, "type": {"type": "string"}, "interfaces": {"$ref": "#/$defs/texts"},
+        "traits": {"type": "array", "items": {"type": "object", "required": ["protocol", "platform"], "additionalProperties": false,
+          "properties": {"protocol": {"type": "string"}, "platform": {"enum": [null, "darwin"]}}}},
+        "aliases": {"type": "array", "items": {"type": "object", "required": ["kind", "protocol"], "additionalProperties": false,
+          "properties": {"kind": {"type": "string"}, "protocol": {"type": "string"}}}}}}},
+    "unaddressable": {"$ref": "#/$defs/texts"},
+    "holders": {"$ref": "#/$defs/texts"},
+    "registered": {"type": "object", "required": ["holder", "entries", "plurals"], "additionalProperties": false,
+      "properties": {"holder": {"type": "string"}, "plurals": {"type": "object", "additionalProperties": {"type": "string"}}, "entries": {"type": "array", "items": {
+        "type": "object", "required": ["address", "records"], "additionalProperties": false,
+        "properties": {"address": {"type": "string"}, "records": {"type": "array", "minItems": 1, "items": {
+          "type": "object", "required": ["protocol", "id"], "additionalProperties": false, "properties": {"protocol": {"type": "string"}, "id": {"type": "string"}}}}}}}}},
+    "addresses": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "text", "address"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "text": {"type": "string"}, "address": {"$ref": "#/$defs/address"}}}},
+    "refused": {"$ref": "#/$defs/refusals"},
+    "references": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "text", "reference"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "text": {"type": "string"}, "reference": {"oneOf": [{"$ref": "#/$defs/current"}, {"$ref": "#/$defs/legacy"}]}}}},
+    "refusedReferences": {"$ref": "#/$defs/refusals"},
+    "appends": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "from", "add", "to"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "from": {"type": "string"}, "add": {"$ref": "#/$defs/parameters"}, "to": {"type": ["string", "null"]}}}},
+    "relations": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "child", "parent", "same", "extends"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "child": {"type": "string"}, "parent": {"type": "string"}, "same": {"type": "boolean"}, "extends": {"type": "boolean"}}}},
+    "records": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "address", "protocol", "record"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "address": {"type": "string"}, "protocol": {"type": "string"}, "record": {"oneOf": [{"type": "null"}, {
+        "type": "object", "required": ["kind", "id"], "additionalProperties": false, "properties": {"kind": {"type": "string"}, "id": {"type": "string"}}}]}}}},
+    "scopes": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "text", "scope"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "text": {"type": "string"}, "scope": {"oneOf": [{"type": "null"}, {
+        "type": "object", "required": ["original", "kernel", "protocol", "id", "address"], "additionalProperties": false,
+        "properties": {"original": {"type": "string"}, "kernel": {"$ref": "#/$defs/maybe"}, "protocol": {"$ref": "#/$defs/maybe"}, "id": {"$ref": "#/$defs/maybe"},
+          "address": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/address"}]}}}]}}}}
+  },
+  "$defs": {
+    "maybe": {"type": ["string", "null"]},
+    "texts": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+    "parameters": {"type": "array", "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "string"}}},
+    "code": {"enum": ["not_text", "too_long", "bad_character", "bad_scheme", "has_fragment", "bad_authority", "bad_path", "bad_type", "bad_id", "bad_query",
+      "too_many_parameters", "bad_key", "bad_encoding", "bad_value", "bad_anchor", "bad_kind", "unknown_holder"]},
+    "address": {"type": "object", "required": ["publisher", "module", "type", "id", "parameters"], "additionalProperties": false,
+      "properties": {"publisher": {"type": "string"}, "module": {"type": "string"}, "type": {"type": "string"}, "id": {"type": "string"}, "parameters": {"$ref": "#/$defs/parameters"}}},
+    "current": {"type": "object", "required": ["form", "address", "anchor"], "additionalProperties": false,
+      "properties": {"form": {"const": "address"}, "address": {"$ref": "#/$defs/address"}, "anchor": {"$ref": "#/$defs/maybe"}}},
+    "legacy": {"type": "object", "required": ["form", "original", "kind", "id", "protocol", "interface", "holder", "anchor", "parameters", "values", "address", "unresolved"], "additionalProperties": false,
+      "properties": {"form": {"const": "legacy"}, "original": {"type": "string"}, "kind": {"type": "string"}, "id": {"type": "string"}, "protocol": {"$ref": "#/$defs/maybe"},
+        "interface": {"$ref": "#/$defs/maybe"}, "holder": {"$ref": "#/$defs/maybe"}, "anchor": {"$ref": "#/$defs/maybe"}, "parameters": {"$ref": "#/$defs/parameters"}, "values": {"$ref": "#/$defs/parameters"},
+        "address": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/address"}]}, "unresolved": {"enum": [null, "interface", "registration", "unaddressable", "locator", "unknown-kind"]}}},
+    "refusals": {"type": "array", "minItems": 1, "items": {"oneOf": [
+      {"type": "object", "required": ["name", "text", "code"], "additionalProperties": false,
+        "properties": {"name": {"type": "string"}, "text": {"type": "string"}, "code": {"$ref": "#/$defs/code"}}},
+      {"type": "object", "required": ["name", "repeat", "code"], "additionalProperties": false,
+        "properties": {"name": {"type": "string"}, "code": {"$ref": "#/$defs/code"},
+          "repeat": {"type": "array", "minItems": 4, "maxItems": 4, "items": false,
+            "prefixItems": [{"type": "string"}, {"type": "string"}, {"type": "integer"}, {"type": "string"}]}}}]}}
+  }
+}

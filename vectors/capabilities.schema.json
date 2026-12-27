@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/capabilities.schema.json",
+  "title": "Capability declaration vectors",
+  "description": "What a protocol definition opens and to whom: the older keys (permissions, resourceCapabilities, friendCapabilities) and capabilities, normalized to the same rows; and what is refused.",
+  "type": "object",
+  "required": ["same", "older", "limits", "refused", "conditions"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "same": {"description": "One definition written both ways, and the rows both normalize to.", "type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "older", "unified", "rows"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "older": {"$ref": "#/$defs/definition"}, "unified": {"$ref": "#/$defs/definition"}, "rows": {"$ref": "#/$defs/rows"}}}},
+    "older": {"description": "Definitions only the older keys can say: one name for different things.", "type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "definition", "rows"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "definition": {"$ref": "#/$defs/definition"}, "rows": {"$ref": "#/$defs/rows"}}}},
+    "limits": {"description": "So many capabilities for each audience, each capability for one; problem is null when taken.", "type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "plugin", "owner", "friend", "problem"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "plugin": {"$ref": "#/$defs/count"}, "owner": {"$ref": "#/$defs/count"}, "friend": {"$ref": "#/$defs/count"}, "problem": {"type": ["string", "null"]}}}},
+    "refused": {"description": "Definitions definitionProblem refuses, and how what it says begins.", "type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "definition", "problem"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "definition": {"$ref": "#/$defs/definition"}, "problem": {"type": "string", "minLength": 1}}}},
+    "conditions": {"description": "Conditions of a friend capability, with values a grant may and may not carry.", "type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "conditions", "accepts", "refuses"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "conditions": {"anyOf": [{"type": "object"}, {"type": "boolean"}]}, "accepts": {"type": "array"}, "refuses": {"type": "array"}}}}
+  },
+  "$defs": {
+    "definition": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}},
+    "count": {"type": "integer", "minimum": 0},
+    "names": {"type": "array", "items": {"type": "string"}},
+    "rows": {"type": "array", "items": {
+      "type": "object", "required": ["audience", "name", "title", "operations", "streams", "events", "read", "trial", "sessions", "conditions", "give"], "additionalProperties": false,
+      "properties": {
+        "audience": {"enum": ["plugin", "owner", "friend"]}, "name": {"type": "string"}, "title": {"type": "string"},
+        "operations": {"$ref": "#/$defs/names"}, "streams": {"$ref": "#/$defs/names"}, "events": {"$ref": "#/$defs/names"},
+        "read": {"type": "boolean"}, "trial": {"type": "boolean"}, "sessions": {"type": "boolean"},
+        "conditions": {"description": "null is none declared; false is a schema no value conforms to.", "anyOf": [{"type": "object"}, {"type": "boolean"}, {"type": "null"}]}, "give": {"type": ["object", "null"]}}}}
+  }
+}

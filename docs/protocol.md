@@ -57,6 +57,8 @@ import { protocolShortName } from '@coda-console/protocol/protocol';
 protocolShortName('coda/run@1'); // 'coda-1run-21'
 ```
 
+短名只作内部键。新的界面、链接与导出不要写出它；旧引用里的短名用 `decodeReference` 读（见[对象地址](#对象地址)）。
+
 ### 复数名
 
 定义可以写 `plural`，给人寻址用的复数名，和 Kubernetes CRD 的 `names.plural` 同一个位置：引用 `coda://<复数名>/<ID>`、资源列表的种类、节点内核 CRD 的复数名都用它。不写就是协议的短名。写法是小写字母开头，只用小写字母、数字和「-」，至多 63 个字符（`^[a-z][a-z0-9-]{0,62}$`）。
@@ -82,6 +84,7 @@ protocolShortName('coda/run@1'); // 'coda-1run-21'
 | `permissions` | 权限组名 → `{ title, trial?, operations?, streams?, events?, read?, sessions? }`，可选（见「权限组」） |
 | `resourceCapabilities` | 能力名 → `{ title, operations }`，可选（见「原生调用的资源能力」） |
 | `friendCapabilities` | 能力名 → `{ title, operations?, streams?, conditions?, give? }`，可选（见「好友共享能力」） |
+| `capabilities` | 能力名 → `{ title, operations?, streams?, events?, read?, audiences }`，可选；把上面三个键合成一种写法，不能与它们同时写（见「统一的能力声明」） |
 
 `spec`、`status`、`input`、`result` 都是 JSON Schema draft 2020-12，只引用自己文档里的 `#/$defs/...`，不引用别的文件。`input` 必有。操作的输出二选一：
 
@@ -316,6 +319,8 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 
 ### 权限组
 
+本节的 `permissions` 也可以改用 `capabilities` 写，给 `plugin`，见「统一的能力声明」。
+
 一切对插件开放的能力都以协议提供，权限挂在协议上：定义用 `permissions` 把自己的操作、流、事件与记录的读取分成组，插件在清单的 `uses`（必需）或 `optionalUses`（可选）里声明用到哪些组，没声明的调用被宿主拒绝。组名的写法同操作名（小写字母开头，只用小写字母、数字和「-」，至多 64 个字符）。每组：
 
 | 字段 | 含义 |
@@ -356,6 +361,8 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 
 ### 原生调用的资源能力
 
+本节的 `resourceCapabilities` 也可以改用 `capabilities` 写，给 `owner`，见「统一的能力声明」。
+
 插件在 `contributes.protocols` 的记录协议定义上写 `resourceCapabilities`，省略即关闭。能力名写法同操作名，至多 50 项。每项只写给人看的 `title` 和恰含一个本定义操作名的 `operations` 数组，不接流或条件。只有事件的协议不能写这个字段。两类能力共用授权簿，同一协议内不得与 `friendCapabilities` 重名。扩大范围要另起能力并重授。插件权限组和好友委托都不因此开放。
 
 | 定义 | `resourceCapabilities` 示例 |
@@ -370,6 +377,8 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 首期只允许经认证的原生机主调用已开放项，无需自授。持有机只在本机核对真实记录、提供方、操作实现和当前声明，不转发。其他个人根须等对应入口开放，届时按记录、能力和认证根现查有效授权。每次 `safe` 查询重新核权和求值，撤权中断在途读取，不交付结果。写操作在交付前重核，包括排队、恢复和重试。撤权阻止新执行，已交付的写不保证回滚。回包丢失见「原生写调用的只读查回」。
 
 ### 好友共享能力
+
+本节的 `friendCapabilities` 也可以改用 `capabilities` 写，给 `friend`，见「统一的能力声明」。
 
 定义可以写 `friendCapabilities`，**显式**声明这个种类的哪些操作与流可以经资源授权（`coda/resource-grant@1`）共享给好友。不写就是没有任何共享能力：好友经委托到不了这个种类的任何操作与流。它和 `permissions` 互不相干：权限组不会因此整组对好友开放，能力也不是插件可以申请的东西；一项能力只放行它自己列出的操作与流。键是能力名（写法同操作名，至多 50 项），值是：
 
@@ -444,6 +453,52 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
   "session-read": {"title": "查看会话（只读）", "streams": ["friend-read"]}
 }
 ```
+
+### 统一的能力声明
+
+`capabilities` 把 `permissions`、`resourceCapabilities`、`friendCapabilities` 合成一种写法：能做什么写一次，给谁在 `audiences` 里逐个写明，没写的受众一律没有。
+
+```json
+"capabilities": {
+  "read": {"title": "查看记录", "read": true, "audiences": {"plugin": {"trial": true}}},
+  "submit": {"title": "上报观测窗口", "operations": ["report"], "audiences": {"owner": {}, "plugin": {"sessions": true}}},
+  "session-read": {"title": "查看会话（只读）", "streams": ["friend-read"], "audiences": {"friend": {}}}
+}
+```
+
+每项必填 `title` 与 `audiences`（至少一个受众），`operations`、`streams`、`events`、`read` 至少写一个。三个数组写了就至少一项，`read` 只能写 `true`。各受众：
+
+| 受众 | 对应的旧键 | 可写的字段 | 限制 |
+| --- | --- | --- | --- |
+| `plugin` | `permissions` | `trial`、`sessions` | 与权限组相同：每个操作、流、事件至多属于一项；有 `events` 的只放事件，不能写 `sessions`；写了 `sessions` 的至少有一个操作或一条流。写成 `false` 也算写了 |
+| `owner` | `resourceCapabilities` | 无，写 `{}` | 恰好一个操作，没有 `streams`、`events`、`read` |
+| `friend` | `friendCapabilities` | `conditions`、`give` | 至少一个操作或一条流，没有 `events`、`read`；`conditions`、`give` 的规则见「好友共享能力」 |
+
+- **两种写法不能混用**：写了 `capabilities` 就不能再写任何一个旧键，写成 `{}` 也不行。Schema、`definitionProblem`、`normalizeCapabilities` 与 `loadDefinition` 都会拒绝。旧写法照旧可用。
+- **每种受众至多 50 项**，与旧键相同，由 `definitionProblem` 分受众数。
+- **`owner` 与 `friend` 不能同写在一项里**：两者共用授权簿，给已有的机主能力补上 `friend`，会让已签出的授权多出好友入口。要都开放就写成两项。
+- **一个名字只有一份内容**：同一能力名不能对不同受众有不同的标题、操作或流，要不同内容就取不同名字。只有旧键能写出这种同名异义的定义，它们照收，归一后各成一行、内容不变，但不能改写成 `capabilities`。
+- 没有记录的协议（只有 `events`）只能把事件开放给 `plugin`。
+- `conditions: false` 不等于没写：它是合法的 JSON Schema，任何取值都不合，所以这项能力授不出去。
+
+它与插件清单的 `contributes.capabilities`（流程用的能力名数组）只是同名，互不相干。6.104.0 及以前的校验不收 `capabilities`，后端目前也还没有接上；插件要用它，须等到支持它的 Level 并写进 `engines.coda`。本包自带的定义仍用旧写法。
+
+**归一**　`@coda-console/protocol/capabilities`（`capabilities.mjs`，类型在 `capabilities.d.mts`；`@coda-console/protocol/protocol` 也导出同一组函数）把两种写法读成同一种结果：
+
+```js
+import { capabilityFor, loadDefinition, normalizeCapabilities, olderDefinition } from '@coda-console/protocol/capabilities';
+
+const loaded = loadDefinition(definition); // 先过 definitionProblem；四个能力键都没了，只有 capabilityRows
+capabilityFor(loaded.capabilityRows, 'friend', 'session-read'); // 一行，或 null
+olderDefinition(loaded); // 改写成三个旧键，发给还不认识 capabilities 的机器
+```
+
+- 每行是一个受众的一项能力：`{ audience, name, title, operations, streams, events, read, trial, sessions, conditions, give }`，没写的给空数组、`false` 或 `null`。先按 `plugin`、`owner`、`friend`，再按声明顺序，结果深冻结。
+- 查找必须给受众，没有只按名字查的函数。权限组与好友能力同名时是两行，不会因为申请了权限组就有好友授权，反过来也一样。
+- `loadDefinition` 只认自己给出的对象，已装载的原样返回。别处写的 `capabilityRows`，包括把装载结果摊开复制的，一律抛 `TypeError`；要改就改原始定义再装载。
+- `olderDefinition` 只在发给旧机器时用。`definitionProblem` 收下的定义，投影后 6.104.0 的校验都收，再归一的结果与原来相等。
+
+共用测试向量是 `vectors/capabilities.json`，说明见 [`vectors/README.md`](../vectors/README.md)。
 
 ## 插件清单
 
@@ -1442,6 +1497,114 @@ spec 是空对象。status 是 `{ revision, until, holder: { root, cert } }`：`
 `shares` 每项是 `{ issuer, target, kindTitle, symbol, title, machine, open, label?, agents, expiresAt? }`：`issuer` 是签发人的个人根公钥，`target` 同引用片段的 `target`，两者合起来认一样东西；`open` 说能不能打开界面，为 `true` 时必有按钮上的字 `label`；`agents` 说能不能在会话里 @ 给自己的 Agent 用；`expiresAt` 不写就是不到期。
 
 status 与结果不封闭，以后可能加键，读的一方忽略不认识的；输入不收别的键。
+
+## 对象地址
+
+`@coda-console/protocol/address`（`address.mjs`，类型在 `address.d.mts`）读写对象地址，也读旧引用。和 `accord.mjs` 一样是纯函数、零依赖，页面可直接加载；返回的对象都深冻结。Swift 端按同一份向量逐字节对齐。目前后端与客户端还没有接上，写出来的仍是旧引用。
+
+```text
+coda://<发布者.模块>/<类型>/<ID>[?参数]
+```
+
+```js
+import { parseAddress, formatAddress, appendParameters, decodeReference, recordOf } from '@coda-console/protocol/address';
+
+const thread = parseAddress('coda://coda.session/thread/0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b'); // 不合法给 null；要原因用 decodeAddress 或 addressProblem
+formatAddress(thread); // 与原文逐字相同
+recordOf(thread, 'coda/thread@1'); // { kind: 'coda/thread@1', id: '0f1e…' }
+appendParameters(thread, [['mode', 'read only']]); // …?mode=read%20only，返回新对象
+```
+
+- **发布者.模块**：恰好两段，各 1–40 个字符，小写字母开头，只用小写字母、数字和「-」。宿主也写全，如 `coda.session`，没有短名。发布者 `coda` 只给宿主，插件的发布者由持有机按安装来源登记，插件不能自报。
+- **类型**：对象是什么（Struct），不是它实现的协议（Trait），所以不带 `@N`。同一个对象可以实现几个协议，调用时另给协议。
+- **ID**：1–200 个字母、数字、`.`、`_`、`-`，字母或数字开头，不含 `..`；UUID 须全小写，其余区分大小写。
+- **参数**：`键=值`，用 `&` 分隔，至多 64 个；解码后键 1–128 字节，值至多 4096 字节、可以为空。除字母、数字和 `-._~` 外都写成大写的 `%XX`。不收控制符（C0、DEL、C1）与双向控制符。
+- **只有一种写法**：`formatAddress(parseAddress(x)) === x`，不合就拒绝，不替人改写；整个地址至多 8192 字节。字符串相等就是地址相等。
+- **只解码一次**：`%252F` 的值是三个字符 `%2F`。不要把解出的值再解一次，也不要拼回 URL。
+- **不含 `#`**：消息锚点不是对象身份，写在外面一层的引用里：`<地址>#<锚点>`，只有 `coda.session/thread` 能带，用 `formatReference(address, anchor)` 写。
+
+### 参数只追加
+
+参数是对这次使用的限制，按原序保留，重复键也都留着。唯一的修改函数是 `appendParameters`，没有删除、替换、排序和去重；`parameterValues(address, key)` 给一个键的全部值。
+
+`extendsAddress(child, parent)` 只说是不是同一对象、父的参数是不是子的前缀，不说权限大小。参数的意思由提供方定：全部限制同时成立，互相冲突就拒绝，不认识的键必须拒绝。裸地址谁都能重写，限制要靠核对票据里的地址，不能靠字符串本身。
+
+### 旧引用
+
+`decodeReference(text, { registered, knownHolder, protocolForPlural })` 新旧都收：先去首尾 ASCII 空白，authority 里有点的按新地址严格读，其余按旧引用读。旧引用的结果各栏分开：
+
+| 栏 | 内容 |
+| --- | --- |
+| `original` | 去掉首尾空白后的原文 |
+| `kind`、`id`、`protocol`、`interface` | 写明的种类与 ID，它是哪个协议或哪个模型接口。`kind` 可能是转义短名，不要显示给人 |
+| `address` | 对象身份，不带参数；说不出就是 `null`，原因在 `unresolved` |
+| `parameters` | 全部键值对，原序，含重复与空值 |
+| `values` | 旧读法：每个键取最后一个非空值，`+` 读成空格 |
+| `holder` | `coda+space://<机器>/…` 里的机器，只提示往哪走，不是身份 |
+| `anchor` | 消息锚点 |
+
+- 旧参数是选择，新参数是限制，两者不互转，所以 `address` 不带旧参数。遇到自己不处理的非空 `values` 要报错，不能只拿 `address` 继续。
+- `values` 与 `parameters` 可能含 C1 与双向控制符：用之前拒收，或转义后再显示。
+- 机器文件的旧链接 `coda://machines/<机器>?path=<绝对路径>` 继续走既有入口，路径不从 `values` 取：入口从原文按序取首个能解码、以 `/` 开头的 `path`，只解百分号，裸 `+` 就是 `+`。两者会不同：
+
+  | 旧链接的参数 | 既有入口打开的文件 | `values` 里的 `path` |
+  | --- | --- | --- |
+  | `?path=%2Fa+b.md` | `/a+b.md` | `/a b.md` |
+  | `?path=%2Fa.md&path=%2Fb.md` | `/a.md` | `/b.md` |
+  | `?path=a.md&path=%2Fb+c.md&path=%2Fd.md` | `/b+c.md` | `/d.md` |
+
+- `coda+space` 的机器须是 UUID，且 `knownHolder(机器)` 为真；不给 `knownHolder` 就一律拒绝。入口已知请求发往哪台时，还须与 `holder` 一致。
+- 插件的旧记录只查 `registered(holder, protocol, id)`，不从协议名推导：`a/thing@1` 与 `a/thing@2` 可能是两家发布者的两个对象。`holder` 是引用里写明、已过 `knownHolder` 的机器，只能查那一台的登记；引用没写机器时是 `null`。查不到就是 `unresolved: 'registration'`。
+- 插件定义里声明的[复数名](#复数名)由 `protocolForPlural(holder, plural)` 换成协议名（`holder` 同上），再照上一条查登记。内置别名、定位器（`plugin-views`、`shared-sessions`）、模型接口名与合法转义短名是保留种类名，优先于复数名，从不问这个回调；插件的 `plural` 不得与它们相同，持有机登记时应拒收。问回调之前，`coda+space` 的机器须先过 `knownHolder`。未命中复数名的未知种类（不给回调、它返回 `null` 或返回的不是插件协议名）仍先过 UUID 校验，非 UUID 报 `bad_id`，通过后才返回 `unresolved: 'unknown-kind'`。一个复数名在那台机器上对不上唯一的协议时应返回 `null`。
+- 插件旧记录（经转义短名或复数名读出的）的 ID 与 `createRegistrations` 用同一套规则：1–200 个字母、数字、`.`、`_`、`-`，字母或数字开头，不含 `..`，区分大小写、原样保留；UUID 读时大小写都收、一律转小写，登记时须写小写。其余种类的旧引用仍只收 UUID（`shared-sessions` 除外）。
+- `createRegistrations(holder, entries)` 核对一台机器的整份登记并给出这个查表函数，问别的机器一律给 `null`。一个地址只能出现一项，它的全部旧记录写在同一项里。
+- 模型接口的旧引用没有 `address`（`unresolved: 'interface'`），只有持有机能解析。
+
+`decodeScope(text)` 是**部分审计解析器**：只认得一部分票据范围串，供审计显示。返回 `null` 不说明票无效，返回非空也不能作为放行依据；验票永远逐字比较签过的字节。
+
+### 内置类型
+
+`BUILTIN_TYPES` 是下表的机器可读版，发布者都是 `coda`。旧模型接口不是协议名；只读别名是旧引用里的种类名，只读不写。
+
+| 类型 | 现役 Trait | 旧模型接口 | 只读别名 |
+| --- | --- | --- | --- |
+| `coda.session/thread` | `coda/thread@1` | — | `threads` |
+| `coda.session/external` | `coda/session@1` | — | `sessions` |
+| `coda.agent/instance` | `coda/agent@1` | — | `agents` |
+| `coda.agent/gateway`（已退役） | — | — | `agent-gateways`（`coda/agent-gateway@1`） |
+| `coda.agent/sandbox` | `coda/agent-sandbox@1` | — | `agent-sandboxes` |
+| `coda.agent/runtime` | `coda/agent-runtime@1` | — | — |
+| `coda.agent/runtime-gateway` | `coda/agent-runtime-gateway@1` | — | — |
+| `coda.agent/quota` | `coda/agent-quota@1` | — | — |
+| `coda.model/source` | — | `openai-completions`、`openai-responses`、`anthropic-messages`、`openai-speech`、`gemini-generate` | — |
+| `coda.model/receiver` | `coda/model-receiver@1` | — | — |
+| `coda.workflow/workflow` | `coda/workflow@1` | — | — |
+| `coda.workflow/run` | `coda/workflow-run@1` | — | `workflow-runs` |
+| `coda.workflow/group` | `coda/group@1` | — | — |
+| `coda.run/run` | `coda/run@1` | — | — |
+| `coda.card/card` | `coda/card@1` | — | `cards` |
+| `coda.project/project` | `coda/project@1` | — | `projects` |
+| `coda.environment/environment` | `coda/work-environment@3` | — | — |
+| `coda.environment/external` | `coda/environment@1` | — | — |
+| `coda.machine/machine` | `coda/machine@1`、`coda/control@1`、`coda/macos@1`（仅 macOS） | — | `machines` |
+| `coda.machine/inbox` | `coda/inbox@1` | — | — |
+| `coda.plugin/shared` | `coda/shared-plugin@1` | — | — |
+| `coda.resource/type` | `coda/resource@1` | — | `resource-types` |
+| `coda.resource/sample` | `coda/resource-sample@1` | — | — |
+| `coda.access/grant-book` | `coda/resource-grant@1` | — | — |
+| `coda.access/share-receiver` | `coda/share-receiver@1` | — | — |
+| `coda.composer/composer` | `coda/composer@1`，只限会话的输入框 | — | — |
+
+这些类型的 ID 都是小写 UUID；机器、信箱、授权簿与两种接收簿用机器 ID。`recordOf(address, protocol)` 给出地址在某个协议下的记录 `{ kind, id }`；类型不实现这个协议，或 ID 不是小写 UUID（如 `coda://coda.session/thread/local`），都给 `null`。
+
+下面这些没有地址，照旧在本机用 `(kind, id)` 调用。前四个协议列在 `UNADDRESSABLE`：
+
+- `coda/plugin@1`：每台机器都有一条同名的。分享出去的插件用 `coda.plugin/shared`。
+- `coda/accord@1`、`coda/usage@1`：每台都叫 `local`，也不是 `coda.machine/machine` 的记录。
+- `coda/submission@1`：ID 由客户端随意给。
+- 新会话草稿（`coda/composer@1` 的 `new:<目录 ID>`）：只在本机有效。
+
+共用测试向量是 `vectors/address.json` 与 `vectors/address-failures.json`，说明见 [`vectors/README.md`](../vectors/README.md)。
 
 ## Accord 身份的显示
 
