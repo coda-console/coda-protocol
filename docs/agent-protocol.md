@@ -63,7 +63,7 @@ Coda 是 ACP 的客户端。每个会话的 Agent 进程由一个会话托管进
 | 方法 | 方向 | Coda 怎么用 |
 | --- | --- | --- |
 | `initialize` | Coda → Agent | 握手。`clientCapabilities` 带 `elicitation.form`、`elicitation.url`、`session.compaction`、`session.configOptions.boolean`、`_meta.coda.waits`（见[能力协商](#能力协商)）、`_meta.coda.unrecognized`（见[没适配的东西](#没适配的东西)）与 `_meta.coda.remote`（见[远端入口](#远端入口)） |
-| `session/new`、`session/load` | Coda → Agent | 新建或恢复原生会话，会话 ID 由 Agent 给；Agent 声明 `loadSession` 才会被要求恢复。Agent 声明了才带 `systemPrompt`（[会话指令](#会话指令)）。带 `_meta.coda.probe: true` 时改为连接内虚拟会话，见[配置探测](#配置探测)。结果里要报出当前模型（见下）。恢复期间重放的历史 Coda 不收（它有自己的），只收命令与标题 |
+| `session/new`、`session/load`、`session/resume` | Coda → Agent | 新建或恢复原生会话，会话 ID 由 Agent 给；Agent 声明 `loadSession` 才会被要求恢复，用哪个方法见[恢复会话](#恢复会话)。Agent 声明了才带 `systemPrompt`（[会话指令](#会话指令)）。带 `_meta.coda.probe: true` 时改为连接内虚拟会话，见[配置探测](#配置探测)。结果里要报出当前模型（见下）。`session/load` 期间重放的历史 Coda 不收（它有自己的），只收命令与标题 |
 | `session/prompt` | Coda → Agent | 一轮：Coda 送出用户的消息或它自己合成的输入（子会话结果等），Agent 回复 `stopReason` 即本轮结束；答复可带本轮的 `usage`，见[每轮的用量](#每轮的用量) |
 | `_session/steering` | Coda → Agent | [插话](#插话)：把用户的消息加进正在进行的一轮；只对声明支持的 Agent 发 |
 | `session/cancel` | Coda → Agent | 停止：本轮在进行时取消本轮；Agent 在一轮之外处理活动（`handling`）时，停止处理 |
@@ -103,7 +103,14 @@ ACP 只允许在一轮（`session/prompt`）进行时交互。Agent 在两轮之
   `{ "value": "read-only", "name": "Ask for approval", "_meta": { "coda": { "shortName": "审批" } } }`。
   工具栏优先短名，再取完整 `name`，最后取 ID；选择面板和辅助功能保留完整名称。短名由插件声明，客户端不猜测或改写模型 ID，
   不影响设置、分组与执行；插件应保留版本、上下文变体等辨认所需的信息。没声明时保持原有显示。
-- **未登录**：Agent 在 `initialize`、`session/new` 或 `session/load` 回错误 -32000（ACP 的 `auth_required`）时，Coda 告诉用户这个 Agent 未登录，
+- <a id="恢复会话"></a>**恢复会话**：`session/load` 会把整段历史重放一遍，`session/resume` 只接上上下文、不重放。会话在另一台机器借来的 Agent 上时，重放要整段跨机传，
+  所以 Agent 除 `loadSession: true` 外还声明了 `sessionCapabilities.resume` 就用 `session/resume`；没声明的，以及本机会话，用 `session/load`。只声明 `resume`、没声明 `loadSession` 的，Coda 当它不能恢复会话。两者带的参数相同（`cwd`、`mcpServers`、`additionalDirectories`、`systemPrompt`），
+  声明了 `resume` 的 Agent 对两者要同样处理：指令照样生效，MCP 工具照样连上，模型与配置项照样在结果里报出，命令列表与标题照样发。`session/resume` 回了
+  JSON-RPC 错误（整数 `code`）时，Coda 在同一条连接上改用 `session/load` 再问一次，以它的结果为准；平常打开会话，和断流续传时在新起的 Agent 上补开会话，都是这样。两种错误不再问、直接按原错误处理：
+  `code` 为 -32000（未登录），以及 `error.data.code` 是非空字符串的，不论写的是什么、`code` 是多少；所以想让 Coda 改用 `session/load`，就不要填 `error.data.code`。连接断开、超时不是 Agent 的回答，也不再问。
+  仍用 `session/load` 时，出借端在答复之前不转发重放的用户消息、回复、思考、工具记录和计划，其他更新照常转发。这由出借端的 Coda 后端过滤，要它更新到带这项过滤的版本才有；
+  更旧的出借端仍会把重放的历史整段传过来，借用端收到后丢弃，不当作会话内容。Agent 不用为此做什么，照 ACP 重放即可。
+- **未登录**：Agent 在 `initialize`、`session/new`、`session/load` 或 `session/resume` 回错误 -32000（ACP 的 `auth_required`）时，Coda 告诉用户这个 Agent 未登录，
   到「资源」里添加（面板的登录（Coda 的 docs/plugins.md「面板的登录」））；Coda 不调用 `authenticate`，也不按错误文字猜。
 - **Agent 版本**：`initialize` 结果的 `agentInfo`（ACP 的 `name`、`version`）填**实际运行的那个 Agent**：包装了别家 CLI 或 SDK 的插件，
   报那个 CLI 或 SDK 的名字与版本（如 `codex`、`0.130.0`），不报插件自己的版本（插件版本 Coda 已从清单知道）。
@@ -161,13 +168,13 @@ Coda 给每个会话一份指令：回复怎样在 Mac 与 iPhone 上显示、�
 有原生入口的 Agent 声明并接收它；没有的不必声明，由 Coda 自己送入（见本节最后一条）：
 
 - **声明**：`initialize` 结果的 `agentCapabilities.sessionCapabilities.systemPrompt: {}`。Coda 只用 `append` 模式，不需要声明 `mode.override`。
-- **传入**：`session/new` 与 `session/load` 都带同一份 `{"mode": "append", "content": [{"type": "text", "text": …}]}`，只有一个文本块。
+- **传入**：`session/new`、`session/load` 与 `session/resume` 都带同一份 `{"mode": "append", "content": [{"type": "text", "text": …}]}`，只有一个文本块。
   每次打开时按目录当时启用的插件生成，插件说明变了，下次打开会话时带的就是新的。
 - **生效**：在会话的第一轮执行之前进入上下文。Agent 有原生的系统提示词或 developer instructions 入口就放在那里（Claude 追加到系统提示词，Codex 是 `developerInstructions`）；
   没有原生入口的，由插件在这个原生会话**第一次** `session/prompt` 时把指令作为单独、明确分隔的一段放在用户输入前面一起送入，之后不再送（第一轮是斜杠命令时顺延到下一轮，免得命令不再被认出）；
-  `session/load` 恢复的会话已经送过，不再送。Coda 显示与保存的用户原文不变。首条消息里的指令分量不如系统提示词，这是没有原生入口时的近似。
-- **失败**：应用不了（不认识的模式、内容超出上限）时 `session/new`、`session/load` 回错误，不建立会话（ACP 建议 -32602）。
-- **没声明的 Agent**：Coda 照 ACP 的规矩不发 `systemPrompt`，由 Coda 自己在这个原生会话**第一次** `session/prompt` 时把指令作为单独的一个文本块放在用户输入前面一起送入，之后不再送。这一块以 `<coda-session-instructions>` 起、`</coda-session-instructions>` 止，开头写明它来自 Coda、不是用户消息的一部分。第一轮是斜杠命令时顺延到下一轮，免得命令不再被认出；`session/load` 恢复的会话已经送过，不再送。Coda 显示与保存的用户原文不变；Agent 拿这一轮的开头起的标题，Coda 不采用。首条消息里的指令分量不如系统提示词，这是没有原生入口时的近似。插件不用为此写代码。
+  恢复的会话（`session/load`、`session/resume`）已经送过，不再送。Coda 显示与保存的用户原文不变。首条消息里的指令分量不如系统提示词，这是没有原生入口时的近似。
+- **失败**：应用不了（不认识的模式、内容超出上限）时 `session/new`、`session/load`、`session/resume` 回错误，不建立会话（ACP 建议 -32602）。
+- **没声明的 Agent**：Coda 照 ACP 的规矩不发 `systemPrompt`，由 Coda 自己在这个原生会话**第一次** `session/prompt` 时把指令作为单独的一个文本块放在用户输入前面一起送入，之后不再送。这一块以 `<coda-session-instructions>` 起、`</coda-session-instructions>` 止，开头写明它来自 Coda、不是用户消息的一部分。第一轮是斜杠命令时顺延到下一轮，免得命令不再被认出；恢复的会话已经送过，不再送。Coda 显示与保存的用户原文不变；Agent 拿这一轮的开头起的标题，Coda 不采用。首条消息里的指令分量不如系统提示词，这是没有原生入口时的近似。插件不用为此写代码。
 
 Coda 的 MCP 服务器只提供工具，不带 `instructions`。
 
@@ -242,7 +249,7 @@ Coda 只用它决定续跑时发什么——`not_accepted` 重发原输入，`ac
 ### 需要重新登录
 
 `kind: auth_required` 表示 Agent 的登录凭据已失效，须用户重新登录才能继续，例如 OAuth 令牌过期或被撤销、会话被上游登出。
-这是 `session/prompt` 执行中的失败，与握手阶段的「未登录」（`initialize`、`session/new`、`session/load` 回 -32000）不同：
+这是 `session/prompt` 执行中的失败，与握手阶段的「未登录」（`initialize`、`session/new`、`session/load`、`session/resume` 回 -32000）不同：
 后者是还没登录，这里是执行中途登录失效。插件以普通执行错误返回（例如 -32603），不要回 -32000。
 
 ```json
@@ -552,7 +559,7 @@ Coda 发给 Agent 的请求，参数 `{ "sessionId": …, "waitId": … }`，Age
 6. **进程结束**：Agent 进程结束（崩溃、停止超时被关、空闲回收、机器重启），它所有没结束的活动以 `disconnected` 结束，结果未知，
    Coda 不重放；这次调用按结果未知收尾（`failed` 的 `result.code: "unknown"`），只交回一次。后端重启而托管还在时一切照旧：活动、`handling` 的那一轮都接回，
    后端不在期间的 `_coda/wait` 从托管日志续读，各只算一次。
-7. **会话加载中**：`session/new`、`session/load` 期间发来的 `_coda/wait` 先存着，会话身份确定后按原顺序处理，只收本会话与这些登记里公告的子会话。
+7. **会话加载中**：`session/new`、`session/load`、`session/resume` 期间发来的 `_coda/wait` 先存着，会话身份确定后按原顺序处理，只收本会话与这些登记里公告的子会话。
    所以 Agent 恢复会话时可以把还在等的东西重报一遍：同一个 `waitId` 再报 `waiting` 不会多登记一项。
 
 ## 没适配的东西
@@ -628,7 +635,7 @@ Coda 封装的 Agent 会自己长出新能力：上游 Agent 升级、服务端�
 **宿主怎么认**
 
 - 插件取自这个会话的 Agent 注册来源；通知里没有、也不信任何自报的插件、机器或空间。
-- 只认已建立的真实会话。[配置探测](#配置探测)期间和加载历史（`session/load`）期间收到的通知略过。
+- 只认已建立的真实会话。[配置探测](#配置探测)期间和恢复会话（`session/load`、`session/resume`）期间收到的通知略过。
 - 不暂存，不补发：略过的通知不会在会话建立后再处理，Agent 也不用重发。
 - 校验不过的通知（缺字段、多余的键、取值越界、窗口 `id` 重复、超过 16 KiB 等）丢弃，不报错，不影响会话和轮次。
 
