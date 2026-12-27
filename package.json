@@ -25,6 +25,8 @@
     "accord.mjs",
     "friend-packaged-access-v1.mjs",
     "accord.d.mts",
+    "address.mjs",
+    "address.d.mts",
     "vectors",
     "client",
     "plugin.d.mts",
@@ -47,6 +49,10 @@
     "./accord": {
       "types": "./accord.d.mts",
       "default": "./accord.mjs"
+    },
+    "./address": {
+      "types": "./address.d.mts",
+      "default": "./address.mjs"
     },
     "./vectors/accord.json": "./vectors/accord.json",
     "./vectors/*": "./vectors/*",

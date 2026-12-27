@@ -57,6 +57,8 @@ import { protocolShortName } from '@coda-console/protocol/protocol';
 protocolShortName('coda/run@1'); // 'coda-1run-21'
 ```
 
+短名只作内部键。新的界面、链接与导出不要写出它；旧引用里的短名用 `decodeReference` 读（见[对象地址](#对象地址)）。
+
 ### 复数名
 
 定义可以写 `plural`，给人寻址用的复数名，和 Kubernetes CRD 的 `names.plural` 同一个位置：引用 `coda://<复数名>/<ID>`、资源列表的种类、节点内核 CRD 的复数名都用它。不写就是协议的短名。写法是小写字母开头，只用小写字母、数字和「-」，至多 63 个字符（`^[a-z][a-z0-9-]{0,62}$`）。
@@ -1442,6 +1444,112 @@ spec 是空对象。status 是 `{ revision, until, holder: { root, cert } }`：`
 `shares` 每项是 `{ issuer, target, kindTitle, symbol, title, machine, open, label?, agents, expiresAt? }`：`issuer` 是签发人的个人根公钥，`target` 同引用片段的 `target`，两者合起来认一样东西；`open` 说能不能打开界面，为 `true` 时必有按钮上的字 `label`；`agents` 说能不能在会话里 @ 给自己的 Agent 用；`expiresAt` 不写就是不到期。
 
 status 与结果不封闭，以后可能加键，读的一方忽略不认识的；输入不收别的键。
+
+## 对象地址
+
+`@coda-console/protocol/address`（`address.mjs`，类型在 `address.d.mts`）读写对象地址，也读旧引用。和 `accord.mjs` 一样是纯函数、零依赖，页面可直接加载；返回的对象都深冻结。Swift 端按同一份向量逐字节对齐。目前后端与客户端还没有接上，写出来的仍是旧引用。
+
+```text
+coda://<发布者.模块>/<类型>/<ID>[?参数]
+```
+
+```js
+import { parseAddress, formatAddress, appendParameters, decodeReference, recordOf } from '@coda-console/protocol/address';
+
+const thread = parseAddress('coda://coda.session/thread/0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b'); // 不合法给 null；要原因用 decodeAddress 或 addressProblem
+formatAddress(thread); // 与原文逐字相同
+recordOf(thread, 'coda/thread@1'); // { kind: 'coda/thread@1', id: '0f1e…' }
+appendParameters(thread, [['mode', 'read only']]); // …?mode=read%20only，返回新对象
+```
+
+- **发布者.模块**：恰好两段，各 1–40 个字符，小写字母开头，只用小写字母、数字和「-」。宿主也写全，如 `coda.session`，没有短名。发布者 `coda` 只给宿主，插件的发布者由持有机按安装来源登记，插件不能自报。
+- **类型**：对象是什么（Struct），不是它实现的协议（Trait），所以不带 `@N`。同一个对象可以实现几个协议，调用时另给协议。
+- **ID**：1–200 个字母、数字、`.`、`_`、`-`，字母或数字开头，不含 `..`；UUID 须全小写，其余区分大小写。
+- **参数**：`键=值`，用 `&` 分隔，至多 64 个；解码后键 1–128 字节，值至多 4096 字节、可以为空。除字母、数字和 `-._~` 外都写成大写的 `%XX`。不收控制符（C0、DEL、C1）与双向控制符。
+- **只有一种写法**：`formatAddress(parseAddress(x)) === x`，不合就拒绝，不替人改写；整个地址至多 8192 字节。字符串相等就是地址相等。
+- **只解码一次**：`%252F` 的值是三个字符 `%2F`。不要把解出的值再解一次，也不要拼回 URL。
+- **不含 `#`**：消息锚点不是对象身份，写在外面一层的引用里：`<地址>#<锚点>`，只有 `coda.session/thread` 能带，用 `formatReference(address, anchor)` 写。
+
+### 参数只追加
+
+参数是对这次使用的限制，按原序保留，重复键也都留着。唯一的修改函数是 `appendParameters`，没有删除、替换、排序和去重；`parameterValues(address, key)` 给一个键的全部值。
+
+`extendsAddress(child, parent)` 只说是不是同一对象、父的参数是不是子的前缀，不说权限大小。参数的意思由提供方定：全部限制同时成立，互相冲突就拒绝，不认识的键必须拒绝。裸地址谁都能重写，限制要靠核对票据里的地址，不能靠字符串本身。
+
+### 旧引用
+
+`decodeReference(text, { registered, knownHolder })` 新旧都收：先去首尾 ASCII 空白，authority 里有点的按新地址严格读，其余按旧引用读。旧引用的结果各栏分开：
+
+| 栏 | 内容 |
+| --- | --- |
+| `original` | 去掉首尾空白后的原文 |
+| `kind`、`id`、`protocol`、`interface` | 写明的种类与 ID，它是哪个协议或哪个模型接口。`kind` 可能是转义短名，不要显示给人 |
+| `address` | 对象身份，不带参数；说不出就是 `null`，原因在 `unresolved` |
+| `parameters` | 全部键值对，原序，含重复与空值 |
+| `values` | 旧读法：每个键取最后一个非空值，`+` 读成空格 |
+| `holder` | `coda+space://<机器>/…` 里的机器，只提示往哪走，不是身份 |
+| `anchor` | 消息锚点 |
+
+- 旧参数是选择，新参数是限制，两者不互转，所以 `address` 不带旧参数。遇到自己不处理的非空 `values` 要报错，不能只拿 `address` 继续。
+- `values` 与 `parameters` 可能含 C1 与双向控制符：用之前拒收，或转义后再显示。
+- 机器文件的旧链接 `coda://machines/<机器>?path=<绝对路径>` 继续走既有入口，路径不从 `values` 取：入口从原文按序取首个能解码、以 `/` 开头的 `path`，只解百分号，裸 `+` 就是 `+`。两者会不同：
+
+  | 旧链接的参数 | 既有入口打开的文件 | `values` 里的 `path` |
+  | --- | --- | --- |
+  | `?path=%2Fa+b.md` | `/a+b.md` | `/a b.md` |
+  | `?path=%2Fa.md&path=%2Fb.md` | `/a.md` | `/b.md` |
+  | `?path=a.md&path=%2Fb+c.md&path=%2Fd.md` | `/b+c.md` | `/d.md` |
+
+- `coda+space` 的机器须是 UUID，且 `knownHolder(机器)` 为真；不给 `knownHolder` 就一律拒绝。入口已知请求发往哪台时，还须与 `holder` 一致。
+- 插件的旧记录只查 `registered(holder, protocol, id)`，不从协议名推导：`a/thing@1` 与 `a/thing@2` 可能是两家发布者的两个对象。`holder` 是引用里写明、已过 `knownHolder` 的机器，只能查那一台的登记；引用没写机器时是 `null`。查不到就是 `unresolved: 'registration'`。
+- `createRegistrations(holder, entries)` 核对一台机器的整份登记并给出这个查表函数，问别的机器一律给 `null`。一个地址只能出现一项，它的全部旧记录写在同一项里。
+- 模型接口的旧引用没有 `address`（`unresolved: 'interface'`），只有持有机能解析。
+
+`decodeScope(text)` 是**部分审计解析器**：只认得一部分票据范围串，供审计显示。返回 `null` 不说明票无效，返回非空也不能作为放行依据；验票永远逐字比较签过的字节。
+
+### 内置类型
+
+`BUILTIN_TYPES` 是下表的机器可读版，发布者都是 `coda`。旧模型接口不是协议名；只读别名是旧引用里的种类名，只读不写。
+
+| 类型 | 现役 Trait | 旧模型接口 | 只读别名 |
+| --- | --- | --- | --- |
+| `coda.session/thread` | `coda/thread@1` | — | `threads` |
+| `coda.session/external` | `coda/session@1` | — | `sessions` |
+| `coda.agent/instance` | `coda/agent@1` | — | `agents` |
+| `coda.agent/gateway`（已退役） | — | — | `agent-gateways`（`coda/agent-gateway@1`） |
+| `coda.agent/sandbox` | `coda/agent-sandbox@1` | — | `agent-sandboxes` |
+| `coda.agent/runtime` | `coda/agent-runtime@1` | — | — |
+| `coda.agent/runtime-gateway` | `coda/agent-runtime-gateway@1` | — | — |
+| `coda.agent/quota` | `coda/agent-quota@1` | — | — |
+| `coda.model/source` | — | `openai-completions`、`openai-responses`、`anthropic-messages`、`openai-speech`、`gemini-generate` | — |
+| `coda.model/receiver` | `coda/model-receiver@1` | — | — |
+| `coda.workflow/workflow` | `coda/workflow@1` | — | — |
+| `coda.workflow/run` | `coda/workflow-run@1` | — | `workflow-runs` |
+| `coda.workflow/group` | `coda/group@1` | — | — |
+| `coda.run/run` | `coda/run@1` | — | — |
+| `coda.card/card` | `coda/card@1` | — | `cards` |
+| `coda.project/project` | `coda/project@1` | — | `projects` |
+| `coda.environment/environment` | `coda/work-environment@3` | — | — |
+| `coda.environment/external` | `coda/environment@1` | — | — |
+| `coda.machine/machine` | `coda/machine@1`、`coda/control@1`、`coda/macos@1`（仅 macOS） | — | `machines` |
+| `coda.machine/inbox` | `coda/inbox@1` | — | — |
+| `coda.plugin/shared` | `coda/shared-plugin@1` | — | — |
+| `coda.resource/type` | `coda/resource@1` | — | `resource-types` |
+| `coda.resource/sample` | `coda/resource-sample@1` | — | — |
+| `coda.access/grant-book` | `coda/resource-grant@1` | — | — |
+| `coda.access/share-receiver` | `coda/share-receiver@1` | — | — |
+| `coda.composer/composer` | `coda/composer@1`，只限会话的输入框 | — | — |
+
+这些类型的 ID 都是小写 UUID；机器、信箱、授权簿与两种接收簿用机器 ID。`recordOf(address, protocol)` 给出地址在某个协议下的记录 `{ kind, id }`；类型不实现这个协议，或 ID 不是小写 UUID（如 `coda://coda.session/thread/local`），都给 `null`。
+
+下面这些没有地址，照旧在本机用 `(kind, id)` 调用。前四个协议列在 `UNADDRESSABLE`：
+
+- `coda/plugin@1`：每台机器都有一条同名的。分享出去的插件用 `coda.plugin/shared`。
+- `coda/accord@1`、`coda/usage@1`：每台都叫 `local`，也不是 `coda.machine/machine` 的记录。
+- `coda/submission@1`：ID 由客户端随意给。
+- 新会话草稿（`coda/composer@1` 的 `new:<目录 ID>`）：只在本机有效。
+
+共用测试向量是 `vectors/address.json` 与 `vectors/address-failures.json`，说明见 [`vectors/README.md`](../vectors/README.md)。
 
 ## Accord 身份的显示
 

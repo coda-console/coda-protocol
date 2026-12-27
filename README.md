@@ -8,7 +8,7 @@ Coda 与插件之间的约定，Coda 和插件都引用它，独立演进：
 - **流程方言**（`workflow/`）：项目和插件的流程（`.coda/workflows/*.bpmn`，BPMN 2.0）在 Coda 的命名空间 `https://coda.pub/schema/bpmn/1.0` 里能写什么。`moddle.json` 是 `coda:` 属性与元素（bpmn-moddle 的描述格式），`values.json` 是每个值能写什么（每个 `coda:` 类型的属性组成的对象的 JSON Schema，一个元素里同种 `coda:` 元素成组的 schema），`actions.json` 是 `coda:action` 的各个动作和它们接受的参数，`dialect.json` 是 Coda 自己发的事件、步骤失败的错误码、表达式能读的运行变量和运行的输入能是哪些类型。`workflow.mjs` 用它们读一份流程：方言里没有的、值不合 schema 的都拒绝，说法是「位置：schema 对那里的说明」。值的 schema 用清单的那几个关键字，另加三个：`x-feel`（是 FEEL：「=」开头是表达式，否则文字里的 `{{ … }}` 是，按这份流程里的名字读得通）、`x-duration`（ISO 8601 时长，不为负）、`x-number`（文字换算成数字是个有限的数）。`structure.json` 声明流程结构规则，`structure.mjs` 负责跨节点检查。
 - **Agent 接入扩展**（`schemas/agent/`、`agent.mjs`、`docs/agent-protocol.md`）：Coda 怎样用 ACP 接 Agent，以及 Coda 加的扩展（会话指令、插话、`_coda/wait`、`_coda/quota` 账号额度、`_coda/session/state` 会话状态对账、执行失败、工具调用的审核、配置探测）。
 - [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 随包提供独立定义、校验器和固定向量，尚未上线。
-- **共用测试向量**（`vectors/`）：后端与各客户端各自对照同一版本核对自己的实现：会话历史的 kind 清单、JCS 规范化、好友邀请封装、composer 协议样例、遥测 `gap` 事件、插件页面桥 `window.coda` 按 API Level 的成员、好友委托身份与资源授权（`friend-resource-grant`）。每个向量有一份 JSON 正本，[好友事实](docs/friend-graph.md) `friend-graph-v1` 没有单独的向量文件 schema，说明见 [`vectors/README.md`](vectors/README.md)；JS 用 `@coda-console/protocol/vectors/<名字>.json` 导入，Swift 直接读文件。
+- **共用测试向量**（`vectors/`）：后端与各客户端各自对照同一版本核对自己的实现：会话历史的 kind 清单、JCS 规范化、好友邀请封装、composer 协议样例、遥测 `gap` 事件、插件页面桥 `window.coda` 按 API Level 的成员、好友委托身份与资源授权（`friend-resource-grant`）、对象地址与旧引用（`address`、`address-failures`）。每个向量有一份 JSON 正本，[好友事实](docs/friend-graph.md) `friend-graph-v1` 没有单独的向量文件 schema，说明见 [`vectors/README.md`](vectors/README.md)；JS 用 `@coda-console/protocol/vectors/<名字>.json` 导入，Swift 直接读文件。
 - **客户端与后端的 HTTP 契约**（`client/`）：客户端只靠它与后端对话、不读后端源码。按客户端实际调用点整理的操作清单（方法、路径、认证、请求与响应的 JSON Schema、错误、版本或能力条件、样例）、共用定义与推送载荷，正文写明变化流、列表版本协商、历史分页、写操作身份与三种版本各自的含义，说明见 [`client/README.md`](client/README.md)；JS 用 `@coda-console/protocol/client/<文件>` 导入，Swift 直接读文件。
 
 流程方言的 **结构规则**从 1.8.0 起也由 `readWorkflow` / `workflowProblem` 检查。`workflow/structure.json` 声明支持的顶层元素与不支持的流程元素、各位置的事件定义、`coda:` 属性的位置限制、任务与多实例的局部写法、脚本数量、定时间隔和生命周期等待类型。`rules` 使用 JSON Schema 检查节点的无环投影（原始标量属性与父级、事件种类等固定事实），复用 `newAjv()` 和已有关键字；`moddle.json` 的 `extends` 仍声明属性可附着的基础类型。`CODA_STRUCTURE` 导出同一份表。新增局部规则改数据，不增加校验器分支。
@@ -149,6 +149,17 @@ import { identityTitles, nicknameOf, tailOf, accordIdentity, identiconPattern } 
 accordIdentity(author); // { author, key, short, name, tail, tag }，author 不合法给 null
 identityTitles(authors); // Map<author, 'sakura #8283'>：同昵称撞了末 4 位就向左加位（'xs #14084'）；解不出昵称的给 8 位十六进制
 identiconPattern(author); // 5×5 水平轴对称的布尔网格，亮格 8 到 18 个；也收 32 字节公钥
+```
+
+```js
+import { parseAddress, formatAddress, appendParameters, decodeReference, recordOf, BUILTIN_TYPES } from '@coda-console/protocol/address';
+
+// 对象地址 `coda://<发布者.模块>/<类型>/<ID>[?参数]`：只有一种写法，不合法给 null；参数只追加。零依赖，浏览器里也能跑。
+// 规则、旧引用的读法与内置类型见 docs/protocol.md「对象地址」；跨语言向量是 vectors/address.json 与 vectors/address-failures.json。
+const agent = parseAddress('coda://coda.agent/instance/0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b');
+formatAddress(appendParameters(agent, [['model', 'a b']])); // '…/0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b?model=a%20b'
+recordOf(agent, 'coda/agent@1'); // { kind: 'coda/agent@1', id: '0f1e2d3c-…' }；ID 不是 UUID 或协议不对给 null
+decodeReference('coda://threads/0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b'); // { ok: true, value: { form: 'legacy', address, … } }，新旧引用都收
 ```
 
 ```js

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/address-failures.schema.json",
+  "title": "Object address failure vectors",
+  "description": "What looks right and is refused or kept apart: registrations that meet, machines not known, older parameters, and signed tickets asked for by an older reference and by an address.",
+  "type": "object",
+  "required": ["registrations", "holders", "parameters", "files", "replays"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "registrations": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "holder", "entries", "code"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "holder": {"type": "string"}, "code": {"enum": [null, "bad_registration", "reserved_publisher", "duplicate_address", "duplicate_record"]},
+        "entries": {"type": "array", "items": {"type": "object", "required": ["address", "records"], "additionalProperties": false,
+          "properties": {"address": {"type": "string"}, "records": {"type": "array", "items": {"type": "object", "required": ["protocol", "id"], "additionalProperties": false,
+            "properties": {"protocol": {"type": "string"}, "id": {"type": "string"}}}}}}}}}},
+    "holders": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "text", "known", "code"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "text": {"type": "string"}, "known": {"type": "array", "items": {"type": "string"}},
+        "code": {"enum": [null, "bad_authority", "bad_path", "unknown_holder"]}}}},
+    "parameters": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "text", "parameters", "values"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "text": {"type": "string"}, "parameters": {"$ref": "#/$defs/pairs"}, "values": {"$ref": "#/$defs/pairs"}}}},
+    "files": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "text", "path", "values"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "text": {"type": "string"}, "path": {"type": ["string", "null"]}, "values": {"$ref": "#/$defs/pairs"}}}},
+    "replays": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "entry", "protocol", "text", "resource", "signed", "passes"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "entry": {"enum": ["thread", "run", "project", "record"]}, "protocol": {"type": "string"}, "text": {"type": "string"},
+        "resource": {"type": ["string", "null"]}, "signed": {"type": "array", "items": {"type": "string"}}, "passes": {"type": "boolean"}}}}
+  },
+  "$defs": {
+    "pairs": {"type": "array", "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "string"}}}
+  }
+}
