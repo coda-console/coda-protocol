@@ -1367,7 +1367,7 @@ spec：
 | 操作 | 输入 | 期限 | 说明 |
 | --- | --- | --- | --- |
 | `act` | `{ action, args }` | 10 分钟 | 做按钮上的动作，由插件的命令按 `action` 分派；`args` 必填，没有参数的按钮传 `{}` |
-| `sign-in` | `{ method? }` | 15 分钟 | `method` 是从 `signIn.methods` 里选的 `id`，不带时由命令取默认的一种，不认识的让调用失败；进度 `{ url, code? }` 报登录链接（和设备码）；`signIn.input` 为 `authorizationCode` 时提问 `{ input: "authorizationCode" }`，回答 `{ code }` |
+| `sign-in` | `{ method? }` | 15 分钟 | `method` 是从 `signIn.methods` 里选的 `id`，不带时由命令取默认的一种；带了而目标记录没写 `methods`、或其中没有这个 `id` 时，持有机在交给命令之前以 `invalid_input` 拒绝，什么都不做（schema 比不了，登录命令因此只会收到自己列出的方式）；进度 `{ url, code? }` 报登录链接（和设备码）；`signIn.input` 为 `authorizationCode` 时提问 `{ input: "authorizationCode" }`，回答 `{ code }` |
 | `install` | `{}` | 10 分钟 | 装上登录要用的程序 |
 
 ```json

@@ -713,6 +713,8 @@ test('resource records follow coda/resource@1: one plugin type on one machine, w
   assert.equal(signIn.input({ method: 'long-lived' }), true);
   for (const input of [{ method: '' }, { method: 'Long' }, { method: 1 }, { method: null }]) assert.equal(signIn.input(input), false, JSON.stringify(input));
   assert.equal(install.input({ method: 'long-lived' }), false);
+  // Which of them the record lists its schema cannot say: the holder's to refuse, before the command.
+  assert.match(RESOURCE_PROTOCOL.operations['sign-in'].description, /没写 methods、或其中没有这个 id 时，持有机在交给命令之前拒绝/);
   assert.match(RESOURCE_PROTOCOL.operations['sign-in'].description, /\{ url, code\? \}.*\{ input: "authorizationCode" \}.*\{ code \}/);
 });
 

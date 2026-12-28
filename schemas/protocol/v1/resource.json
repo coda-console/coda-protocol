@@ -137,12 +137,12 @@
       "timeout": 600000
     },
     "sign-in": {
-      "description": "从 Coda 登录：命令起程序，用进度 { url, code? } 报登录链接（和设备码，有就带）。记录的 signIn.input 为 authorizationCode 时，用户在登录页拿到授权码要贴回来：命令提问 { input: \"authorizationCode\" }，回答是 { code }。记录的 signIn.methods 有几种方式时，输入的 method 是所选那种的 id；不带时由命令取默认的一种，不认识的让调用失败。期限 15 分钟。",
+      "description": "从 Coda 登录：命令起程序，用进度 { url, code? } 报登录链接（和设备码，有就带）。记录的 signIn.input 为 authorizationCode 时，用户在登录页拿到授权码要贴回来：命令提问 { input: \"authorizationCode\" }，回答是 { code }。记录的 signIn.methods 有几种方式时，输入的 method 是所选那种的 id；不带时由命令取默认的一种。带了 method 而目标记录没写 methods、或其中没有这个 id 时，持有机在交给命令之前拒绝调用（invalid_input，没有做任何事）。期限 15 分钟。",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "method": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "所选登录方式的 id，取自记录的 signIn.methods"}
+          "method": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "所选登录方式的 id，须在目标记录的 signIn.methods 里；schema 比不了，由持有机在交给命令之前查"}
         },
         "additionalProperties": false
       },

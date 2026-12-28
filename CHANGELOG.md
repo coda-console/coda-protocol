@@ -7,7 +7,7 @@
 资源从 Coda 登录可以有几种方式供人选。全是新增的可选项，稳定面未变。
 
 - `coda/resource@1` 的 `spec.signIn` 加可选的 `methods`：2–5 项 `{ id, title, note? }`。`id` 不得重复，由 Coda 在写入时查，`resourceRecordsProblem` 同样查。不写的记录含义不变。
-- 操作 `sign-in` 的输入加可选的 `method`：所选方式的 `id`。不带时由命令取默认的一种，不认识的由命令让调用失败。
+- 操作 `sign-in` 的输入加可选的 `method`：所选方式的 `id`。不带时由命令取默认的一种。目标记录没有列出的 `method`（含没写 `methods` 的记录），持有机须在交给命令之前以 `invalid_input` 拒绝。
 - **兼容**：6.105.0 及以前的校验不收这两个键，插件要等支持它们的 Coda Level 并写进 `engines.coda` 后才能用。空间里还没有升级的机器不收带 `methods` 的副本，在那台上看不到这条资源类型和它的额度，升级后恢复。先升级各台的 Coda，再更新写 `methods` 的插件。
 
 ## 6.105.0 — 2026-12-27
