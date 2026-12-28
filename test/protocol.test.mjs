@@ -621,6 +621,7 @@ test('resource records follow coda/resource@1: one plugin type on one machine, w
   const value = { label: '5 小时', value: '80%', fraction: 0.8, time: '2026-11-20T08:00:00.000Z' };
   const resource = { name: 'leavan', identity: 'acct-1', values: [value], error: '登录过期', buttons: [button] };
   const record = { type: 'claude', title: 'Claude', resources: [resource] };
+  const methods = [{ id: 'account', title: '用户登录', note: '自动续期' }, { id: 'long-lived', title: '长期登录' }];
   const at = (base, path, change) => {
     const copy = structuredClone(base), parent = path.slice(0, -1).reduce((node, key) => node[key], copy);
     if (change === undefined) delete parent[path.at(-1)]; else parent[path.at(-1)] = change;
@@ -631,6 +632,7 @@ test('resource records follow coda/resource@1: one plugin type on one machine, w
     { type: 'github', title: 'GitHub', resources: [] },
     { ...record, signIn: { installed: false, installable: true } },
     { ...record, signIn: { installed: true, installable: false, input: 'authorizationCode', note: '浏览器里登录\n再把码贴回来' } },
+    { ...record, signIn: { installed: true, installable: false, methods } },
     { ...record, resources: [{ values: [{ value: '3' }], buttons: [] }, { name: '账号', values: [], buttons: [] }] },
     { ...record, resources: [{ name: 'a', values: [{ fraction: 0 }, { fraction: 1 }, { value: 'x', time: '2026-11-20' }], buttons: [] }] },
     at(record, ['resources', 0, 'buttons'], [{ label: '视图', view: 'accounts', args: {} }, { label: '官网', url: 'https://example.com/a?b=1' }, { label: '禁用', action: 'x', disabled: true }]),
@@ -685,6 +687,10 @@ test('resource records follow coda/resource@1: one plugin type on one machine, w
     ['signIn 的 installed 不是布尔', { ...record, signIn: { installed: 'yes', installable: false } }],
     ['signIn 的 input 不认识', { ...record, signIn: { installed: true, installable: false, input: 'password' } }],
     ['signIn 的 note 201 字', { ...record, signIn: { installed: true, installable: false, note: '问'.repeat(201) } }],
+    ...[['空的', []], ['只有一项', methods.slice(0, 1)], ['6 项', full(6, (_, i) => ({ id: `m${i}`, title: 'x' }))], ['缺 id', [methods[0], { title: 'x' }]],
+      ['缺 title', [methods[0], { id: 'x' }]], ['id 不合名字', [methods[0], { id: 'Long', title: 'x' }]], ['title 41 字', [methods[0], { id: 'x', title: '字'.repeat(41) }]],
+      ['note 201 字', [methods[0], { id: 'x', title: 'x', note: '问'.repeat(201) }]], ['多余的键', [methods[0], { id: 'x', title: 'x', input: 'authorizationCode' }]],
+      ['不是数组', {}]].map(([what, value]) => [`signIn 的 methods ${what}`, { ...record, signIn: { installed: true, installable: false, methods: value } }]),
     ['signIn 是 false', { ...record, signIn: false }],
   ];
   for (const [what, sample] of bad) assert.equal(spec(sample), false, what);
@@ -704,6 +710,9 @@ test('resource records follow coda/resource@1: one plugin type on one machine, w
     assert.equal(operation.input({}), true);
     assert.equal(operation.input({ action: 'x' }), false);
   }
+  assert.equal(signIn.input({ method: 'long-lived' }), true);
+  for (const input of [{ method: '' }, { method: 'Long' }, { method: 1 }, { method: null }]) assert.equal(signIn.input(input), false, JSON.stringify(input));
+  assert.equal(install.input({ method: 'long-lived' }), false);
   assert.match(RESOURCE_PROTOCOL.operations['sign-in'].description, /\{ url, code\? \}.*\{ input: "authorizationCode" \}.*\{ code \}/);
 });
 

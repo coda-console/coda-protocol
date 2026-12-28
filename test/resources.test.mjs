@@ -49,6 +49,13 @@ describe('resourceRecordsProblem', () => {
     assert.match(resourceRecordsProblem([{ key: 'acme' }]), /第 1 条记录（acme） spec/);
     assert.match(resourceRecordsProblem([{ key: 'acme', spec: [] }]), /第 1 条记录（acme） spec/);
   });
+  test('the ways to sign in are told apart by their IDs', () => {
+    const signing = methods => [{ key: 'acme', spec: { ...record([]).spec, signIn: { installed: true, installable: false, methods } } }];
+    const [account, lasting] = [{ id: 'account', title: '用户登录' }, { id: 'long-lived', title: '长期登录', note: '一年' }];
+    assert.equal(resourceRecordsProblem(signing([account, lasting])), null);
+    assert.match(resourceRecordsProblem(signing([account, { ...lasting, id: 'account' }])), /第 1 条记录（acme）：signIn\.methods 的 id 重复：account/);
+    assert.match(resourceRecordsProblem(signing([account])), /第 1 条记录（acme） spec/);
+  });
   test('a status, when written, is the protocol\'s', () => {
     assert.equal(resourceRecordsProblem([{ ...record([]), status: {} }]), null);
     assert.match(resourceRecordsProblem([{ ...record([]), status: 'ok' }]), /第 1 条记录（acme） status/);

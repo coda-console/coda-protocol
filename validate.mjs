@@ -420,6 +420,8 @@ export function resourceRecordsProblem(output) {
       ?? (Object.hasOwn(value, 'status') ? pointProblem(RESOURCE_PROTOCOL.status, value.status, `${at} status`) : null);
     if (problem) return problem;
     if (value.spec.type !== key) return `${at}：spec.type（${value.spec.type}）须与 key 相同`;
+    const methods = (value.spec.signIn?.methods ?? []).map(method => method.id), again = methods.find((id, n) => methods.indexOf(id) !== n);
+    if (again !== undefined) return `${at}：signIn.methods 的 id 重复：${again}`;
     for (const [r, resource] of value.spec.resources.entries()) for (const [b, { args }] of resource.buttons.entries()) {
       if (args === undefined) continue;
       const size = sized(args), where = `${at}：spec.resources[${r}].buttons[${b}].args`;
