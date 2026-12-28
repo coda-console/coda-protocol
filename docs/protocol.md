@@ -481,7 +481,7 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 - 没有记录的协议（只有 `events`）只能把事件开放给 `plugin`。
 - `conditions: false` 不等于没写：它是合法的 JSON Schema，任何取值都不合，所以这项能力授不出去。
 
-它与插件清单的 `contributes.capabilities`（流程用的能力名数组）只是同名，互不相干。6.104.0 及以前的校验不收 `capabilities`，后端目前也还没有接上；插件要用它，须等到支持它的 Level 并写进 `engines.coda`。本包自带的定义仍用旧写法。
+它与插件清单的 `contributes.capabilities`（流程用的能力名数组）只是同名，互不相干。`@coda-console/protocol` 6.105.0 起收 `capabilities`，后端从 API Level 108 起按归一后的结果使用，官方插件自己的协议定义也已改用它。插件要用它，把 `engines.coda` 写成 108 或更高；6.104.0 及以前的校验不收。本包自带的定义仍用旧写法，后端照样兼容旧键，只是同一份定义里新旧键不能混写。
 
 **归一**　`@coda-console/protocol/capabilities`（`capabilities.mjs`，类型在 `capabilities.d.mts`；`@coda-console/protocol/protocol` 也导出同一组函数）把两种写法读成同一种结果：
 
@@ -773,24 +773,25 @@ status：
 | --- | --- |
 | name、icon | name 必填，其余各段都可选。名字只有这一处：目录环境的名字就是目录的名字，改它不改磁盘上的文件夹 |
 | config.plugins | 插件 ID → `{enabled?, settings?}`，只写这一层要改的，没写的跟随父环境。唯一往下继承的部分 |
-| config.execution | 执行定义，见下。不继承，只有在这条环境里直接开的无目录会话读它 |
-| mounts | 直接挂在下面的东西，有序不重复：`{kind:"coda/work-environment@3",id}` 或 `{kind:"coda/project@1",id}`。父子关系只记在上面一侧，不成环。一个目录只由一条环境直接挂，一条环境至多直接挂一个目录，更多的目录挂它们各自的环境；目录项只由宿主写 |
-| origin | `{kind:"git",repo,path,ref,adoptedCommit}` 或 `{kind:"directory",path,adoptedDigest}`，只供拉取 |
+| config.execution | 历史形状：旧无目录环境的执行定义，见[执行定义](#执行定义)。不继承；现行宿主不读、不给出，写入带它就拒绝 |
+| mounts | 直接挂在下面的东西，有序不重复：`{kind:"coda/work-environment@3",id}` 或 `{kind:"coda/project@1",id}`。父子关系只记在上面一侧，一条环境只挂在一处，不成环。一个目录只由一条环境直接挂，一条环境至多直接挂一个目录，更多的目录挂它们各自的环境；目录项只由宿主写 |
+| origin | `{kind:"git",repo,path,ref,adoptedCommit}` 或 `{kind:"directory",path,adoptedDigest}`，只供拉取。历史形状，同 config.execution |
 | legacy | `{environmentId}`，从 `@1` 迁来的旧编号，只由宿主写 |
-| local | 本机部分：席位执行绑定 `presets[]{presetId,binding:{agentRef,model?,effort?,options?}}`、槽位绑定 `slots[]`（记录槽位 `{slot,record}`、设置槽位 `{slot,value}`，密文槽位不能绑定）、批准上限 `approved{plugins,grants,slots}` |
+| local | 历史形状，现行宿主不给出也不改，已存的原样留着。本机部分：席位执行绑定 `presets[]{presetId,binding:{agentRef,model?,effort?,options?}}`、槽位绑定 `slots[]`（记录槽位 `{slot,record}`、设置槽位 `{slot,value}`，密文槽位不能绑定）、批准上限 `approved{plugins,grants,slots}` |
 
-status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired`（已删除，没有操作能改回；唯一的例外是重新添加同一路径的目录，见 `remove`）。`setup`（`ready`、`incomplete`）只在带执行定义时有。停用只管在这条环境里直接开会话，不影响下面的环境。
+status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired`（已删除，没有操作能改回；唯一的例外是重新添加同一路径的目录，见 `remove`）。`setup`（`ready`、`incomplete`）只在带执行定义时有，现行宿主不再给出。停用只管在这条环境里直接开会话，不影响下面的环境。
 
 **设置怎么存**　`config.plugins[ID].settings` 的每个键是一项：普通设置 `{value}`；密文只有标记 `{secret:true}`，明文不进记录；表格 `{entries}`，按行名，每行 `{value}` 整行盖住上面的同名行，`null` 是删除标记（上面的同名行到这里没有了）。行里的密文列同样只记 `{secret:true}`。
 
-**继承**　宿主按树现算，读取方不算。从祖先到自己一条条叠上去，后叠的盖住先叠的：一个开关、一个设置键、表格的一行，各自取最后写过它的那条。整台只有一个叠的次序，深度优先走一遍得出：从没有父的环境起，每条叠上后依次走它下面的环境，都从排在最后的走到排在最前的；走到一条还有父没叠上的先跳过，等最后一个父叠上时由那个父带出。所以自己最优先，后代优先于祖先，其余排在上面的优先。排列是：没有父的环境里机器环境在最前，其余按建立先后；同一条下面先按 mounts，再按清单里的先后。清单成员按环境建立先后、清单先后逐条算进来，会造成环的那一条不算。`resolved`、`inherited` 与目录行的 `plugins` 都用这一个次序。例如：
+**继承**　宿主按树现算，读取方不算。每条环境至多一个父，机器环境是唯一的根，所以从根到自己只有一条父链。沿这条链自上而下叠，后叠的盖住先叠的：一个开关、一个设置键、表格的一行，各自取离自己最近、写过它的那条。同一条下面的兄弟互不影响，mounts 的先后只是显示次序。`resolved`、`inherited` 与目录行的 `plugins` 都照这条链算。例如机器下挂 [A, B]，A 挂 X，X 挂 Z：Z 上依次以 Z、X、A、机器为先，B 写什么都与 Z 无关；把 X 换到 B 下面，就依次以 Z、X、B、机器为先。
 
-- 机器下挂 [A, B]，A 挂 [X, Y]，B 挂 [Y, X]，X、Y 都挂 Z：叠的次序是 机器、B、A、Y、X、Z，Z 上依次以 Z、X、Y、A、B、机器 为先。
-- 机器下挂 [A, B, C]，A 挂 [X, Z]，B 挂 [Z]，C 挂 [X]，X 挂 Z：叠的次序是 机器、C、B、A、X、Z，Z 上依次以 Z、X、A、B、C、机器 为先。
+整条链都没写的开关是开，本机装的和别台分享来的都一样。目录里的 `.coda/environment.json` 只用于多仓装配，不产生父子关系，也不影响继承。
 
-都没写的开关：祖先里（含自己）有机器环境时是开，本机装的和别台分享来的都一样；没有机器环境就是关。目录里的 `.coda/environment.json` 所列成员也算挂在这个目录的环境下面，标 `fromManifest`，不写进 mounts，不能取消挂载或移动。
+**待处理**　宿主说不清该放在哪里的环境（如旧的多父数据没能归到一个父）先不进树，它下面的也一样：每个插件都算关着，不回落到机器环境；记录与挂载保持原样，读改它的设置、往它下面挂都拒 `invalid_state`。怎么解开见「谁能写」。
 
 ### 执行定义
+
+> **历史形状，只为兼容保留。** 直接在环境里开的无目录会话、成品席位和本机绑定已经停用：现行宿主不再运行它们，`get` 不给出 `execution`、`origin`、`local`，`save`、`create` 带 `execution` 或 `origin` 就拒绝，`bind` 没有实现。库里已有的原样留着，旧会话只留历史。新会话都开在目录里。本节、[`get(use)`](#操作) 的席位与候选、[授权、物化与准入](#授权物化与准入)里关于执行定义与席位的部分和[配方清单](#工作环境配方清单)说的都是这套旧形状，供读取方认得旧机器发来的内容。
 
 `config.execution` 的字段、形状与校验规则沿用 `@2` 的同名字段：
 
@@ -813,27 +814,36 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 | 操作 | 输入 | 结果 | 资源能力 |
 | --- | --- | --- | --- |
 | `get`（safe） | `projection`：`use` 或 `manage`；manage 可加 `plugin` 只读一个插件 | 见下 | `read-environment` |
-| `save` | `expectedRevision`、完整的 `spec`。mounts 里的目录项与 legacy 须同原样，成环拒绝 | `{revision}` | `save-environment` |
+| `save` | `expectedRevision`、完整的 `spec`。mounts 里的目录项与 legacy 须同原样。新增的环境项须是正常可用的，按换父处理，规则同 `mount`；新增待处理的环境拒 `invalid_state`，怎么裁定、要什么前提见下文「谁能写」。去掉的环境项改挂到机器环境下面；在机器环境上去掉它直接挂着的环境，拒 `invalid_state` | `{revision}` | `save-environment` |
 | `set-plugin`（idempotent） | `plugin`，加 `enabled`（true、false、null）、`settings` 至少一项，null 是删掉这里写的、跟随父环境 | `{revision}` | `set-environment-plugin` |
-| `mount`（idempotent） | `record`，可选 `before`（已挂在这里的一条环境），都只收环境引用。不给 before 排最后，已挂着的再挂就是移动次序，成环拒绝 | `{revision}` | `mount-environment` |
-| `unmount`（idempotent） | `record`，只断开这一处关系 | `{revision}` | `unmount-environment` |
-| `create` | `name`，可选 `icon`、`config`、`origin`、初态 `state`（默认 active）。在父环境上调，新环境挂在它下面的最后 | `{record,revision}`，修订是新环境的 | `create-environment` |
-| `remove` | `{}`。直接挂着的目录从 Coda 移除、不动文件；下面的环境不再挂在它下面，若因此没有了父，挂到它原来的父下面；它自己也从父环境里取下；机器环境拒绝。重新添加同一路径的目录时，宿主把原来那条恢复成 `active`，名字与配置照旧，重新挂上这个目录，自己挂到机器环境下面，和新加的目录一样 | `{revision,state:"retired"}` | `remove-environment` |
-| `bind` | `expectedRevision`，`presets[]{presetId,binding\|null}`、`slots[]` 至少一项，null 为解绑。输入只核形状，点名的席位与槽位是否存在、种类是否相符、密文槽位不可绑定，由宿主按目标记录核对 | `{revision}` | `bind-environment` |
+| `mount`（idempotent） | `record`，可选 `before`（已挂在这里的一条环境），都只收环境引用。挂在别处的，同一事务里先从原来的父摘下再挂过来，就是换父；已挂在这里的，就是重排。不给 before 排最后。机器环境、自己，以及会成环的都拒绝 | `{revision}` | `mount-environment` |
+| `unmount`（idempotent） | `record`。直接挂在这里的，取下后改挂到机器环境下面，排最后；不直接挂在这里的什么都不做，照常回修订；在机器环境上取下它直接挂着的，拒 `invalid_state` | `{revision}` | `unmount-environment` |
+| `create` | `name`，可选 `icon`、`config`、`origin`（历史形状，带了就拒绝）、初态 `state`（默认 active）。在父环境上调，新环境挂在它下面的最后 | `{record,revision}`，修订是新环境的 | `create-environment` |
+| `remove` | `{}`。直接挂着的目录从 Coda 移除、不动文件；它从父环境里取下，它下面的环境接到这个父下面，占它原来的位置，次序不变；待处理的数据另有规则，见表后。机器环境拒绝。重新添加同一路径的目录时，宿主把原来那条恢复成 `active`，名字与配置照旧，重新挂上这个目录，自己挂到机器环境下面，和新加的目录一样 | `{revision,state:"retired"}` | `remove-environment` |
+| `bind` | 历史形状，现行宿主没有实现，调用得 `not_found`。`expectedRevision`，`presets[]{presetId,binding\|null}`、`slots[]` 至少一项，null 为解绑。输入只核形状，点名的席位与槽位是否存在、种类是否相符、密文槽位不可绑定，由宿主按目标记录核对 | `{revision}` | `bind-environment` |
 | `configure`（idempotent） | `state`：`active` 或 `disabled` | `{revision,state}` | `configure-environment` |
+
+`remove` 碰到待处理的数据时，占原位置的规则改成下面这样：
+
+- 它下面的环境若还挂在别处（只有待处理的会这样），就留在那里，不再接过来。
+- 被删的这条自己待处理时，它可能挂在几处，也可能哪里都没挂：只挂在它下面的环境，接到第一条仍挂着它的环境下面，占它的位置；没有这样的环境，就排到机器环境的最后。
 
 `set-plugin` 的 `settings` 是设置键 → 新值：`null` 删掉这个键；普通设置与密文给 `{value}`，密文只写不读；表格给 `{entries}`，只动点名的行：`{value}` 写这一行（只给要改的列，null 清除一列），`null` 删这一行（上面也有同名行时留删除标记），`{}` 不再写这一行、跟随父环境。
 
-**谁能写**　全部写操作只在持有机上做。Agent 可以经控制面申请 `set-plugin`（密文除外）、`mount`、`unmount`、不带 `execution` 与 `origin` 的 `create`，以及没有执行定义的环境的 `remove`。其余只认本机机主的原生客户端：`save`、`bind`、`configure`、写密文、带 `execution` 或 `origin` 的 `create`、有执行定义的环境的 `remove`。申请来自别台时，由发起的那台按控制面的规则放行，持有机执行，能申请的范围相同。访客、好友和其他跨机调用都不能写。
+**谁能写**　全部写操作只在持有机上做。Agent 可以经控制面申请 `set-plugin`（密文除外）、`mount`、`unmount`、不带 `execution` 与 `origin` 的 `create`，以及没有执行定义的环境的 `remove`。其余只认本机机主的原生客户端：`save`、`bind`、`configure`、写密文、带 `execution` 或 `origin` 的 `create`、有执行定义的环境的 `remove`（其中 `bind` 与带 `execution`、`origin` 的 `create` 是历史形状，现行宿主对谁都拒绝）。申请来自别台时，由发起的那台按控制面的规则放行，持有机执行，能申请的范围相同。访客、好友和其他跨机调用都不能写。
+
+待处理的环境放到哪里只认机主的原生客户端：把它 `mount` 到一条能用的环境下面、`unmount` 它，或 `remove` 它（以及直接挂着它的那条）。用 `mount`、`unmount` 裁定还须迁移前的快照已经做成，没做成拒 `invalid_state`。Agent 经控制面申请这几项都拒绝，不能替机主裁定。
 
 **谁能读**　本机机主的原生客户端，以及控制面（列出、读取和 `get`，别台的控制面也行）。访客、好友和其他跨机调用都读不到。
 
 **`get(manage)`**　`{projection,record,revision,machine?,spec,status,parents,below,plugins,gaps,secrets,seatAgents?}`，拿到就能画，不带算好的设置值：
 
 - `machine: true` 是这台机器自己的环境，不能删。
-- `parents[]` 是父环境 `{kind,id,name,fromManifest?}`；`below[]` 是挂在下面的环境（同形）或目录 `{kind:"coda/project@1",id,name,path,empty}`，先按 mounts，再是清单成员。
-- `plugins[]` 是本机装着的与收到分享的每个插件：现在开没开 `enabled`、来自哪条 `from`（null 是默认）、这里写的开关 `own`（没写就没有）、这里有没有写过设置 `ownSettings`、不写时会是什么 `inherited{enabled,from}`、有没有能在这里改的设置 `configurable`、重名冲突 `conflicts`（同 `plugin-contributions`）。分享来的另带 `machines`（机器名字）。
-- `gaps[]`、`secrets[]{slot,set}` 只说执行定义的缺口与密文槽位是否已设。
+- `parents[]` 是父环境 `{kind,id,name}`，仍是数组，至多一项；机器环境、已删除的和待处理的为空。`below[]` 是挂在下面的环境（同形）或目录 `{kind:"coda/project@1",id,name,path,empty}`，照实际的 mounts 与先后给，待处理的环境也照原挂载列出。
+- 环境项的 `fromManifest: true` 是旧宿主给的，表示这处关系来自 `.coda/environment.json`；现行宿主不再给出。读取方仍须容忍旧机器发来的多个父与 `fromManifest`，schema 与测试向量里带它们的样例就是为此保留的，不代表现行规则。
+- `plugins[]` 是本机装着的与收到分享的每个插件：现在开没开 `enabled`、来自哪条 `from`（null 时怎么读见下）、这里写的开关 `own`（没写就没有）、这里有没有写过设置 `ownSettings`、不写时会是什么 `inherited{enabled,from}`、有没有能在这里改的设置 `configurable`、重名冲突 `conflicts`（同 `plugin-contributions`）。分享来的另带 `machines`（机器名字）。
+- `from` 是 null 时连同 `enabled` 一起读：`enabled: true` 是没有哪条写过，默认开；`enabled: false` 是未开启，这里自己没写、上面关了，或这条环境待处理，不能显示成「默认」。`inherited` 的 `enabled` 与 `from` 同样这么读。
+- `gaps[]`、`secrets[]{slot,set}` 只说执行定义的缺口与密文槽位是否已设，现行宿主恒给空数组。
 
 带 `plugin` 时只给 `{projection,record,revision,plugin:{id,resolved,inherited,own,missing}}`：
 
@@ -841,7 +851,7 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 - `own` 是这里写了哪些键：普通设置与密文为 true；表格是行名 → true（写了这一行）或 false（删了上面的这一行）。
 - `missing[]{key,title}` 是必填却没有值的设置。
 
-**`get(use)`**　开会话用，不给定义。没有席位的环境 `{projection,record,revision,name,icon?,state,setup?,selectionMode:"free",runtimes,legacy?}`；成品席位环境 `{…,selectionMode:"preset",presets,defaultPresetId,legacy?}`，presets 只是席位摘要 `{presetId,title,icon?,summary?,available,reason?}`。
+**`get(use)`**　开会话用，不给定义。现行宿主一律按没有席位的环境回答，`runtimes` 恒为空数组；下面的席位、候选与 `seatAgents` 是历史形状，见[执行定义](#执行定义)开头的说明。没有席位的环境 `{projection,record,revision,name,icon?,state,setup?,selectionMode:"free",runtimes,legacy?}`；成品席位环境 `{…,selectionMode:"preset",presets,defaultPresetId,legacy?}`，presets 只是席位摘要 `{presetId,title,icon?,summary?,available,reason?}`。
 
 `runtimes` 是首投时的 Agent 候选，形状见 `client/common.schema.json#/$defs/runtimeChoice`，由宿主按环境的有效要求和运行时就绪状态填写；环境非 active 时全部不可用。
 
@@ -865,7 +875,9 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 
 整台机器的环境在快照与变化的 `environments` 区段，每行 `environmentRow`，机器环境在最前，其余按建立先后，只给机主原生客户端。没有这个区段的后端不认 `@3`。列表行不带生效结果，用法见[客户端契约](../client/README.md#管理与选择)。
 
-一次改动影响后代时，宿主一次报全：生效结果可能变了的每条环境的 ID 都列进变化的 `records["coda/work-environment@3"]`，受影响的目录行随 `sections.projects` 给出，树或行变了给整份 `sections.environments`。读取方凭这些重读 `get(manage)`，不自己推算波及谁。
+一次改动影响后代时，宿主一次报全：生效结果可能变了的每条环境的 ID 都列进变化的 `records["coda/work-environment@3"]`，受影响的目录行随 `sections.projects` 给出，树或行变了给整份 `sections.environments`。读取方凭这些重读 `get(manage)`，不自己推算波及谁。换父与删除会波及原来的父、新的父和整条下游，也照此一次报全。
+
+单父规则只收窄了语义：协议仍是 `coda/work-environment@3`，操作名、输入输出与记录的形状都没有变，变更通知与重读的约定也照旧。还没升级的机器对同名操作仍按多父处理。
 
 ### 旧引用
 
