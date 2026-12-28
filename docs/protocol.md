@@ -1355,7 +1355,7 @@ spec：
 | `type` | 必填，类型 ID，和 `key` 相同（读别家记录的页面拿不到 `key`）；schema 比不了两者，由 Coda 查 |
 | `title` | 必填，类型名，一行，至多 40 字 |
 | `resources` | 必填，至多 50 项；没登录的类型写空数组 |
-| `signIn` | 可选，`{ installed, installable, input?, note? }`：没写就是不能从 Coda 登录；`installed` 是登录用的程序装好了没有，`installable` 是有没有 `install` 命令，`input` 只认 `authorizationCode`（登录页给出授权码要贴回来），`note` 是登录前的一句话，至多 200 字 |
+| `signIn` | 可选，`{ installed, installable, input?, note?, methods? }`：没写就是不能从 Coda 登录；`installed` 是登录用的程序装好了没有，`installable` 是有没有 `install` 命令，`input` 只认 `authorizationCode`（登录页给出授权码要贴回来），`note` 是登录前的一句话，至多 200 字；`methods` 是登录有几种方式时给人选的 2–5 项 `{ id, title, note? }`，`id` 是名字、不得重复（由 Coda 在写入时查），`title` 一行、至多 40 字，`note` 至多 200 字，只有一种方式就不写 |
 
 `resources` 每项 `{ name?, identity?, values, error?, buttons }`：`name`（至多 80 字）与非空 `values` 至少有一样；`identity` 至多 200 字，只用来比较；`error` 一行，至多 80 字。
 
@@ -1367,7 +1367,7 @@ spec：
 | 操作 | 输入 | 期限 | 说明 |
 | --- | --- | --- | --- |
 | `act` | `{ action, args }` | 10 分钟 | 做按钮上的动作，由插件的命令按 `action` 分派；`args` 必填，没有参数的按钮传 `{}` |
-| `sign-in` | `{}` | 15 分钟 | 进度 `{ url, code? }` 报登录链接（和设备码）；`signIn.input` 为 `authorizationCode` 时提问 `{ input: "authorizationCode" }`，回答 `{ code }` |
+| `sign-in` | `{ method? }` | 15 分钟 | `method` 是从 `signIn.methods` 里选的 `id`，不带时由命令取默认的一种；带了而目标记录没写 `methods`、或其中没有这个 `id` 时，持有机在交给命令之前以 `invalid_input` 拒绝，什么都不做（schema 比不了，登录命令因此只会收到自己列出的方式）；进度 `{ url, code? }` 报登录链接（和设备码）；`signIn.input` 为 `authorizationCode` 时提问 `{ input: "authorizationCode" }`，回答 `{ code }` |
 | `install` | `{}` | 10 分钟 | 装上登录要用的程序 |
 
 ```json

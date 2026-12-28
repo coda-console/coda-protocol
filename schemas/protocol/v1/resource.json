@@ -22,7 +22,14 @@
           "installed": {"type": "boolean", "description": "要登录的程序装好了没有"},
           "installable": {"type": "boolean", "description": "Coda 能不能替它装上，即插件有没有 install 命令"},
           "input": {"const": "authorizationCode", "description": "登录页给出授权码要贴回来时写 authorizationCode：登录命令会提问 { input: \"authorizationCode\" }"},
-          "note": {"$ref": "#/$defs/question", "description": "登录前给人看的一句话，不超过 200 字，可以分行"}
+          "note": {"$ref": "#/$defs/question", "description": "登录前给人看的一句话，不超过 200 字，可以分行"},
+          "methods": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 5,
+            "items": {"$ref": "#/$defs/method"},
+            "description": "登录有几种方式时写：开始前由人选一种，所选的 id 作 sign-in 的 method。只有一种就不写。各项 id 不得重复；schema 比不了，由 Coda 在写入时查"
+          }
         },
         "required": ["installed", "installable"],
         "additionalProperties": false
@@ -34,6 +41,17 @@
       "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "小写字母、数字和「-」，以字母开头，至多 64 个字符"},
       "line": {"type": "string", "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$", "description": "一行，不能只有空白"},
       "question": {"type": "string", "maxLength": 200, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$", "description": "不超过 200 字，可以分行"},
+      "method": {
+        "type": "object",
+        "description": "一种登录方式",
+        "properties": {
+          "id": {"$ref": "#/$defs/name"},
+          "title": {"type": "string", "$ref": "#/$defs/line", "maxLength": 40, "description": "给人选的名字，一行，不超过 40 字"},
+          "note": {"$ref": "#/$defs/question", "description": "这种方式的说明，不超过 200 字，可以分行"}
+        },
+        "required": ["id", "title"],
+        "additionalProperties": false
+      },
       "resource": {
         "type": "object",
         "description": "一个资源，如一个账号：name 与非空 values 至少有一样",
@@ -119,8 +137,15 @@
       "timeout": 600000
     },
     "sign-in": {
-      "description": "从 Coda 登录：命令起程序，用进度 { url, code? } 报登录链接（和设备码，有就带）。记录的 signIn.input 为 authorizationCode 时，用户在登录页拿到授权码要贴回来：命令提问 { input: \"authorizationCode\" }，回答是 { code }。期限 15 分钟。",
-      "input": {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "additionalProperties": false},
+      "description": "从 Coda 登录：命令起程序，用进度 { url, code? } 报登录链接（和设备码，有就带）。记录的 signIn.input 为 authorizationCode 时，用户在登录页拿到授权码要贴回来：命令提问 { input: \"authorizationCode\" }，回答是 { code }。记录的 signIn.methods 有几种方式时，输入的 method 是所选那种的 id；不带时由命令取默认的一种。带了 method 而目标记录没写 methods、或其中没有这个 id 时，持有机在交给命令之前拒绝调用（invalid_input，没有做任何事）。期限 15 分钟。",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "method": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "所选登录方式的 id，须在目标记录的 signIn.methods 里；schema 比不了，由持有机在交给命令之前查"}
+        },
+        "additionalProperties": false
+      },
       "result": {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "additionalProperties": false},
       "timeout": 900000
     },
