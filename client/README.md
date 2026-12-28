@@ -30,11 +30,11 @@ Coda 的客户端（Mac、iPhone 与共用的 Swift 层）只靠这里与后端�
 
 ### 管理与选择
 
-快照与变化的 `environments` 区段一次给出整台机器的环境，每行 `common.schema.json#/$defs/environmentRow`，由宿主算好，客户端按 `below` 画树，没有出现在任何一行 `below` 里的是树根。没有这个区段的后端不支持 `@3`，不展示管理与首投入口。
+快照与变化的 `environments` 区段一次给出整台机器的环境，每行 `common.schema.json#/$defs/environmentRow`，由宿主算好，客户端按 `below` 画树，没有出现在任何一行 `below` 里的是树根。`below` 照原始挂载给，正常的环境只出现一次；待处理的环境不在有效树里，却可能重复出现，见下。没有这个区段的后端不支持 `@3`，不展示管理与首投入口。
 
 - `machine: true` 恰有一行，是这台机器自己的环境，不能删，根上新建就是在它上面 `create`。
 - `opens` 是现在在这条环境里新开会话会开在哪里：它直接挂着的目录（照目录会话首投），或这条环境自己（照无目录会话首投）。没有就是还不能开。
-- `below[]` 是挂在下面的环境或目录；`fromManifest` 是目录里的 `.coda/environment.json` 带来的，不能取消挂载或移动。目录项带 `path` 与 `empty`（Coda 建的空目录）。
+- `below[]` 是直接挂在下面的环境或目录，照实际挂载与先后给。正常的环境至多一个父，挂到别处就是换父，从原来的父下面离开。同一条环境仍可能出现在几处的 `below` 里：旧机器会这样给，现行宿主对迁移[待处理](../docs/protocol.md#codawork-environment3)的环境也保留原始挂载，逐处列出。客户端不能因此拒绝整份快照，也不能把它当成普通的单父节点。`fromManifest` 只有旧机器还会给，读取时容忍即可。目录项带 `path` 与 `empty`（Coda 建的空目录）。
 - `state: "retired"` 的行只供旧会话显示名字，不画进树。`legacy.environmentId` 用来认旧会话、草稿里的 `@1` 引用。
 - `projects[]` 每行的 `environment` 是直接挂着它的那条环境，`plugins` 只列会影响客户端过滤的插件（提供视图、输入框模式或其他由客户端画的贡献的），本机装的与分享来的都算。不在其中不等于没开。原来按 Tag 与禁用清单推算用的 `plugins[].projects`、`plugins[].tagSettings`、`received[].directories` 不再给。
 
