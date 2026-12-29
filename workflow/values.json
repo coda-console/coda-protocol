@@ -16,7 +16,7 @@
           "description": "coda:agents 写 Agent 的 ID，用逗号或空格分隔（小写字母、数字和「-」，以字母开头，至多 40 个字符），不能为空"},
         "autoRun": {"type": "string", "anyOf": [{"enum": ["true", "false"]}, {"pattern": "^\\s*=\\s*vars(\\.[A-Za-z_][A-Za-z0-9_-]*)+\\s*$"}], "x-feel": {"names": ["vars"]},
           "description": "coda:autoRun 须为 true、false 或 =vars.<插件>.<设置>：事件来时还没有运行，能读的只有插件设置"},
-        "enabled": {"type": "string", "anyOf": [{"enum": ["true", "false"]}, {"pattern": "^\\s*=\\s*vars(\\.[A-Za-z_][A-Za-z0-9_-]*)+\\s*$"}], "x-feel": {"names": ["vars"]},
+        "enabled": {"type": "string", "anyOf": [{"enum": ["true", "false"]}, {"pattern": "^\\s*=\\s*vars(\\.[A-Za-z_][A-Za-z0-9_-]*){2,}\\s*$"}], "x-feel": {"names": ["vars"]},
           "description": "coda:enabled 须为 true、false 或 =vars.<插件>.<设置>：列出或启动流程前还没有运行，能读的只有插件设置"}
       }
     },

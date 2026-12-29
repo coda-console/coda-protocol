@@ -40,7 +40,7 @@ test('what the dialect does not have is said: not BPMN, an attribute or element 
   const asked = '<startEvent id="s" /><sequenceFlow id="f" sourceRef="s" targetRef="ask" /><userTask id="ask" />';
   for (const value of ['true', 'false', '=vars.review.autoRun']) assert.equal(await workflowProblem(workflow(asked, ` coda:autoRun="${value}"`), 'w'), null, value);
   // Whether it is enabled is known before any run too, and moddle keeps it as written.
-  for (const value of ['true', 'false', '=vars.composer.developmentWorkflows']) {
+  for (const value of ['true', 'false', '=vars.composer.developmentWorkflows', '=vars.composer.nested.flag']) {
     const source = workflow(asked, ` coda:enabled="${value}"`);
     assert.equal(await workflowProblem(source, 'w'), null, value);
     assert.equal((await readWorkflow(source, 'w')).root.rootElements[0].enabled, value, value);
@@ -242,7 +242,7 @@ test('a coda: value its schema does not take is said where it is: an attribute, 
     ...['sometimes', '=inputs.autoRun', '=session.autoRun', '=review.verdict', '=vars.review.autoRun and inputs.go', '=not(vars.review.autoRun)'].map(value =>
       [workflow('', ` coda:autoRun="${value}"`), /^p：coda:autoRun 须为 true、false 或 =vars\.<插件>\.<设置>/]),
     // Whether it is enabled is decided before any run as well.
-    ...['', 'sometimes', '=inputs.enabled', '=session.enabled', '=review.verdict', '=vars.composer.developmentWorkflows and inputs.go', '=not(vars.x.y)'].map(value =>
+    ...['', 'sometimes', '=inputs.enabled', '=session.enabled', '=review.verdict', '=vars.composer', '=vars.composer.developmentWorkflows and inputs.go', '=not(vars.x.y)'].map(value =>
       [workflow('', ` coda:enabled="${value}"`), /^p：coda:enabled 须为 true、false 或 =vars\.<插件>\.<设置>/]),
     [step(' coda:retry="9"'), /^say：coda:retry 是失败后最多再试几次，须为 1 到 5 的整数$/],
     [step(' coda:timeout="0"'), /^say：coda:timeout 须为 0–1440 之间的分钟数$/],
