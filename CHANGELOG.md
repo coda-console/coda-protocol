@@ -2,6 +2,14 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.108.0 — 2026-12-29
+
+没声明 `compact` 的 Agent，Coda 用它自带的 `/compact` 命令请它压缩上下文。新增可选声明，稳定面未变。
+
+- Agent 能力 `_meta.coda` 加可选的 `compactCommand`（布尔）：`false` 表示 Coda 不替用户发它的 `/compact` 命令，给有这个命令、但不报 `compaction_update` 的 Agent 用。不写时照常发。
+- 用量里的 `lastRequestAt`、`contextTokens`、`compactedAt`，这样压缩的 Agent 没报时由 Coda 补上，见 `docs/agent-protocol.md`「用量里的数据」。
+- **兼容**：6.107.0 及以前的校验放过不认识的能力键，早于这项支持的 Coda 不读它，也不发这条命令。
+
 ## 6.107.0 — 2026-12-29
 
 流程可以声明自己在目录中是否启用。新增可选属性，稳定面未变。

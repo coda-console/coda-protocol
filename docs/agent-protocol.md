@@ -315,7 +315,7 @@ Coda 统一按 15、30、60 秒退避，每次执行最多重试三次，沿用�
 
 扩展对象及大小限制见 [usage.json](../schemas/agent/usage.json)。
 
-Agent 在 `session/update` 的 `usage_update` 里可以带 `_meta.coda`：一个 JSON 对象，放生命周期流程用得着的数据。Coda 不解释里面的字段，
+Agent 在 `session/update` 的 `usage_update` 里可以带 `_meta.coda`：一个 JSON 对象，放生命周期流程用得着的数据。Coda 不改写里面的字段，
 原样作为会话事实 `usage` 交给生命周期流程（Coda 的 docs/workflows.md「生命周期流程」），由流程（通常是同一个插件带的）读、判断。
 
 ```json
@@ -328,6 +328,9 @@ Agent 在 `session/update` 的 `usage_update` 里可以带 `_meta.coda`：一个
 - Claude 插件（Agent `claude-sdk`）每轮结束发 `usage_update` 时都带上，自主轮次也带：
   `lastRequestAt`（主线程最后一次请求模型的时刻，提示词缓存从这一刻起算；比一轮结束早一段输出的时间）、`contextTokens`（那次请求带的上下文 token 数）、
   `cacheTtl`（缓存时长，`PT1H` 或 `PT5M`）、`compactedAt`（最近一次压缩的时刻）。
+- 由 Coda 发 `/compact` 命令压缩的 Agent（见[压缩上下文](#压缩上下文)）没报的，由 Coda 按已收到的补上，Agent 报了的以它报的为准：
+  `lastRequestAt` 取带过用量的一轮结束的时刻，`contextTokens` 取那一轮里最后一次 `usage_update` 的 `used`，`compactedAt` 取 `compaction_update` 报 `completed` 的时刻。
+  没报过 `used` 的 Agent 不补。
 
 ## 每轮的用量
 
@@ -375,7 +378,13 @@ Agent 运行一个工具调用之前自己做的检查（如 Codex 的自动审�
 Coda 可以请 Agent 压缩会话的上下文（同 Claude Code 的 `/compact`），由生命周期流程的 `compact-session`（Coda 的 docs/workflows.md「coda-的动作」） 发起；
 什么时候压、值不值得压由流程按[用量里的数据](#用量里的数据)判断，Agent 只执行。
 
-- **声明**：Agent 在 `initialize` 结果的 `agentCapabilities` 里带 `_meta.coda.compact: {}`，Coda 才发；没声明的，这一步不发请求，结果是没压缩。
+- **声明**：Agent 在 `initialize` 结果的 `agentCapabilities` 里带 `_meta.coda.compact: {}`，Coda 就发下面的请求。
+- **没声明的，用它的 `/compact` 命令**：`available_commands_update` 里有 `compact` 的 Agent，Coda 在两轮之间发一条内容为 `/compact` 的 `session/prompt`。它不是一轮：
+  不记用户消息，不改会话显示，Agent 对它的文字答复不进会话；用户这时发的消息等它结束再发出。压没压成只看 Agent 报的 `compaction_update`：`completed` 才算，
+  报 `failed` 时 Coda 随即取消这条提示，没报的算没压成。最多等 10 分钟，到时取消。
+  - 借来的 Agent 不走这条路（它的每条提示都属于一轮），要声明 `compact`。
+  - 有 `/compact` 但不报 `compaction_update` 的 Agent，带 `_meta.coda.compactCommand: false`，Coda 就不替用户发这条命令；用户自己发 `/compact` 不受影响。
+- 两样都没有的，这一步不发请求，结果是没压缩。
 - **请求** `_coda/session/compact`，Coda → Agent，参数 `{ "sessionId": … }`。它是 Agent 与 Coda 之间的一来一回，不是一轮：Coda 不开轮次、不改会话显示，
   两轮之间也发（与 [`_coda/wait/stop`](#_codawaitstop) 一样，不受「只在一轮里交互」的限制）；压缩期间 Agent 发来的 `session/update`（如 `compaction_update`）照收。
   压缩期间 Coda 发来 `session/prompt` 的，Agent 排在压缩之后处理。
