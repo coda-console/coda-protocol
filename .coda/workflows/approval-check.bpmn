@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 本人批准检查（加入挂点 approval）：开发流程在目标分支的当前提交上调用它，流程定义和脚本都取自目标分支，待验提交只当数据读，
+     所以 PR 删改不掉这次执行的规则。结束输出 approvalReason：没有命中为空串，命中是中文原因的 JSON 数组（scripts/approval-check.mjs）。
+     只用 Node 自带模块，不安装依赖。 -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:coda="https://coda.pub/schema/bpmn/1.0"
+  id="approval-check-definitions" targetNamespace="https://coda.pub/workflows/coda-protocol">
+  <process id="approval-check" name="本人批准检查" isExecutable="true">
+    <extensionElements>
+      <coda:join hook="approval" />
+      <coda:input name="base" default="" description="目标分支提交或引用，留空取当前检出 HEAD" />
+      <coda:input name="head" required="true" description="待验候选提交（40 位小写 SHA）" />
+    </extensionElements>
+    <startEvent id="start" />
+    <sequenceFlow id="to-check" sourceRef="start" targetRef="check" />
+    <scriptTask id="check" name="按目标分支的保护规则判定" scriptFormat="bash" coda:timeout="5" coda:retry="2">
+      <extensionElements>
+        <coda:env name="BASE" value="=inputs.base" />
+        <coda:env name="HEAD_SHA" value="=inputs.head" />
+        <coda:output name="approvalReason" />
+      </extensionElements>
+      <!-- 缺这一行输出会被当成空串（没有命中），所以没写出来就让本步失败。 -->
+      <script>set -e
+node scripts/approval-check.mjs
+grep -q '^approvalReason=' "$GITHUB_OUTPUT"</script>
+    </scriptTask>
+    <sequenceFlow id="to-end" sourceRef="check" targetRef="end" />
+    <endEvent id="end">
+      <extensionElements>
+        <coda:output name="approvalReason" value="=check.approvalReason" />
+      </extensionElements>
+    </endEvent>
+  </process>
+</definitions>
