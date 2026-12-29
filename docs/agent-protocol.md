@@ -336,8 +336,8 @@ Agent 在 `session/update` 的 `usage_update` 里可以带 `_meta.coda`：一个
 
 | 字段 | 取值 | 什么时候补 |
 | --- | --- | --- |
-| `lastRequestAt` | 这一轮结束的时刻 | 一轮结束，且这一轮里（有压缩的，在最后一次压缩之后）收到过带 `used` 的 `usage_update` |
-| `contextTokens` | 其中最后一次的 `used` | 同上 |
+| `lastRequestAt` | 这一轮里最后一次收到带 `used` 的 `usage_update` 的时刻 | 一轮结束时；这一轮没收到过的不补，有压缩的只算最后一次压缩之后的 |
+| `contextTokens` | 那一次的 `used` | 同上 |
 | `compactedAt` | 收到 `compaction_update` 报 `completed` 的时刻 | 每次压缩完成，不管是谁发起的 |
 
 三项都没补过、Agent 也没报过的仍为 `null`：如刚打开的会话，或从不报 `used` 也没压缩过的 Agent。只补了 `compactedAt` 的，没有前两项。
@@ -391,7 +391,7 @@ Coda 可以请 Agent 压缩会话的上下文（同 Claude Code 的 `/compact`�
 - **声明**：Agent 在 `initialize` 结果的 `agentCapabilities` 里带 `_meta.coda.compact: {}`，Coda 就发下面的请求。
 - **没声明的，用它的 `/compact` 命令**：`available_commands_update` 里有 `compact` 的 Agent，Coda 在两轮之间发一条内容为 `/compact` 的 `session/prompt`。它不是一轮：
   不记用户消息，不改会话显示，Agent 对它的文字答复不进会话；用户这时发的消息等它结束再发出。压没压成只看 Agent 报的 `compaction_update`：`completed` 才算，
-  报 `failed` 时 Coda 随即取消这条提示，没报的算没压成。最多等 10 分钟，到时取消。
+  报 `failed` 时 Coda 随即取消这条提示，没报的算没压成。最多等 10 分钟，到时取消；取消后 10 秒内仍不答复这条提示的，Coda 结束它的进程，下一条输入在新进程里恢复会话。
   - 借来的 Agent 不走这条路（它的每条提示都属于一轮），要声明 `compact`。
   - 有 `/compact` 但不报 `compaction_update` 的 Agent，带 `_meta.coda.compactCommand: false`，Coda 就不替用户发这条命令；用户自己发 `/compact` 不受影响。
 - 两样都没有的，这一步不发请求，结果是没压缩。
