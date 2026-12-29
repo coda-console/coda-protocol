@@ -41,6 +41,15 @@ test('a view may provide the part types a session accepts, the same words as sta
     Object.keys(schema('protocol/v1/session.json').status.properties.accepts.properties));
 });
 
+test('a view may ask for device permissions, for itself: microphone is the only one', () => {
+  const view = { id: 'say', title: '语音输入', entry: 'say.html' };
+  assert.equal(checked({ contributes: { views: [view] } }), null);
+  assert.equal(checked({ contributes: { views: [{ ...view, permissions: ['microphone'] }, { ...view, id: 'desk' }] } }), null);
+  for (const permissions of [[], ['microphone', 'microphone'], ['camera'], ['microphone', 'camera'], 'microphone', {}, null])
+    assert.match(checked({ contributes: { views: [{ ...view, permissions }] } }),
+      /^contributes\.views\[0\]\.permissions/, JSON.stringify(permissions));
+});
+
 test('fileActions: actions on files by suffix, each handled by one of the plugin\'s own views, up to 10', () => {
   const view = { id: 'desk', title: '桌面', entry: 'desk.html' };
   const action = { id: 'open-board', view: 'desk', suffixes: ['md', 'board.json'] };

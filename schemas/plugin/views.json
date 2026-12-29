@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://coda.pub/schemas/plugin/v2/views.json",
   "title": "contributes.views：客户端为插件打开的页面",
-  "description": "插件目录里的 HTML，客户端在沙箱里开：在哪常驻（side 会话旁、page 一页），图标，接管打开的引用种类（handles，像 VS Code 的自定义编辑器），读数（readout），只给哪种工作位置的会话（checkout）与占位（frame：document 由客户端整页滚动、横向锁死，canvas 铺满视图、自己滚动），以及作为附件来源能交回的内容（provides）。",
+  "description": "插件目录里的 HTML，客户端在沙箱里开：在哪常驻（side 会话旁、page 一页），图标，接管打开的引用种类（handles，像 VS Code 的自定义编辑器），读数（readout），只给哪种工作位置的会话（checkout）与占位（frame：document 由客户端整页滚动、横向锁死，canvas 铺满视图、自己滚动），作为附件来源能交回的内容（provides），以及页面要用的设备权限（permissions）。",
   "type": "array",
   "maxItems": 10,
   "items": {
@@ -29,6 +29,13 @@
         "minItems": 1,
         "uniqueItems": true,
         "items": {"enum": ["audio"]}
+      },
+      "permissions": {
+        "description": "这个视图的页面要用的设备权限，现在只有 microphone（麦克风）；只算写了它的这一个视图，不写就是不要任何设备权限",
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {"enum": ["microphone"]}
       }
     },
     "required": ["id", "title", "entry"],
