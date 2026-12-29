@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 等待包发布（独立可调，不加入挂点）：给一个已合入 main 的提交，等 publish.yml 成功且 npm 上有对应版本，
+     交出每个包的回执 { package, version, integrity, commit, sourceRun }。发布运行可能在更晚的提交上。
+     只查不发布；逻辑在 scripts/wait-release.mjs，最多等 10 分钟。 -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:coda="https://coda.pub/schema/bpmn/1.0"
+  id="wait-release-definitions" targetNamespace="https://coda.pub/workflows/coda-protocol">
+  <process id="wait-release" name="等待包发布" isExecutable="true">
+    <extensionElements>
+      <coda:input name="commit" required="true" description="已合入目标分支的 40 位小写提交号" />
+      <coda:input name="packages" default="" description="可选：要核验的包名（逗号或空格分隔，留空按该提交应发布的包自动识别）" />
+    </extensionElements>
+    <startEvent id="start" />
+    <sequenceFlow id="to-wait" sourceRef="start" targetRef="wait" />
+    <scriptTask id="wait" name="等发布运行成功且 npm 上有对应版本" scriptFormat="bash" coda:timeout="15">
+      <extensionElements>
+        <coda:env name="COMMIT" value="=inputs.commit" />
+        <coda:env name="PACKAGES" value="=inputs.packages" />
+        <coda:output name="outcome" />
+        <coda:output name="receipts" />
+      </extensionElements>
+      <script>set -e
+node scripts/wait-release.mjs
+grep -qx 'outcome=published' "$GITHUB_OUTPUT"</script>
+    </scriptTask>
+    <sequenceFlow id="to-end" sourceRef="wait" targetRef="end" />
+    <endEvent id="end">
+      <extensionElements>
+        <coda:output name="outcome" value="=wait.outcome" />
+        <coda:output name="receipts" value="=wait.receipts" />
+      </extensionElements>
+    </endEvent>
+  </process>
+</definitions>
