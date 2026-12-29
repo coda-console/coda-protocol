@@ -31,6 +31,7 @@ test('what is no target is refused, another spelling of one too', () => {
 test('a cycle repeats without end, five minutes apart at least', () => {
   for (const text of vector.cycles) assert.equal(timerCycleProblem(text), null, text);
   for (const { name, text } of vector.refusedCycles) assert.match(timerCycleProblem(text) ?? '', /^定时的周期/, name);
+  assert.equal(timerCycleProblem('R/P500000Y'), '定时的周期 的间隔太长，算不出下一次的日期：R/P500000Y');
   for (const value of [undefined, null, 300000, {}]) assert.match(timerCycleProblem(value), /^定时的周期 须为 ISO 8601 重复间隔/);
 });
 

@@ -260,6 +260,20 @@ test('version 2: a repository is its canonical identity or null, by the schema i
   assert.ok(performance.now() - started < 1000, 'linear in what is given');
 });
 
+test('version 2: mounts are told apart as Unicode folds case, whichever comes first', () => {
+  const two = (a, b) => { const value = structuredClone(shared.valid.mixed); value.members[0].mount = a; value.members[1].mount = b; return environmentChangesV2Problem(value); };
+  for (const [a, b] of [['A', 'a'], ['Σ', 'ς'], ['σ', 'ς'], ['aΣ', 'aσ'], ['ß', 'ss'], ['ẞ', 'ß'], ['ẞ', 'SS'], ['ſ', 's'], ['\u212a', 'k'], ['Å', '\u212b'], ['ﬁ', 'FI'], ['İ', 'i\u0307'], ['É', 'e\u0301'], ['Ꭰ', 'ꭰ'], ['µ', 'Μ']])
+    for (const [one, other] of [[a, b], [b, a]]) {
+      assert.match(two(one, other) ?? '', /mount 不能只差大小写/, `${one} ${other}`);
+      assert.match(two(one, `${other}/sub`) ?? '', /mount 不能在另一个成员/, `${one} ${other}/sub`);
+      assert.match(two(`${one}/sub`, other) ?? '', /mount 不能在另一个成员/, `${one}/sub ${other}`);
+    }
+  for (const [a, b] of [['a', 'b'], ['e', 'é'], ['i', 'ı'], ['I', 'ı'], ['I', 'İ'], ['s', 'ss'], ['Σ', 'Σa']]) for (const [one, other] of [[a, b], [b, a]]) {
+    assert.equal(two(one, other), null, `${one} ${other}`);
+    assert.equal(two(one, `${other}/sub`), null, `${one} ${other}/sub`);
+  }
+});
+
 test('version 2 says what is wrong and what it must be', () => {
   const said = (name, message) => assert.equal(environmentChangesV2Problem(edited(shared.invalid.find(each => each.name === name))), message, name);
   said('没有工作区', '环境改动清单 需要 workspaceId');
@@ -272,6 +286,9 @@ test('version 2 says what is wrong and what it must be', () => {
   said('没有远端却说能交付', '环境改动清单 的成员 backend：delivery.reasons 须恰为 NO_REMOTE');
   said('没改动的不因没有远端挡住', '环境改动清单 的成员 self：delivery.reasons 须为空');
   said('没有远端也没有项目，少说一个', '环境改动清单 的成员 tools：delivery.reasons 须恰为 NO_PROJECT、NO_REMOTE');
+  said('挂载路径只差大小写：Σ 与 ς', '环境改动清单：mount 不能只差大小写：Σ、ς');
+  said('嵌在只差大小写的成员里：Σ 与 ς', '环境改动清单 的成员 ς/sub：mount 不能在另一个成员 Σ 里面');
+  said('挂载路径只差大小写：ß 与 ss', '环境改动清单：mount 不能只差大小写：straße、STRASSE');
   said('嵌在后面的成员里', '环境改动清单 的成员 backend/app：mount 不能在另一个成员 backend 里面');
   said('嵌在前面的成员里', '环境改动清单 的成员 self/a/b：mount 不能在另一个成员 self 里面');
   said('脏的却说能交付', '环境改动清单 的成员 backend：delivery.reasons 须恰为 DIRTY');

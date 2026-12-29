@@ -306,7 +306,7 @@ header 恰好是 11 个字段。
 | changes | 环境变了时的变化应答 |
 | invalid | 该判不合法的。每条把 `at` 指的样例在 `path` 处改成 `value`，或 `remove` 为 true 时删去，改完必须被拒 |
 
-`sources` 的 `list`、`lookup`、`noBranches` 是不带 `kinds` 的旧问法，`branches`、`unregistered` 是 `{id}` 的分支查询，`mountable`、`noneOfKind` 是按类别问的。`write` 的 `mount` 一次挂上插件和两个定时，两个定时指向同名、不同来源的流程；`unmount` 从这之后的一层移除「测潮台 2」，被拒绝：本层的 `requires` 列着它，仍留在提交的 `spec.instances` 里的定时在用它。`unmountTogether` 把它和那个定时一起移除，不再列为必需，就成功。
+`sources` 的 `list`、`lookup`、`noBranches` 是不带 `kinds` 的旧问法，`branches`、`unregistered` 是 `{id}` 的分支查询，`mountable`、`noneOfKind` 是按类别问的。`write` 的 `mount` 一次挂上插件和两个定时，两个定时指向同名、不同来源的流程；`unmount` 从这之后的一层移除「测潮台 2」，被拒绝：本层的 `requires` 列着它，仍留在提交的 `spec.instances` 里的定时在用它。`unmountTogether` 把它和那个定时一起移除，不再列为必需，就成功。`legacySource` 是旧客户端把不带 `kinds` 的行里的草稿原样写回：`source` 不是对象，照收照存。
 
 情景各自独立，不是一串先后的请求。密钥都是占位文字。
 
@@ -346,7 +346,7 @@ header 恰好是 11 个字段。
 
 `repo` 是规范的仓库身份，与后端 `originIdentity()` 给的相同：主机（非默认端口带 `:端口`）加完整路径，不带 `.git`，如 `github.com/owner/repo`、`gitlab.com/group/sub/repo`、`code.example:8443/team/app`。没有 `origin`，或它是本地路径、认不出的地址，是 null，不泄露宿主路径，也不写 `local-project:`。带协议头或凭据的地址、宿主路径（含 Windows 盘符与 UNC）、「.」「..」、反斜杠、空白和控制字符都拒绝。
 
-`mount` 是规范的相对路径，不以 Windows 盘符开头，不重复，也不互相嵌套（按「/」分段比，`repos/app` 与 `repos/app-docs` 不算嵌套）。重复与嵌套都不分大小写：先做 Unicode NFC，再转小写比，`a` 与 `A`、`a` 与 `A/b` 都拒绝。这是保守的共同规则，持有机仍须按真实的目标卷复核。
+`mount` 是规范的相对路径，不以 Windows 盘符开头，不重复，也不互相嵌套（按「/」分段比，`repos/app` 与 `repos/app-docs` 不算嵌套）。重复与嵌套都不分大小写，按 Unicode 的规范无大小写匹配比（先 NFD，逐字符做 CaseFolding 的 C 加 F，再规范化）：`a` 与 `A`、`a` 与 `A/b`、`Σ` 与 `ς`、`ß` 与 `ss` 都拒绝，`e` 与 `é`、`i` 与 `ı` 不同。只转小写不够。这是保守的共同规则，持有机仍须按真实的目标卷复核。
 
 **接入**　后端发出清单前、流程脚本读到清单后各自核对。第 1 版的清单不合这份向量，只用 `environmentChangesProblem` 读历史。见 `test/environment-changes.test.mjs`。
 

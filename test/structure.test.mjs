@@ -101,6 +101,7 @@ const wrong = [
   [timed('tomorrow'), 's 的 timeCycle 不是 ISO 8601 重复间隔：tomorrow（如 R/PT6H）'],
   [timed('R3/PT6H'), 's 的 timeCycle 只接受不限次数、不写结束时间的重复间隔：R/<时长> 或 R/<开始时刻>/<时长>，如 R/PT6H；现为 R3/PT6H'],
   [timed('R/PT0S'), 's 的 timeCycle 的间隔至少 5 分钟：R/PT0S'],
+  ...['R/P500000Y', 'R/P5000000M', 'R/PT99999999999999999S', 'R/2026-01-01T00:00:00Z/P500000Y'].map(cycle => [timed(cycle), `s 的 timeCycle 的间隔太长，算不出下一次的日期：${cycle}`]),
   [timed('R/PT6H','<startEvent id="plain"/>'), '由事件或定时启动的流程，开始事件都要带消息或计时器；要手动发起，订阅 workflow.dispatch'],
   [byMessage('session.opened'), '跟随会话的流程（订阅 session.opened）不能有人工任务：n。它不属于任何会话，任务没有人可交'],
   [one('<userTask id="n"/>','','','coda:agents="codex"'), 'coda:agents 只写在生命周期流程上（开始事件订阅 session.opened）'],

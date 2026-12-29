@@ -202,6 +202,26 @@ test('the older rows are as they were: a draft is open, a `source` of its own me
   }
 });
 
+// What an older client got it sends back as it is, as it always could; a `source` that is an object is held to what it says.
+test('an older draft goes into a layer with a `source` of its own meaning, and an object there is still judged', () => {
+  const { spec } = sections.contents['env-harbor'].success, written = instance => ({ id: 'env-harbor', revision: '1', spec: { ...spec, instances: [...spec.instances, instance] } });
+  const said = instance => {
+    const input = written(instance), stored = { ...input, revision: '2', spec: { ...input.spec, instances: [...spec.instances, { ...instance, id: 'new' }] } };
+    const problem = environmentCallProblem(call('write', input));
+    // The published definition, both ways, and the check agree.
+    assert.equal(shaped(environment.operations.write.input, input) === null, problem === null);
+    assert.equal(environmentCallProblem(call('write', written({ plugin: 'a' })), { result: stored }) === null, problem === null);
+    return problem;
+  };
+  for (const name of ['list', 'lookup']) for (const { instance } of sections.sources[name].success.sources) {
+    for (const source of ['legacy-extension', '', 1, true, null, ['a']]) assert.equal(said({ ...instance, source }), null, JSON.stringify(source));
+    for (const source of [{}, { kind: 'legacy-extension' }, { kind: 'directory' }, { kind: 'builtin', type: 'timer', extra: 1 }]) assert.equal(typeof said({ ...instance, source }), 'string', JSON.stringify(source));
+  }
+  // A row with a kind is no older one: its draft's source is an object, always.
+  const { mountable } = sections.sources;
+  for (const row of mountable.success.sources) assert.equal(typeof environmentCallProblem(call('sources', mountable.request), { result: { sources: [{ ...row, instance: { ...row.instance, source: 'legacy-extension' } }] } }), 'string', row.id);
+});
+
 // A draft has the defaults alone: what is `required` and has none is filled in first, the timer's workflow for one.
 test('a draft goes into a layer once what it requires is filled in', () => {
   const { spec } = sections.contents['env-harbor'].success, { sources } = sections.sources.mountable.success;
@@ -266,6 +286,7 @@ test('the types take every shared sample', () => {
   takes('T.SourcesResult<{ id: string }>', branches.success);
   takes("T.SourcesResult<{ environmentId: string; kinds: T.SourceKind[] }>['sources']", mountable.success.sources);
   takes("T.SourcesResult<{ path: string }>['sources']", lookup.success.sources);
+  samples.push('declare const draft: T.SourceDraft; const _draft: T.SpecInstance = draft;');
   // And what is no such thing is an error of its own.
   const refuses = (type, value) => samples.push(`// @ts-expect-error\nconst _${samples.length}: ${type} = ${JSON.stringify(value)};`);
   const { instance_in_use: inUse } = sections.write.unmount.refusals, { effects, ...noEffects } = inUse, { details, ...noDetails } = inUse;

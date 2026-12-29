@@ -958,7 +958,7 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 | `shared-plugin` | 别的机器分享来的插件 | `providerMachineId`、`grantRef`，可有 `providerMachineName` | `false` | 授权此刻有效 |
 | `builtin` | 宿主内置类型，如 `timer` | `type` | `true` | 类型存在，配置里引用的目标有效 |
 
-候选只是线索，不是许可：`write` 时一律重验。`instance` 是要加进 `spec.instances` 的草稿，没有 `id`；它的 `source` 必带：`kind` 和上表「另带」的重验字段，这一行有什么就写什么，值相同（只有 `providerMachineName` 是给人看的，不写），随实例存下。以前存下的实例没有 `source`，照常有效。不带 `kinds` 的旧行不受这条约束，草稿的形状同 6.109.0，`source` 是别的意思也照收。
+候选只是线索，不是许可：`write` 时一律重验。`instance` 是要加进 `spec.instances` 的草稿，没有 `id`；它的 `source` 必带：`kind` 和上表「另带」的重验字段，这一行有什么就写什么，值相同（只有 `providerMachineName` 是给人看的，不写），随实例存下。以前存下的实例没有 `source`，照常有效。不带 `kinds` 的旧行不受这条约束，草稿的形状同 6.109.0；`write` 收实例时，`source` 不是对象的当作旧草稿自带的扩展键，照收照存，是对象的才按来源核对。
 
 草稿的 `config` 只有结构上的默认值，不保证能直接 `write`：`configuration` 里 `required` 而草稿没给值的项，先由用户在客户端补填。例如 `timer` 的草稿有 `time` 的默认值，没有 `flow`，选了流程才能写入。
 

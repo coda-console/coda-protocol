@@ -62,7 +62,14 @@ export function cycleProblem(text, where) {
   catch { return `${where} 不是 ISO 8601 重复间隔：${text}（如 R/PT6H）`; }
   if (interval.repeat !== -1 || !interval.duration || interval.end)
     return `${where} 只接受不限次数、不写结束时间的重复间隔：R/<时长> 或 R/<开始时刻>/<时长>，如 R/PT6H；现为 ${text}`;
-  return interval.duration.toMilliseconds(new Date()) >= structure.schedule.minMilliseconds ? null : `${where} 的间隔至少 5 分钟：${text}`;
+  // Longer than a date can be told from now: the parser takes it, and counting it throws or gives no date.
+  let milliseconds;
+  try {
+    const now = new Date(), given = interval.duration.toMilliseconds(now);
+    if (Number.isFinite(new Date(now.getTime() + given).getTime())) milliseconds = given;
+  } catch {}
+  if (!Number.isFinite(milliseconds)) return `${where} 的间隔太长，算不出下一次的日期：${text}`;
+  return milliseconds >= structure.schedule.minMilliseconds ? null : `${where} 的间隔至少 5 分钟：${text}`;
 }
 
 export function structureChecker(ajv, { feelProblem, isExpression }) {

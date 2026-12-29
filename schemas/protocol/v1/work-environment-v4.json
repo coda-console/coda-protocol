@@ -63,7 +63,11 @@
           "plugin": {"type": "string", "minLength": 1},
           "name": {"$ref": "#/$defs/env4Name"},
           "config": {"type": "object", "additionalProperties": {"$ref": "#/$defs/env4ConfigEntry"}},
-          "source": {"$ref": "#/$defs/env4InstanceSource"}
+          "source": {
+            "description": "是对象时说明来自哪个候选（env4InstanceSource）。不是对象的是旧草稿自带的扩展键，原样收下、原样带回，不作重验的线索。",
+            "if": {"type": "object"},
+            "then": {"$ref": "#/$defs/env4InstanceSource"}
+          }
         }
       },
       "env4InstanceSource": {
@@ -474,7 +478,11 @@
               "plugin": {"type": "string", "minLength": 1},
               "name": {"$ref": "#/$defs/env4Name"},
               "config": {"type": "object", "additionalProperties": {"$ref": "#/$defs/env4ConfigEntry"}},
-              "source": {"$ref": "#/$defs/env4InstanceSource"}
+              "source": {
+                "description": "是对象时说明来自哪个候选（env4InstanceSource）。不是对象的是旧草稿自带的扩展键，原样收下、原样带回，不作重验的线索。",
+                "if": {"type": "object"},
+                "then": {"$ref": "#/$defs/env4InstanceSource"}
+              }
             }
           },
           "env4InstanceSource": {
@@ -944,7 +952,11 @@
               "plugin": {"type": "string", "minLength": 1},
               "name": {"$ref": "#/$defs/env4Name"},
               "config": {"type": "object", "additionalProperties": {"$ref": "#/$defs/env4ConfigEntry"}},
-              "source": {"$ref": "#/$defs/env4InstanceSource"}
+              "source": {
+                "description": "是对象时说明来自哪个候选（env4InstanceSource）。不是对象的是旧草稿自带的扩展键，原样收下、原样带回，不作重验的线索。",
+                "if": {"type": "object"},
+                "then": {"$ref": "#/$defs/env4InstanceSource"}
+              }
             }
           },
           "env4InstanceSource": {
@@ -1121,7 +1133,11 @@
               "plugin": {"type": "string", "minLength": 1},
               "name": {"$ref": "#/$defs/env4Name"},
               "config": {"type": "object", "additionalProperties": {"$ref": "#/$defs/env4ConfigEntry"}},
-              "source": {"$ref": "#/$defs/env4InstanceSource"}
+              "source": {
+                "description": "是对象时说明来自哪个候选（env4InstanceSource）。不是对象的是旧草稿自带的扩展键，原样收下、原样带回，不作重验的线索。",
+                "if": {"type": "object"},
+                "then": {"$ref": "#/$defs/env4InstanceSource"}
+              }
             }
           },
           "env4InstanceSource": {

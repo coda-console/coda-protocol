@@ -333,7 +333,10 @@ function deliveryOf({ worktree, branch, expectedBranch, head, frozenCommit, dirt
   ].filter(Boolean);
   return { reasons, state: reasons.length ? 'blocked' : treeChanged ? 'ready' : head === frozenCommit ? 'unchanged' : 'no-net-change' };
 }
-const folded = mount => mount.normalize('NFC').toLowerCase();
+// Equal where Unicode's canonical caseless match (D145, full folding: CaseFolding.txt C and F) is. Of one character at a time, lower,
+// upper and lower again is that folding but for the dotless i, which is no other letter; of a whole string it is not: a Σ that ends
+// a word is lowered to another letter than one inside it.
+const folded = mount => Array.from(mount.normalize('NFD'), each => each === 'ı' ? each : each.toLowerCase().toUpperCase().toLowerCase()).join('').normalize('NFC');
 export function environmentChangesV2Problem(snapshot, where = '环境改动清单') {
   const validate = ajv.getSchema(environmentChangesV2.$id);
   if (!validate(snapshot)) return environmentSaid(validate.errors[0], where, snapshot);

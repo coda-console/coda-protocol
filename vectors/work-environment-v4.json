@@ -3779,6 +3779,49 @@
         }
       }
     },
+    "legacySource": {
+      "request": {
+        "id": "env-harbor",
+        "revision": "1",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "instances": [
+            {
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              },
+              "source": "legacy-extension"
+            }
+          ]
+        }
+      },
+      "success": {
+        "id": "env-harbor",
+        "revision": "2",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000021",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              },
+              "source": "legacy-extension"
+            }
+          ]
+        }
+      }
+    },
     "preserveUnknown": {
       "request": {
         "id": "env-harbor",
@@ -5239,6 +5282,8 @@
     {"at": "/write/mount/request", "name": "已装插件的来源没有版本也没有来源引用", "path": "/spec/instances/3/source", "value": {"kind": "installed-plugin"}},
     {"at": "/write/mount/request", "name": "目录来源没写路径", "path": "/spec/instances/3/source", "value": {"kind": "directory"}},
     {"at": "/write/mount/request", "name": "实例来源夹带别的字段", "path": "/spec/instances/4/source/grantRef", "value": "grant-reef"},
+    {"at": "/write/legacySource/request", "name": "旧草稿的来源是对象，却不是哪一类", "path": "/spec/instances/0/source", "value": {"kind": "legacy-extension"}},
+    {"at": "/write/legacySource/request", "name": "旧草稿的来源是空对象", "path": "/spec/instances/0/source", "value": {}},
     {"at": "/write/unmount/refusals/instance_in_use", "name": "不能移除却缺 details", "path": "/details", "remove": true},
     {"at": "/write/unmount/refusals/instance_in_use", "name": "不能移除没说什么也没做", "path": "/effects", "value": "unknown"},
     {"at": "/write/unmount/refusals/instance_in_use", "name": "不能移除没有说法", "path": "/message", "value": ""},

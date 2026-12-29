@@ -18,8 +18,8 @@ export type Spec<Instance = SpecInstance> = {
   fills?: Record<string, Record<string, { value: Value; fixed?: boolean; with?: Value }>>;
   [unknown: string]: unknown;
 };
-/** One that is new has no `id`: the holder gives it. */
-export type SpecInstance = { id?: string; plugin: string; name?: string; config?: Record<string, ConfigEntry>; source?: InstanceSource; [unknown: string]: unknown };
+/** One that is new has no `id`: the holder gives it. A `source` that is no object is an older draft's own key, kept as it is and no `InstanceSource`. */
+export type SpecInstance = { id?: string; plugin: string; name?: string; config?: Record<string, ConfigEntry>; source?: InstanceSource | string | number | boolean | null | readonly unknown[]; [unknown: string]: unknown };
 type VersionOrRef = { packageVersion: string; sourceRef?: string } | { packageVersion?: string; sourceRef: string };
 /** Which candidate an instance came from: what the holder judges again at `write`, and no permission. One stored before has none. */
 export type InstanceSource =
