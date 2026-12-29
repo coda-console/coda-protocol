@@ -139,8 +139,9 @@ export const BUILTIN_TYPES = Object.freeze([
   builtin('agent', 'quota', ['coda/agent-quota@1']),
   builtin('model', 'source', [], [], ['openai-completions', 'openai-responses', 'anthropic-messages', 'openai-speech', 'gemini-generate']),
   builtin('model', 'receiver', ['coda/model-receiver@1']),
-  builtin('workflow', 'workflow', ['coda/workflow@1']),
-  builtin('workflow', 'run', ['coda/workflow-run@1'], [['workflow-runs', 'coda/workflow-run@1']]),
+  builtin('workflow', 'workflow', ['coda/workflow@1', 'coda/workflow@2']),
+  // The older reference still says `@1`; its address is of a record of either version (`recordOf`).
+  builtin('workflow', 'run', ['coda/workflow-run@1', 'coda/workflow-run@2'], [['workflow-runs', 'coda/workflow-run@1']]),
   builtin('workflow', 'group', ['coda/group@1']),
   builtin('run', 'run', ['coda/run@1']),
   builtin('card', 'card', ['coda/card@1'], [['cards', 'coda/card@1']]),

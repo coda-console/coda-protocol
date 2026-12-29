@@ -52,9 +52,10 @@
       "name": "CallActivityProperties",
       "isAbstract": true,
       "extends": ["bpmn:CallActivity"],
-      "description": "callActivity 调用的流程所在的位置（都可省略）：project 是目标项目名或项目 ID，支持静态值与「=」开头的 FEEL 表达式，省略时沿用父运行所在项目；commit 是目标提交（7–40 位小写十六进制 SHA），支持静态值与「=」开头的 FEEL 表达式，省略时同项目沿用既有查找规则，跨项目取目标仓远端默认分支",
+      "description": "callActivity 调用的流程所在的位置（都可省略）：project 是目标项目名或项目 ID，支持静态值与「=」开头的 FEEL 表达式，省略时沿用父运行所在项目；instance 是目标仓在这个环境里的仓实例 ID，写法同 project，两者只能写一个，按它指仓时不看项目登记；commit 是目标提交（7–40 位小写十六进制 SHA），支持静态值与「=」开头的 FEEL 表达式，省略时：写了 instance 的，取当前工作区里这个仓冻结的提交，不问远端，所以没有 origin 的本地仓也能用；写了 project 指到别的仓的，取目标仓远端默认分支；都没写的，同一个仓沿用既有查找规则",
       "properties": [
         {"name": "project", "isAttr": true, "type": "String"},
+        {"name": "instance", "isAttr": true, "type": "String"},
         {"name": "commit", "isAttr": true, "type": "String"}
       ]
     },
@@ -86,15 +87,6 @@
         {"name": "status", "isAttr": true, "type": "String"},
         {"name": "optional", "isAttr": true, "type": "Boolean"},
         {"name": "expect", "isAttr": true, "type": "String"}
-      ]
-    },
-    {
-      "name": "StartEventProperties",
-      "isAbstract": true,
-      "extends": ["bpmn:StartEvent"],
-      "description": "计时器开始事件的：scope 是 project（默认，每个有它的项目各跑）或 machine（整台机器一次）",
-      "properties": [
-        {"name": "scope", "isAttr": true, "type": "String"}
       ]
     },
     {

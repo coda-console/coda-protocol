@@ -2,7 +2,8 @@
 // holds it to beyond the schema.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CODA_ACTIONS, CODA_ENVIRONMENT_CHANGES, environmentChangesProblem } from '../workflow.mjs';
+import { CODA_ACTIONS, CODA_ENVIRONMENT_CHANGES, CODA_ENVIRONMENT_CHANGES_V2, environmentChangesProblem, environmentChangesV2Problem } from '../workflow.mjs';
+import shared from '../vectors/environment-changes-v2.json' with { type: 'json' };
 import { readFileSync } from 'node:fs';
 
 const FROZEN = 'a'.repeat(40), NEW = 'b'.repeat(40), OTHER = 'c'.repeat(40);
@@ -221,4 +222,62 @@ test('the shape: required, no extras, unique mounts, SHAs and the words', () => 
   assert.match(problem(snapshot(entry(), base('a', { dirty: 'no' }))), /dirty/);
   assert.match(problem(snapshot(entry(), base('a', { branch: '' }))), /branch/);
   assert.match(problem(snapshot(entry(), base('a', { projectId: '' }))), /projectId/);
+});
+
+// Version 2: of an environment's workspace, whose repositories are its own instances. The samples are shared (vectors/).
+const edited = ({ from, set = {}, remove = [] }) => {
+  const value = structuredClone(shared.valid[from]);
+  const at = (pointer, change) => { const keys = pointer.slice(1).split('/'), last = keys.pop(); change(keys.reduce((object, key) => object[key], value), last); };
+  for (const pointer of remove) at(pointer, (parent, key) => { assert.ok(Object.hasOwn(parent, key), pointer); delete parent[key]; });
+  for (const [pointer, item] of Object.entries(set)) at(pointer, (parent, key) => { parent[key] = item; });
+  return value;
+};
+
+test('version 2 is a schema of its own, and version 1 is as it was', () => {
+  assert.equal(CODA_ENVIRONMENT_CHANGES_V2.$id, 'https://coda.pub/schema/bpmn/1.0/environment-changes-v2.json');
+  assert.deepEqual(CODA_ENVIRONMENT_CHANGES_V2, JSON.parse(readFileSync(new URL('../workflow/environment-changes-v2.json', import.meta.url), 'utf8')));
+  // Neither reads as the other.
+  assert.match(environmentChangesV2Problem(snapshot()), /^环境改动清单/);
+  assert.match(environmentChangesProblem(shared.valid.unchanged), /^环境改动清单/);
+});
+
+test('version 2: every shared sample is taken, and every changed one refused, saying where', () => {
+  for (const [name, value] of Object.entries(shared.valid)) assert.equal(environmentChangesV2Problem(value), null, name);
+  for (const each of shared.invalid) assert.match(environmentChangesV2Problem(edited(each)) ?? '', /^环境改动清单/, each.name);
+  assert.equal(new Set(shared.invalid.map(({ name }) => name)).size, shared.invalid.length);
+});
+
+// What the shape alone refuses, for who holds only the schema: no address with a credential or a path of the host gets in as a repository.
+test('version 2: a repository is its canonical identity or null, by the schema itself', () => {
+  const { pattern, type } = CODA_ENVIRONMENT_CHANGES_V2.$defs.member.properties.repo, taken = new RegExp(pattern, 'u');
+  assert.deepEqual(type, ['string', 'null']);
+  for (const { repo } of shared.valid.repositories.members) assert.match(repo, taken);
+  const refused = shared.invalid.filter(({ name }) => name.startsWith('仓：')).map(({ set }) => set['/members/0/repo']);
+  assert.ok(refused.length >= 25);
+  for (const repo of ['local-project:123e4567-e89b-42d3-a456-426614174000', 'local-project:1/a', ...refused]) assert.doesNotMatch(repo, taken);
+  const long = 'a.'.repeat(50_000), started = performance.now();
+  for (const repo of [long, `${long}/`, `${'a/'.repeat(50_000)} `, `${':'.repeat(50_000)}`]) assert.doesNotMatch(repo, taken);
+  assert.ok(performance.now() - started < 1000, 'linear in what is given');
+});
+
+test('version 2 says what is wrong and what it must be', () => {
+  const said = (name, message) => assert.equal(environmentChangesV2Problem(edited(shared.invalid.find(each => each.name === name))), message, name);
+  said('没有工作区', '环境改动清单 需要 workspaceId');
+  said('第 1 版的 mapping', '环境改动清单 的成员 self：没有 mapping');
+  said('实例 ID 重复', '环境改动清单：instanceId 不能重复：inst-self');
+  said('挂载路径重复', '环境改动清单：mount 不能重复：self');
+  said('挂载路径只差大小写', '环境改动清单：mount 不能只差大小写：self、Self');
+  said('嵌在只差大小写的成员里', '环境改动清单 的成员 SELF/b：mount 不能在另一个成员 self 里面');
+  said('外层只差大小写', '环境改动清单 的成员 backend/app：mount 不能在另一个成员 Backend 里面');
+  said('没有远端却说能交付', '环境改动清单 的成员 backend：delivery.reasons 须恰为 NO_REMOTE');
+  said('没改动的不因没有远端挡住', '环境改动清单 的成员 self：delivery.reasons 须为空');
+  said('没有远端也没有项目，少说一个', '环境改动清单 的成员 tools：delivery.reasons 须恰为 NO_PROJECT、NO_REMOTE');
+  said('嵌在后面的成员里', '环境改动清单 的成员 backend/app：mount 不能在另一个成员 backend 里面');
+  said('嵌在前面的成员里', '环境改动清单 的成员 self/a/b：mount 不能在另一个成员 self 里面');
+  said('脏的却说能交付', '环境改动清单 的成员 backend：delivery.reasons 须恰为 DIRTY');
+  said('干净的却说脏', '环境改动清单 的成员 dirty：delivery.reasons 须为空');
+  said('提交动了却说没有改动', '环境改动清单 的成员 self：delivery.state 须为 no-net-change');
+  assert.match(environmentChangesV2Problem(edited(shared.invalid.find(({ name }) => name === '本地项目写法'))), /不接受 local-project:/);
+  assert.match(environmentChangesV2Problem(edited(shared.invalid.find(({ name }) => name === 'absent 当作没有改动'))), /不能当作没有改动/);
+  assert.equal(environmentChangesV2Problem(null, '清单'), '清单：环境改动清单须为对象，有 version、workspaceId、environmentId 与 members');
 });

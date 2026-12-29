@@ -1,0 +1,87 @@
+{
+  "targets": [
+    {"name": "普通的一条", "instanceId": "inst-1", "workflow": "clean-uploads", "text": "[\"inst-1\",\"clean-uploads\"]"},
+    {
+      "name": "持有机给的 ID",
+      "instanceId": "10000000-0000-4000-8000-000000000001",
+      "workflow": "nightly",
+      "text": "[\"10000000-0000-4000-8000-000000000001\",\"nightly\"]"
+    },
+    {"name": "同名流程，另一个来源", "instanceId": "inst-2", "workflow": "clean-uploads", "text": "[\"inst-2\",\"clean-uploads\"]"},
+    {"name": "ID 里有双引号", "instanceId": "inst\"1", "workflow": "clean-uploads", "text": "[\"inst\\\"1\",\"clean-uploads\"]"},
+    {"name": "ID 里有反斜杠和斜杠", "instanceId": "inst\\a/b", "workflow": "clean-uploads", "text": "[\"inst\\\\a/b\",\"clean-uploads\"]"},
+    {"name": "ID 里有方括号和逗号", "instanceId": "inst-1\",\"x\"]", "workflow": "clean-uploads", "text": "[\"inst-1\\\",\\\"x\\\"]\",\"clean-uploads\"]"},
+    {"name": "ID 里有换行、制表和控制字符", "instanceId": "a\n\t\u0001b", "workflow": "clean-uploads", "text": "[\"a\\n\\t\\u0001b\",\"clean-uploads\"]"},
+    {"name": "ID 里有中文和表情", "instanceId": "港口⚓️🚢", "workflow": "clean-uploads", "text": "[\"港口⚓️🚢\",\"clean-uploads\"]"},
+    {"name": "ID 里有行分隔符和 DEL", "instanceId": "a b", "workflow": "clean-uploads", "text": "[\"a b\",\"clean-uploads\"]"},
+    {"name": "ID 里有空格和 HTML 字符", "instanceId": " <a&b> ", "workflow": "clean-uploads", "text": "[\" <a&b> \",\"clean-uploads\"]"},
+    {"name": "最短的流程名", "instanceId": "inst-1", "workflow": "a", "text": "[\"inst-1\",\"a\"]"},
+    {
+      "name": "最长的流程名",
+      "instanceId": "inst-1",
+      "workflow": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+      "text": "[\"inst-1\",\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9\"]"
+    }
+  ],
+  "refusedTargets": [
+    {"name": "空的", "text": ""},
+    {"name": "只有流程名", "text": "clean-uploads"},
+    {"name": "不是 JSON", "text": "[\"inst-1\",\"clean-uploads\""},
+    {"name": "对象", "text": "{\"instanceId\":\"inst-1\",\"workflow\":\"clean-uploads\"}"},
+    {"name": "null", "text": "null"},
+    {"name": "只有一项", "text": "[\"inst-1\"]"},
+    {"name": "多一项", "text": "[\"inst-1\",\"clean-uploads\",\"x\"]"},
+    {"name": "实例 ID 是空的", "text": "[\"\",\"clean-uploads\"]"},
+    {"name": "实例 ID 是数字", "text": "[1,\"clean-uploads\"]"},
+    {"name": "流程名是空的", "text": "[\"inst-1\",\"\"]"},
+    {"name": "流程名是 null", "text": "[\"inst-1\",null]"},
+    {"name": "流程名有大写", "text": "[\"inst-1\",\"Clean\"]"},
+    {"name": "流程名以数字开头", "text": "[\"inst-1\",\"9-lives\"]"},
+    {"name": "流程名太长", "text": "[\"inst-1\",\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]"},
+    {"name": "流程名带路径", "text": "[\"inst-1\",\"../clean\"]"},
+    {"name": "流程名末尾有换行", "text": "[\"inst-1\",\"clean\\n\"]"},
+    {"name": "夹了空白", "text": "[\"inst-1\", \"clean-uploads\"]"},
+    {"name": "首尾有空白", "text": " [\"inst-1\",\"clean-uploads\"]"},
+    {"name": "多转义了斜杠", "text": "[\"a\\/b\",\"clean-uploads\"]"},
+    {"name": "多转义了普通字符", "text": "[\"\\u0069nst-1\",\"clean-uploads\"]"},
+    {"name": "控制字符的转义用了大写", "text": "[\"a\\u001Fb\",\"clean-uploads\"]"},
+    {"name": "孤立的代理项", "text": "[\"a\\ud800\",\"clean-uploads\"]"}
+  ],
+  "cycles": [
+    "R/PT5M",
+    "R/PT300S",
+    "R/PT6H",
+    "R/P1D",
+    "R/P1W",
+    "R/P1M",
+    "R/PT1H30M",
+    "R/2026-01-01T03:00:00Z/P1D",
+    "R/2026-01-01T09:00:00+08:00/P1W"
+  ],
+  "refusedCycles": [
+    {"name": "空的", "text": ""},
+    {"name": "只有空白", "text": "  "},
+    {"name": "没有重复", "text": "PT6H"},
+    {"name": "只重复几次", "text": "R3/PT6H"},
+    {"name": "无限次写成 -1", "text": "R-1/PT6H"},
+    {"name": "重复零次", "text": "R0/PT6H"},
+    {"name": "开头有空白", "text": " R/PT6H"},
+    {"name": "末尾有空白", "text": "R/PT6H "},
+    {"name": "末尾有换行", "text": "R/PT6H\n"},
+    {"name": "一次性的时刻", "text": "2027-01-01T00:00:00Z"},
+    {"name": "带结束时间", "text": "R/PT6H/2027-01-01T00:00:00Z"},
+    {"name": "起止时刻", "text": "R/2026-01-01T00:00:00Z/2026-01-02T00:00:00Z"},
+    {"name": "不到 5 分钟", "text": "R/PT4M59S"},
+    {"name": "零时长", "text": "R/PT0S"},
+    {"name": "负的", "text": "R/-PT6H"},
+    {"name": "小写", "text": "r/pt6h"},
+    {"name": "cron", "text": "0 9 * * *"},
+    {"name": "人话", "text": "每天 09:00"},
+    {"name": "表达式", "text": "=vars.maintenance.schedule"},
+    {"name": "没有这个月", "text": "R/2026-13-01T03:00:00Z/PT6H"},
+    {
+      "name": "太长",
+      "text": "R/PT000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006H"
+    }
+  ]
+}

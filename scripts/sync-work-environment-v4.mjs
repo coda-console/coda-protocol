@@ -29,10 +29,10 @@ export function definition({ $defs }) {
       list: operation('列出这台机器的环境树。', 'ListInput', of('ListResult'), safe),
       contents: operation('读一层的详情和开场表单。机主得 env4Contents；访客只能调这一个操作，得 env4VisitorContents，持有机按调用者用对应的那一份校验回包。', 'ContentsInput', { oneOf: [of('Contents'), of('VisitorContents')] }, safe),
       act: operation('开关一层、一个实例或一项，或写一个参数字段。', 'ActInput', of('Changed')),
-      write: operation('新建一层，或整层更新。', 'WriteInput', of('WriteResult')),
+      write: operation('新建一层，或整层更新。没写的本层实例即移除；还被要求或正在用时拒绝 instance_in_use，什么也没做。', 'WriteInput', of('WriteResult')),
       remove: operation('删除一层并回收它的工作区。有下层、有效授权或在用定时时拒绝 environment_in_use。', 'RemoveInput', of('RemoveResult')),
       'write-secrets': operation('写或清除本层一个实例的密钥。请求不留账；成功后原样重发得 revision_conflict。', 'WriteSecretsInput', of('Changed'), { idempotent: true }),
-      sources: operation('列出可以挂的目录和仓，每行带草稿和设置的候选。', 'SourcesInput', of('SourcesResult'), safe),
+      sources: operation('列出可以挂的候选，每行带草稿和设置的候选。不带 kinds 只列目录和仓；带 environmentId 与 kinds 按类别列，每行带 kind。', 'SourcesInput', of('SourcesResult'), safe),
     },
   };
 }

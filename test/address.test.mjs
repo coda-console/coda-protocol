@@ -251,7 +251,7 @@ test("Coda's own types: each protocol, alias and type once, every protocol of th
     assert.equal(new Set(all).size, all.length);
   // The backend's HOST_PROTOCOLS (assembly/host-protocols.mjs).
   const host = ['work-environment@3', 'agent-runtime@1', 'agent-runtime-gateway@1', 'agent-sandbox@1', 'thread@1', 'project@1', 'plugin@1', 'usage@1', 'accord@1', 'machine@1', 'macos@1',
-    'control@1', 'inbox@1', 'resource-grant@1', 'agent-quota@1', 'shared-plugin@1', 'resource-sample@1', 'model-receiver@1', 'share-receiver@1', 'workflow@1', 'workflow-run@1', 'composer@1', 'submission@1', 'group@1'];
+    'control@1', 'inbox@1', 'resource-grant@1', 'agent-quota@1', 'shared-plugin@1', 'resource-sample@1', 'model-receiver@1', 'share-receiver@1', 'workflow@1', 'workflow@2', 'workflow-run@1', 'workflow-run@2', 'composer@1', 'submission@1', 'group@1'];
   const known = new Set([...host.map(name => `coda/${name}`), ...Object.keys(CORE_PROTOCOLS)]);
   assert.deepEqual([...known].sort(), [...new Set([...traits, ...aliases.map(({ protocol }) => protocol), ...UNADDRESSABLE])].sort());
   for (const { name, plural } of Object.values(CORE_PROTOCOLS)) if (plural) assert.ok(aliases.some(alias => alias.kind === plural && alias.protocol === name), name);
@@ -268,6 +268,19 @@ test('records of addresses: a built-in ID or none', () => {
     assert.deepEqual(recordOf(parseAddress(`coda://coda.${module}/${type}/${U}`), protocol), { kind: protocol, id: U });
     assert.equal(recordOf(parseAddress(`coda://coda.${module}/${type}/local`), protocol), null);
   }
+});
+
+// The alias names one protocol, version 1's, as it always has; what it refers to is read by its address, whichever version a host keeps.
+test('a workflow run by its older reference is a record of either version', () => {
+  const old = `coda://workflow-runs/${U}`, reference = parseReference(old);
+  assert.equal(reference.protocol, 'coda/workflow-run@1');
+  assert.equal(formatAddress(reference.address), `coda://coda.workflow/run/${U}`);
+  for (const each of [reference, parseReference(`coda://coda.workflow/run/${U}`), parseReference(`coda://${protocolShortName('coda/workflow-run@2')}/${U}`)]) {
+    for (const protocol of ['coda/workflow-run@1', 'coda/workflow-run@2']) assert.deepEqual(recordOf(each.address, protocol), { kind: protocol, id: U });
+    assert.equal(recordOf(each.address, 'coda/workflow@2'), null);
+  }
+  // It is a reference and no address: read as one it is refused, as before.
+  assert.equal(parseAddress(old), null);
 });
 
 test('ticket scopes: those told apart, and null for the rest', () => {

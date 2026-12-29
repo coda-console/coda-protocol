@@ -752,3 +752,16 @@ test('optionalProtocolImplementations and reservedAccordKinds refuse a repeat in
     assert.equal(validate(repeated), false, file);
   }
 });
+
+test('the host\'s own protocols of an environment, its workflows and their runs keep to the schema of definitions, of which a changed one is refused', () => {
+  const read = file => JSON.parse(readFileSync(new URL(`../schemas/protocol/v1/${file}`, import.meta.url), 'utf8'));
+  const taken = new Ajv({ strict: false }).compile(read('definition.json'));
+  for (const file of ['work-environment-v4.json', 'workflow-v2.json', 'workflow-run-v2.json']) {
+    const definition = read(file);
+    assert.ok(taken(definition), `${file} ${JSON.stringify(taken.errors)}`);
+    // What only a host marks its own with is not said here: the host adds it as it registers them.
+    for (const extra of [{ kind: definition.name }, { control: { read: true } }, { side: 'workflows' }]) assert.ok(!taken({ ...definition, ...extra }), `${file} ${Object.keys(extra)}`);
+    // Each schema of it is compiled alone: it names only definitions of its own.
+    for (const { input, result } of Object.values(definition.operations)) for (const schema of [definition.spec, definition.status, input, result]) assert.doesNotThrow(() => new Ajv({ strict: false }).compile(schema), file);
+  }
+});

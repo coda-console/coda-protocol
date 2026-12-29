@@ -1,0 +1,510 @@
+{
+  "workflows": {
+    "repository": {
+      "id": "workflow-1",
+      "spec": {
+        "environment": "env-harbor",
+        "workflow": "tide-check",
+        "instance": "inst-map",
+        "project": "project-map",
+        "name": "潮位检查",
+        "inputs": {"station": {"type": "string", "label": "测站", "default": "north"}},
+        "mergedOnly": false,
+        "manual": true,
+        "joins": [{"hook": "after-merge", "name": "检查潮位", "default": true, "order": 10}],
+        "startedBy": ["repo.push"]
+      },
+      "status": {
+        "ref": "origin/main",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "settings": {"enabled": true, "inputs": {"station": {"value": "south"}}}
+      }
+    },
+    "sameNameElsewhere": {
+      "id": "workflow-2",
+      "spec": {
+        "environment": "env-harbor",
+        "workflow": "tide-check",
+        "instance": "inst-tide-log",
+        "plugin": "demo-tide-log",
+        "name": "潮位检查",
+        "inputs": {"station": {"type": "string", "label": "测站", "default": "north"}},
+        "mergedOnly": false,
+        "manual": true
+      },
+      "status": {"settings": {"inputs": {}}}
+    },
+    "sameRepositoryOtherEnvironment": {
+      "id": "workflow-3",
+      "spec": {
+        "environment": "env-notes",
+        "workflow": "tide-check",
+        "instance": "inst-map-2",
+        "project": "project-map",
+        "name": "潮位检查",
+        "inputs": {"station": {"type": "string", "label": "测站", "default": "north"}},
+        "mergedOnly": false,
+        "manual": true
+      },
+      "status": {"ref": "origin/main", "commit": "0123456789abcdef0123456789abcdef01234567", "settings": {"inputs": {}}}
+    },
+    "suggestedCycle": {
+      "id": "workflow-4",
+      "spec": {
+        "environment": "env-spruce",
+        "workflow": "clean-uploads",
+        "instance": "inst-maintenance",
+        "plugin": "demo-maintenance",
+        "name": "清理上传",
+        "inputs": {},
+        "mergedOnly": false,
+        "manual": true,
+        "schedule": {"cycle": "R/PT6H"}
+      },
+      "status": {"settings": {"inputs": {}}}
+    },
+    "unreadable": {
+      "id": "workflow-5",
+      "spec": {
+        "environment": "env-harbor",
+        "workflow": "broken",
+        "instance": "inst-map",
+        "project": "project-map",
+        "error": "broken.bpmn 须恰好有一个 process，现有 0 个"
+      },
+      "status": {"settings": {"inputs": {}}}
+    }
+  },
+  "runs": {
+    "inRepository": {
+      "id": "run-1",
+      "spec": {
+        "environment": "env-harbor",
+        "workspace": "workspace-1",
+        "instance": "inst-map",
+        "project": "project-map",
+        "workflow": "tide-check",
+        "name": "潮位检查",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "ref": "agent/x",
+        "inputs": {"station": "south"},
+        "message": "看看今天的潮位",
+        "origin": {"by": "user", "session": "thread-1"}
+      },
+      "status": {
+        "state": "succeeded",
+        "attempt": 1,
+        "rounds": [{"startedAt": "2026-12-28T01:00:00.000Z", "state": "succeeded", "endedAt": "2026-12-28T01:02:00.000Z"}],
+        "current": [],
+        "listening": [],
+        "createdAt": "2026-12-28T01:00:00.000Z",
+        "startedAt": "2026-12-28T01:00:00.000Z",
+        "finishedAt": "2026-12-28T01:02:00.000Z",
+        "tasks": [],
+        "called": [],
+        "jobs": [
+          {
+            "job": "check",
+            "name": "检查",
+            "needs": [],
+            "state": "succeeded",
+            "attempt": 1,
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "steps": [
+              {
+                "index": 0,
+                "name": "读潮位",
+                "state": "success",
+                "conclusion": "success",
+                "exitCode": 0,
+                "startedAt": "2026-12-28T01:00:00.000Z",
+                "finishedAt": "2026-12-28T01:02:00.000Z"
+              }
+            ],
+            "agents": []
+          }
+        ]
+      }
+    },
+    "sameNameElsewhere": {
+      "id": "run-2",
+      "spec": {
+        "environment": "env-harbor",
+        "workspace": "workspace-1",
+        "instance": "inst-tide-log",
+        "plugin": "demo-tide-log",
+        "workflow": "tide-check",
+        "name": "潮位检查",
+        "commit": null,
+        "ref": null,
+        "inputs": {"station": "north"},
+        "origin": {"by": "agent", "session": "thread-1"}
+      },
+      "status": {
+        "state": "succeeded",
+        "attempt": 1,
+        "rounds": [{"startedAt": "2026-12-28T01:00:00.000Z", "state": "succeeded", "endedAt": "2026-12-28T01:02:00.000Z"}],
+        "current": [],
+        "listening": [],
+        "createdAt": "2026-12-28T01:00:00.000Z",
+        "startedAt": "2026-12-28T01:00:00.000Z",
+        "finishedAt": "2026-12-28T01:02:00.000Z",
+        "tasks": [],
+        "called": [],
+        "jobs": [
+          {
+            "job": "check",
+            "name": "检查",
+            "needs": [],
+            "state": "succeeded",
+            "attempt": 1,
+            "steps": [
+              {
+                "index": 0,
+                "name": "读潮位",
+                "state": "success",
+                "conclusion": "success",
+                "exitCode": 0,
+                "startedAt": "2026-12-28T01:00:00.000Z",
+                "finishedAt": "2026-12-28T01:02:00.000Z"
+              }
+            ],
+            "agents": [],
+            "commit": null
+          }
+        ]
+      }
+    },
+    "scheduledOnMachine": {
+      "id": "run-3",
+      "spec": {
+        "environment": "env-spruce",
+        "instance": "inst-maintenance",
+        "plugin": "demo-maintenance",
+        "workflow": "clean-uploads",
+        "name": "清理上传",
+        "commit": null,
+        "ref": null,
+        "inputs": {},
+        "origin": {"by": "schedule"}
+      },
+      "status": {
+        "state": "succeeded",
+        "attempt": 1,
+        "rounds": [{"startedAt": "2026-12-28T01:00:00.000Z", "state": "succeeded", "endedAt": "2026-12-28T01:02:00.000Z"}],
+        "current": [],
+        "listening": [],
+        "createdAt": "2026-12-28T01:00:00.000Z",
+        "startedAt": "2026-12-28T01:00:00.000Z",
+        "finishedAt": "2026-12-28T01:02:00.000Z",
+        "tasks": [],
+        "called": [],
+        "jobs": [
+          {
+            "job": "check",
+            "name": "检查",
+            "needs": [],
+            "state": "succeeded",
+            "attempt": 1,
+            "steps": [
+              {
+                "index": 0,
+                "name": "读潮位",
+                "state": "success",
+                "conclusion": "success",
+                "exitCode": 0,
+                "startedAt": "2026-12-28T01:00:00.000Z",
+                "finishedAt": "2026-12-28T01:02:00.000Z"
+              }
+            ],
+            "agents": [],
+            "commit": null
+          }
+        ]
+      }
+    },
+    "otherRepository": {
+      "id": "run-4",
+      "spec": {
+        "environment": "env-harbor",
+        "workspace": "workspace-1",
+        "instance": "inst-client",
+        "project": "project-client",
+        "workflow": "develop",
+        "name": "开发",
+        "commit": "89abcdef0123456789abcdef0123456789abcdef",
+        "ref": "agent/x",
+        "inputs": {"agent": null},
+        "origin": {"by": "run", "parent": "run-1", "session": "thread-1"}
+      },
+      "status": {
+        "state": "succeeded",
+        "attempt": 1,
+        "rounds": [{"startedAt": "2026-12-28T01:00:00.000Z", "state": "succeeded", "endedAt": "2026-12-28T01:02:00.000Z"}],
+        "current": [],
+        "listening": [],
+        "createdAt": "2026-12-28T01:00:00.000Z",
+        "startedAt": "2026-12-28T01:00:00.000Z",
+        "finishedAt": "2026-12-28T01:02:00.000Z",
+        "tasks": [],
+        "called": [],
+        "jobs": [
+          {
+            "job": "check",
+            "name": "检查",
+            "needs": [],
+            "state": "succeeded",
+            "attempt": 1,
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "steps": [
+              {
+                "index": 0,
+                "name": "读潮位",
+                "state": "success",
+                "conclusion": "success",
+                "exitCode": 0,
+                "startedAt": "2026-12-28T01:00:00.000Z",
+                "finishedAt": "2026-12-28T01:02:00.000Z"
+              }
+            ],
+            "agents": []
+          }
+        ]
+      }
+    },
+    "history": {
+      "id": "run-5",
+      "spec": {
+        "project": "project-map",
+        "workflow": "tide-check",
+        "name": "潮位检查",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "ref": "main",
+        "inputs": {"station": "north"},
+        "origin": {"by": "schedule"}
+      },
+      "status": {
+        "state": "succeeded",
+        "attempt": 1,
+        "rounds": [{"startedAt": "2026-12-28T01:00:00.000Z", "state": "succeeded", "endedAt": "2026-12-28T01:02:00.000Z"}],
+        "current": [],
+        "listening": [],
+        "createdAt": "2026-12-28T01:00:00.000Z",
+        "startedAt": "2026-12-28T01:00:00.000Z",
+        "finishedAt": "2026-12-28T01:02:00.000Z",
+        "tasks": [],
+        "called": [],
+        "jobs": [
+          {
+            "job": "check",
+            "name": "检查",
+            "needs": [],
+            "state": "succeeded",
+            "attempt": 1,
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "steps": [
+              {
+                "index": 0,
+                "name": "读潮位",
+                "state": "success",
+                "conclusion": "success",
+                "exitCode": 0,
+                "startedAt": "2026-12-28T01:00:00.000Z",
+                "finishedAt": "2026-12-28T01:02:00.000Z"
+              }
+            ],
+            "agents": []
+          }
+        ]
+      }
+    }
+  },
+  "calls": {
+    "settingsOfSession": {
+      "protocol": "coda/workflow@2",
+      "operation": "settings",
+      "input": {"session": "thread-1"},
+      "result": {
+        "enabled": {"value": true, "source": "session"},
+        "inputs": [{"name": "station", "type": "string", "source": "environment", "value": "south", "rule": {"value": "south"}}],
+        "sources": {"session.branch": "agent/x"}
+      }
+    },
+    "settingsOfEnvironment": {
+      "protocol": "coda/workflow@2",
+      "operation": "settings",
+      "input": {},
+      "result": {
+        "enabled": {"value": false, "source": "environment"},
+        "inputs": [{"name": "station", "type": "string", "source": "environment", "value": "south", "rule": {"value": "south"}}],
+        "sources": {}
+      }
+    },
+    "saveForSession": {
+      "protocol": "coda/workflow@2",
+      "operation": "save-settings",
+      "input": {"scope": "session", "session": "thread-1", "enabled": true, "inputs": {"station": {"value": "south"}}},
+      "result": {
+        "enabled": {"value": true, "source": "session"},
+        "inputs": [{"name": "station", "type": "string", "source": "session", "value": "south", "rule": {"value": "south"}}],
+        "sources": {"session.branch": "agent/x"}
+      }
+    },
+    "start": {
+      "protocol": "coda/workflow@2",
+      "operation": "run",
+      "input": {"session": "thread-1", "inputs": {"station": "south"}, "message": "看看今天的潮位"},
+      "result": {
+        "run": "run-1",
+        "status": {
+          "state": "succeeded",
+          "attempt": 1,
+          "rounds": [{"startedAt": "2026-12-28T01:00:00.000Z", "state": "succeeded", "endedAt": "2026-12-28T01:02:00.000Z"}],
+          "current": [],
+          "listening": [],
+          "createdAt": "2026-12-28T01:00:00.000Z",
+          "startedAt": "2026-12-28T01:00:00.000Z",
+          "finishedAt": "2026-12-28T01:02:00.000Z",
+          "tasks": [],
+          "called": [],
+          "jobs": [
+            {
+              "job": "check",
+              "name": "检查",
+              "needs": [],
+              "state": "succeeded",
+              "attempt": 1,
+              "commit": "0123456789abcdef0123456789abcdef01234567",
+              "steps": [
+                {
+                  "index": 0,
+                  "name": "读潮位",
+                  "state": "success",
+                  "conclusion": "success",
+                  "exitCode": 0,
+                  "startedAt": "2026-12-28T01:00:00.000Z",
+                  "finishedAt": "2026-12-28T01:02:00.000Z"
+                }
+              ],
+              "agents": []
+            }
+          ]
+        }
+      }
+    },
+    "resume": {
+      "protocol": "coda/workflow-run@2",
+      "operation": "resume",
+      "input": {"latest": true},
+      "result": {
+        "state": "succeeded",
+        "attempt": 1,
+        "rounds": [{"startedAt": "2026-12-28T01:00:00.000Z", "state": "succeeded", "endedAt": "2026-12-28T01:02:00.000Z"}],
+        "current": [],
+        "listening": [],
+        "createdAt": "2026-12-28T01:00:00.000Z",
+        "startedAt": "2026-12-28T01:00:00.000Z",
+        "finishedAt": "2026-12-28T01:02:00.000Z",
+        "tasks": [],
+        "called": [],
+        "jobs": [
+          {
+            "job": "check",
+            "name": "检查",
+            "needs": [],
+            "state": "succeeded",
+            "attempt": 1,
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "steps": [
+              {
+                "index": 0,
+                "name": "读潮位",
+                "state": "success",
+                "conclusion": "success",
+                "exitCode": 0,
+                "startedAt": "2026-12-28T01:00:00.000Z",
+                "finishedAt": "2026-12-28T01:02:00.000Z"
+              }
+            ],
+            "agents": []
+          }
+        ]
+      }
+    },
+    "private": {
+      "protocol": "coda/workflow-run@2",
+      "operation": "private",
+      "input": {},
+      "result": {
+        "jobs": [
+          {
+            "job": "check",
+            "name": "检查",
+            "needs": [],
+            "state": "succeeded",
+            "attempt": 1,
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "steps": [
+              {
+                "index": 0,
+                "name": "读潮位",
+                "state": "success",
+                "conclusion": "success",
+                "exitCode": 0,
+                "startedAt": "2026-12-28T01:00:00.000Z",
+                "finishedAt": "2026-12-28T01:02:00.000Z"
+              }
+            ],
+            "agents": []
+          }
+        ]
+      }
+    },
+    "recent": {"protocol": "coda/workflow-run@2", "operation": "recent", "input": {}, "result": {"jobs": [{"job": "check", "history": ["succeeded", null]}]}}
+  },
+  "invalid": [
+    {"at": "/workflows/repository", "name": "流程没写环境", "path": "/spec/environment", "remove": true},
+    {"at": "/workflows/repository", "name": "流程的环境是空的", "path": "/spec/environment", "value": ""},
+    {"at": "/workflows/repository", "name": "流程没写流程名", "path": "/spec/workflow", "remove": true},
+    {"at": "/workflows/repository", "name": "流程名有大写", "path": "/spec/workflow", "value": "Tide"},
+    {"at": "/workflows/repository", "name": "流程的项目是空的", "path": "/spec/project", "value": ""},
+    {"at": "/workflows/repository", "name": "流程的项目是 null", "path": "/spec/project", "value": null},
+    {"at": "/workflows/repository", "name": "流程的实例是空的", "path": "/spec/instance", "value": ""},
+    {"at": "/workflows/repository", "name": "读得出却没有名字", "path": "/spec/name", "remove": true},
+    {"at": "/workflows/repository", "name": "读得出又写了 error", "path": "/spec/error", "value": "读不出"},
+    {"at": "/workflows/unreadable", "name": "读不出却没说为什么", "path": "/spec/error", "remove": true},
+    {"at": "/workflows/suggestedCycle", "name": "建议的周期带 once", "path": "/spec/schedule/once", "value": false},
+    {"at": "/workflows/suggestedCycle", "name": "建议的周期没有 cycle", "path": "/spec/schedule", "value": {}},
+    {
+      "at": "/workflows/suggestedCycle",
+      "name": "流程自己排期",
+      "path": "/status/schedule",
+      "value": {"cycle": "R/PT6H", "next": "2026-12-28T01:00:00.000Z"}
+    },
+    {"at": "/workflows/repository", "name": "流程的 status 没有设置", "path": "/status/settings", "remove": true},
+    {"at": "/runs/inRepository", "name": "运行的项目是空的", "path": "/spec/project", "value": ""},
+    {"at": "/runs/inRepository", "name": "运行的项目是 null", "path": "/spec/project", "value": null},
+    {"at": "/runs/inRepository", "name": "运行的环境是空的", "path": "/spec/environment", "value": ""},
+    {"at": "/runs/inRepository", "name": "运行的工作区是空的", "path": "/spec/workspace", "value": ""},
+    {"at": "/runs/inRepository", "name": "运行的实例是空的", "path": "/spec/instance", "value": ""},
+    {"at": "/runs/scheduledOnMachine", "name": "没有仓却填空的项目", "path": "/spec/project", "value": ""},
+    {"at": "/runs/inRepository", "name": "运行缺 workflow", "path": "/spec/workflow", "remove": true},
+    {"at": "/runs/inRepository", "name": "运行缺 name", "path": "/spec/name", "remove": true},
+    {"at": "/runs/inRepository", "name": "运行缺 commit", "path": "/spec/commit", "remove": true},
+    {"at": "/runs/inRepository", "name": "运行缺 ref", "path": "/spec/ref", "remove": true},
+    {"at": "/runs/inRepository", "name": "运行缺 inputs", "path": "/spec/inputs", "remove": true},
+    {"at": "/runs/inRepository", "name": "运行缺 origin", "path": "/spec/origin", "remove": true},
+    {"at": "/runs/scheduledOnMachine", "name": "没有提交写成空文字", "path": "/spec/commit", "value": ""},
+    {"at": "/runs/inRepository", "name": "运行夹带别的键", "path": "/spec/projectId", "value": "project-map"},
+    {"at": "/runs/inRepository", "name": "没有这种发起人", "path": "/spec/origin/by", "value": "timer"},
+    {"at": "/runs/inRepository", "name": "没有这种状态", "path": "/status/state", "value": "done"},
+    {"at": "/calls/saveForSession", "name": "按目录存设置", "path": "/input/scope", "value": "project"},
+    {"at": "/calls/saveForSession", "name": "按环境存设置", "path": "/input/scope", "value": "environment"},
+    {"at": "/calls/saveForSession", "name": "没写存给谁", "path": "/input/scope", "remove": true},
+    {"at": "/calls/saveForSession", "name": "没写会话", "path": "/input/session", "remove": true},
+    {"at": "/calls/settingsOfEnvironment", "name": "设置来自目录", "path": "/result/inputs/0/source", "value": "project"},
+    {"at": "/calls/settingsOfEnvironment", "name": "启用与否来自目录", "path": "/result/enabled/source", "value": "project"},
+    {"at": "/calls/resume", "name": "又给提交又要最新", "path": "/input/commit", "value": "0123456789abcdef0123456789abcdef01234567"},
+    {"at": "/calls/start", "name": "发起却没有会话", "path": "/input/session", "remove": true}
+  ]
+}

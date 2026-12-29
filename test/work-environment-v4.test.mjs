@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv/dist/2020.js';
 import { CORE_PROTOCOLS, WORK_ENVIRONMENT_V4_PROTOCOL as environment, definitionProblem } from '@coda-console/protocol/protocol';
 import { composerListingProblem, environmentCallProblem, submissionRecordProblem, submissionRequestProblem, threadChangesProblem, threadDetailProblem, threadRowProblem } from '@coda-console/protocol/validate';
+import { parseTimerTarget, timerCycleProblem } from '@coda-console/protocol/timer';
 import common from '../client/common.schema.json' with { type: 'json' };
 import http from '../client/http.json' with { type: 'json' };
 import plugin from '../schemas/plugin/plugin.json' with { type: 'json' };
@@ -169,6 +170,84 @@ test('a source with no branches has neither the worktree nor where it starts', (
   assert.equal(configuration.length, sections.sources.list.success.sources[0].configuration.length - 1);
 });
 
+test('candidates by kind: each way of asking has its own rows, and none of the older two gets what it cannot read', () => {
+  const { list, mountable, noneOfKind } = sections.sources, said = (request, result) => environmentCallProblem(call('sources', request), { result }, { holder });
+  assert.equal(typeof said({}, mountable.success), 'string');
+  assert.equal(typeof said({ path: '/demo/repos/shore-map' }, mountable.success), 'string');
+  assert.equal(typeof said(mountable.request, list.success), 'string');
+  // None is none, however asked.
+  for (const request of [{}, mountable.request, noneOfKind.request]) assert.equal(said(request, { sources: [] }), null);
+  assert.deepEqual([...new Set(mountable.success.sources.map(({ kind }) => kind))].sort(), [...mountable.request.kinds].sort());
+  assert.deepEqual(common.$defs.env4SourceKind.enum, mountable.request.kinds);
+  // A draft says its source, whatever its kind: refused without by the schema alone and by the check.
+  const row = { $ref: common.$id + '#/$defs/env4SourceRow' };
+  for (const { instance: { source, ...instance }, ...rest } of mountable.success.sources) {
+    assert.equal(shaped(row, { ...rest, instance: { ...instance, source } }), null, rest.id);
+    assert.equal(typeof shaped(row, { ...rest, instance }), 'string', rest.id);
+    assert.equal(typeof said(mountable.request, { sources: [{ ...rest, instance }] }), 'string', rest.id);
+    // Another kind's source is refused by the schema too.
+    const other = mountable.success.sources.find(({ kind }) => kind !== rest.kind && !['directory', 'repository'].includes(kind)).instance.source;
+    assert.equal(typeof shaped(row, { ...rest, instance: { ...instance, source: other } }), 'string', rest.id);
+  }
+});
+
+test('the older rows are as they were: a draft is open, a `source` of its own meaning too', () => {
+  for (const name of ['list', 'lookup', 'noBranches']) {
+    const { request, success } = sections.sources[name];
+    for (const source of ['extension', { kind: 'extension' }, 1, null]) {
+      const sources = success.sources.map(row => ({ ...row, instance: { ...row.instance, source, hint: [1] } }));
+      assert.equal(environmentCallProblem(call('sources', request), { result: { sources } }, { holder }), null, `${name} ${JSON.stringify(source)}`);
+      assert.equal(shaped(environment.operations.sources.result, { sources }), null, name);
+    }
+  }
+});
+
+// A draft has the defaults alone: what is `required` and has none is filled in first, the timer's workflow for one.
+test('a draft goes into a layer once what it requires is filled in', () => {
+  const { spec } = sections.contents['env-harbor'].success, { sources } = sections.sources.mountable.success;
+  const missing = ({ instance, configuration }) => configuration.filter(({ key, required }) => required && !Object.hasOwn(instance.config, key)).map(({ key }) => key);
+  assert.deepEqual(sources.filter(row => missing(row).length).map(row => [row.id, missing(row)]), [['timer', ['flow']]]);
+  const drafts = sources.map(({ instance, configuration }) => ({ ...instance, config: { ...instance.config,
+    ...Object.fromEntries(missing({ instance, configuration }).map(key => [key, { value: configuration.find(each => each.key === key).options[0].id }])) } }));
+  assert.ok(parseTimerTarget(drafts.at(-1).config.flow.value));
+  assert.equal(environmentCallProblem(call('write', { id: 'env-harbor', revision: '1', spec: { ...spec, instances: [...spec.instances, ...drafts] } })), null);
+});
+
+test('a timer is an instance like any other: a cycle and a target among its settings, one for each it starts', () => {
+  const { mount } = sections.write, timers = mount.success.spec.instances.filter(({ plugin }) => plugin === 'timer');
+  const { configuration } = sections.sources.mountable.success.sources.find(({ kind }) => kind === 'builtin'), choices = configuration.find(({ key }) => key === 'flow').options;
+  assert.equal(timers.length, 2);
+  const targets = timers.map(({ config }) => { assert.equal(timerCycleProblem(config.time.value), null); assert.ok(choices.some(({ id }) => id === config.flow.value)); return parseTimerTarget(config.flow.value); });
+  assert.equal(new Set(targets.map(({ workflow }) => workflow)).size, 1);
+  for (const { instanceId } of targets) assert.ok(mount.success.spec.instances.some(({ id }) => id === instanceId));
+  assert.equal(new Set(targets.map(({ instanceId }) => instanceId)).size, 2);
+});
+
+test('an instance in use is told of to an update of its layer alone, and is one taken out', () => {
+  const { unmount, create } = sections.write, error = unmount.refusals.instance_in_use, refused = (request, response = { error }) => assert.equal(typeof environmentCallProblem(request, response, { holder }), 'string');
+  assert.equal(environmentCallProblem(call('write', unmount.request), { error }, { holder }), null);
+  refused(call('write', create.request));
+  refused(call('remove', sections.remove.blocked.request));
+  refused(call('write', { ...unmount.request, spec: sections.contents['env-harbor'].success.spec }));
+  // What holds it was in the layer and still is as sent; were it taken out by the same write, nothing would hold.
+  const { mount, unmountTogether } = sections.write, ids = ({ spec }) => spec.instances.map(({ id }) => id), before = ids(mount.success);
+  const gone = ({ request }) => before.filter(id => !ids(request).includes(id)), { instanceId, blockers } = error.details;
+  assert.deepEqual(gone(unmount), [instanceId]);
+  const using = blockers.filter(({ kind }) => kind === 'in_use'), requiring = blockers.filter(({ kind }) => kind === 'required');
+  assert.ok(using.length && requiring.length);
+  for (const { id, name } of using) {
+    const user = unmount.request.spec.instances.find(each => each.id === id);
+    assert.equal(user?.name, name);
+    assert.equal(parseTimerTarget(user.config.flow.value).instanceId, instanceId);
+  }
+  for (const { id } of requiring) { assert.equal(id, unmount.request.id); assert.ok(unmount.request.spec.requires.includes(instanceId)); }
+  assert.deepEqual(gone(unmountTogether).sort(), [instanceId, ...using.map(({ id }) => id)].sort());
+  const example = operation('environment-calls').examples.find(({ response }) => response.body.error?.code === 'instance_in_use');
+  assert.deepEqual([example.request.body.input, example.response.body.error], [unmount.request, error]);
+  // The other refusal keeps its own details, and neither takes the other's.
+  refused(call('write', unmount.request), { error: { ...error, details: sections.remove.blocked.refusals.environment_in_use.details } });
+});
+
 test('unknown keys of a layer are kept: valid as sent and as answered', () => {
   const { request, success } = sections.write.preserveUnknown;
   assert.deepEqual(success.spec.viewHints, request.spec.viewHints);
@@ -182,6 +261,19 @@ test('the types take every shared sample', () => {
     if (environment.operations[section]) { takes(`T.Operations['${section}']['input']`, request); takes(`T.Operations['${section}']['result']`, result); }
     for (const refusal of Object.values(refusals)) takes('T.Refusal', refusal);
   }
+  const { list, lookup, branches, unregistered, mountable, noneOfKind, noBranches } = sections.sources;
+  for (const each of [list, lookup, branches, unregistered, mountable, noneOfKind, noBranches]) takes('T.SourcesExchange', { input: each.request, result: each.success });
+  takes('T.SourcesResult<{ id: string }>', branches.success);
+  takes("T.SourcesResult<{ environmentId: string; kinds: T.SourceKind[] }>['sources']", mountable.success.sources);
+  takes("T.SourcesResult<{ path: string }>['sources']", lookup.success.sources);
+  // And what is no such thing is an error of its own.
+  const refuses = (type, value) => samples.push(`// @ts-expect-error\nconst _${samples.length}: ${type} = ${JSON.stringify(value)};`);
+  const { instance_in_use: inUse } = sections.write.unmount.refusals, { effects, ...noEffects } = inUse, { details, ...noDetails } = inUse;
+  for (const value of [noEffects, noDetails, { ...inUse, effects: 'some' }, { ...inUse, details: { parameter: 'a', field: 'b' } }, { ...inUse, details: sections.remove.blocked.refusals.environment_in_use.details }]) refuses('T.Refusal', value);
+  refuses('T.SourcesExchange', { input: branches.request, result: { sources: [] } });
+  refuses('T.SourcesExchange', { input: mountable.request, result: branches.success });
+  refuses('T.SourcesResult<{ id: string }>', list.success);
+  for (const { instance: { source, ...instance }, ...row } of mountable.success.sources) refuses('T.SourceRow', { ...row, instance });
   takes('T.VisitorContents', sections.visitor.contents.success);
   takes('T.OpenRequest', sections.submissions.post.request);
   for (const { success: { thread } } of Object.values(sections.sessions).filter(({ success }) => success.thread)) {

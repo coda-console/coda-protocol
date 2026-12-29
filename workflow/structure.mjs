@@ -54,14 +54,15 @@ function scriptProblem(script, where) {
   }
   return null;
 }
-function scheduleCycle(text, where) {
-  check(typeof text === 'string' && text.trim() && text.length <= structure.schedule.maxLength, `${where} 须为 ISO 8601 重复间隔，如 R/PT6H`);
+/** Why `text`, found at `where`, is no cycle of a schedule; null when it is. A timer of an environment (timer.mjs) is held to it too. */
+export function cycleProblem(text, where) {
+  if (typeof text !== 'string' || !text.trim() || text.length > structure.schedule.maxLength) return `${where} 须为 ISO 8601 重复间隔，如 R/PT6H`;
   let interval;
   try { interval = new ISOInterval(text.trim()).parse(); }
-  catch { check(false, `${where} 不是 ISO 8601 重复间隔：${text}（如 R/PT6H）`); }
-  check(interval.repeat === -1 && interval.duration && !interval.end,
-    `${where} 只接受不限次数、不写结束时间的重复间隔：R/<时长> 或 R/<开始时刻>/<时长>，如 R/PT6H；现为 ${text}`);
-  check(interval.duration.toMilliseconds(new Date()) >= structure.schedule.minMilliseconds, `${where} 的间隔至少 5 分钟：${text}`);
+  catch { return `${where} 不是 ISO 8601 重复间隔：${text}（如 R/PT6H）`; }
+  if (interval.repeat !== -1 || !interval.duration || interval.end)
+    return `${where} 只接受不限次数、不写结束时间的重复间隔：R/<时长> 或 R/<开始时刻>/<时长>，如 R/PT6H；现为 ${text}`;
+  return interval.duration.toMilliseconds(new Date()) >= structure.schedule.minMilliseconds ? null : `${where} 的间隔至少 5 分钟：${text}`;
 }
 
 export function structureChecker(ajv, { feelProblem, isExpression }) {
@@ -208,7 +209,10 @@ export function structureChecker(ajv, { feelProblem, isExpression }) {
       check(!timing.timeDuration && !timing.timeDate && timing.timeCycle?.body?.trim(), `${timer.id}：定时开始写 timeCycle（ISO 8601 重复间隔，如 R/PT6H），不写 timeDuration、timeDate`);
       const cycle = timing.timeCycle.body.trim();
       if (isExpression(cycle)) check(settingsPattern.test(cycle), `${timer.id}：timeCycle 的表达式只能读插件的设置，如 =vars.maintenance.schedule`);
-      else scheduleCycle(cycle, `${timer.id} 的 timeCycle`);
+      else {
+        const problem = cycleProblem(cycle, `${timer.id} 的 timeCycle`);
+        check(!problem, problem);
+      }
     }
     const starts = startEvents.flatMap(n => (n.eventDefinitions ?? []).filter(d => d.$type === 'bpmn:MessageEventDefinition').map(d => d.messageRef.name));
     const roles = dialect.eventRoles;

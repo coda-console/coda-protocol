@@ -25,6 +25,7 @@ import dialect from './workflow/dialect.json' with { type: 'json' };
 import fields from './workflow/fields.json' with { type: 'json' };
 import options from './workflow/options.json' with { type: 'json' };
 import environmentChanges from './workflow/environment-changes.json' with { type: 'json' };
+import environmentChangesV2 from './workflow/environment-changes-v2.json' with { type: 'json' };
 import { valueKeywords } from './workflow/keywords.mjs';
 import { structureChecker } from './workflow/structure.mjs';
 import { conditionChecker, isTriggerWarning, joinCondition, triggerAttributes, TRIGGER_DESCRIPTOR } from './workflow/trigger.mjs';
@@ -38,15 +39,16 @@ export const CODA_VALUES = values;
 export const CODA_FIELDS = fields;
 export const CODA_OPTIONS = options;
 export const CODA_ENVIRONMENT_CHANGES = environmentChanges;
+export const CODA_ENVIRONMENT_CHANGES_V2 = environmentChangesV2;
 export const CODA_TRIGGER_FACTS = triggerFacts;
 // Each action by name, with the parameters it takes (`coda:param`).
 export const CODA_ACTIONS = Object.fromEntries(Object.entries(actions.actions).map(([name, action]) => [name, action.params]));
 // The parameters an action must be given, by its name; an action with none is not listed.
 const REQUIRED_PARAMS = Object.fromEntries(Object.entries(actions.actions).filter(([, action]) => action.required).map(([name, action]) => [name, action.required]));
-// What an action's parameters must keep to besides being named: the others one needs (`requires`, by parameter), exactly
-// one of which to write (`oneOf`), and the values (`enum`) or the form (`pattern`) a parameter written as plain text may
+// What an action's parameters must keep to besides being named: the others one needs (`requires`, by parameter; a list among
+// them is met by any one of it), at most (`exclusive`) and exactly (`oneOf`) one of which to write, and the values (`enum`) or the form (`pattern`) a parameter written as plain text may
 // take; an action with none of them is not listed.
-const PARAM_RULES = Object.fromEntries(Object.entries(actions.actions).filter(([, action]) => action.requires || action.oneOf || action.enum || action.pattern).map(([name, action]) => [name, action]));
+const PARAM_RULES = Object.fromEntries(Object.entries(actions.actions).filter(([, action]) => action.requires || action.exclusive || action.oneOf || action.enum || action.pattern).map(([name, action]) => [name, action]));
 // The events Coda sends (dialect.json says what each is).
 export const CODA_EVENTS = Object.keys(dialect.events);
 export const { lifecycleStart: SESSION_OPENED, lifecycleFacts: SESSION_FACTS, dispatch: DISPATCH_EVENT, cancel: CANCEL_EVENT } = dialect.eventRoles;
@@ -109,6 +111,7 @@ ajv.addKeyword({ keyword: 'x-number', type: 'string', schemaType: 'boolean', com
 ajv.addSchema(fields);
 ajv.addSchema(options);
 ajv.addSchema(environmentChanges);
+ajv.addSchema(environmentChangesV2);
 ajv.addSchema(values);
 const structureProblem = structureChecker(ajv, { feelProblem, isExpression });
 const { conditionProblem, triggerOutcome } = conditionChecker(ajv, { feelProblem, isExpression });
@@ -167,7 +170,7 @@ function said(error, at, attribute) {
   if (error.keyword === 'x-unique-by') return `${at}：${error.message}`;
   return `${at}：${description(error)}`;
 }
-const description = (error, object = {}) => (described(error, { schemas: [values, fields, options, environmentChanges] }) ?? error.message)
+const description = (error, object = {}) => (described(error, { schemas: [values, fields, options, environmentChanges, environmentChangesV2] }) ?? error.message)
   .replace(/\{(\w+)\}/g, (whole, key) => Object.hasOwn(error.params, key) ? String(error.params[key])
     : object && Object.hasOwn(object, key) ? String(object[key]) : whole);
 // Required values and allowed attributes come from the same schema as validation; none of the field types is named here.
@@ -319,6 +322,37 @@ function localRepoProblem(member, entryProjectId, at) {
   if (member.repo !== `local-project:${entryProjectId}`) return `${at}：repo 须为 local-project: 加 entryProjectId`;
   return LOCAL_PROJECT.test(member.repo) ? null : `${at}：repo 的 local-project: 后须是小写 UUID`;
 }
+// The same snapshot of an environment's workspace (workflow/environment-changes-v2.json): its repositories are the environment's own
+// instances, and none is the entry. What Git says of each settles its delivery whole, both the reasons and the state, so
+// each is said to be what it must be. A changed repository with no project, or with no remote (`repo` null), has nowhere
+// to land, and is blocked; unchanged, it is not. Mounts are told apart as a volume that does not mind case would: the holder judges
+// them again by the volume they are on.
+function deliveryOf({ worktree, branch, expectedBranch, head, frozenCommit, dirty, descendsFromFrozen, treeChanged, projectId, repo }) {
+  const reasons = worktree !== 'present' ? [TREE_REASONS[worktree]] : [
+    dirty && 'DIRTY', branch === null ? 'DETACHED' : branch !== expectedBranch && 'WRONG_BRANCH', !descendsFromFrozen && 'DIVERGED', treeChanged && projectId === null && 'NO_PROJECT', treeChanged && repo === null && 'NO_REMOTE',
+  ].filter(Boolean);
+  return { reasons, state: reasons.length ? 'blocked' : treeChanged ? 'ready' : head === frozenCommit ? 'unchanged' : 'no-net-change' };
+}
+const folded = mount => mount.normalize('NFC').toLowerCase();
+export function environmentChangesV2Problem(snapshot, where = '环境改动清单') {
+  const validate = ajv.getSchema(environmentChangesV2.$id);
+  if (!validate(snapshot)) return environmentSaid(validate.errors[0], where, snapshot);
+  const seen = new Map();
+  for (const { mount } of snapshot.members) {
+    if (seen.has(folded(mount))) return `${where}：mount 不能只差大小写：${seen.get(folded(mount))}、${mount}`;
+    seen.set(folded(mount), mount);
+  }
+  for (const member of snapshot.members) {
+    const at = `${where} 的成员 ${member.mount}`, { delivery } = member, expected = deliveryOf(member);
+    const outer = snapshot.members.find(({ mount }) => folded(member.mount).startsWith(`${folded(mount)}/`));
+    if (outer) return `${at}：mount 不能在另一个成员 ${outer.mount} 里面`;
+    if (member.head === member.frozenCommit && !(member.treeChanged === false && member.descendsFromFrozen === true)) return `${at}：head 等于 frozenCommit 时 treeChanged 须为 false，descendsFromFrozen 须为 true`;
+    if (delivery.reasons.length !== expected.reasons.length || expected.reasons.some(reason => !delivery.reasons.includes(reason)))
+      return `${at}：delivery.reasons 须${expected.reasons.length ? `恰为 ${expected.reasons.join('、')}` : '为空'}`;
+    if (delivery.state !== expected.state) return `${at}：delivery.state 须为 ${expected.state}`;
+  }
+  return null;
+}
 // What of the coda: values in the definition its schemas do not take, or null: each element in order, its coda:
 // attributes by each type of Coda's extending what it is, the coda: elements it holds by kind, and each coda: element.
 function valuesProblem(root) {
@@ -437,9 +471,13 @@ export async function readWorkflow(source, file = 'workflow') {
     if (given.some(p => !params.includes(p.name))) return { problem: `${task.id}：coda:action ${task.action} 只接受参数 ${params.join('、')}` };
     const missing = (REQUIRED_PARAMS[task.action] ?? []).filter(name => !given.some(p => p.name === name));
     if (missing.length) return { problem: `${task.id}：coda:action ${task.action} 须写参数 ${missing.join('、')}` };
-    for (const [name, needs] of Object.entries(PARAM_RULES[task.action]?.requires ?? {}))
+    const exclusive = PARAM_RULES[task.action]?.exclusive ?? [];
+    if (exclusive.filter(name => given.some(p => p.name === name)).length > 1) return { problem: `${task.id}：coda:action ${task.action} 的参数 ${exclusive.join('、')} 只能写一个` };
+    for (const [name, listed] of Object.entries(PARAM_RULES[task.action]?.requires ?? {})) {
+      const needs = listed.map(need => Array.isArray(need) ? need.find(one => given.some(p => p.name === one)) ?? need.join(' 或 ') : need);
       if (given.some(p => p.name === name) && needs.some(need => !given.some(p => p.name === need)))
         return { problem: `${task.id}：coda:action ${task.action} 写了参数 ${name} 就须写参数 ${needs.join('、')}` };
+    }
     const oneOf = PARAM_RULES[task.action]?.oneOf;
     if (oneOf && given.filter(p => oneOf.includes(p.name)).length !== 1)
       return { problem: `${task.id}：coda:action ${task.action} 的参数 ${oneOf.join('、')} 须恰写一个` };

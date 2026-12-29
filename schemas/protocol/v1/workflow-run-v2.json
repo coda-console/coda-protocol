@@ -1,0 +1,2209 @@
+{
+  "name": "coda/workflow-run@2",
+  "title": "流程运行",
+  "description": "一次流程运行：在哪个环境、哪个工作区里跑，出自哪个实例的哪个流程，在哪个提交，输入、需求与谁发起的，以及它现在的进度。没有 environment 的是换到环境以前的历史运行，只读：读得到，cancel、renew、resume、task、message 一律拒绝。",
+  "spec": {
+    "type": "object",
+    "properties": {
+      "environment": {"description": "在哪个环境里跑；只有历史运行没有。", "type": "string", "minLength": 1},
+      "workspace": {"description": "用的是哪个工作区；没有工作区的省略。", "type": "string", "minLength": 1},
+      "instance": {"description": "定义出自这个环境里的哪个实例：仓实例或插件实例。同名流程靠它区分。", "type": "string", "minLength": 1},
+      "project": {"description": "仓所在的项目；没有仓的省略，不写空串。", "type": "string", "minLength": 1},
+      "workflow": {"$ref": "#/$defs/workflowName"},
+      "plugin": {"type": "string", "minLength": 1},
+      "capability": {"const": true},
+      "name": {"type": "string", "minLength": 1},
+      "commit": {"description": "跑在哪个提交上；不检出代码的（没有仓的、插件自带的）是 null。", "type": ["string", "null"], "minLength": 1},
+      "ref": {"description": "从哪个分支取的提交；没有的是 null。", "type": ["string", "null"], "minLength": 1},
+      "inputs": {"type": "object", "additionalProperties": {"$ref": "#/$defs/resolved"}},
+      "message": {"type": "string", "maxLength": 100000},
+      "key": {"type": "string", "minLength": 1},
+      "origin": {
+        "description": "谁发起的；session 是向它汇报的会话，parent 是调起它的运行，subject 是生命周期流程跟随的会话。",
+        "type": "object",
+        "properties": {
+          "by": {"enum": ["agent", "user", "event", "schedule", "run"]},
+          "session": {"type": "string", "minLength": 1},
+          "parent": {"type": "string", "minLength": 1},
+          "event": {"type": "string", "minLength": 1},
+          "subject": {"type": "string", "minLength": 1}
+        },
+        "required": ["by"],
+        "additionalProperties": false
+      }
+    },
+    "required": ["workflow", "name", "commit", "ref", "inputs", "origin"],
+    "additionalProperties": false,
+    "$defs": {
+      "agent": {
+        "description": "一个 Agent 组合：哪个 Agent，和用它开会话时的起始设置。",
+        "type": "object",
+        "properties": {
+          "agent": {"type": "string", "pattern": "^coda://(?:agents|coda\\.agent/instance)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+          "model": {"type": "string", "minLength": 1},
+          "effort": {"type": "string", "minLength": 1},
+          "mode": {"type": "string", "minLength": 1},
+          "options": {"type": "object", "additionalProperties": {"anyOf": [{"type": "boolean"}, {"type": "string", "minLength": 1, "maxLength": 200}]}}
+        },
+        "required": ["agent"],
+        "additionalProperties": false
+      },
+      "resolved": {
+        "description": "一次运行实际用的值；没有给的 agent 输入是 null。",
+        "anyOf": [{"type": "string", "maxLength": 16384}, {"type": "number"}, {"type": "boolean"}, {"$ref": "#/$defs/agent"}, {"type": "null"}]
+      },
+      "workflowName": {"description": "流程的文件名，不带 .bpmn。", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+    }
+  },
+  "status": {
+    "type": "object",
+    "$ref": "#/$defs/run",
+    "$defs": {
+      "called": {
+        "description": "它调起的运行。",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "run": {"type": "string", "minLength": 1},
+            "workflow": {"$ref": "#/$defs/workflowName"},
+            "name": {"type": "string", "minLength": 1},
+            "state": {"$ref": "#/$defs/runState"}
+          },
+          "required": ["run", "workflow", "name", "state"],
+          "additionalProperties": false
+        }
+      },
+      "choice": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "detail": {"type": "string"},
+          "primary": {"const": true},
+          "note": {"const": "required"},
+          "fields": {"type": "array", "items": {"type": "string", "minLength": 1}},
+          "options": {"type": "array", "items": {"type": "object"}},
+          "more": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string", "minLength": 1},
+                "name": {"type": "string", "minLength": 1},
+                "detail": {"type": "string"},
+                "primary": {"const": true},
+                "note": {"const": "required"},
+                "fields": {"type": "array", "items": {"type": "string", "minLength": 1}},
+                "options": {"type": "array", "items": {"type": "object"}}
+              },
+              "required": ["id", "name"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["id", "name"],
+        "additionalProperties": false
+      },
+      "job": {
+        "type": "object",
+        "properties": {
+          "job": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "needs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+          "group": {"type": "string", "minLength": 1},
+          "state": {"$ref": "#/$defs/jobState"},
+          "attempt": {"type": "integer", "minimum": 0},
+          "commit": {"type": ["string", "null"], "minLength": 1},
+          "error": {"type": ["string", "null"]},
+          "outputs": {"$ref": "#/$defs/outputs"},
+          "queuedAt": {"$ref": "#/$defs/timeOrNull"},
+          "startedAt": {"$ref": "#/$defs/timeOrNull"},
+          "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+          "step": {"type": "string", "minLength": 1},
+          "blocked": {
+            "type": "object",
+            "properties": {"reason": {"type": "string", "minLength": 1}, "until": {"$ref": "#/$defs/time"}, "attempt": {"type": "integer", "minimum": 1}},
+            "required": ["reason", "until", "attempt"],
+            "additionalProperties": false
+          },
+          "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
+          "agents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "session": {"type": "string", "minLength": 1},
+                "title": {"type": "string"},
+                "agent": {"type": "string", "minLength": 1},
+                "model": {"type": "string", "minLength": 1},
+                "effort": {"type": "string", "minLength": 1},
+                "step": {"type": ["integer", "null"], "minimum": 0},
+                "attempt": {"type": "integer", "minimum": 1}
+              },
+              "required": ["session", "title", "agent", "attempt"],
+              "additionalProperties": false
+            }
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "attempt": {"type": "integer", "minimum": 1},
+                "state": {"$ref": "#/$defs/jobState"},
+                "startedAt": {"$ref": "#/$defs/timeOrNull"},
+                "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+                "error": {"type": ["string", "null"]}
+              },
+              "required": ["attempt", "state", "startedAt", "finishedAt", "error"],
+              "additionalProperties": false
+            }
+          },
+          "logsPruned": {"type": "boolean"},
+          "agentNeedsInput": {"const": true}
+        },
+        "required": ["job", "name", "needs", "state", "attempt", "steps", "agents"],
+        "additionalProperties": false
+      },
+      "jobState": {"enum": ["pending", "queued", "running", "succeeded", "failed", "cancelled", "skipped"]},
+      "listening": {
+        "type": "object",
+        "properties": {
+          "node": {"type": "string", "minLength": 1},
+          "executionId": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "kind": {"$ref": "#/$defs/nodeKind"},
+          "parent": {"type": "string", "minLength": 1},
+          "attachedTo": {"type": "string", "minLength": 1},
+          "message": {"type": "string", "minLength": 1},
+          "timer": {"type": "string", "minLength": 1},
+          "since": {"$ref": "#/$defs/time"},
+          "dueAt": {"$ref": "#/$defs/time"}
+        },
+        "required": ["node", "name", "kind"],
+        "additionalProperties": false
+      },
+      "nodeKind": {
+        "enum": [
+          "start",
+          "end",
+          "event",
+          "job",
+          "action",
+          "task",
+          "call",
+          "manual",
+          "step",
+          "subprocess",
+          "gateway",
+          "boundary",
+          "timer",
+          "message",
+          "signal",
+          "conditional",
+          "escalation",
+          "link",
+          "compensation",
+          "cancel"
+        ]
+      },
+      "nodeState": {"enum": ["pending", "queued", "running", "waiting", "agent", "input", "finishing", "succeeded", "failed", "cancelled", "skipped"]},
+      "outputs": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean", "null"]}},
+      "place": {
+        "type": "object",
+        "properties": {
+          "node": {"type": "string", "minLength": 1},
+          "executionId": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "kind": {"$ref": "#/$defs/nodeKind"},
+          "parent": {"type": "string", "minLength": 1},
+          "state": {"$ref": "#/$defs/nodeState"},
+          "since": {"$ref": "#/$defs/time"},
+          "dueAt": {"$ref": "#/$defs/time"}
+        },
+        "required": ["node", "name", "kind", "state", "since"],
+        "additionalProperties": false
+      },
+      "round": {
+        "type": "object",
+        "properties": {
+          "session": {"type": "string", "minLength": 1},
+          "startedAt": {"$ref": "#/$defs/time"},
+          "startedAfterSeq": {"type": ["integer", "null"]},
+          "byUser": {"const": true},
+          "reportResult": {"type": "boolean"},
+          "resumed": {"const": true},
+          "state": {"$ref": "#/$defs/runState"},
+          "endedAt": {"$ref": "#/$defs/time"},
+          "afterSeq": {"type": ["integer", "null"]}
+        },
+        "required": ["startedAt"],
+        "additionalProperties": false
+      },
+      "run": {
+        "description": "一次运行现在的样子。",
+        "type": "object",
+        "properties": {
+          "state": {"$ref": "#/$defs/runState"},
+          "attempt": {"type": "integer", "minimum": 1},
+          "rounds": {"type": "array", "items": {"$ref": "#/$defs/round"}},
+          "current": {"type": "array", "items": {"$ref": "#/$defs/place"}},
+          "listening": {"type": "array", "items": {"$ref": "#/$defs/listening"}},
+          "title": {"type": "string", "minLength": 1},
+          "line": {"type": "string", "minLength": 1},
+          "lineLive": {"type": "boolean"},
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string", "minLength": 1},
+                "name": {"type": "string", "minLength": 1},
+                "state": {"enum": ["pending", "running", "agent", "input", "succeeded", "failed", "cancelled", "skipped"]}
+              },
+              "required": ["id", "name", "state"],
+              "additionalProperties": false
+            }
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"name": {"type": "string", "pattern": "^user\\."}, "label": {"type": "string", "minLength": 1}},
+              "required": ["name", "label"],
+              "additionalProperties": false
+            }
+          },
+          "userOnly": {"type": "array", "items": {"type": "string", "minLength": 1}},
+          "cancelRequested": {"const": true},
+          "rerun": {"enum": ["resume", "start", "caller"]},
+          "ahead": {"type": "integer", "minimum": 0},
+          "workspace": {
+            "type": "object",
+            "properties": {
+              "state": {"enum": ["active", "retained", "reclaimed"]},
+              "cleanupAfter": {"$ref": "#/$defs/timeOrNull"},
+              "reclaimedAt": {"$ref": "#/$defs/timeOrNull"}
+            },
+            "required": ["state", "cleanupAfter", "reclaimedAt"],
+            "additionalProperties": false
+          },
+          "createdAt": {"$ref": "#/$defs/time"},
+          "startedAt": {"$ref": "#/$defs/timeOrNull"},
+          "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+          "error": {"type": "string", "minLength": 1},
+          "outputs": {"$ref": "#/$defs/outputs"},
+          "result": {"type": "string", "minLength": 1},
+          "jobs": {"type": "array", "items": {"$ref": "#/$defs/job"}},
+          "tasks": {"type": "array", "items": {"$ref": "#/$defs/task"}},
+          "called": {"$ref": "#/$defs/called"},
+          "requirementRevision": {"type": "string", "minLength": 1},
+          "unownedTopLevel": {"type": "boolean"},
+          "pendingUserActions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "runId": {"type": "string", "minLength": 1},
+                "threadId": {"type": "string", "minLength": 1},
+                "card": {"type": "string", "minLength": 1},
+                "task": {"type": "string", "minLength": 1},
+                "machine": {"type": "string", "minLength": 1}
+              },
+              "required": ["runId"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["state", "attempt", "current", "listening", "createdAt", "startedAt", "finishedAt", "jobs", "tasks", "called"],
+        "additionalProperties": false,
+        "dependentRequired": {"line": ["lineLive"]}
+      },
+      "runState": {"enum": ["waiting", "running", "cancelling", "succeeded", "failed", "cancelled"]},
+      "step": {
+        "type": "object",
+        "properties": {
+          "index": {"type": "integer", "minimum": 0},
+          "name": {"type": "string", "minLength": 1},
+          "state": {"enum": ["pending", "running", "success", "failure", "cancelled", "skipped"]},
+          "conclusion": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+          "outcome": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+          "exitCode": {"type": ["integer", "null"]},
+          "startedAt": {"$ref": "#/$defs/timeOrNull"},
+          "finishedAt": {"$ref": "#/$defs/timeOrNull"}
+        },
+        "required": ["index", "name", "state", "conclusion", "exitCode", "startedAt", "finishedAt"],
+        "additionalProperties": false
+      },
+      "task": {
+        "type": "object",
+        "properties": {
+          "step": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "state": {"enum": ["pending", "skipped", "agent", "input", "succeeded", "failed", "cancelled"]},
+          "task": {"type": "string", "minLength": 1},
+          "assignee": {"enum": ["agent", "user"]},
+          "holder": {"type": "string", "minLength": 1},
+          "card": {"type": "string", "minLength": 1},
+          "since": {"$ref": "#/$defs/time"},
+          "choices": {"type": "array", "items": {"$ref": "#/$defs/choice"}},
+          "form": {"const": true},
+          "toldAlong": {"const": true},
+          "stalled": {"const": true},
+          "instructions": {"type": "string", "minLength": 1},
+          "startedAt": {"$ref": "#/$defs/time"},
+          "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+          "decidedBy": {"type": "string", "minLength": 1},
+          "note": {"type": "string", "minLength": 1}
+        },
+        "required": ["step", "name", "state"],
+        "additionalProperties": false
+      },
+      "time": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+      "timeOrNull": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+      "workflowName": {"description": "流程的文件名，不带 .bpmn。", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+    }
+  },
+  "operations": {
+    "cancel": {
+      "description": "取消等着或在跑的运行。",
+      "input": {"type": "object", "properties": {}, "additionalProperties": false},
+      "result": {
+        "type": "object",
+        "$ref": "#/$defs/run",
+        "$defs": {
+          "called": {
+            "description": "它调起的运行。",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run": {"type": "string", "minLength": 1},
+                "workflow": {"$ref": "#/$defs/workflowName"},
+                "name": {"type": "string", "minLength": 1},
+                "state": {"$ref": "#/$defs/runState"}
+              },
+              "required": ["run", "workflow", "name", "state"],
+              "additionalProperties": false
+            }
+          },
+          "choice": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "detail": {"type": "string"},
+              "primary": {"const": true},
+              "note": {"const": "required"},
+              "fields": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "options": {"type": "array", "items": {"type": "object"}},
+              "more": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "name": {"type": "string", "minLength": 1},
+                    "detail": {"type": "string"},
+                    "primary": {"const": true},
+                    "note": {"const": "required"},
+                    "fields": {"type": "array", "items": {"type": "string", "minLength": 1}},
+                    "options": {"type": "array", "items": {"type": "object"}}
+                  },
+                  "required": ["id", "name"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["id", "name"],
+            "additionalProperties": false
+          },
+          "job": {
+            "type": "object",
+            "properties": {
+              "job": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "needs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "group": {"type": "string", "minLength": 1},
+              "state": {"$ref": "#/$defs/jobState"},
+              "attempt": {"type": "integer", "minimum": 0},
+              "commit": {"type": ["string", "null"], "minLength": 1},
+              "error": {"type": ["string", "null"]},
+              "outputs": {"$ref": "#/$defs/outputs"},
+              "queuedAt": {"$ref": "#/$defs/timeOrNull"},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "step": {"type": "string", "minLength": 1},
+              "blocked": {
+                "type": "object",
+                "properties": {"reason": {"type": "string", "minLength": 1}, "until": {"$ref": "#/$defs/time"}, "attempt": {"type": "integer", "minimum": 1}},
+                "required": ["reason", "until", "attempt"],
+                "additionalProperties": false
+              },
+              "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
+              "agents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "session": {"type": "string", "minLength": 1},
+                    "title": {"type": "string"},
+                    "agent": {"type": "string", "minLength": 1},
+                    "model": {"type": "string", "minLength": 1},
+                    "effort": {"type": "string", "minLength": 1},
+                    "step": {"type": ["integer", "null"], "minimum": 0},
+                    "attempt": {"type": "integer", "minimum": 1}
+                  },
+                  "required": ["session", "title", "agent", "attempt"],
+                  "additionalProperties": false
+                }
+              },
+              "attempts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "attempt": {"type": "integer", "minimum": 1},
+                    "state": {"$ref": "#/$defs/jobState"},
+                    "startedAt": {"$ref": "#/$defs/timeOrNull"},
+                    "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+                    "error": {"type": ["string", "null"]}
+                  },
+                  "required": ["attempt", "state", "startedAt", "finishedAt", "error"],
+                  "additionalProperties": false
+                }
+              },
+              "logsPruned": {"type": "boolean"},
+              "agentNeedsInput": {"const": true}
+            },
+            "required": ["job", "name", "needs", "state", "attempt", "steps", "agents"],
+            "additionalProperties": false
+          },
+          "jobState": {"enum": ["pending", "queued", "running", "succeeded", "failed", "cancelled", "skipped"]},
+          "listening": {
+            "type": "object",
+            "properties": {
+              "node": {"type": "string", "minLength": 1},
+              "executionId": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/nodeKind"},
+              "parent": {"type": "string", "minLength": 1},
+              "attachedTo": {"type": "string", "minLength": 1},
+              "message": {"type": "string", "minLength": 1},
+              "timer": {"type": "string", "minLength": 1},
+              "since": {"$ref": "#/$defs/time"},
+              "dueAt": {"$ref": "#/$defs/time"}
+            },
+            "required": ["node", "name", "kind"],
+            "additionalProperties": false
+          },
+          "nodeKind": {
+            "enum": [
+              "start",
+              "end",
+              "event",
+              "job",
+              "action",
+              "task",
+              "call",
+              "manual",
+              "step",
+              "subprocess",
+              "gateway",
+              "boundary",
+              "timer",
+              "message",
+              "signal",
+              "conditional",
+              "escalation",
+              "link",
+              "compensation",
+              "cancel"
+            ]
+          },
+          "nodeState": {"enum": ["pending", "queued", "running", "waiting", "agent", "input", "finishing", "succeeded", "failed", "cancelled", "skipped"]},
+          "outputs": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean", "null"]}},
+          "place": {
+            "type": "object",
+            "properties": {
+              "node": {"type": "string", "minLength": 1},
+              "executionId": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/nodeKind"},
+              "parent": {"type": "string", "minLength": 1},
+              "state": {"$ref": "#/$defs/nodeState"},
+              "since": {"$ref": "#/$defs/time"},
+              "dueAt": {"$ref": "#/$defs/time"}
+            },
+            "required": ["node", "name", "kind", "state", "since"],
+            "additionalProperties": false
+          },
+          "round": {
+            "type": "object",
+            "properties": {
+              "session": {"type": "string", "minLength": 1},
+              "startedAt": {"$ref": "#/$defs/time"},
+              "startedAfterSeq": {"type": ["integer", "null"]},
+              "byUser": {"const": true},
+              "reportResult": {"type": "boolean"},
+              "resumed": {"const": true},
+              "state": {"$ref": "#/$defs/runState"},
+              "endedAt": {"$ref": "#/$defs/time"},
+              "afterSeq": {"type": ["integer", "null"]}
+            },
+            "required": ["startedAt"],
+            "additionalProperties": false
+          },
+          "run": {
+            "description": "一次运行现在的样子。",
+            "type": "object",
+            "properties": {
+              "state": {"$ref": "#/$defs/runState"},
+              "attempt": {"type": "integer", "minimum": 1},
+              "rounds": {"type": "array", "items": {"$ref": "#/$defs/round"}},
+              "current": {"type": "array", "items": {"$ref": "#/$defs/place"}},
+              "listening": {"type": "array", "items": {"$ref": "#/$defs/listening"}},
+              "title": {"type": "string", "minLength": 1},
+              "line": {"type": "string", "minLength": 1},
+              "lineLive": {"type": "boolean"},
+              "stages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "name": {"type": "string", "minLength": 1},
+                    "state": {"enum": ["pending", "running", "agent", "input", "succeeded", "failed", "cancelled", "skipped"]}
+                  },
+                  "required": ["id", "name", "state"],
+                  "additionalProperties": false
+                }
+              },
+              "messages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {"name": {"type": "string", "pattern": "^user\\."}, "label": {"type": "string", "minLength": 1}},
+                  "required": ["name", "label"],
+                  "additionalProperties": false
+                }
+              },
+              "userOnly": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "cancelRequested": {"const": true},
+              "rerun": {"enum": ["resume", "start", "caller"]},
+              "ahead": {"type": "integer", "minimum": 0},
+              "workspace": {
+                "type": "object",
+                "properties": {
+                  "state": {"enum": ["active", "retained", "reclaimed"]},
+                  "cleanupAfter": {"$ref": "#/$defs/timeOrNull"},
+                  "reclaimedAt": {"$ref": "#/$defs/timeOrNull"}
+                },
+                "required": ["state", "cleanupAfter", "reclaimedAt"],
+                "additionalProperties": false
+              },
+              "createdAt": {"$ref": "#/$defs/time"},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "error": {"type": "string", "minLength": 1},
+              "outputs": {"$ref": "#/$defs/outputs"},
+              "result": {"type": "string", "minLength": 1},
+              "jobs": {"type": "array", "items": {"$ref": "#/$defs/job"}},
+              "tasks": {"type": "array", "items": {"$ref": "#/$defs/task"}},
+              "called": {"$ref": "#/$defs/called"},
+              "requirementRevision": {"type": "string", "minLength": 1},
+              "unownedTopLevel": {"type": "boolean"},
+              "pendingUserActions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "runId": {"type": "string", "minLength": 1},
+                    "threadId": {"type": "string", "minLength": 1},
+                    "card": {"type": "string", "minLength": 1},
+                    "task": {"type": "string", "minLength": 1},
+                    "machine": {"type": "string", "minLength": 1}
+                  },
+                  "required": ["runId"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["state", "attempt", "current", "listening", "createdAt", "startedAt", "finishedAt", "jobs", "tasks", "called"],
+            "additionalProperties": false,
+            "dependentRequired": {"line": ["lineLive"]}
+          },
+          "runState": {"enum": ["waiting", "running", "cancelling", "succeeded", "failed", "cancelled"]},
+          "step": {
+            "type": "object",
+            "properties": {
+              "index": {"type": "integer", "minimum": 0},
+              "name": {"type": "string", "minLength": 1},
+              "state": {"enum": ["pending", "running", "success", "failure", "cancelled", "skipped"]},
+              "conclusion": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+              "outcome": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+              "exitCode": {"type": ["integer", "null"]},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"}
+            },
+            "required": ["index", "name", "state", "conclusion", "exitCode", "startedAt", "finishedAt"],
+            "additionalProperties": false
+          },
+          "task": {
+            "type": "object",
+            "properties": {
+              "step": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "state": {"enum": ["pending", "skipped", "agent", "input", "succeeded", "failed", "cancelled"]},
+              "task": {"type": "string", "minLength": 1},
+              "assignee": {"enum": ["agent", "user"]},
+              "holder": {"type": "string", "minLength": 1},
+              "card": {"type": "string", "minLength": 1},
+              "since": {"$ref": "#/$defs/time"},
+              "choices": {"type": "array", "items": {"$ref": "#/$defs/choice"}},
+              "form": {"const": true},
+              "toldAlong": {"const": true},
+              "stalled": {"const": true},
+              "instructions": {"type": "string", "minLength": 1},
+              "startedAt": {"$ref": "#/$defs/time"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "decidedBy": {"type": "string", "minLength": 1},
+              "note": {"type": "string", "minLength": 1}
+            },
+            "required": ["step", "name", "state"],
+            "additionalProperties": false
+          },
+          "time": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "timeOrNull": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "workflowName": {"description": "流程的文件名，不带 .bpmn。", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+        }
+      }
+    },
+    "renew": {
+      "description": "给失败或已取消的运行的工作区和产物续期。",
+      "input": {"type": "object", "properties": {}, "additionalProperties": false},
+      "result": {
+        "type": "object",
+        "$ref": "#/$defs/run",
+        "$defs": {
+          "called": {
+            "description": "它调起的运行。",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run": {"type": "string", "minLength": 1},
+                "workflow": {"$ref": "#/$defs/workflowName"},
+                "name": {"type": "string", "minLength": 1},
+                "state": {"$ref": "#/$defs/runState"}
+              },
+              "required": ["run", "workflow", "name", "state"],
+              "additionalProperties": false
+            }
+          },
+          "choice": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "detail": {"type": "string"},
+              "primary": {"const": true},
+              "note": {"const": "required"},
+              "fields": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "options": {"type": "array", "items": {"type": "object"}},
+              "more": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "name": {"type": "string", "minLength": 1},
+                    "detail": {"type": "string"},
+                    "primary": {"const": true},
+                    "note": {"const": "required"},
+                    "fields": {"type": "array", "items": {"type": "string", "minLength": 1}},
+                    "options": {"type": "array", "items": {"type": "object"}}
+                  },
+                  "required": ["id", "name"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["id", "name"],
+            "additionalProperties": false
+          },
+          "job": {
+            "type": "object",
+            "properties": {
+              "job": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "needs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "group": {"type": "string", "minLength": 1},
+              "state": {"$ref": "#/$defs/jobState"},
+              "attempt": {"type": "integer", "minimum": 0},
+              "commit": {"type": ["string", "null"], "minLength": 1},
+              "error": {"type": ["string", "null"]},
+              "outputs": {"$ref": "#/$defs/outputs"},
+              "queuedAt": {"$ref": "#/$defs/timeOrNull"},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "step": {"type": "string", "minLength": 1},
+              "blocked": {
+                "type": "object",
+                "properties": {"reason": {"type": "string", "minLength": 1}, "until": {"$ref": "#/$defs/time"}, "attempt": {"type": "integer", "minimum": 1}},
+                "required": ["reason", "until", "attempt"],
+                "additionalProperties": false
+              },
+              "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
+              "agents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "session": {"type": "string", "minLength": 1},
+                    "title": {"type": "string"},
+                    "agent": {"type": "string", "minLength": 1},
+                    "model": {"type": "string", "minLength": 1},
+                    "effort": {"type": "string", "minLength": 1},
+                    "step": {"type": ["integer", "null"], "minimum": 0},
+                    "attempt": {"type": "integer", "minimum": 1}
+                  },
+                  "required": ["session", "title", "agent", "attempt"],
+                  "additionalProperties": false
+                }
+              },
+              "attempts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "attempt": {"type": "integer", "minimum": 1},
+                    "state": {"$ref": "#/$defs/jobState"},
+                    "startedAt": {"$ref": "#/$defs/timeOrNull"},
+                    "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+                    "error": {"type": ["string", "null"]}
+                  },
+                  "required": ["attempt", "state", "startedAt", "finishedAt", "error"],
+                  "additionalProperties": false
+                }
+              },
+              "logsPruned": {"type": "boolean"},
+              "agentNeedsInput": {"const": true}
+            },
+            "required": ["job", "name", "needs", "state", "attempt", "steps", "agents"],
+            "additionalProperties": false
+          },
+          "jobState": {"enum": ["pending", "queued", "running", "succeeded", "failed", "cancelled", "skipped"]},
+          "listening": {
+            "type": "object",
+            "properties": {
+              "node": {"type": "string", "minLength": 1},
+              "executionId": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/nodeKind"},
+              "parent": {"type": "string", "minLength": 1},
+              "attachedTo": {"type": "string", "minLength": 1},
+              "message": {"type": "string", "minLength": 1},
+              "timer": {"type": "string", "minLength": 1},
+              "since": {"$ref": "#/$defs/time"},
+              "dueAt": {"$ref": "#/$defs/time"}
+            },
+            "required": ["node", "name", "kind"],
+            "additionalProperties": false
+          },
+          "nodeKind": {
+            "enum": [
+              "start",
+              "end",
+              "event",
+              "job",
+              "action",
+              "task",
+              "call",
+              "manual",
+              "step",
+              "subprocess",
+              "gateway",
+              "boundary",
+              "timer",
+              "message",
+              "signal",
+              "conditional",
+              "escalation",
+              "link",
+              "compensation",
+              "cancel"
+            ]
+          },
+          "nodeState": {"enum": ["pending", "queued", "running", "waiting", "agent", "input", "finishing", "succeeded", "failed", "cancelled", "skipped"]},
+          "outputs": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean", "null"]}},
+          "place": {
+            "type": "object",
+            "properties": {
+              "node": {"type": "string", "minLength": 1},
+              "executionId": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/nodeKind"},
+              "parent": {"type": "string", "minLength": 1},
+              "state": {"$ref": "#/$defs/nodeState"},
+              "since": {"$ref": "#/$defs/time"},
+              "dueAt": {"$ref": "#/$defs/time"}
+            },
+            "required": ["node", "name", "kind", "state", "since"],
+            "additionalProperties": false
+          },
+          "round": {
+            "type": "object",
+            "properties": {
+              "session": {"type": "string", "minLength": 1},
+              "startedAt": {"$ref": "#/$defs/time"},
+              "startedAfterSeq": {"type": ["integer", "null"]},
+              "byUser": {"const": true},
+              "reportResult": {"type": "boolean"},
+              "resumed": {"const": true},
+              "state": {"$ref": "#/$defs/runState"},
+              "endedAt": {"$ref": "#/$defs/time"},
+              "afterSeq": {"type": ["integer", "null"]}
+            },
+            "required": ["startedAt"],
+            "additionalProperties": false
+          },
+          "run": {
+            "description": "一次运行现在的样子。",
+            "type": "object",
+            "properties": {
+              "state": {"$ref": "#/$defs/runState"},
+              "attempt": {"type": "integer", "minimum": 1},
+              "rounds": {"type": "array", "items": {"$ref": "#/$defs/round"}},
+              "current": {"type": "array", "items": {"$ref": "#/$defs/place"}},
+              "listening": {"type": "array", "items": {"$ref": "#/$defs/listening"}},
+              "title": {"type": "string", "minLength": 1},
+              "line": {"type": "string", "minLength": 1},
+              "lineLive": {"type": "boolean"},
+              "stages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "name": {"type": "string", "minLength": 1},
+                    "state": {"enum": ["pending", "running", "agent", "input", "succeeded", "failed", "cancelled", "skipped"]}
+                  },
+                  "required": ["id", "name", "state"],
+                  "additionalProperties": false
+                }
+              },
+              "messages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {"name": {"type": "string", "pattern": "^user\\."}, "label": {"type": "string", "minLength": 1}},
+                  "required": ["name", "label"],
+                  "additionalProperties": false
+                }
+              },
+              "userOnly": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "cancelRequested": {"const": true},
+              "rerun": {"enum": ["resume", "start", "caller"]},
+              "ahead": {"type": "integer", "minimum": 0},
+              "workspace": {
+                "type": "object",
+                "properties": {
+                  "state": {"enum": ["active", "retained", "reclaimed"]},
+                  "cleanupAfter": {"$ref": "#/$defs/timeOrNull"},
+                  "reclaimedAt": {"$ref": "#/$defs/timeOrNull"}
+                },
+                "required": ["state", "cleanupAfter", "reclaimedAt"],
+                "additionalProperties": false
+              },
+              "createdAt": {"$ref": "#/$defs/time"},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "error": {"type": "string", "minLength": 1},
+              "outputs": {"$ref": "#/$defs/outputs"},
+              "result": {"type": "string", "minLength": 1},
+              "jobs": {"type": "array", "items": {"$ref": "#/$defs/job"}},
+              "tasks": {"type": "array", "items": {"$ref": "#/$defs/task"}},
+              "called": {"$ref": "#/$defs/called"},
+              "requirementRevision": {"type": "string", "minLength": 1},
+              "unownedTopLevel": {"type": "boolean"},
+              "pendingUserActions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "runId": {"type": "string", "minLength": 1},
+                    "threadId": {"type": "string", "minLength": 1},
+                    "card": {"type": "string", "minLength": 1},
+                    "task": {"type": "string", "minLength": 1},
+                    "machine": {"type": "string", "minLength": 1}
+                  },
+                  "required": ["runId"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["state", "attempt", "current", "listening", "createdAt", "startedAt", "finishedAt", "jobs", "tasks", "called"],
+            "additionalProperties": false,
+            "dependentRequired": {"line": ["lineLive"]}
+          },
+          "runState": {"enum": ["waiting", "running", "cancelling", "succeeded", "failed", "cancelled"]},
+          "step": {
+            "type": "object",
+            "properties": {
+              "index": {"type": "integer", "minimum": 0},
+              "name": {"type": "string", "minLength": 1},
+              "state": {"enum": ["pending", "running", "success", "failure", "cancelled", "skipped"]},
+              "conclusion": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+              "outcome": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+              "exitCode": {"type": ["integer", "null"]},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"}
+            },
+            "required": ["index", "name", "state", "conclusion", "exitCode", "startedAt", "finishedAt"],
+            "additionalProperties": false
+          },
+          "task": {
+            "type": "object",
+            "properties": {
+              "step": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "state": {"enum": ["pending", "skipped", "agent", "input", "succeeded", "failed", "cancelled"]},
+              "task": {"type": "string", "minLength": 1},
+              "assignee": {"enum": ["agent", "user"]},
+              "holder": {"type": "string", "minLength": 1},
+              "card": {"type": "string", "minLength": 1},
+              "since": {"$ref": "#/$defs/time"},
+              "choices": {"type": "array", "items": {"$ref": "#/$defs/choice"}},
+              "form": {"const": true},
+              "toldAlong": {"const": true},
+              "stalled": {"const": true},
+              "instructions": {"type": "string", "minLength": 1},
+              "startedAt": {"$ref": "#/$defs/time"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "decidedBy": {"type": "string", "minLength": 1},
+              "note": {"type": "string", "minLength": 1}
+            },
+            "required": ["step", "name", "state"],
+            "additionalProperties": false
+          },
+          "time": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "timeOrNull": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "workflowName": {"description": "流程的文件名，不带 .bpmn。", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+        }
+      }
+    },
+    "resume": {
+      "description": "重跑失败或已取消的运行：默认从失败处接着跑，from 是 start 时从头；提交照旧，或给 commit，或用分支上最新的（latest）。",
+      "input": {
+        "type": "object",
+        "properties": {"commit": {"type": "string", "minLength": 1}, "from": {"type": "string", "enum": ["start"]}, "latest": {"const": true}},
+        "additionalProperties": false,
+        "not": {"required": ["commit", "latest"]}
+      },
+      "result": {
+        "type": "object",
+        "$ref": "#/$defs/run",
+        "$defs": {
+          "called": {
+            "description": "它调起的运行。",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run": {"type": "string", "minLength": 1},
+                "workflow": {"$ref": "#/$defs/workflowName"},
+                "name": {"type": "string", "minLength": 1},
+                "state": {"$ref": "#/$defs/runState"}
+              },
+              "required": ["run", "workflow", "name", "state"],
+              "additionalProperties": false
+            }
+          },
+          "choice": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "detail": {"type": "string"},
+              "primary": {"const": true},
+              "note": {"const": "required"},
+              "fields": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "options": {"type": "array", "items": {"type": "object"}},
+              "more": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "name": {"type": "string", "minLength": 1},
+                    "detail": {"type": "string"},
+                    "primary": {"const": true},
+                    "note": {"const": "required"},
+                    "fields": {"type": "array", "items": {"type": "string", "minLength": 1}},
+                    "options": {"type": "array", "items": {"type": "object"}}
+                  },
+                  "required": ["id", "name"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["id", "name"],
+            "additionalProperties": false
+          },
+          "job": {
+            "type": "object",
+            "properties": {
+              "job": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "needs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "group": {"type": "string", "minLength": 1},
+              "state": {"$ref": "#/$defs/jobState"},
+              "attempt": {"type": "integer", "minimum": 0},
+              "commit": {"type": ["string", "null"], "minLength": 1},
+              "error": {"type": ["string", "null"]},
+              "outputs": {"$ref": "#/$defs/outputs"},
+              "queuedAt": {"$ref": "#/$defs/timeOrNull"},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "step": {"type": "string", "minLength": 1},
+              "blocked": {
+                "type": "object",
+                "properties": {"reason": {"type": "string", "minLength": 1}, "until": {"$ref": "#/$defs/time"}, "attempt": {"type": "integer", "minimum": 1}},
+                "required": ["reason", "until", "attempt"],
+                "additionalProperties": false
+              },
+              "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
+              "agents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "session": {"type": "string", "minLength": 1},
+                    "title": {"type": "string"},
+                    "agent": {"type": "string", "minLength": 1},
+                    "model": {"type": "string", "minLength": 1},
+                    "effort": {"type": "string", "minLength": 1},
+                    "step": {"type": ["integer", "null"], "minimum": 0},
+                    "attempt": {"type": "integer", "minimum": 1}
+                  },
+                  "required": ["session", "title", "agent", "attempt"],
+                  "additionalProperties": false
+                }
+              },
+              "attempts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "attempt": {"type": "integer", "minimum": 1},
+                    "state": {"$ref": "#/$defs/jobState"},
+                    "startedAt": {"$ref": "#/$defs/timeOrNull"},
+                    "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+                    "error": {"type": ["string", "null"]}
+                  },
+                  "required": ["attempt", "state", "startedAt", "finishedAt", "error"],
+                  "additionalProperties": false
+                }
+              },
+              "logsPruned": {"type": "boolean"},
+              "agentNeedsInput": {"const": true}
+            },
+            "required": ["job", "name", "needs", "state", "attempt", "steps", "agents"],
+            "additionalProperties": false
+          },
+          "jobState": {"enum": ["pending", "queued", "running", "succeeded", "failed", "cancelled", "skipped"]},
+          "listening": {
+            "type": "object",
+            "properties": {
+              "node": {"type": "string", "minLength": 1},
+              "executionId": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/nodeKind"},
+              "parent": {"type": "string", "minLength": 1},
+              "attachedTo": {"type": "string", "minLength": 1},
+              "message": {"type": "string", "minLength": 1},
+              "timer": {"type": "string", "minLength": 1},
+              "since": {"$ref": "#/$defs/time"},
+              "dueAt": {"$ref": "#/$defs/time"}
+            },
+            "required": ["node", "name", "kind"],
+            "additionalProperties": false
+          },
+          "nodeKind": {
+            "enum": [
+              "start",
+              "end",
+              "event",
+              "job",
+              "action",
+              "task",
+              "call",
+              "manual",
+              "step",
+              "subprocess",
+              "gateway",
+              "boundary",
+              "timer",
+              "message",
+              "signal",
+              "conditional",
+              "escalation",
+              "link",
+              "compensation",
+              "cancel"
+            ]
+          },
+          "nodeState": {"enum": ["pending", "queued", "running", "waiting", "agent", "input", "finishing", "succeeded", "failed", "cancelled", "skipped"]},
+          "outputs": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean", "null"]}},
+          "place": {
+            "type": "object",
+            "properties": {
+              "node": {"type": "string", "minLength": 1},
+              "executionId": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/nodeKind"},
+              "parent": {"type": "string", "minLength": 1},
+              "state": {"$ref": "#/$defs/nodeState"},
+              "since": {"$ref": "#/$defs/time"},
+              "dueAt": {"$ref": "#/$defs/time"}
+            },
+            "required": ["node", "name", "kind", "state", "since"],
+            "additionalProperties": false
+          },
+          "round": {
+            "type": "object",
+            "properties": {
+              "session": {"type": "string", "minLength": 1},
+              "startedAt": {"$ref": "#/$defs/time"},
+              "startedAfterSeq": {"type": ["integer", "null"]},
+              "byUser": {"const": true},
+              "reportResult": {"type": "boolean"},
+              "resumed": {"const": true},
+              "state": {"$ref": "#/$defs/runState"},
+              "endedAt": {"$ref": "#/$defs/time"},
+              "afterSeq": {"type": ["integer", "null"]}
+            },
+            "required": ["startedAt"],
+            "additionalProperties": false
+          },
+          "run": {
+            "description": "一次运行现在的样子。",
+            "type": "object",
+            "properties": {
+              "state": {"$ref": "#/$defs/runState"},
+              "attempt": {"type": "integer", "minimum": 1},
+              "rounds": {"type": "array", "items": {"$ref": "#/$defs/round"}},
+              "current": {"type": "array", "items": {"$ref": "#/$defs/place"}},
+              "listening": {"type": "array", "items": {"$ref": "#/$defs/listening"}},
+              "title": {"type": "string", "minLength": 1},
+              "line": {"type": "string", "minLength": 1},
+              "lineLive": {"type": "boolean"},
+              "stages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "name": {"type": "string", "minLength": 1},
+                    "state": {"enum": ["pending", "running", "agent", "input", "succeeded", "failed", "cancelled", "skipped"]}
+                  },
+                  "required": ["id", "name", "state"],
+                  "additionalProperties": false
+                }
+              },
+              "messages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {"name": {"type": "string", "pattern": "^user\\."}, "label": {"type": "string", "minLength": 1}},
+                  "required": ["name", "label"],
+                  "additionalProperties": false
+                }
+              },
+              "userOnly": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "cancelRequested": {"const": true},
+              "rerun": {"enum": ["resume", "start", "caller"]},
+              "ahead": {"type": "integer", "minimum": 0},
+              "workspace": {
+                "type": "object",
+                "properties": {
+                  "state": {"enum": ["active", "retained", "reclaimed"]},
+                  "cleanupAfter": {"$ref": "#/$defs/timeOrNull"},
+                  "reclaimedAt": {"$ref": "#/$defs/timeOrNull"}
+                },
+                "required": ["state", "cleanupAfter", "reclaimedAt"],
+                "additionalProperties": false
+              },
+              "createdAt": {"$ref": "#/$defs/time"},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "error": {"type": "string", "minLength": 1},
+              "outputs": {"$ref": "#/$defs/outputs"},
+              "result": {"type": "string", "minLength": 1},
+              "jobs": {"type": "array", "items": {"$ref": "#/$defs/job"}},
+              "tasks": {"type": "array", "items": {"$ref": "#/$defs/task"}},
+              "called": {"$ref": "#/$defs/called"},
+              "requirementRevision": {"type": "string", "minLength": 1},
+              "unownedTopLevel": {"type": "boolean"},
+              "pendingUserActions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "runId": {"type": "string", "minLength": 1},
+                    "threadId": {"type": "string", "minLength": 1},
+                    "card": {"type": "string", "minLength": 1},
+                    "task": {"type": "string", "minLength": 1},
+                    "machine": {"type": "string", "minLength": 1}
+                  },
+                  "required": ["runId"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["state", "attempt", "current", "listening", "createdAt", "startedAt", "finishedAt", "jobs", "tasks", "called"],
+            "additionalProperties": false,
+            "dependentRequired": {"line": ["lineLive"]}
+          },
+          "runState": {"enum": ["waiting", "running", "cancelling", "succeeded", "failed", "cancelled"]},
+          "step": {
+            "type": "object",
+            "properties": {
+              "index": {"type": "integer", "minimum": 0},
+              "name": {"type": "string", "minLength": 1},
+              "state": {"enum": ["pending", "running", "success", "failure", "cancelled", "skipped"]},
+              "conclusion": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+              "outcome": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+              "exitCode": {"type": ["integer", "null"]},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"}
+            },
+            "required": ["index", "name", "state", "conclusion", "exitCode", "startedAt", "finishedAt"],
+            "additionalProperties": false
+          },
+          "task": {
+            "type": "object",
+            "properties": {
+              "step": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "state": {"enum": ["pending", "skipped", "agent", "input", "succeeded", "failed", "cancelled"]},
+              "task": {"type": "string", "minLength": 1},
+              "assignee": {"enum": ["agent", "user"]},
+              "holder": {"type": "string", "minLength": 1},
+              "card": {"type": "string", "minLength": 1},
+              "since": {"$ref": "#/$defs/time"},
+              "choices": {"type": "array", "items": {"$ref": "#/$defs/choice"}},
+              "form": {"const": true},
+              "toldAlong": {"const": true},
+              "stalled": {"const": true},
+              "instructions": {"type": "string", "minLength": 1},
+              "startedAt": {"$ref": "#/$defs/time"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "decidedBy": {"type": "string", "minLength": 1},
+              "note": {"type": "string", "minLength": 1}
+            },
+            "required": ["step", "name", "state"],
+            "additionalProperties": false
+          },
+          "time": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "timeOrNull": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "workflowName": {"description": "流程的文件名，不带 .bpmn。", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+        }
+      }
+    },
+    "task": {
+      "description": "答复运行交给调用者的任务：completed 带选的 choice，或 rejected 带 note；handUp 交给上一级，note 写明要做什么。",
+      "input": {
+        "type": "object",
+        "properties": {
+          "task": {"type": "string", "minLength": 1},
+          "result": {"type": "string", "enum": ["completed", "rejected"]},
+          "handUp": {"type": "boolean"},
+          "choice": {"type": "string", "minLength": 1},
+          "options": {"type": "object", "additionalProperties": {"type": "boolean"}},
+          "inputs": {"type": "object", "additionalProperties": {"type": "string", "maxLength": 16384}},
+          "note": {"type": "string", "maxLength": 16384}
+        },
+        "required": ["task"],
+        "additionalProperties": false,
+        "if": {"properties": {"handUp": {"const": true}}, "required": ["handUp"]},
+        "then": {"required": ["note"]},
+        "else": {"required": ["result"]}
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "task": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "result": {"enum": ["completed", "rejected"]},
+          "choice": {"type": "string", "minLength": 1},
+          "handedUp": {"const": true}
+        },
+        "required": ["task", "name"],
+        "additionalProperties": false,
+        "oneOf": [{"required": ["result"]}, {"required": ["handedUp"]}]
+      }
+    },
+    "message": {
+      "description": "发出运行在等的一条用户消息（status.messages 里的一条）。",
+      "input": {"type": "object", "properties": {"name": {"type": "string", "pattern": "^user\\."}}, "required": ["name"], "additionalProperties": false},
+      "result": {
+        "type": "object",
+        "$ref": "#/$defs/run",
+        "$defs": {
+          "called": {
+            "description": "它调起的运行。",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run": {"type": "string", "minLength": 1},
+                "workflow": {"$ref": "#/$defs/workflowName"},
+                "name": {"type": "string", "minLength": 1},
+                "state": {"$ref": "#/$defs/runState"}
+              },
+              "required": ["run", "workflow", "name", "state"],
+              "additionalProperties": false
+            }
+          },
+          "choice": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "detail": {"type": "string"},
+              "primary": {"const": true},
+              "note": {"const": "required"},
+              "fields": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "options": {"type": "array", "items": {"type": "object"}},
+              "more": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "name": {"type": "string", "minLength": 1},
+                    "detail": {"type": "string"},
+                    "primary": {"const": true},
+                    "note": {"const": "required"},
+                    "fields": {"type": "array", "items": {"type": "string", "minLength": 1}},
+                    "options": {"type": "array", "items": {"type": "object"}}
+                  },
+                  "required": ["id", "name"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["id", "name"],
+            "additionalProperties": false
+          },
+          "job": {
+            "type": "object",
+            "properties": {
+              "job": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "needs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "group": {"type": "string", "minLength": 1},
+              "state": {"$ref": "#/$defs/jobState"},
+              "attempt": {"type": "integer", "minimum": 0},
+              "commit": {"type": ["string", "null"], "minLength": 1},
+              "error": {"type": ["string", "null"]},
+              "outputs": {"$ref": "#/$defs/outputs"},
+              "queuedAt": {"$ref": "#/$defs/timeOrNull"},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "step": {"type": "string", "minLength": 1},
+              "blocked": {
+                "type": "object",
+                "properties": {"reason": {"type": "string", "minLength": 1}, "until": {"$ref": "#/$defs/time"}, "attempt": {"type": "integer", "minimum": 1}},
+                "required": ["reason", "until", "attempt"],
+                "additionalProperties": false
+              },
+              "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
+              "agents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "session": {"type": "string", "minLength": 1},
+                    "title": {"type": "string"},
+                    "agent": {"type": "string", "minLength": 1},
+                    "model": {"type": "string", "minLength": 1},
+                    "effort": {"type": "string", "minLength": 1},
+                    "step": {"type": ["integer", "null"], "minimum": 0},
+                    "attempt": {"type": "integer", "minimum": 1}
+                  },
+                  "required": ["session", "title", "agent", "attempt"],
+                  "additionalProperties": false
+                }
+              },
+              "attempts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "attempt": {"type": "integer", "minimum": 1},
+                    "state": {"$ref": "#/$defs/jobState"},
+                    "startedAt": {"$ref": "#/$defs/timeOrNull"},
+                    "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+                    "error": {"type": ["string", "null"]}
+                  },
+                  "required": ["attempt", "state", "startedAt", "finishedAt", "error"],
+                  "additionalProperties": false
+                }
+              },
+              "logsPruned": {"type": "boolean"},
+              "agentNeedsInput": {"const": true}
+            },
+            "required": ["job", "name", "needs", "state", "attempt", "steps", "agents"],
+            "additionalProperties": false
+          },
+          "jobState": {"enum": ["pending", "queued", "running", "succeeded", "failed", "cancelled", "skipped"]},
+          "listening": {
+            "type": "object",
+            "properties": {
+              "node": {"type": "string", "minLength": 1},
+              "executionId": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/nodeKind"},
+              "parent": {"type": "string", "minLength": 1},
+              "attachedTo": {"type": "string", "minLength": 1},
+              "message": {"type": "string", "minLength": 1},
+              "timer": {"type": "string", "minLength": 1},
+              "since": {"$ref": "#/$defs/time"},
+              "dueAt": {"$ref": "#/$defs/time"}
+            },
+            "required": ["node", "name", "kind"],
+            "additionalProperties": false
+          },
+          "nodeKind": {
+            "enum": [
+              "start",
+              "end",
+              "event",
+              "job",
+              "action",
+              "task",
+              "call",
+              "manual",
+              "step",
+              "subprocess",
+              "gateway",
+              "boundary",
+              "timer",
+              "message",
+              "signal",
+              "conditional",
+              "escalation",
+              "link",
+              "compensation",
+              "cancel"
+            ]
+          },
+          "nodeState": {"enum": ["pending", "queued", "running", "waiting", "agent", "input", "finishing", "succeeded", "failed", "cancelled", "skipped"]},
+          "outputs": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean", "null"]}},
+          "place": {
+            "type": "object",
+            "properties": {
+              "node": {"type": "string", "minLength": 1},
+              "executionId": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/nodeKind"},
+              "parent": {"type": "string", "minLength": 1},
+              "state": {"$ref": "#/$defs/nodeState"},
+              "since": {"$ref": "#/$defs/time"},
+              "dueAt": {"$ref": "#/$defs/time"}
+            },
+            "required": ["node", "name", "kind", "state", "since"],
+            "additionalProperties": false
+          },
+          "round": {
+            "type": "object",
+            "properties": {
+              "session": {"type": "string", "minLength": 1},
+              "startedAt": {"$ref": "#/$defs/time"},
+              "startedAfterSeq": {"type": ["integer", "null"]},
+              "byUser": {"const": true},
+              "reportResult": {"type": "boolean"},
+              "resumed": {"const": true},
+              "state": {"$ref": "#/$defs/runState"},
+              "endedAt": {"$ref": "#/$defs/time"},
+              "afterSeq": {"type": ["integer", "null"]}
+            },
+            "required": ["startedAt"],
+            "additionalProperties": false
+          },
+          "run": {
+            "description": "一次运行现在的样子。",
+            "type": "object",
+            "properties": {
+              "state": {"$ref": "#/$defs/runState"},
+              "attempt": {"type": "integer", "minimum": 1},
+              "rounds": {"type": "array", "items": {"$ref": "#/$defs/round"}},
+              "current": {"type": "array", "items": {"$ref": "#/$defs/place"}},
+              "listening": {"type": "array", "items": {"$ref": "#/$defs/listening"}},
+              "title": {"type": "string", "minLength": 1},
+              "line": {"type": "string", "minLength": 1},
+              "lineLive": {"type": "boolean"},
+              "stages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "name": {"type": "string", "minLength": 1},
+                    "state": {"enum": ["pending", "running", "agent", "input", "succeeded", "failed", "cancelled", "skipped"]}
+                  },
+                  "required": ["id", "name", "state"],
+                  "additionalProperties": false
+                }
+              },
+              "messages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {"name": {"type": "string", "pattern": "^user\\."}, "label": {"type": "string", "minLength": 1}},
+                  "required": ["name", "label"],
+                  "additionalProperties": false
+                }
+              },
+              "userOnly": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "cancelRequested": {"const": true},
+              "rerun": {"enum": ["resume", "start", "caller"]},
+              "ahead": {"type": "integer", "minimum": 0},
+              "workspace": {
+                "type": "object",
+                "properties": {
+                  "state": {"enum": ["active", "retained", "reclaimed"]},
+                  "cleanupAfter": {"$ref": "#/$defs/timeOrNull"},
+                  "reclaimedAt": {"$ref": "#/$defs/timeOrNull"}
+                },
+                "required": ["state", "cleanupAfter", "reclaimedAt"],
+                "additionalProperties": false
+              },
+              "createdAt": {"$ref": "#/$defs/time"},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "error": {"type": "string", "minLength": 1},
+              "outputs": {"$ref": "#/$defs/outputs"},
+              "result": {"type": "string", "minLength": 1},
+              "jobs": {"type": "array", "items": {"$ref": "#/$defs/job"}},
+              "tasks": {"type": "array", "items": {"$ref": "#/$defs/task"}},
+              "called": {"$ref": "#/$defs/called"},
+              "requirementRevision": {"type": "string", "minLength": 1},
+              "unownedTopLevel": {"type": "boolean"},
+              "pendingUserActions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "runId": {"type": "string", "minLength": 1},
+                    "threadId": {"type": "string", "minLength": 1},
+                    "card": {"type": "string", "minLength": 1},
+                    "task": {"type": "string", "minLength": 1},
+                    "machine": {"type": "string", "minLength": 1}
+                  },
+                  "required": ["runId"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["state", "attempt", "current", "listening", "createdAt", "startedAt", "finishedAt", "jobs", "tasks", "called"],
+            "additionalProperties": false,
+            "dependentRequired": {"line": ["lineLive"]}
+          },
+          "runState": {"enum": ["waiting", "running", "cancelling", "succeeded", "failed", "cancelled"]},
+          "step": {
+            "type": "object",
+            "properties": {
+              "index": {"type": "integer", "minimum": 0},
+              "name": {"type": "string", "minLength": 1},
+              "state": {"enum": ["pending", "running", "success", "failure", "cancelled", "skipped"]},
+              "conclusion": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+              "outcome": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+              "exitCode": {"type": ["integer", "null"]},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"}
+            },
+            "required": ["index", "name", "state", "conclusion", "exitCode", "startedAt", "finishedAt"],
+            "additionalProperties": false
+          },
+          "task": {
+            "type": "object",
+            "properties": {
+              "step": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "state": {"enum": ["pending", "skipped", "agent", "input", "succeeded", "failed", "cancelled"]},
+              "task": {"type": "string", "minLength": 1},
+              "assignee": {"enum": ["agent", "user"]},
+              "holder": {"type": "string", "minLength": 1},
+              "card": {"type": "string", "minLength": 1},
+              "since": {"$ref": "#/$defs/time"},
+              "choices": {"type": "array", "items": {"$ref": "#/$defs/choice"}},
+              "form": {"const": true},
+              "toldAlong": {"const": true},
+              "stalled": {"const": true},
+              "instructions": {"type": "string", "minLength": 1},
+              "startedAt": {"$ref": "#/$defs/time"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "decidedBy": {"type": "string", "minLength": 1},
+              "note": {"type": "string", "minLength": 1}
+            },
+            "required": ["step", "name", "state"],
+            "additionalProperties": false
+          },
+          "time": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "timeOrNull": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "workflowName": {"description": "流程的文件名，不带 .bpmn。", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+        }
+      }
+    },
+    "history": {
+      "description": "一个节点在这一轮里的各次执行，一次一页，before 取更早的一页。",
+      "safe": true,
+      "input": {
+        "type": "object",
+        "properties": {"node": {"type": "string", "minLength": 1}, "before": {"type": "integer", "minimum": 1}},
+        "required": ["node"],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "instances": {"type": "array", "items": {"$ref": "#/$defs/nodeInstance"}},
+          "retainedInstances": {"type": "integer", "minimum": 0},
+          "historyPruned": {"type": "boolean"},
+          "next": {"type": ["integer", "null"], "minimum": 1}
+        },
+        "required": ["instances", "retainedInstances", "historyPruned", "next"],
+        "additionalProperties": false,
+        "$defs": {
+          "field": {
+            "type": "object",
+            "properties": {
+              "label": {"type": "string", "minLength": 1},
+              "type": {"type": "string", "minLength": 1},
+              "source": {"type": "string", "minLength": 1},
+              "value": {"type": ["string", "number", "boolean"]},
+              "missing": {"const": true},
+              "truncated": {"const": true},
+              "sourceLabel": {"type": "string", "minLength": 1}
+            },
+            "required": ["source"],
+            "additionalProperties": false
+          },
+          "jobState": {"enum": ["pending", "queued", "running", "succeeded", "failed", "cancelled", "skipped"]},
+          "nodeInstance": {
+            "type": "object",
+            "properties": {
+              "executionId": {"type": "string", "minLength": 1},
+              "ordinal": {"type": "integer", "minimum": 0},
+              "parent": {"type": "string", "minLength": 1},
+              "iteration": {"type": ["integer", "null"]},
+              "state": {"$ref": "#/$defs/nodeState"},
+              "startedAt": {"$ref": "#/$defs/time"},
+              "endedAt": {"$ref": "#/$defs/timeOrNull"},
+              "dueAt": {"$ref": "#/$defs/timeOrNull"},
+              "inputs": {"type": "array", "items": {"$ref": "#/$defs/field"}},
+              "outputs": {"type": "array", "items": {"$ref": "#/$defs/field"}},
+              "conditions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "name": {"type": "string", "minLength": 1},
+                    "expression": {"type": "string", "minLength": 1},
+                    "inputs": {"type": "array", "items": {"$ref": "#/$defs/field"}},
+                    "label": {"type": "string", "minLength": 1},
+                    "default": {"type": "boolean"},
+                    "error": {"type": "string", "minLength": 1},
+                    "result": {"type": "boolean"}
+                  },
+                  "required": ["id"],
+                  "additionalProperties": false
+                }
+              },
+              "taken": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "error": {"type": "string", "minLength": 1},
+              "attempt": {
+                "type": "object",
+                "properties": {
+                  "attempt": {"type": "integer", "minimum": 1},
+                  "state": {"$ref": "#/$defs/jobState"},
+                  "queuedAt": {"$ref": "#/$defs/timeOrNull"},
+                  "startedAt": {"$ref": "#/$defs/timeOrNull"},
+                  "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+                  "error": {"type": "string", "minLength": 1}
+                },
+                "required": ["attempt", "state"],
+                "additionalProperties": false
+              },
+              "task": {
+                "type": "object",
+                "properties": {
+                  "state": {"enum": ["open", "completed", "rejected", "withdrawn"]},
+                  "assignee": {"enum": ["agent", "user"]},
+                  "decidedBy": {"type": "string", "minLength": 1},
+                  "note": {"type": "string", "minLength": 1}
+                },
+                "required": ["state", "assignee"],
+                "additionalProperties": false
+              },
+              "called": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {"run": {"type": "string", "minLength": 1}, "workflow": {"$ref": "#/$defs/workflowName"}, "state": {"$ref": "#/$defs/runState"}},
+                  "required": ["run", "workflow", "state"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["executionId", "state", "startedAt"],
+            "additionalProperties": false
+          },
+          "nodeState": {"enum": ["pending", "queued", "running", "waiting", "agent", "input", "finishing", "succeeded", "failed", "cancelled", "skipped"]},
+          "runState": {"enum": ["waiting", "running", "cancelling", "succeeded", "failed", "cancelled"]},
+          "time": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "timeOrNull": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "workflowName": {"description": "流程的文件名，不带 .bpmn。", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+        }
+      }
+    },
+    "graph": {
+      "description": "运行现在的整张流程图：节点、连线、走到哪里、在等什么。",
+      "safe": true,
+      "input": {"type": "object", "properties": {}, "additionalProperties": false},
+      "result": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string", "minLength": 1},
+                "name": {"type": "string", "minLength": 1},
+                "kind": {"$ref": "#/$defs/nodeKind"},
+                "type": {"type": "string", "minLength": 1},
+                "triggeredByEvent": {"const": true},
+                "throw": {"const": true},
+                "eventGateway": {"type": "string", "minLength": 1},
+                "interrupting": {"const": false},
+                "loop": {"enum": ["sequential", "parallel"]},
+                "forCompensation": {"const": true},
+                "lane": {"type": "string", "minLength": 1},
+                "inspect": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {"type": "string", "minLength": 1},
+                      "type": {"enum": ["string", "number", "boolean", "timestamp"]},
+                      "value": {"type": "string", "minLength": 1},
+                      "phase": {"enum": ["input", "output"]}
+                    },
+                    "required": ["label", "type", "value", "phase"],
+                    "additionalProperties": false
+                  }
+                },
+                "parent": {"type": "string", "minLength": 1},
+                "attachedTo": {"type": "string", "minLength": 1},
+                "group": {"type": "string", "minLength": 1},
+                "action": {"type": "string", "minLength": 1},
+                "message": {"type": "string", "minLength": 1},
+                "timer": {"type": "string", "minLength": 1},
+                "state": {"$ref": "#/$defs/nodeState"},
+                "visits": {"type": "integer", "minimum": 0},
+                "counts": {
+                  "type": "object",
+                  "properties": {
+                    "active": {"type": "integer", "minimum": 0},
+                    "succeeded": {"type": "integer", "minimum": 0},
+                    "failed": {"type": "integer", "minimum": 0},
+                    "cancelled": {"type": "integer", "minimum": 0}
+                  },
+                  "required": ["active", "succeeded", "failed", "cancelled"],
+                  "additionalProperties": false
+                },
+                "executionId": {"type": "string", "minLength": 1},
+                "startedAt": {"$ref": "#/$defs/time"},
+                "finishedAt": {"$ref": "#/$defs/time"},
+                "dueAt": {"$ref": "#/$defs/time"},
+                "listener": {"const": true},
+                "detail": {"type": "string", "minLength": 1},
+                "since": {"$ref": "#/$defs/time"},
+                "called": {"$ref": "#/$defs/called"}
+              },
+              "required": ["id", "name", "kind", "type", "state"],
+              "additionalProperties": false
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string", "minLength": 1},
+                "from": {"type": "string", "minLength": 1},
+                "to": {"type": "string", "minLength": 1},
+                "name": {"type": "string", "minLength": 1},
+                "default": {"const": true},
+                "boundary": {"const": true},
+                "link": {"const": true},
+                "compensation": {"const": true},
+                "taken": {"type": "integer", "minimum": 0}
+              },
+              "required": ["id", "from", "to"],
+              "additionalProperties": false
+            }
+          },
+          "current": {"type": "array", "items": {"$ref": "#/$defs/place"}},
+          "listening": {"type": "array", "items": {"$ref": "#/$defs/listening"}}
+        },
+        "required": ["nodes", "edges", "current", "listening"],
+        "additionalProperties": false,
+        "$defs": {
+          "called": {
+            "description": "它调起的运行。",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run": {"type": "string", "minLength": 1},
+                "workflow": {"$ref": "#/$defs/workflowName"},
+                "name": {"type": "string", "minLength": 1},
+                "state": {"$ref": "#/$defs/runState"}
+              },
+              "required": ["run", "workflow", "name", "state"],
+              "additionalProperties": false
+            }
+          },
+          "listening": {
+            "type": "object",
+            "properties": {
+              "node": {"type": "string", "minLength": 1},
+              "executionId": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/nodeKind"},
+              "parent": {"type": "string", "minLength": 1},
+              "attachedTo": {"type": "string", "minLength": 1},
+              "message": {"type": "string", "minLength": 1},
+              "timer": {"type": "string", "minLength": 1},
+              "since": {"$ref": "#/$defs/time"},
+              "dueAt": {"$ref": "#/$defs/time"}
+            },
+            "required": ["node", "name", "kind"],
+            "additionalProperties": false
+          },
+          "nodeKind": {
+            "enum": [
+              "start",
+              "end",
+              "event",
+              "job",
+              "action",
+              "task",
+              "call",
+              "manual",
+              "step",
+              "subprocess",
+              "gateway",
+              "boundary",
+              "timer",
+              "message",
+              "signal",
+              "conditional",
+              "escalation",
+              "link",
+              "compensation",
+              "cancel"
+            ]
+          },
+          "nodeState": {"enum": ["pending", "queued", "running", "waiting", "agent", "input", "finishing", "succeeded", "failed", "cancelled", "skipped"]},
+          "place": {
+            "type": "object",
+            "properties": {
+              "node": {"type": "string", "minLength": 1},
+              "executionId": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/nodeKind"},
+              "parent": {"type": "string", "minLength": 1},
+              "state": {"$ref": "#/$defs/nodeState"},
+              "since": {"$ref": "#/$defs/time"},
+              "dueAt": {"$ref": "#/$defs/time"}
+            },
+            "required": ["node", "name", "kind", "state", "since"],
+            "additionalProperties": false
+          },
+          "runState": {"enum": ["waiting", "running", "cancelling", "succeeded", "failed", "cancelled"]},
+          "time": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "workflowName": {"description": "流程的文件名，不带 .bpmn。", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+        }
+      }
+    },
+    "requirement": {
+      "description": "它是为哪个需求跑的，以及那个需求下的全部运行、会话和任务。status.requirementRevision 变了再读。",
+      "safe": true,
+      "input": {"type": "object", "properties": {}, "additionalProperties": false},
+      "result": {
+        "type": "object",
+        "properties": {
+          "message": {"type": "string"},
+          "truncated": {
+            "type": "object",
+            "properties": {"message": {"type": "boolean"}, "runs": {"type": "boolean"}, "sessions": {"type": "boolean"}, "tasks": {"type": "boolean"}},
+            "required": ["message", "runs", "sessions", "tasks"],
+            "additionalProperties": false
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run": {"type": "string", "minLength": 1},
+                "workflow": {"$ref": "#/$defs/workflowName"},
+                "name": {"type": "string", "minLength": 1},
+                "state": {"$ref": "#/$defs/runState"},
+                "error": {"type": "string", "minLength": 1},
+                "createdAt": {"$ref": "#/$defs/time"},
+                "startedAt": {"$ref": "#/$defs/timeOrNull"},
+                "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+                "parent": {"type": "string", "minLength": 1},
+                "node": {
+                  "type": "object",
+                  "properties": {"id": {"type": "string", "minLength": 1}, "name": {"type": "string", "minLength": 1}},
+                  "required": ["id", "name"],
+                  "additionalProperties": false
+                },
+                "round": {"type": "integer", "minimum": 1},
+                "callerRound": {"type": "integer", "minimum": 1},
+                "outputs": {"$ref": "#/$defs/outputs"}
+              },
+              "required": ["run", "workflow", "name", "state", "createdAt", "startedAt", "finishedAt", "outputs"],
+              "additionalProperties": false
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "session": {"type": "string", "minLength": 1},
+                "title": {"type": "string"},
+                "agent": {"type": "string", "minLength": 1},
+                "archived": {"type": "boolean"},
+                "role": {
+                  "type": "object",
+                  "properties": {
+                    "main": {"const": true},
+                    "run": {"type": "string", "minLength": 1},
+                    "node": {"type": "string", "minLength": 1},
+                    "name": {"type": "string", "minLength": 1},
+                    "attempt": {"type": "integer", "minimum": 1},
+                    "step": {"type": ["integer", "null"], "minimum": 0}
+                  },
+                  "required": ["run"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["session", "title", "agent", "archived", "role"],
+              "additionalProperties": false
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "task": {"type": "string", "minLength": 1},
+                "run": {"type": "string", "minLength": 1},
+                "round": {"type": "integer", "minimum": 1},
+                "node": {"type": "string", "minLength": 1},
+                "name": {"type": "string", "minLength": 1},
+                "state": {"enum": ["open", "completed", "rejected", "withdrawn"]},
+                "assignee": {"enum": ["agent", "user"]},
+                "turn": {"enum": ["agent", "user"]},
+                "holder": {"type": "string", "minLength": 1},
+                "decidedBy": {"type": "string", "minLength": 1},
+                "choice": {
+                  "type": "object",
+                  "properties": {"id": {"type": "string", "minLength": 1}, "name": {"type": "string", "minLength": 1}},
+                  "required": ["id", "name"],
+                  "additionalProperties": false
+                },
+                "note": {"type": "string", "minLength": 1},
+                "createdAt": {"$ref": "#/$defs/time"},
+                "decidedAt": {"$ref": "#/$defs/timeOrNull"}
+              },
+              "required": ["task", "run", "round", "node", "name", "state", "assignee", "createdAt", "decidedAt"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["message", "truncated", "runs", "sessions", "tasks"],
+        "additionalProperties": false,
+        "$defs": {
+          "outputs": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean", "null"]}},
+          "runState": {"enum": ["waiting", "running", "cancelling", "succeeded", "failed", "cancelled"]},
+          "time": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "timeOrNull": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "workflowName": {"description": "流程的文件名，不带 .bpmn。", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+        }
+      }
+    },
+    "recent": {
+      "description": "同一个流程在同一个来源里最近几次结束的运行，各任务结果如何。",
+      "safe": true,
+      "input": {"type": "object", "properties": {}, "additionalProperties": false},
+      "result": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "job": {"type": "string", "minLength": 1},
+                "history": {"type": "array", "items": {"enum": ["pending", "queued", "running", "succeeded", "failed", "cancelled", "skipped", null]}}
+              },
+              "required": ["job", "history"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["jobs"],
+        "additionalProperties": false
+      }
+    },
+    "status": {
+      "description": "它现在的样子，给 Agent 的 workflow_status 用；不在任何权限组里。",
+      "safe": true,
+      "input": {"type": "object", "properties": {}, "additionalProperties": false},
+      "result": {"type": "object"}
+    },
+    "private": {
+      "description": "只给用户看的步骤（status.userOnly）。不答会话。",
+      "safe": true,
+      "input": {"type": "object", "properties": {}, "additionalProperties": false},
+      "result": {
+        "type": "object",
+        "properties": {"jobs": {"type": "array", "items": {"$ref": "#/$defs/job"}}},
+        "required": ["jobs"],
+        "additionalProperties": false,
+        "$defs": {
+          "job": {
+            "type": "object",
+            "properties": {
+              "job": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "needs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "group": {"type": "string", "minLength": 1},
+              "state": {"$ref": "#/$defs/jobState"},
+              "attempt": {"type": "integer", "minimum": 0},
+              "commit": {"type": ["string", "null"], "minLength": 1},
+              "error": {"type": ["string", "null"]},
+              "outputs": {"$ref": "#/$defs/outputs"},
+              "queuedAt": {"$ref": "#/$defs/timeOrNull"},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "step": {"type": "string", "minLength": 1},
+              "blocked": {
+                "type": "object",
+                "properties": {"reason": {"type": "string", "minLength": 1}, "until": {"$ref": "#/$defs/time"}, "attempt": {"type": "integer", "minimum": 1}},
+                "required": ["reason", "until", "attempt"],
+                "additionalProperties": false
+              },
+              "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
+              "agents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "session": {"type": "string", "minLength": 1},
+                    "title": {"type": "string"},
+                    "agent": {"type": "string", "minLength": 1},
+                    "model": {"type": "string", "minLength": 1},
+                    "effort": {"type": "string", "minLength": 1},
+                    "step": {"type": ["integer", "null"], "minimum": 0},
+                    "attempt": {"type": "integer", "minimum": 1}
+                  },
+                  "required": ["session", "title", "agent", "attempt"],
+                  "additionalProperties": false
+                }
+              },
+              "attempts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "attempt": {"type": "integer", "minimum": 1},
+                    "state": {"$ref": "#/$defs/jobState"},
+                    "startedAt": {"$ref": "#/$defs/timeOrNull"},
+                    "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+                    "error": {"type": ["string", "null"]}
+                  },
+                  "required": ["attempt", "state", "startedAt", "finishedAt", "error"],
+                  "additionalProperties": false
+                }
+              },
+              "logsPruned": {"type": "boolean"},
+              "agentNeedsInput": {"const": true}
+            },
+            "required": ["job", "name", "needs", "state", "attempt", "steps", "agents"],
+            "additionalProperties": false
+          },
+          "jobState": {"enum": ["pending", "queued", "running", "succeeded", "failed", "cancelled", "skipped"]},
+          "outputs": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean", "null"]}},
+          "step": {
+            "type": "object",
+            "properties": {
+              "index": {"type": "integer", "minimum": 0},
+              "name": {"type": "string", "minLength": 1},
+              "state": {"enum": ["pending", "running", "success", "failure", "cancelled", "skipped"]},
+              "conclusion": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+              "outcome": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+              "exitCode": {"type": ["integer", "null"]},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"}
+            },
+            "required": ["index", "name", "state", "conclusion", "exitCode", "startedAt", "finishedAt"],
+            "additionalProperties": false
+          },
+          "time": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "timeOrNull": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"}
+        }
+      }
+    }
+  },
+  "streams": {
+    "log": {
+      "description": "一个步骤的输出原文（text/plain），从第 after 个字节读到当时的结尾，不跟随。step 是 job 时读整个任务的日志。",
+      "input": {
+        "type": "object",
+        "properties": {
+          "job": {"type": "string", "minLength": 1},
+          "step": {"type": "string", "pattern": "^(?:[0-9]+|job)$"},
+          "attempt": {"type": "string", "pattern": "^[1-9][0-9]*$"},
+          "after": {"type": "string", "pattern": "^[0-9]+$"}
+        },
+        "required": ["job", "step"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "permissions": {
+    "read": {
+      "title": "查看流程运行：进度、流程图、步骤、节点历史、日志、需求与最近的结果",
+      "trial": true,
+      "read": true,
+      "operations": ["history", "graph", "requirement", "recent", "private"],
+      "streams": ["log"]
+    },
+    "control": {"title": "取消、续期、重跑流程运行，或替你点运行在等的按钮", "trial": true, "operations": ["cancel", "renew", "resume", "message"]},
+    "task": {"title": "答复流程交给会话的任务", "trial": true, "operations": ["task"]}
+  }
+}

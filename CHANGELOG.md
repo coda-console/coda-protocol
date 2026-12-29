@@ -2,6 +2,42 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.110.0 — 2026-12-29
+
+环境只认显式挂载：什么能挂、怎么挂、怎么移除，定时怎么写，多仓的改动怎么报，流程按环境归属。稳定面未变。
+
+**环境（`coda/work-environment@4`）**
+
+- `sources` 加第四种问法 `{environmentId, kinds}`，`kinds` 是 `directory`、`repository`、`installed-plugin`、`shared-plugin`、`builtin` 中的几个。答的每行带 `kind`、`repeatable` 和按类别的字段。`{}`、`{path}`、`{id}` 三种旧问法的输入与回包不变，旧的行没有 `kind`。
+- 实例可以带 `source`：从哪个候选来，供持有机 `write` 时重验。以前存下的实例没有它，照常有效。带 `kind` 的行，草稿必带 `source`，`kind` 与各重验字段同这一行；旧的行不受约束。
+- 草稿只有结构上的默认值，`required` 而没有值的项（如 `timer` 的 `flow`）先补填再 `write`。`repeatable:false` 的同层去重：`installed-plugin` 按插件 ID，`shared-plugin` 按 `(providerMachineId, grantRef)`。
+- `write` 可以增装和移除本层的任何实例。不能移除时拒绝 `instance_in_use`，`effects` 恒为 `none`，`details` 是 `{instanceId, blockers[]}`，说的必须是这次从旧 `revision` 的实例集合里移除的那个。`remove`、`environment_in_use` 与访客的 `contents` 不变。
+- `environmentCallProblem` 相应核对：回的行与问法相符、草稿的来源与所在的行相同、`instance_in_use` 只答更新一层的 `write` 且说的是这次移除的实例。
+- 类型：`Refusal` 的 `code` 改为已知的几种，`instance_in_use` 必有 `effects:'none'` 与 `details`；不认识的用新的 `UnknownRefusal`。新增 `SourcesExchange`、`SourcesResult`，`sources` 每种问法对应自己的回包。
+
+**定时**
+
+- 新增 `@coda-console/protocol/timer`（`timer.mjs`、`timer.d.mts`）：`formatTimerTarget`、`parseTimerTarget`、`timerTargetProblem`、`timerCycleProblem`。目标是 `[实例 ID, 流程名]` 的紧凑 JSON 文本，周期与 `timeCycle` 字面量同一条规则、同一份实现，另须以 `R/` 开头、不留空白。向量 `timer-target`。
+
+**流程方言**
+
+- 删去 `startEvent` 的 `coda:scope`。`timeCycle` 照常读取和检查，从此只是挂定时时的建议周期。
+- `callActivity` 加 `coda:instance`，动作 `hook-joiners`、`run-workflows`、`fast-forward-repo` 加可选参数 `instance`：按环境里的仓实例指目标仓，与 `project` 只能写一个，其余要求相同。`callActivity` 用 `coda:instance` 而不写 `coda:commit` 时，取当前工作区里那个仓冻结的提交，没有 `origin` 的本地仓也能用。`project` 的写法不变。
+- 动作参数二选一的依赖都没写时，报错两个都列出：`run-workflows` 的 `expectedOptions` 须写 `project 或 instance、only`。
+- `session-environment-changes` 的清单升到第 2 版：新增 `workflow/environment-changes-v2.json`、`CODA_ENVIRONMENT_CHANGES_V2`、`environmentChangesV2Problem` 和向量 `environment-changes-v2`。成员是环境里的仓实例，没有入口，交付资格放在 `delivery`；`repo` 是规范的仓库身份，没有可用的远端 `origin` 是 null，有净改动时因 `NO_REMOTE` 挡住；不收 `local-project:`、带凭据的地址和宿主路径。`mount` 不收 Windows 盘符，重复与嵌套不分大小写。第 1 版的文件与两个导出原样保留，用来读历史运行。
+
+**流程与运行**
+
+- 新增 `coda/workflow@2`（`WORKFLOW_V2_PROTOCOL`）与 `coda/workflow-run@2`（`WORKFLOW_RUN_V2_PROTOCOL`），宿主登记，不进 `CORE_PROTOCOLS`。向量 `workflow-v2`。
+- 对象地址 `coda://coda.workflow/workflow/<ID>`、`coda://coda.workflow/run/<ID>` 同时认 `@1` 与 `@2`：`BUILTIN_TYPES` 各加一个 Trait，`recordOf` 两版都给得出记录。向量 `address` 随之更新。
+
+**兼容**
+
+- 写了 `coda:scope` 的流程，升级后整份按「有无法识别的内容」拒绝：先删掉它，再升级协议包。
+- 6.109.0 及以前的方言不认 `coda:instance` 和动作参数 `instance`；读第 1 版清单的脚本要改读第 2 版。
+- 6.109.0 及以前的后端拒绝 `{environmentId, kinds}`，对增装或卸载挂载以外的实例答 `unsupported`。
+- 旧引用 `coda://workflow-runs/<ID>` 读出的 `protocol` 仍是 `coda/workflow-run@1`，不变；它的 `address` 经 `recordOf` 对 `@1`、`@2` 都给得出记录。要认 `@2` 的入口按 `address` 判，不要拿 `protocol` 与 `coda/workflow-run@2` 相比。
+
 ## 6.109.0 — 2026-12-29
 
 插件视图可以声明页面要用的设备权限。新增可选字段，稳定面未变。
