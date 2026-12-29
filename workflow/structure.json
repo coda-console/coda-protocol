@@ -203,22 +203,18 @@
       }
     },
     {
-      "description": "coda:scope 只写在定时开始事件上",
+      "description": "coda:project 与 coda:instance 只能写一个：都是指目标仓，前者按项目，后者按环境里的仓实例",
       "schema": {
-        "properties": {
-          "position": {
-            "const": "start"
-          },
-          "eventKind": {
-            "const": "Timer"
-          }
+        "not": {
+          "required": [
+            "project",
+            "instance"
+          ]
         }
       },
-      "when": {
-        "required": [
-          "scope"
-        ]
-      }
+      "on": [
+        "bpmn:CallActivity"
+      ]
     },
     {
       "description": "脚本步骤写成 <scriptTask scriptFormat=\"bash\">，脚本放在 <script> 里；serviceTask 只用于 coda:action",

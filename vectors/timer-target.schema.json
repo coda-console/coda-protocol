@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/timer-target.schema.json",
+  "title": "Timer target and cycle vectors",
+  "description": "The two settings of a timer (builtin type `timer`). `targets`: the text of a target is exactly `text`, and `text` reads as `instanceId` and `workflow`. `refusedTargets`: no target; another spelling of one is refused too. `cycles` and `refusedCycles`: what is and is not a cycle. No two targets have one text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["targets", "refusedTargets", "cycles", "refusedCycles"],
+  "properties": {
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "instanceId", "workflow", "text"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "instanceId": {"type": "string", "minLength": 1},
+          "workflow": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"},
+          "text": {"type": "string"}
+        }
+      }
+    },
+    "refusedTargets": {"$ref": "#/$defs/refused"},
+    "cycles": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "refusedCycles": {"$ref": "#/$defs/refused"}
+  },
+  "$defs": {
+    "refused": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "text"],
+        "properties": {"name": {"type": "string", "minLength": 1}, "text": {"type": "string"}}
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "revision": "af0edbdd0be22baf598713e17834eef09bcbf753",
-  "description": "从 Coda main 的解析测试收集的 assert.rejects(parseBpmn(...)) 输入；采集只运行测试的定义生成部分，跳过后端执行。pattern 是 Coda 原测试断言。",
+  "description": "从 Coda main 的解析测试收集的 assert.rejects(parseBpmn(...)) 输入；采集只运行测试的定义生成部分，跳过后端执行。pattern 是 Coda 原测试断言。6.110.0 删去 coda:scope 后，原来接受的两条移到 cases。",
   "cases": [
     {
       "source": "backend/test/workflows/bpmn-workflows.test.mjs",
@@ -474,13 +474,25 @@
       "source": "backend/test/workflows/workflow-schedules.test.mjs",
       "file": "nightly",
       "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:coda=\"https://coda.pub/schema/bpmn/1.0\"\n  xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" id=\"d\" targetNamespace=\"https://coda.pub/test\">\n<message id=\"dispatch\" name=\"workflow.dispatch\" />\n<process id=\"p\" isExecutable=\"true\"><startEvent id=\"due\" coda:scope=\"everywhere\"><timerEventDefinition><timeCycle xsi:type=\"tFormalExpression\">R/PT6H</timeCycle></timerEventDefinition></startEvent><sequenceFlow id=\"due-step\" sourceRef=\"due\" targetRef=\"step\" /><scriptTask id=\"step\" scriptFormat=\"bash\"><script>echo hi</script></scriptTask><sequenceFlow id=\"step-end\" sourceRef=\"step\" targetRef=\"end\" /><endEvent id=\"end\" /></process></definitions>",
-      "pattern": "/coda:scope 只能是 project、machine/"
+      "pattern": "/有无法识别的内容：unknown attribute <coda:scope>/"
     },
     {
       "source": "backend/test/workflows/workflow-schedules.test.mjs",
       "file": "nightly",
       "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:coda=\"https://coda.pub/schema/bpmn/1.0\"\n  xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" id=\"d\" targetNamespace=\"https://coda.pub/test\">\n<message id=\"dispatch\" name=\"workflow.dispatch\" />\n<process id=\"p\" isExecutable=\"true\"><startEvent id=\"asked\" coda:scope=\"project\"><messageEventDefinition messageRef=\"dispatch\" /></startEvent><sequenceFlow id=\"asked-step\" sourceRef=\"asked\" targetRef=\"step\" /><scriptTask id=\"step\" scriptFormat=\"bash\"><script>echo hi</script></scriptTask><sequenceFlow id=\"step-end\" sourceRef=\"step\" targetRef=\"end\" /><endEvent id=\"end\" /></process></definitions>",
-      "pattern": "/只写在定时开始事件上/"
+      "pattern": "/有无法识别的内容：unknown attribute <coda:scope>/"
+    },
+    {
+      "source": "backend/test/workflows/workflow-schedules.test.mjs",
+      "file": "nightly",
+      "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:coda=\"https://coda.pub/schema/bpmn/1.0\"\n  xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" id=\"d\" targetNamespace=\"https://coda.pub/test\">\n<message id=\"dispatch\" name=\"workflow.dispatch\" />\n<process id=\"p\" isExecutable=\"true\"><startEvent id=\"due\" coda:scope=\"machine\"><timerEventDefinition><timeCycle xsi:type=\"tFormalExpression\">R/PT6H</timeCycle></timerEventDefinition></startEvent><sequenceFlow id=\"due-step\" sourceRef=\"due\" targetRef=\"step\" /><scriptTask id=\"step\" scriptFormat=\"bash\"><script>echo hi</script></scriptTask><sequenceFlow id=\"step-end\" sourceRef=\"step\" targetRef=\"end\" /><endEvent id=\"end\" /></process></definitions>",
+      "pattern": "/有无法识别的内容：unknown attribute <coda:scope>/"
+    },
+    {
+      "source": "backend/test/workflows/workflow-schedules.test.mjs",
+      "file": "nightly",
+      "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:coda=\"https://coda.pub/schema/bpmn/1.0\"\n  xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" id=\"d\" targetNamespace=\"https://coda.pub/test\">\n<message id=\"dispatch\" name=\"workflow.dispatch\" />\n<process id=\"p\" isExecutable=\"true\"><startEvent id=\"due\" coda:scope=\"project\"><timerEventDefinition><timeCycle xsi:type=\"tFormalExpression\">R/PT6H</timeCycle></timerEventDefinition></startEvent><sequenceFlow id=\"due-step\" sourceRef=\"due\" targetRef=\"step\" /><scriptTask id=\"step\" scriptFormat=\"bash\"><script>echo hi</script></scriptTask><sequenceFlow id=\"step-end\" sourceRef=\"step\" targetRef=\"end\" /><endEvent id=\"end\" /></process></definitions>",
+      "pattern": "/有无法识别的内容：unknown attribute <coda:scope>/"
     },
     {
       "source": "backend/test/workflows/workflow-schedules.test.mjs",
@@ -764,16 +776,6 @@
       "source": "backend/test/workflows/workflow-schedules.test.mjs",
       "file": "nightly",
       "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:coda=\"https://coda.pub/schema/bpmn/1.0\"\n  xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" id=\"d\" targetNamespace=\"https://coda.pub/test\">\n<message id=\"dispatch\" name=\"workflow.dispatch\" />\n<process id=\"p\" isExecutable=\"true\"><startEvent id=\"due\"><timerEventDefinition><timeCycle xsi:type=\"tFormalExpression\">=vars.probe.every</timeCycle></timerEventDefinition></startEvent><sequenceFlow id=\"due-step\" sourceRef=\"due\" targetRef=\"step\" /><scriptTask id=\"step\" scriptFormat=\"bash\"><script>echo hi</script></scriptTask><sequenceFlow id=\"step-end\" sourceRef=\"step\" targetRef=\"end\" /><endEvent id=\"end\" /></process></definitions>"
-    },
-    {
-      "source": "backend/test/workflows/workflow-schedules.test.mjs",
-      "file": "nightly",
-      "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:coda=\"https://coda.pub/schema/bpmn/1.0\"\n  xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" id=\"d\" targetNamespace=\"https://coda.pub/test\">\n<message id=\"dispatch\" name=\"workflow.dispatch\" />\n<process id=\"p\" isExecutable=\"true\"><startEvent id=\"due\" coda:scope=\"machine\"><timerEventDefinition><timeCycle xsi:type=\"tFormalExpression\">R/PT6H</timeCycle></timerEventDefinition></startEvent><sequenceFlow id=\"due-step\" sourceRef=\"due\" targetRef=\"step\" /><scriptTask id=\"step\" scriptFormat=\"bash\"><script>echo hi</script></scriptTask><sequenceFlow id=\"step-end\" sourceRef=\"step\" targetRef=\"end\" /><endEvent id=\"end\" /></process></definitions>"
-    },
-    {
-      "source": "backend/test/workflows/workflow-schedules.test.mjs",
-      "file": "nightly",
-      "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:coda=\"https://coda.pub/schema/bpmn/1.0\"\n  xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" id=\"d\" targetNamespace=\"https://coda.pub/test\">\n<message id=\"dispatch\" name=\"workflow.dispatch\" />\n<process id=\"p\" isExecutable=\"true\"><startEvent id=\"due\" coda:scope=\"project\"><timerEventDefinition><timeCycle xsi:type=\"tFormalExpression\">R/PT6H</timeCycle></timerEventDefinition></startEvent><sequenceFlow id=\"due-step\" sourceRef=\"due\" targetRef=\"step\" /><scriptTask id=\"step\" scriptFormat=\"bash\"><script>echo hi</script></scriptTask><sequenceFlow id=\"step-end\" sourceRef=\"step\" targetRef=\"end\" /><endEvent id=\"end\" /></process></definitions>"
     },
     {
       "source": "backend/test/lifecycle.test.mjs",

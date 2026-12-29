@@ -306,11 +306,62 @@ header 恰好是 11 个字段。
 | changes | 环境变了时的变化应答 |
 | invalid | 该判不合法的。每条把 `at` 指的样例在 `path` 处改成 `value`，或 `remove` 为 true 时删去，改完必须被拒 |
 
+`sources` 的 `list`、`lookup`、`noBranches` 是不带 `kinds` 的旧问法，`branches`、`unregistered` 是 `{id}` 的分支查询，`mountable`、`noneOfKind` 是按类别问的。`write` 的 `mount` 一次挂上插件和两个定时，两个定时指向同名、不同来源的流程；`unmount` 从这之后的一层移除「测潮台 2」，被拒绝：本层的 `requires` 列着它，仍留在提交的 `spec.instances` 里的定时在用它。`unmountTogether` 把它和那个定时一起移除，不再列为必需，就成功。`legacySource` 是旧客户端把不带 `kinds` 的行里的草稿原样写回：`source` 不是对象，照收照存。
+
 情景各自独立，不是一串先后的请求。密钥都是占位文字。
 
 **来源**　coda-client `1aad73045` 的 `Tests/CodaCoreTests/Fixtures/environment-samples`，补齐了通用契约必有而它省略的字段。没有收进来的：`protocols`（属于 `coda/control@1`，不在本包）、`access.peopleView`（客户端算出来的）、`sources.registered`（现有的项目分支读取）。
 
 **接入**　后端按段核对自己的回包，访客的回包只按 `env4VisitorContents`；客户端按段解码，并确认不发出 `invalid` 里的请求。见 `test/work-environment-v4.test.mjs`。
+
+## timer-target
+
+**用途**　环境里的定时（内置类型 `timer`）两项设置的写法：`flow` 指哪个流程，`time` 多久一次。
+
+- `targets`：`instanceId` 加 `workflow` 写出来正好是 `text`（逐字节），`text` 读回来是这两项。写法是紧凑的 JSON 数组，字符串的转义同 [JCS](#jcs)：不转义 `/`、非 ASCII 和 U+2028，控制字符用小写的 `\u001f`。
+- `refusedTargets`：不是目标，包括同一目标的另一种写法。
+- `cycles`、`refusedCycles`：是与不是周期。与 `timeCycle` 字面量同一条规则：无限重复的 ISO 8601 间隔，不写结束时间，至少 5 分钟；不收 `=vars...` 表达式。只有一种写法：以 `R/` 开头，不留空白，`R-1/PT6H` 不收。
+
+**接入**　后端在列候选、`write` 和到点时用 `@coda-console/protocol/timer`，不另写一份。客户端把候选的 `id` 当不透明文字原样写回；要自己编解码的（如测试夹具）照本向量核对。见 `test/timer.test.mjs`。
+
+## environment-changes-v2
+
+**用途**　动作 `session-environment-changes` 给出的环境改动清单第 2 版。结构是 `workflow/environment-changes-v2.json`，结构说不出的规则由 `environmentChangesV2Problem` 查。
+
+- `valid`：每份都合法，覆盖四种交付状态、每种挡住的原因、三种看不到的工作树、没登记项目的仓、没有远端的仓、各种写法的仓库身份、同一个仓挂两份。
+- `invalid`：每条从 `from` 指的那份起，先删 `remove` 的全部 JSON Pointer，再写 `set` 的全部值，必须拒绝。
+
+交付资格由 Git 事实唯一决定，两端照此核对：
+
+| 事实 | `reasons` 里有 |
+| --- | --- |
+| `worktree` 是 `absent`、`foreign`、`unreadable` | 只有 `TREE_ABSENT`、`FOREIGN_TREE`、`READ_FAILED` 中对应的一个 |
+| `dirty` | `DIRTY` |
+| `branch` 是 null；不是 null 但不等于 `expectedBranch` | `DETACHED`；`WRONG_BRANCH` |
+| `descendsFromFrozen` 是 false | `DIVERGED` |
+| `treeChanged` 且 `projectId` 是 null | `NO_PROJECT` |
+| `treeChanged` 且 `repo` 是 null | `NO_REMOTE` |
+
+有原因就是 `blocked`；没有原因时，`treeChanged` 是 `ready`，否则 `head` 等于 `frozenCommit` 是 `unchanged`，不等是 `no-net-change`。`NO_PROJECT` 与 `NO_REMOTE` 只看有没有净改动：没改动的仓没有项目或远端，不挡住；两样都没有就两个原因都写。
+
+`repo` 是规范的仓库身份，与后端 `originIdentity()` 给的相同：主机（非默认端口带 `:端口`）加完整路径，不带 `.git`，如 `github.com/owner/repo`、`gitlab.com/group/sub/repo`、`code.example:8443/team/app`。没有 `origin`，或它是本地路径、认不出的地址，是 null，不泄露宿主路径，也不写 `local-project:`。带协议头或凭据的地址、宿主路径（含 Windows 盘符与 UNC）、「.」「..」、反斜杠、空白和控制字符都拒绝。
+
+`mount` 是规范的相对路径，不以 Windows 盘符开头，不重复，也不互相嵌套（按「/」分段比，`repos/app` 与 `repos/app-docs` 不算嵌套）。重复与嵌套都不分大小写，按 Unicode 的规范无大小写匹配比（先 NFD，逐字符做 CaseFolding 的 C 加 F，再规范化）：`a` 与 `A`、`a` 与 `A/b`、`Σ` 与 `ς`、`ß` 与 `ss` 都拒绝，`e` 与 `é`、`i` 与 `ı` 不同。只转小写不够。这是保守的共同规则，持有机仍须按真实的目标卷复核。
+
+**接入**　后端发出清单前、流程脚本读到清单后各自核对。第 1 版的清单不合这份向量，只用 `environmentChangesProblem` 读历史。见 `test/environment-changes.test.mjs`。
+
+## workflow-v2
+
+**用途**　`coda/workflow@2`、`coda/workflow-run@2` 的记录与操作。
+
+| 段 | 内容 |
+| --- | --- |
+| workflows | 流程记录：仓里的、同名不同来源的、同一个仓在另一个环境里的、带建议周期的、读不出来的 |
+| runs | 运行记录：仓内的、同名不同来源的、机器根上没有仓的定时运行、另一个仓的子运行、没有 `environment` 的历史只读运行 |
+| calls | 一次操作的 `input` 与 `result`。`saveForSession` 刚存下的项，来源都是 `session` |
+| invalid | 该判不合法的。每条把 `at` 指的样例在 `path` 处改成 `value`，或 `remove` 为 true 时删去，改完必须被拒：`project` 是空串、`save-settings` 的 `scope` 是 `project`、流程自己排期等 |
+
+**接入**　后端核对自己给出的记录与回包，客户端按记录解码。见 `test/workflow-protocols.test.mjs`。
 
 ## work-environment-blueprint
 

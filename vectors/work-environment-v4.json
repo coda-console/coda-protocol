@@ -3485,6 +3485,343 @@
       },
       "refusals": {"invalid_state": {"code": "invalid_state", "message": "当前不能移除挂载", "effects": "none"}}
     },
+    "mount": {
+      "request": {
+        "id": "env-harbor",
+        "revision": "1",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            },
+            {
+              "plugin": "demo-tide-log",
+              "name": "潮位日志",
+              "config": {"demo-tide-log.keep": {"value": 30}},
+              "source": {"kind": "installed-plugin", "packageVersion": "1.4.0", "sourceRef": "demo/tide-log@1.4.0"}
+            },
+            {
+              "plugin": "timer",
+              "name": "潮位晨检",
+              "config": {"time": {"value": "R/2026-12-28T09:00:00+08:00/P1D"}, "flow": {"value": "[\"10000000-0000-4000-8000-000000000002\",\"tide-check\"]"}},
+              "source": {"kind": "builtin", "type": "timer"}
+            },
+            {
+              "plugin": "timer",
+              "name": "备用潮位检查",
+              "config": {"time": {"value": "R/PT6H"}, "flow": {"value": "[\"10000000-0000-4000-8000-000000000003\",\"tide-check\"]"}},
+              "source": {"kind": "builtin", "type": "timer"}
+            }
+          ],
+          "requires": ["10000000-0000-4000-8000-000000000003"],
+          "instructions": "先核对泊位再排班。"
+        }
+      },
+      "success": {
+        "id": "env-harbor",
+        "revision": "2",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000003",
+              "plugin": "demo-berth",
+              "name": "测潮台 2",
+              "config": {"demo-berth.endpoint": {"value": "https://example.invalid/backup"}}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000011",
+              "plugin": "demo-tide-log",
+              "name": "潮位日志",
+              "config": {"demo-tide-log.keep": {"value": 30}},
+              "source": {"kind": "installed-plugin", "packageVersion": "1.4.0", "sourceRef": "demo/tide-log@1.4.0"}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000012",
+              "plugin": "timer",
+              "name": "潮位晨检",
+              "config": {"time": {"value": "R/2026-12-28T09:00:00+08:00/P1D"}, "flow": {"value": "[\"10000000-0000-4000-8000-000000000002\",\"tide-check\"]"}},
+              "source": {"kind": "builtin", "type": "timer"}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000013",
+              "plugin": "timer",
+              "name": "备用潮位检查",
+              "config": {"time": {"value": "R/PT6H"}, "flow": {"value": "[\"10000000-0000-4000-8000-000000000003\",\"tide-check\"]"}},
+              "source": {"kind": "builtin", "type": "timer"}
+            }
+          ],
+          "requires": ["10000000-0000-4000-8000-000000000003"],
+          "instructions": "先核对泊位再排班。"
+        }
+      },
+      "refusals": {"invalid_input": {"code": "invalid_input", "message": "定时的目标流程不存在", "effects": "none"}}
+    },
+    "unmount": {
+      "request": {
+        "id": "env-harbor",
+        "revision": "2",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000011",
+              "plugin": "demo-tide-log",
+              "name": "潮位日志",
+              "config": {"demo-tide-log.keep": {"value": 30}},
+              "source": {"kind": "installed-plugin", "packageVersion": "1.4.0", "sourceRef": "demo/tide-log@1.4.0"}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000012",
+              "plugin": "timer",
+              "name": "潮位晨检",
+              "config": {"time": {"value": "R/2026-12-28T09:00:00+08:00/P1D"}, "flow": {"value": "[\"10000000-0000-4000-8000-000000000002\",\"tide-check\"]"}},
+              "source": {"kind": "builtin", "type": "timer"}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000013",
+              "plugin": "timer",
+              "name": "备用潮位检查",
+              "config": {"time": {"value": "R/PT6H"}, "flow": {"value": "[\"10000000-0000-4000-8000-000000000003\",\"tide-check\"]"}},
+              "source": {"kind": "builtin", "type": "timer"}
+            }
+          ],
+          "requires": ["10000000-0000-4000-8000-000000000003"],
+          "instructions": "先核对泊位再排班。"
+        }
+      },
+      "refusals": {
+        "instance_in_use": {
+          "code": "instance_in_use",
+          "message": "「测潮台 2」还不能移除：港口调度要求有它，「备用潮位检查」在用它的流程",
+          "effects": "none",
+          "details": {
+            "instanceId": "10000000-0000-4000-8000-000000000003",
+            "blockers": [
+              {"kind": "required", "id": "env-harbor", "name": "港口调度"},
+              {"kind": "in_use", "id": "10000000-0000-4000-8000-000000000013", "name": "备用潮位检查", "summary": "每 6 小时"}
+            ]
+          }
+        }
+      }
+    },
+    "unmountTogether": {
+      "request": {
+        "id": "env-harbor",
+        "revision": "2",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000011",
+              "plugin": "demo-tide-log",
+              "name": "潮位日志",
+              "config": {"demo-tide-log.keep": {"value": 30}},
+              "source": {"kind": "installed-plugin", "packageVersion": "1.4.0", "sourceRef": "demo/tide-log@1.4.0"}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000012",
+              "plugin": "timer",
+              "name": "潮位晨检",
+              "config": {"time": {"value": "R/2026-12-28T09:00:00+08:00/P1D"}, "flow": {"value": "[\"10000000-0000-4000-8000-000000000002\",\"tide-check\"]"}},
+              "source": {"kind": "builtin", "type": "timer"}
+            }
+          ],
+          "instructions": "先核对泊位再排班。"
+        }
+      },
+      "success": {
+        "id": "env-harbor",
+        "revision": "3",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "summary": "排船位、看潮位",
+          "icon": {"symbol": "anchor", "color": "blue"},
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000002",
+              "plugin": "demo-berth",
+              "name": "测潮台",
+              "config": {
+                "demo-berth.endpoint": {"value": "https://example.invalid"},
+                "demo-berth.credential": {"secret": true},
+                "demo-berth.sites": {"value": {"north": {"label": "北港"}}},
+                "demo-berth.berth": {"parameter": "船位", "type": "demo-mooring@1"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000001",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              }
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000011",
+              "plugin": "demo-tide-log",
+              "name": "潮位日志",
+              "config": {"demo-tide-log.keep": {"value": 30}},
+              "source": {"kind": "installed-plugin", "packageVersion": "1.4.0", "sourceRef": "demo/tide-log@1.4.0"}
+            },
+            {
+              "id": "10000000-0000-4000-8000-000000000012",
+              "plugin": "timer",
+              "name": "潮位晨检",
+              "config": {"time": {"value": "R/2026-12-28T09:00:00+08:00/P1D"}, "flow": {"value": "[\"10000000-0000-4000-8000-000000000002\",\"tide-check\"]"}},
+              "source": {"kind": "builtin", "type": "timer"}
+            }
+          ],
+          "instructions": "先核对泊位再排班。"
+        }
+      }
+    },
+    "legacySource": {
+      "request": {
+        "id": "env-harbor",
+        "revision": "1",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "instances": [
+            {
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              },
+              "source": "legacy-extension"
+            }
+          ]
+        }
+      },
+      "success": {
+        "id": "env-harbor",
+        "revision": "2",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "港口调度",
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000021",
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              },
+              "source": "legacy-extension"
+            }
+          ]
+        }
+      }
+    },
     "preserveUnknown": {
       "request": {
         "id": "env-harbor",
@@ -3835,6 +4172,11 @@
       },
       "refusals": {"not_found": {"code": "not_found", "message": "找不到这个目录", "effects": "none"}}
     },
+    "branches": {
+      "request": {"id": "source-map"},
+      "success": {"branches": ["refs/heads/main", "refs/heads/charts"], "default": "refs/heads/main"},
+      "refusals": {"not_found": {"code": "not_found", "message": "找不到这个仓", "effects": "none"}}
+    },
     "unregistered": {
       "request": {"id": "source-unregistered"},
       "success": {"branches": ["refs/heads/main", "refs/heads/charts"], "default": "refs/heads/main"},
@@ -3866,7 +4208,135 @@
           }
         ]
       }
-    }
+    },
+    "mountable": {
+      "request": {"environmentId": "env-harbor", "kinds": ["directory", "repository", "installed-plugin", "shared-plugin", "builtin"]},
+      "success": {
+        "sources": [
+          {
+            "kind": "repository",
+            "id": "source-map",
+            "name": "岸线地图",
+            "repeatable": true,
+            "path": "/demo/repos/shore-map",
+            "projectId": "project-map",
+            "instance": {
+              "plugin": "demo-mount",
+              "name": "岸线地图",
+              "config": {
+                "demo-mount.source": {"value": "/demo/repos/shore-map"},
+                "demo-mount.placement": {"value": "worktree"},
+                "demo-mount.start": {"value": "refs/heads/main"}
+              },
+              "source": {"kind": "repository", "path": "/demo/repos/shore-map", "projectId": "project-map"}
+            },
+            "configuration": [
+              {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+              {
+                "key": "demo-mount.placement",
+                "title": "放法",
+                "kind": "choice",
+                "options": [{"id": "original", "name": "原目录"}, {"id": "worktree", "name": "worktree"}, {"id": "copy", "name": "副本"}]
+              },
+              {
+                "key": "demo-mount.start",
+                "title": "起点",
+                "kind": "choice",
+                "parameterType": "demo-ref@1",
+                "options": [{"id": "refs/heads/main", "name": "main"}, {"id": "refs/heads/charts", "name": "charts"}],
+                "default": "refs/heads/main"
+              }
+            ]
+          },
+          {
+            "kind": "directory",
+            "id": "source-papers",
+            "name": "资料",
+            "repeatable": true,
+            "path": "/demo/papers",
+            "projectId": null,
+            "instance": {
+              "plugin": "demo-mount",
+              "name": "资料",
+              "config": {"demo-mount.source": {"value": "/demo/papers"}, "demo-mount.placement": {"value": "original"}},
+              "source": {"kind": "directory", "path": "/demo/papers", "projectId": null}
+            },
+            "configuration": [
+              {"key": "demo-mount.source", "title": "位置", "kind": "text", "readOnly": true},
+              {
+                "key": "demo-mount.placement",
+                "title": "放法",
+                "kind": "choice",
+                "options": [{"id": "original", "name": "原目录"}, {"id": "copy", "name": "副本"}]
+              }
+            ]
+          },
+          {
+            "kind": "installed-plugin",
+            "id": "plugin-tide-log",
+            "name": "潮位日志",
+            "repeatable": false,
+            "packageVersion": "1.4.0",
+            "sourceRef": "demo/tide-log@1.4.0",
+            "instance": {
+              "plugin": "demo-tide-log",
+              "name": "潮位日志",
+              "config": {"demo-tide-log.keep": {"value": 30}},
+              "source": {"kind": "installed-plugin", "packageVersion": "1.4.0", "sourceRef": "demo/tide-log@1.4.0"}
+            },
+            "configuration": [{"key": "demo-tide-log.keep", "title": "保留天数", "kind": "number", "default": 30}]
+          },
+          {
+            "kind": "installed-plugin",
+            "id": "plugin-signal",
+            "name": "灯号",
+            "repeatable": false,
+            "packageVersion": "0.3.1",
+            "instance": {"plugin": "demo-signal", "config": {}, "source": {"kind": "installed-plugin", "packageVersion": "0.3.1"}},
+            "configuration": []
+          },
+          {
+            "kind": "shared-plugin",
+            "id": "grant-reef",
+            "name": "礁石测绘",
+            "repeatable": false,
+            "providerMachineId": "22222222-2222-2222-2222-222222222222",
+            "providerMachineName": "灯塔",
+            "grantRef": "grant-reef",
+            "instance": {
+              "plugin": "demo-reef",
+              "name": "礁石测绘",
+              "config": {},
+              "source": {"kind": "shared-plugin", "providerMachineId": "22222222-2222-2222-2222-222222222222", "grantRef": "grant-reef"}
+            },
+            "configuration": []
+          },
+          {
+            "kind": "builtin",
+            "id": "timer",
+            "name": "定时",
+            "repeatable": true,
+            "type": "timer",
+            "instance": {"plugin": "timer", "name": "定时", "config": {"time": {"value": "R/PT6H"}}, "source": {"kind": "builtin", "type": "timer"}},
+            "configuration": [
+              {"key": "time", "title": "周期", "kind": "text", "required": true},
+              {
+                "key": "flow",
+                "title": "流程",
+                "kind": "choice",
+                "required": true,
+                "options": [
+                  {"id": "[\"10000000-0000-4000-8000-000000000002\",\"tide-check\"]", "name": "潮位检查 · 测潮台"},
+                  {"id": "[\"10000000-0000-4000-8000-000000000003\",\"tide-check\"]", "name": "潮位检查 · 测潮台 2"}
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "refusals": {"not_found": {"code": "not_found", "message": "环境不存在", "effects": "none"}}
+    },
+    "noneOfKind": {"request": {"environmentId": "env-harbor", "kinds": ["shared-plugin"]}, "success": {"sources": []}}
   },
   "access": {
     "list": {
@@ -4732,6 +5202,107 @@
     {"at": "/sources/lookup/success", "name": "草稿自带实例 ID", "path": "/sources/0/instance/id", "value": "x"},
     {"at": "/remove/blocked/refusals/environment_in_use", "name": "在用拒绝缺 details", "path": "/details", "remove": true},
     {"at": "/remove/blocked/refusals/environment_in_use", "name": "在用拒绝没说什么也没做", "path": "/effects", "value": "unknown"},
+    {"at": "/sources/mountable/request", "name": "类别是空的", "path": "/kinds", "value": []},
+    {"at": "/sources/mountable/request", "name": "类别重复", "path": "/kinds", "value": ["builtin", "builtin"]},
+    {"at": "/sources/mountable/request", "name": "没有这一类", "path": "/kinds", "value": ["timer"]},
+    {"at": "/sources/mountable/request", "name": "有环境没写类别", "path": "/kinds", "remove": true},
+    {"at": "/sources/mountable/request", "name": "有类别没写环境", "path": "/environmentId", "remove": true},
+    {"at": "/sources/mountable/request", "name": "环境是空的", "path": "/environmentId", "value": ""},
+    {"at": "/sources/mountable/request", "name": "按类别问又给目录", "path": "/path", "value": "/demo/repos/shore-map"},
+    {"at": "/sources/mountable/request", "name": "按类别问又给旧的 id", "path": "/id", "value": "source-map"},
+    {"at": "/sources/lookup/success", "name": "不带类别的查询答了带 kind 的行", "path": "/sources/0/kind", "value": "directory"},
+    {"at": "/sources/mountable/success", "name": "按类别查询答了旧的行", "path": "/sources/0/kind", "remove": true},
+    {"at": "/sources/mountable/success", "name": "按类别查询的草稿自带实例 ID", "path": "/sources/2/instance/id", "value": "x"},
+    {"at": "/sources/mountable/success", "name": "草稿没有配置", "path": "/sources/2/instance/config", "remove": true},
+    {"at": "/sources/mountable/success", "name": "仓没写项目", "path": "/sources/0/projectId", "remove": true},
+    {"at": "/sources/mountable/success", "name": "目录不是绝对路径", "path": "/sources/1/path", "value": "repos/notes"},
+    {"at": "/sources/mountable/success", "name": "仓说成不能重复挂", "path": "/sources/0/repeatable", "value": false},
+    {"at": "/sources/mountable/success", "name": "普通插件说成能重复挂", "path": "/sources/2/repeatable", "value": true},
+    {"at": "/sources/mountable/success", "name": "没说能不能重复挂", "path": "/sources/5/repeatable", "remove": true},
+    {"at": "/sources/mountable/success", "name": "已装插件没有版本也没有来源", "path": "/sources/3/packageVersion", "remove": true},
+    {"at": "/sources/mountable/success", "name": "已装插件夹带路径", "path": "/sources/2/path", "value": "/demo"},
+    {"at": "/sources/mountable/success", "name": "分享插件没有授权", "path": "/sources/4/grantRef", "remove": true},
+    {"at": "/sources/mountable/success", "name": "分享插件的机器是空的", "path": "/sources/4/providerMachineId", "value": ""},
+    {"at": "/sources/mountable/success", "name": "内置类型没写类型名", "path": "/sources/5/type", "remove": true},
+    {
+      "at": "/sources/mountable/success",
+      "name": "草稿的来源是另一类",
+      "path": "/sources/5/instance/source",
+      "value": {"kind": "installed-plugin", "packageVersion": "1.0.0"}
+    },
+    {"at": "/sources/mountable/success", "name": "草稿的授权不是这一行的", "path": "/sources/4/instance/source/grantRef", "value": "grant-other"},
+    {"at": "/sources/mountable/success", "name": "仓的草稿没有来源", "path": "/sources/0/instance/source", "remove": true},
+    {"at": "/sources/mountable/success", "name": "已装插件的草稿没有来源", "path": "/sources/2/instance/source", "remove": true},
+    {"at": "/sources/mountable/success", "name": "分享插件的草稿没有来源", "path": "/sources/4/instance/source", "remove": true},
+    {"at": "/sources/mountable/success", "name": "内置类型的草稿没有来源", "path": "/sources/5/instance/source", "remove": true},
+    {"at": "/sources/mountable/success", "name": "草稿的来源说成目录", "path": "/sources/0/instance/source/kind", "value": "directory"},
+    {"at": "/sources/mountable/success", "name": "草稿的路径不是这一行的", "path": "/sources/0/instance/source/path", "value": "/demo/repos/sandbar"},
+    {"at": "/sources/mountable/success", "name": "草稿没说项目", "path": "/sources/0/instance/source/projectId", "remove": true},
+    {"at": "/sources/mountable/success", "name": "草稿的项目不是这一行的", "path": "/sources/1/instance/source/projectId", "value": "project-map"},
+    {"at": "/sources/mountable/success", "name": "草稿的版本不是这一行的", "path": "/sources/3/instance/source/packageVersion", "value": "0.3.2"},
+    {"at": "/sources/mountable/success", "name": "草稿少说了来源引用", "path": "/sources/2/instance/source/sourceRef", "remove": true},
+    {"at": "/sources/mountable/success", "name": "草稿多说了来源引用", "path": "/sources/3/instance/source/sourceRef", "value": "demo/signal@0.3.1"},
+    {
+      "at": "/sources/mountable/success",
+      "name": "草稿的分享机器不是这一行的",
+      "path": "/sources/4/instance/source/providerMachineId",
+      "value": "33333333-3333-3333-3333-333333333333"
+    },
+    {"at": "/sources/mountable/success", "name": "草稿的内置类型不是这一行的", "path": "/sources/5/instance/source/type", "value": "alarm"},
+    {"at": "/sources/mountable/success", "name": "同一类里 ID 重复", "path": "/sources/3/id", "value": "plugin-tide-log"},
+    {
+      "at": "/sources/noneOfKind/success",
+      "name": "答了没问的类别",
+      "path": "/sources",
+      "value": [
+        {
+          "kind": "builtin",
+          "id": "timer",
+          "name": "定时",
+          "repeatable": true,
+          "type": "timer",
+          "instance": {"plugin": "timer", "name": "定时", "config": {"time": {"value": "R/PT6H"}}, "source": {"kind": "builtin", "type": "timer"}},
+          "configuration": [
+            {"key": "time", "title": "周期", "kind": "text", "required": true},
+            {
+              "key": "flow",
+              "title": "流程",
+              "kind": "choice",
+              "required": true,
+              "options": [
+                {"id": "[\"10000000-0000-4000-8000-000000000002\",\"tide-check\"]", "name": "潮位检查 · 测潮台"},
+                {"id": "[\"10000000-0000-4000-8000-000000000003\",\"tide-check\"]", "name": "潮位检查 · 测潮台 2"}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {"at": "/write/mount/request", "name": "实例来源没写类别", "path": "/spec/instances/3/source/kind", "remove": true},
+    {"at": "/write/mount/request", "name": "已装插件的来源没有版本也没有来源引用", "path": "/spec/instances/3/source", "value": {"kind": "installed-plugin"}},
+    {"at": "/write/mount/request", "name": "目录来源没写路径", "path": "/spec/instances/3/source", "value": {"kind": "directory"}},
+    {"at": "/write/mount/request", "name": "实例来源夹带别的字段", "path": "/spec/instances/4/source/grantRef", "value": "grant-reef"},
+    {"at": "/write/legacySource/request", "name": "旧草稿的来源是对象，却不是哪一类", "path": "/spec/instances/0/source", "value": {"kind": "legacy-extension"}},
+    {"at": "/write/legacySource/request", "name": "旧草稿的来源是空对象", "path": "/spec/instances/0/source", "value": {}},
+    {"at": "/write/unmount/refusals/instance_in_use", "name": "不能移除却缺 details", "path": "/details", "remove": true},
+    {"at": "/write/unmount/refusals/instance_in_use", "name": "不能移除没说什么也没做", "path": "/effects", "value": "unknown"},
+    {"at": "/write/unmount/refusals/instance_in_use", "name": "不能移除没有说法", "path": "/message", "value": ""},
+    {"at": "/write/unmount/refusals/instance_in_use", "name": "没说是哪个实例", "path": "/details/instanceId", "remove": true},
+    {
+      "at": "/write/unmount/refusals/instance_in_use",
+      "name": "说的实例没有被移除",
+      "path": "/details/instanceId",
+      "value": "10000000-0000-4000-8000-000000000001"
+    },
+    {"at": "/write/unmount/refusals/instance_in_use", "name": "没说被什么挡住", "path": "/details/blockers", "value": []},
+    {"at": "/write/unmount/refusals/instance_in_use", "name": "挡住的种类是删除环境的", "path": "/details/blockers/0/kind", "value": "schedule"},
+    {
+      "at": "/write/unmount/refusals/instance_in_use",
+      "name": "被自己挡住",
+      "path": "/details/blockers/1/id",
+      "value": "10000000-0000-4000-8000-000000000003"
+    },
+    {"at": "/remove/blocked/refusals/environment_in_use", "name": "删除环境答了实例的说法", "path": "/code", "value": "instance_in_use"},
     {"at": "/access/invite/request", "name": "邀请同时给目录", "path": "/projectId", "value": "p-1"},
     {"at": "/access/claim/success", "name": "认领回包带机主备注", "path": "/grant/label", "value": "芦苇"},
     {"at": "/access/list/success", "name": "环境授权行夹带目录", "path": "/environmentGrants/0/projectId", "value": "p-1"},

@@ -18,8 +18,15 @@ export type Spec<Instance = SpecInstance> = {
   fills?: Record<string, Record<string, { value: Value; fixed?: boolean; with?: Value }>>;
   [unknown: string]: unknown;
 };
-/** One that is new has no `id`: the holder gives it. */
-export type SpecInstance = { id?: string; plugin: string; name?: string; config?: Record<string, ConfigEntry>; [unknown: string]: unknown };
+/** One that is new has no `id`: the holder gives it. A `source` that is no object is an older draft's own key, kept as it is and no `InstanceSource`. */
+export type SpecInstance = { id?: string; plugin: string; name?: string; config?: Record<string, ConfigEntry>; source?: InstanceSource | string | number | boolean | null | readonly unknown[]; [unknown: string]: unknown };
+type VersionOrRef = { packageVersion: string; sourceRef?: string } | { packageVersion?: string; sourceRef: string };
+/** Which candidate an instance came from: what the holder judges again at `write`, and no permission. One stored before has none. */
+export type InstanceSource =
+  | { kind: 'directory' | 'repository'; path: string; projectId?: string | null }
+  | { kind: 'installed-plugin' } & VersionOrRef
+  | { kind: 'shared-plugin'; providerMachineId: string; grantRef: string }
+  | { kind: 'builtin'; type: string };
 export type StoredSpec = Spec<SpecInstance & { id: string }>;
 
 type Filled = { id: string; title: string; kind: FieldKind; value: Value | null; options: Option[]; waitsFor: string | null; after?: string };
@@ -42,6 +49,8 @@ export type ShownInstance = {
   placement?: 'workspace'; path?: string;
 };
 export type Removal = { blockers: { kind: 'child' | 'grant' | 'schedule'; id: string; name: string; summary?: string }[]; workspaceCount: number };
+/** Why an instance of the layer cannot be taken out of it (`instance_in_use`, of `write` alone). */
+export type InstanceUse = { instanceId: string; blockers: { kind: 'required' | 'in_use'; id: string; name: string; summary?: string }[] };
 export type Contents = {
   layer: string; revision: string; spec: StoredSpec; path: { id: string; name: string }[]; switch: Switch;
   categories: Record<string, { title: string; icon: Icon | null }>; instances: ShownInstance[];
@@ -60,7 +69,29 @@ export type Action = { layer: string } & (
   | { do: 'write-field'; parameter: string; field: string; mode: 'default' | 'fixed'; value: Value }
 );
 export type SecretChange = { key: string; value: string | null } | { key: string; row: string; column: string; value: string | null };
-export type Source = { id: string; name: string; path: string; projectId: string | null; instance: SpecInstance & { id?: never; config: Record<string, ConfigEntry> }; configuration: Configuration[] };
+export type SourceKind = InstanceSource['kind'];
+/** What `{}` and `{ path }` give to go into `spec.instances`; the holder gives its `id`. Open: its `source`, if any, is not told of here. */
+export type SourceDraft = { id?: never; plugin: string; name?: string; config: Record<string, ConfigEntry>; [unknown: string]: unknown };
+/** What a row with a `kind` gives: `source` is always there, and says what the row does. `config` has the defaults alone: a setting `required`
+ * with no value yet (as `flow` of a timer) is filled in before `write`. */
+export type CandidateDraft<Kind extends SourceKind = SourceKind> = SourceDraft & { source: Extract<InstanceSource, { kind: Kind }> };
+/** A directory or repository, as `{}` and `{ path }` are answered. */
+export type Source = { id: string; name: string; path: string; projectId: string | null; instance: SourceDraft; configuration: Configuration[] };
+/** What can be mounted in a layer, as `{ environmentId, kinds }` is answered. `repeatable`: whether a layer can hold more than one; of one that
+ * is not, two are the same by `instance.plugin`, or by `providerMachineId` with `grantRef` where shared. */
+export type SourceRow = { id: string; name: string; configuration: Configuration[] } & (
+  | { kind: 'directory' | 'repository'; repeatable: true; path: string; projectId: string | null; instance: CandidateDraft<'directory' | 'repository'> }
+  | { kind: 'installed-plugin'; repeatable: false; instance: CandidateDraft<'installed-plugin'> } & VersionOrRef
+  | { kind: 'shared-plugin'; repeatable: false; providerMachineId: string; providerMachineName?: string; grantRef: string; instance: CandidateDraft<'shared-plugin'> }
+  | { kind: 'builtin'; repeatable: true; type: string; instance: CandidateDraft<'builtin'> }
+);
+/** Each way of asking `sources`, with its own answer. */
+export type SourcesExchange =
+  | { input: { path?: string; id?: never; environmentId?: never; kinds?: never }; result: { sources: Source[]; branches?: never } }
+  | { input: { id: string; path?: never; environmentId?: never; kinds?: never }; result: { branches: string[]; default: string | null; sources?: never } }
+  | { input: { environmentId: string; kinds: SourceKind[]; path?: never; id?: never }; result: { sources: SourceRow[]; branches?: never } };
+/** What one way of asking is answered: `SourcesResult<{ id: string }>` is the branches. */
+export type SourcesResult<Input extends SourcesExchange['input']> = SourcesExchange extends infer Each ? Each extends { input: infer Asked; result: infer Result } ? Input extends Asked ? Result : never : never : never;
 
 /** What each operation of coda/work-environment@4 takes and answers. */
 export interface Operations {
@@ -71,9 +102,18 @@ export interface Operations {
   write: { input: { id: string; revision: string | null; spec: Spec }; result: { id: string; revision: string; spec: StoredSpec } };
   remove: { input: { id: string; revision: string }; result: { id: string } };
   'write-secrets': { input: { id: string; revision: string; instanceId: string; changes: SecretChange[] }; result: { id: string; revision: string } };
-  sources: { input: { path?: string; id?: never } | { id: string; path?: never }; result: { sources: Source[] } | { branches: string[]; default: string | null } };
+  /** Which answer goes with which way of asking: `SourcesExchange`. */
+  sources: { input: SourcesExchange['input']; result: SourcesExchange['result'] };
 }
-export type Refusal = { code: string; message: string; effects?: 'none' | 'some' | 'unknown'; details?: Removal | { parameter: string; field: string } };
+type Refused = { message: string; effects?: 'none' | 'some' | 'unknown' };
+/** An instance of the layer that cannot be taken out of it: always said whole, and nothing was done. */
+export type InstanceInUse = { code: 'instance_in_use'; message: string; effects: 'none'; details: InstanceUse };
+export type EnvironmentInUse = { code: 'environment_in_use'; message: string; effects: 'none'; details: Removal };
+/** The codes said in docs/protocol.md, and of access; one not known here is `UnknownRefusal`. */
+export type RefusalCode = 'forbidden' | 'invalid_input' | 'not_found' | 'revision_conflict' | 'invalid_state' | 'idempotency_conflict' | 'unsupported' | 'invalid_invite';
+export type Refusal = InstanceInUse | EnvironmentInUse | Refused & { code: RefusalCode; details?: { parameter: string; field: string } };
+/** As it comes over the wire, before its code is looked at. */
+export type UnknownRefusal = Refused & { code: string; details?: object };
 
 export type OpenTarget = { kind: 'thread'; open: true; environmentId: string; answers: Answers };
 export type OpenRequest = { requestId: string; composer: `new-environment:${string}`; text: string; attachments?: string[]; quotes?: string[]; defaultTarget: OpenTarget };

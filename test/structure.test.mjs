@@ -23,7 +23,12 @@ const wrong = [
   [one('<userTask id="n" coda:expect="PT1H"/>'), 'n：coda:expect 只写在子流程上'],
   [one('<userTask id="n" coda:optional="false"/>'), 'n：coda:optional 只写在最外层的子流程上（事件子流程不是阶段）'],
   [one('<subProcess id="n"><endEvent id="e" coda:notify="true"/></subProcess><callActivity id="work" calledElement="work"/>'), 'e：coda:notify 只写在流程最外层的结束事件上'],
-  [one().replace('<startEvent id="s"/>','<startEvent id="s" coda:scope="project"/>'), 's：coda:scope 只写在定时开始事件上'],
+  [one().replace('<startEvent id="s"/>','<startEvent id="s" coda:scope="project"/>'), 'workflow.bpmn 有无法识别的内容：unknown attribute <coda:scope>'],
+  [timed('R/PT6H').replace('<startEvent id="s"','<startEvent id="s" coda:scope="machine"'), 'workflow.bpmn 有无法识别的内容：unknown attribute <coda:scope>'],
+  [one('<callActivity id="n" calledElement="work" coda:project="demo" coda:instance="inst-1"/>'), 'n：coda:project 与 coda:instance 只能写一个：都是指目标仓，前者按项目，后者按环境里的仓实例'],
+  [one('<callActivity id="n" calledElement="work" coda:project="=inputs.project" coda:instance="=inputs.instance"/>'), 'n：coda:project 与 coda:instance 只能写一个：都是指目标仓，前者按项目，后者按环境里的仓实例'],
+  [one('<callActivity id="n" coda:instance="inst-1"/>'), 'n：callActivity 的 calledElement 写要调用的能力或流程名（小写字母、数字和「-」，以字母开头）'],
+  [one('<userTask id="n" coda:instance="inst-1"/>'), 'workflow.bpmn 有无法识别的内容：unknown attribute <coda:instance>'],
   [one(`<serviceTask id="n">${ext('<coda:script>echo</coda:script>')}</serviceTask>`), 'n：脚本步骤写成 <scriptTask scriptFormat="bash">，脚本放在 <script> 里；serviceTask 只用于 coda:action'],
   [one('<serviceTask id="n"/>'), 'n：serviceTask 是 Coda 自己做的一步，须写 coda:action；脚本步骤写成 scriptTask'],
   [one('<serviceTask id="n" coda:action="hook-joiners" coda:timeout="1"/>'), 'n：coda:action 的步骤由 Coda 执行，不写脚本与 coda:audience、coda:group、coda:timeout、coda:source、coda:checkout、coda:retry 等（要为一段占组用 hold-group）'],
@@ -96,6 +101,7 @@ const wrong = [
   [timed('tomorrow'), 's 的 timeCycle 不是 ISO 8601 重复间隔：tomorrow（如 R/PT6H）'],
   [timed('R3/PT6H'), 's 的 timeCycle 只接受不限次数、不写结束时间的重复间隔：R/<时长> 或 R/<开始时刻>/<时长>，如 R/PT6H；现为 R3/PT6H'],
   [timed('R/PT0S'), 's 的 timeCycle 的间隔至少 5 分钟：R/PT0S'],
+  ...['R/P500000Y', 'R/P5000000M', 'R/PT99999999999999999S', 'R/2026-01-01T00:00:00Z/P500000Y'].map(cycle => [timed(cycle), `s 的 timeCycle 的间隔太长，算不出下一次的日期：${cycle}`]),
   [timed('R/PT6H','<startEvent id="plain"/>'), '由事件或定时启动的流程，开始事件都要带消息或计时器；要手动发起，订阅 workflow.dispatch'],
   [byMessage('session.opened'), '跟随会话的流程（订阅 session.opened）不能有人工任务：n。它不属于任何会话，任务没有人可交'],
   [one('<userTask id="n"/>','','','coda:agents="codex"'), 'coda:agents 只写在生命周期流程上（开始事件订阅 session.opened）'],
@@ -222,11 +228,12 @@ test('lifecycle waits hear facts directly, on outer boundaries, or in an event s
   assert.equal(await workflowProblem(build(timedAction+listener)),null);
 });
 
-test('coda:project and coda:commit on a callActivity sit with calledElement, coda:param and loops', async () => {
+test('coda:project or coda:instance, and coda:commit, on a callActivity sit with calledElement, coda:param and loops', async () => {
   const call = (attrs, inner = '') => one(`<callActivity id="n" calledElement="work"${attrs}>${inner}</callActivity>`);
   const param = ext('<coda:param name="branch" value="=inputs.branch"/><coda:param name="mode" value="fast"/>');
   for (const attrs of [' coda:project="demo"', ' coda:commit="abcdef1"', ' coda:project="demo" coda:commit="abcdef1"',
-    ' coda:project="=inputs.project" coda:commit="=inputs.sha"'])
+    ' coda:project="=inputs.project" coda:commit="=inputs.sha"', ' coda:instance="inst-1"', ' coda:instance="inst-1" coda:commit="abcdef1"',
+    ' coda:instance="=inputs.instance" coda:commit="=inputs.sha"'])
     for (const inner of ['', param, loop('<loopCardinality>2</loopCardinality>'), param + loop('<loopCardinality>2</loopCardinality>')])
       assert.equal(await workflowProblem(call(attrs, inner)), null, `${attrs} ${inner}`);
 });

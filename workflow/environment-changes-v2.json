@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schema/bpmn/1.0/environment-changes-v2.json",
+  "title": "环境工作区各仓的改动清单",
+  "description": "环境改动清单须为对象，有 version、workspaceId、environmentId 与 members",
+  "type": "object",
+  "properties": {
+    "version": {"const": 2, "description": "version 须为 2"},
+    "workspaceId": {"type": "string", "pattern": "\\S", "description": "workspaceId 须为非空文字：会话工作区的 ID"},
+    "environmentId": {"type": "string", "pattern": "\\S", "description": "environmentId 须为非空文字：会话开在哪个环境里"},
+    "members": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/member"}, "x-unique-by": ["instanceId", "mount"],
+      "description": "members 须为成员的数组，至少一项，instanceId 与 mount 各自不能重复（mount 不分大小写）；没有哪个是入口，次序不表示合并顺序"}
+  },
+  "required": ["version", "workspaceId", "environmentId", "members"],
+  "additionalProperties": false,
+  "$defs": {
+    "delivery": {
+      "type": "object",
+      "properties": {
+        "state": {"enum": ["unchanged", "no-net-change", "ready", "blocked"], "description": "delivery.state 只能是 unchanged、no-net-change、ready、blocked"},
+        "reasons": {"type": "array", "uniqueItems": true,
+          "items": {"enum": ["DIRTY", "WRONG_BRANCH", "DETACHED", "DIVERGED", "NO_PROJECT", "NO_REMOTE", "TREE_ABSENT", "FOREIGN_TREE", "READ_FAILED"]},
+          "description": "delivery.reasons 须为不重复的原因数组，原因只能是 DIRTY、WRONG_BRANCH、DETACHED、DIVERGED、NO_PROJECT、NO_REMOTE、TREE_ABSENT、FOREIGN_TREE、READ_FAILED"}
+      },
+      "required": ["state", "reasons"],
+      "additionalProperties": false,
+      "if": {"properties": {"state": {"const": "blocked"}}, "required": ["state"]},
+      "then": {"properties": {"reasons": {"minItems": 1}}, "description": "delivery.state 为 blocked 时 reasons 至少一项"},
+      "else": {"properties": {"reasons": {"maxItems": 0}}, "description": "delivery.state 不是 blocked 时 reasons 须为空"},
+      "description": "delivery 须为对象，有 state 与 reasons：这个仓能不能交付，不能时为什么"
+    },
+    "member": {
+      "type": "object",
+      "properties": {
+        "instanceId": {"type": "string", "pattern": "\\S", "description": "instanceId 须为非空文字：环境里这个仓实例的 ID"},
+        "mount": {"type": "string", "pattern": "^(?=[\\s\\S]*\\S)(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\u0000-\\u001f\\u007f]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\u0000-\\u001f\\u007f]+)*$",
+          "description": "mount 须为工作区里的规范相对路径，如 self：不以 / 开头或结尾，没有空段、「.」、「..」、反斜杠和 Windows 盘符"},
+        "repo": {"type": ["string", "null"], "pattern": "^(?!local-project:)(?!\\.{1,2}[/:])(?:[a-z0-9._-]+|(?=[0-9a-f]*:[0-9a-f]*:)[0-9a-f:.]+(?:%[a-z0-9._-]+)?)(?::[0-9]+)?(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+)+$",
+          "description": "repo 须为规范的仓库身份：主机（非默认端口写 host:8443）加完整路径，如 github.com/owner/repo；没有可用的远端 origin 是 null。不接受 local-project:、带协议头或凭据的地址，以及宿主路径"},
+        "projectId": {"type": ["string", "null"], "pattern": "\\S", "description": "projectId 须为非空文字，没登记项目的是 null"},
+        "baseRef": {"type": "string", "pattern": "\\S", "description": "baseRef 须为非空文字"},
+        "frozenCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$", "description": "frozenCommit 须为 40 位小写十六进制"},
+        "expectedBranch": {"type": "string", "pattern": "\\S", "description": "expectedBranch 须为非空文字"},
+        "worktree": {"enum": ["present", "absent", "foreign", "unreadable"], "description": "worktree 只能是 present、absent、foreign、unreadable"},
+        "branch": {"type": ["string", "null"], "pattern": "\\S", "description": "branch 须为非空文字或 null"},
+        "head": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}$", "description": "head 须为 40 位小写十六进制或 null"},
+        "dirty": {"type": ["boolean", "null"], "description": "dirty 须为 true、false 或 null"},
+        "descendsFromFrozen": {"type": ["boolean", "null"], "description": "descendsFromFrozen 须为 true、false 或 null"},
+        "treeChanged": {"type": ["boolean", "null"], "description": "treeChanged 须为 true、false 或 null"},
+        "delivery": {"$ref": "#/$defs/delivery"}
+      },
+      "required": ["instanceId", "mount", "repo", "projectId", "baseRef", "frozenCommit", "expectedBranch", "worktree", "branch", "head", "dirty", "descendsFromFrozen", "treeChanged", "delivery"],
+      "additionalProperties": false,
+      "if": {"properties": {"worktree": {"const": "present"}}, "required": ["worktree"]},
+      "then": {"properties": {"head": {"type": "string"}, "dirty": {"type": "boolean"}, "descendsFromFrozen": {"type": "boolean"}, "treeChanged": {"type": "boolean"}},
+        "description": "worktree 为 present 时 head 须是提交，dirty、descendsFromFrozen、treeChanged 须是 true 或 false"},
+      "else": {"properties": {"branch": {"const": null}, "head": {"const": null}, "dirty": {"const": null}, "descendsFromFrozen": {"const": null}, "treeChanged": {"const": null},
+          "delivery": {"properties": {"state": {"const": "blocked"}}}},
+        "description": "worktree 不是 present（没有、不是这个工作区的或读不到的工作树）时，branch、head、dirty、descendsFromFrozen、treeChanged 都须为 null，delivery.state 须为 blocked：不能当作没有改动"},
+      "description": "成员须为对象，有 instanceId、mount、repo、projectId、baseRef、frozenCommit、expectedBranch、worktree、branch、head、dirty、descendsFromFrozen、treeChanged、delivery"
+    }
+  }
+}

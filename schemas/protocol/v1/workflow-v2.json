@@ -1,0 +1,676 @@
+{
+  "name": "coda/workflow@2",
+  "title": "流程",
+  "description": "各环境里能用的流程：出自哪个环境的哪个实例、叫什么、输入、是否只跑已合并的提交、挂在哪些挂点、建议的定时周期。同一个仓挂在两个环境里是两条。流程自己不排期，挂了 timer 实例才定时。",
+  "spec": {
+    "type": "object",
+    "properties": {
+      "environment": {"description": "流程出自哪个环境。", "type": "string", "minLength": 1},
+      "workflow": {"$ref": "#/$defs/workflowName"},
+      "instance": {"description": "定义出自这个环境里的哪个实例：仓实例或插件实例。同名流程靠它区分。", "type": "string", "minLength": 1},
+      "project": {"description": "仓所在的项目；没有仓的省略，不写空串。", "type": "string", "minLength": 1},
+      "plugin": {"type": "string", "minLength": 1},
+      "capability": {"const": true},
+      "name": {"type": "string", "minLength": 1},
+      "inputs": {"type": "object", "additionalProperties": {"$ref": "#/$defs/input"}},
+      "mergedOnly": {"type": "boolean"},
+      "manual": {"type": "boolean"},
+      "joins": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "hook": {"type": "string", "minLength": 1},
+            "name": {"type": "string", "minLength": 1},
+            "detail": {"type": "string", "minLength": 1},
+            "default": {"type": "boolean"},
+            "order": {"type": "number"},
+            "inputs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {"id": {"type": "string", "minLength": 1}, "label": {"type": "string", "minLength": 1}},
+                "required": ["id", "label"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["hook", "default"],
+          "additionalProperties": false
+        }
+      },
+      "startedBy": {"type": "array", "items": {"type": "string", "minLength": 1}},
+      "schedule": {
+        "description": "流程写的 timeCycle：只是挂定时时给出的建议周期，不排期。",
+        "type": "object",
+        "properties": {"cycle": {"type": "string", "minLength": 1}},
+        "required": ["cycle"],
+        "additionalProperties": false
+      },
+      "key": {"type": "string", "minLength": 1},
+      "autoRun": {"type": "string", "minLength": 1},
+      "lifecycle": {"const": true},
+      "error": {"description": "读不出来时为什么；这时没有 name 等其他说明。", "type": "string", "minLength": 1}
+    },
+    "required": ["environment", "workflow"],
+    "additionalProperties": false,
+    "oneOf": [{"required": ["error"]}, {"required": ["name", "inputs", "mergedOnly", "manual"]}],
+    "$defs": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "type": {"enum": ["string", "boolean", "number", "branch", "agent"]},
+          "label": {"type": "string", "minLength": 1},
+          "description": {"type": "string", "minLength": 1},
+          "required": {"type": "boolean"},
+          "defaultFrom": {"enum": ["session.branch", "session.agent"]},
+          "default": {"type": ["string", "number", "boolean"]}
+        },
+        "required": ["type"],
+        "additionalProperties": false
+      },
+      "workflowName": {"description": "流程的文件名，不带 .bpmn。", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+    }
+  },
+  "status": {
+    "type": "object",
+    "properties": {
+      "ref": {"type": "string", "minLength": 1},
+      "commit": {"type": "string", "minLength": 1},
+      "settings": {
+        "description": "在这个环境里的设置。",
+        "type": "object",
+        "properties": {"enabled": {"type": "boolean"}, "inputs": {"type": "object", "additionalProperties": {"$ref": "#/$defs/rule"}}},
+        "required": ["inputs"],
+        "additionalProperties": false
+      },
+      "unheard": {"type": "array", "items": {"type": "string", "minLength": 1}},
+      "conflicts": {"type": "array", "items": {"type": "string", "minLength": 1}}
+    },
+    "required": ["settings"],
+    "additionalProperties": false,
+    "$defs": {
+      "agent": {
+        "description": "一个 Agent 组合：哪个 Agent，和用它开会话时的起始设置。",
+        "type": "object",
+        "properties": {
+          "agent": {"type": "string", "pattern": "^coda://(?:agents|coda\\.agent/instance)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+          "model": {"type": "string", "minLength": 1},
+          "effort": {"type": "string", "minLength": 1},
+          "mode": {"type": "string", "minLength": 1},
+          "options": {"type": "object", "additionalProperties": {"anyOf": [{"type": "boolean"}, {"type": "string", "minLength": 1, "maxLength": 200}]}}
+        },
+        "required": ["agent"],
+        "additionalProperties": false
+      },
+      "rule": {
+        "description": "没给值时从哪里取：写定的值，或所在会话的一个来源。",
+        "oneOf": [
+          {"type": "object", "properties": {"value": {"$ref": "#/$defs/value"}}, "required": ["value"], "additionalProperties": false},
+          {
+            "type": "object",
+            "properties": {"from": {"enum": ["session.branch", "session.agent"]}},
+            "required": ["from"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "value": {
+        "description": "给一个输入的值，按声明的类型。",
+        "anyOf": [{"type": "string", "maxLength": 16384}, {"type": "number"}, {"type": "boolean"}, {"$ref": "#/$defs/agent"}]
+      }
+    }
+  },
+  "operations": {
+    "run": {
+      "description": "从 session 发起它，用 inputs（其余按会话的设置，再按声明）和 message（随它发进会话的需求）。",
+      "input": {
+        "type": "object",
+        "properties": {
+          "session": {"type": "string", "minLength": 1},
+          "inputs": {"type": "object", "additionalProperties": {"$ref": "#/$defs/value"}},
+          "message": {"type": "string", "maxLength": 100000}
+        },
+        "required": ["session"],
+        "additionalProperties": false,
+        "$defs": {
+          "agent": {
+            "description": "一个 Agent 组合：哪个 Agent，和用它开会话时的起始设置。",
+            "type": "object",
+            "properties": {
+              "agent": {"type": "string", "pattern": "^coda://(?:agents|coda\\.agent/instance)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+              "model": {"type": "string", "minLength": 1},
+              "effort": {"type": "string", "minLength": 1},
+              "mode": {"type": "string", "minLength": 1},
+              "options": {"type": "object", "additionalProperties": {"anyOf": [{"type": "boolean"}, {"type": "string", "minLength": 1, "maxLength": 200}]}}
+            },
+            "required": ["agent"],
+            "additionalProperties": false
+          },
+          "value": {
+            "description": "给一个输入的值，按声明的类型。",
+            "anyOf": [{"type": "string", "maxLength": 16384}, {"type": "number"}, {"type": "boolean"}, {"$ref": "#/$defs/agent"}]
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {"run": {"type": "string", "minLength": 1}, "status": {"$ref": "#/$defs/run"}, "reused": {"const": true}},
+        "required": ["run", "status"],
+        "additionalProperties": false,
+        "$defs": {
+          "called": {
+            "description": "它调起的运行。",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run": {"type": "string", "minLength": 1},
+                "workflow": {"$ref": "#/$defs/workflowName"},
+                "name": {"type": "string", "minLength": 1},
+                "state": {"$ref": "#/$defs/runState"}
+              },
+              "required": ["run", "workflow", "name", "state"],
+              "additionalProperties": false
+            }
+          },
+          "choice": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "detail": {"type": "string"},
+              "primary": {"const": true},
+              "note": {"const": "required"},
+              "fields": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "options": {"type": "array", "items": {"type": "object"}},
+              "more": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "name": {"type": "string", "minLength": 1},
+                    "detail": {"type": "string"},
+                    "primary": {"const": true},
+                    "note": {"const": "required"},
+                    "fields": {"type": "array", "items": {"type": "string", "minLength": 1}},
+                    "options": {"type": "array", "items": {"type": "object"}}
+                  },
+                  "required": ["id", "name"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["id", "name"],
+            "additionalProperties": false
+          },
+          "job": {
+            "type": "object",
+            "properties": {
+              "job": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "needs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "group": {"type": "string", "minLength": 1},
+              "state": {"$ref": "#/$defs/jobState"},
+              "attempt": {"type": "integer", "minimum": 0},
+              "commit": {"type": ["string", "null"], "minLength": 1},
+              "error": {"type": ["string", "null"]},
+              "outputs": {"$ref": "#/$defs/outputs"},
+              "queuedAt": {"$ref": "#/$defs/timeOrNull"},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "step": {"type": "string", "minLength": 1},
+              "blocked": {
+                "type": "object",
+                "properties": {"reason": {"type": "string", "minLength": 1}, "until": {"$ref": "#/$defs/time"}, "attempt": {"type": "integer", "minimum": 1}},
+                "required": ["reason", "until", "attempt"],
+                "additionalProperties": false
+              },
+              "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
+              "agents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "session": {"type": "string", "minLength": 1},
+                    "title": {"type": "string"},
+                    "agent": {"type": "string", "minLength": 1},
+                    "model": {"type": "string", "minLength": 1},
+                    "effort": {"type": "string", "minLength": 1},
+                    "step": {"type": ["integer", "null"], "minimum": 0},
+                    "attempt": {"type": "integer", "minimum": 1}
+                  },
+                  "required": ["session", "title", "agent", "attempt"],
+                  "additionalProperties": false
+                }
+              },
+              "attempts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "attempt": {"type": "integer", "minimum": 1},
+                    "state": {"$ref": "#/$defs/jobState"},
+                    "startedAt": {"$ref": "#/$defs/timeOrNull"},
+                    "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+                    "error": {"type": ["string", "null"]}
+                  },
+                  "required": ["attempt", "state", "startedAt", "finishedAt", "error"],
+                  "additionalProperties": false
+                }
+              },
+              "logsPruned": {"type": "boolean"},
+              "agentNeedsInput": {"const": true}
+            },
+            "required": ["job", "name", "needs", "state", "attempt", "steps", "agents"],
+            "additionalProperties": false
+          },
+          "jobState": {"enum": ["pending", "queued", "running", "succeeded", "failed", "cancelled", "skipped"]},
+          "listening": {
+            "type": "object",
+            "properties": {
+              "node": {"type": "string", "minLength": 1},
+              "executionId": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/nodeKind"},
+              "parent": {"type": "string", "minLength": 1},
+              "attachedTo": {"type": "string", "minLength": 1},
+              "message": {"type": "string", "minLength": 1},
+              "timer": {"type": "string", "minLength": 1},
+              "since": {"$ref": "#/$defs/time"},
+              "dueAt": {"$ref": "#/$defs/time"}
+            },
+            "required": ["node", "name", "kind"],
+            "additionalProperties": false
+          },
+          "nodeKind": {
+            "enum": [
+              "start",
+              "end",
+              "event",
+              "job",
+              "action",
+              "task",
+              "call",
+              "manual",
+              "step",
+              "subprocess",
+              "gateway",
+              "boundary",
+              "timer",
+              "message",
+              "signal",
+              "conditional",
+              "escalation",
+              "link",
+              "compensation",
+              "cancel"
+            ]
+          },
+          "nodeState": {"enum": ["pending", "queued", "running", "waiting", "agent", "input", "finishing", "succeeded", "failed", "cancelled", "skipped"]},
+          "outputs": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean", "null"]}},
+          "place": {
+            "type": "object",
+            "properties": {
+              "node": {"type": "string", "minLength": 1},
+              "executionId": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"$ref": "#/$defs/nodeKind"},
+              "parent": {"type": "string", "minLength": 1},
+              "state": {"$ref": "#/$defs/nodeState"},
+              "since": {"$ref": "#/$defs/time"},
+              "dueAt": {"$ref": "#/$defs/time"}
+            },
+            "required": ["node", "name", "kind", "state", "since"],
+            "additionalProperties": false
+          },
+          "round": {
+            "type": "object",
+            "properties": {
+              "session": {"type": "string", "minLength": 1},
+              "startedAt": {"$ref": "#/$defs/time"},
+              "startedAfterSeq": {"type": ["integer", "null"]},
+              "byUser": {"const": true},
+              "reportResult": {"type": "boolean"},
+              "resumed": {"const": true},
+              "state": {"$ref": "#/$defs/runState"},
+              "endedAt": {"$ref": "#/$defs/time"},
+              "afterSeq": {"type": ["integer", "null"]}
+            },
+            "required": ["startedAt"],
+            "additionalProperties": false
+          },
+          "run": {
+            "description": "一次运行现在的样子。",
+            "type": "object",
+            "properties": {
+              "state": {"$ref": "#/$defs/runState"},
+              "attempt": {"type": "integer", "minimum": 1},
+              "rounds": {"type": "array", "items": {"$ref": "#/$defs/round"}},
+              "current": {"type": "array", "items": {"$ref": "#/$defs/place"}},
+              "listening": {"type": "array", "items": {"$ref": "#/$defs/listening"}},
+              "title": {"type": "string", "minLength": 1},
+              "line": {"type": "string", "minLength": 1},
+              "lineLive": {"type": "boolean"},
+              "stages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "name": {"type": "string", "minLength": 1},
+                    "state": {"enum": ["pending", "running", "agent", "input", "succeeded", "failed", "cancelled", "skipped"]}
+                  },
+                  "required": ["id", "name", "state"],
+                  "additionalProperties": false
+                }
+              },
+              "messages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {"name": {"type": "string", "pattern": "^user\\."}, "label": {"type": "string", "minLength": 1}},
+                  "required": ["name", "label"],
+                  "additionalProperties": false
+                }
+              },
+              "userOnly": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "cancelRequested": {"const": true},
+              "rerun": {"enum": ["resume", "start", "caller"]},
+              "ahead": {"type": "integer", "minimum": 0},
+              "workspace": {
+                "type": "object",
+                "properties": {
+                  "state": {"enum": ["active", "retained", "reclaimed"]},
+                  "cleanupAfter": {"$ref": "#/$defs/timeOrNull"},
+                  "reclaimedAt": {"$ref": "#/$defs/timeOrNull"}
+                },
+                "required": ["state", "cleanupAfter", "reclaimedAt"],
+                "additionalProperties": false
+              },
+              "createdAt": {"$ref": "#/$defs/time"},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "error": {"type": "string", "minLength": 1},
+              "outputs": {"$ref": "#/$defs/outputs"},
+              "result": {"type": "string", "minLength": 1},
+              "jobs": {"type": "array", "items": {"$ref": "#/$defs/job"}},
+              "tasks": {"type": "array", "items": {"$ref": "#/$defs/task"}},
+              "called": {"$ref": "#/$defs/called"},
+              "requirementRevision": {"type": "string", "minLength": 1},
+              "unownedTopLevel": {"type": "boolean"},
+              "pendingUserActions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "runId": {"type": "string", "minLength": 1},
+                    "threadId": {"type": "string", "minLength": 1},
+                    "card": {"type": "string", "minLength": 1},
+                    "task": {"type": "string", "minLength": 1},
+                    "machine": {"type": "string", "minLength": 1}
+                  },
+                  "required": ["runId"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["state", "attempt", "current", "listening", "createdAt", "startedAt", "finishedAt", "jobs", "tasks", "called"],
+            "additionalProperties": false,
+            "dependentRequired": {"line": ["lineLive"]}
+          },
+          "runState": {"enum": ["waiting", "running", "cancelling", "succeeded", "failed", "cancelled"]},
+          "step": {
+            "type": "object",
+            "properties": {
+              "index": {"type": "integer", "minimum": 0},
+              "name": {"type": "string", "minLength": 1},
+              "state": {"enum": ["pending", "running", "success", "failure", "cancelled", "skipped"]},
+              "conclusion": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+              "outcome": {"enum": [null, "success", "failure", "cancelled", "skipped"]},
+              "exitCode": {"type": ["integer", "null"]},
+              "startedAt": {"$ref": "#/$defs/timeOrNull"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"}
+            },
+            "required": ["index", "name", "state", "conclusion", "exitCode", "startedAt", "finishedAt"],
+            "additionalProperties": false
+          },
+          "task": {
+            "type": "object",
+            "properties": {
+              "step": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "state": {"enum": ["pending", "skipped", "agent", "input", "succeeded", "failed", "cancelled"]},
+              "task": {"type": "string", "minLength": 1},
+              "assignee": {"enum": ["agent", "user"]},
+              "holder": {"type": "string", "minLength": 1},
+              "card": {"type": "string", "minLength": 1},
+              "since": {"$ref": "#/$defs/time"},
+              "choices": {"type": "array", "items": {"$ref": "#/$defs/choice"}},
+              "form": {"const": true},
+              "toldAlong": {"const": true},
+              "stalled": {"const": true},
+              "instructions": {"type": "string", "minLength": 1},
+              "startedAt": {"$ref": "#/$defs/time"},
+              "finishedAt": {"$ref": "#/$defs/timeOrNull"},
+              "decidedBy": {"type": "string", "minLength": 1},
+              "note": {"type": "string", "minLength": 1}
+            },
+            "required": ["step", "name", "state"],
+            "additionalProperties": false
+          },
+          "time": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "timeOrNull": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"},
+          "workflowName": {"description": "流程的文件名，不带 .bpmn。", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$"}
+        }
+      }
+    },
+    "settings": {
+      "description": "这个流程的设置：给 session 时是那个会话看到的，不给时是环境里设的。",
+      "safe": true,
+      "input": {"type": "object", "properties": {"session": {"type": "string", "minLength": 1}}, "additionalProperties": false},
+      "result": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "object",
+            "properties": {"value": {"type": "boolean"}, "source": {"enum": ["session", "environment", "plugin", "template"]}},
+            "required": ["value", "source"],
+            "additionalProperties": false
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "type": {"enum": ["string", "boolean", "number", "branch", "agent"]},
+                "label": {"type": "string", "minLength": 1},
+                "description": {"type": "string", "minLength": 1},
+                "required": {"type": "boolean"},
+                "defaultFrom": {"enum": ["session.branch", "session.agent"]},
+                "default": {"type": ["string", "number", "boolean"]},
+                "rule": {"$ref": "#/$defs/rule"},
+                "source": {"enum": ["session", "environment", "template"]},
+                "value": {"$ref": "#/$defs/resolved"}
+              },
+              "required": ["name", "type", "source", "value"],
+              "additionalProperties": false
+            }
+          },
+          "sources": {"$ref": "#/$defs/sources"}
+        },
+        "required": ["inputs", "sources"],
+        "additionalProperties": false,
+        "$defs": {
+          "agent": {
+            "description": "一个 Agent 组合：哪个 Agent，和用它开会话时的起始设置。",
+            "type": "object",
+            "properties": {
+              "agent": {"type": "string", "pattern": "^coda://(?:agents|coda\\.agent/instance)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+              "model": {"type": "string", "minLength": 1},
+              "effort": {"type": "string", "minLength": 1},
+              "mode": {"type": "string", "minLength": 1},
+              "options": {"type": "object", "additionalProperties": {"anyOf": [{"type": "boolean"}, {"type": "string", "minLength": 1, "maxLength": 200}]}}
+            },
+            "required": ["agent"],
+            "additionalProperties": false
+          },
+          "resolved": {
+            "description": "一次运行实际用的值；没有给的 agent 输入是 null。",
+            "anyOf": [{"type": "string", "maxLength": 16384}, {"type": "number"}, {"type": "boolean"}, {"$ref": "#/$defs/agent"}, {"type": "null"}]
+          },
+          "rule": {
+            "description": "没给值时从哪里取：写定的值，或所在会话的一个来源。",
+            "oneOf": [
+              {"type": "object", "properties": {"value": {"$ref": "#/$defs/value"}}, "required": ["value"], "additionalProperties": false},
+              {
+                "type": "object",
+                "properties": {"from": {"enum": ["session.branch", "session.agent"]}},
+                "required": ["from"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "sources": {
+            "description": "所在会话此刻给得出的来源。",
+            "type": "object",
+            "properties": {"session.branch": {"type": "string", "minLength": 1}, "session.agent": {"$ref": "#/$defs/agent"}},
+            "additionalProperties": false
+          },
+          "value": {
+            "description": "给一个输入的值，按声明的类型。",
+            "anyOf": [{"type": "string", "maxLength": 16384}, {"type": "number"}, {"type": "boolean"}, {"$ref": "#/$defs/agent"}]
+          }
+        }
+      }
+    },
+    "save-settings": {
+      "description": "改它在这个会话里的设置：事件要不要自动发起（enabled，null 是改回沿用），各输入的取值（null 清掉一项）。环境里的设置写在环境记录里，不经这里。",
+      "idempotent": true,
+      "input": {
+        "type": "object",
+        "properties": {
+          "scope": {"enum": ["session"]},
+          "session": {"type": "string", "minLength": 1},
+          "enabled": {"type": ["boolean", "null"]},
+          "inputs": {"type": "object", "additionalProperties": {"anyOf": [{"$ref": "#/$defs/rule"}, {"type": "null"}]}}
+        },
+        "required": ["scope", "session"],
+        "additionalProperties": false,
+        "$defs": {
+          "agent": {
+            "description": "一个 Agent 组合：哪个 Agent，和用它开会话时的起始设置。",
+            "type": "object",
+            "properties": {
+              "agent": {"type": "string", "pattern": "^coda://(?:agents|coda\\.agent/instance)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+              "model": {"type": "string", "minLength": 1},
+              "effort": {"type": "string", "minLength": 1},
+              "mode": {"type": "string", "minLength": 1},
+              "options": {"type": "object", "additionalProperties": {"anyOf": [{"type": "boolean"}, {"type": "string", "minLength": 1, "maxLength": 200}]}}
+            },
+            "required": ["agent"],
+            "additionalProperties": false
+          },
+          "rule": {
+            "description": "没给值时从哪里取：写定的值，或所在会话的一个来源。",
+            "oneOf": [
+              {"type": "object", "properties": {"value": {"$ref": "#/$defs/value"}}, "required": ["value"], "additionalProperties": false},
+              {
+                "type": "object",
+                "properties": {"from": {"enum": ["session.branch", "session.agent"]}},
+                "required": ["from"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "value": {
+            "description": "给一个输入的值，按声明的类型。",
+            "anyOf": [{"type": "string", "maxLength": 16384}, {"type": "number"}, {"type": "boolean"}, {"$ref": "#/$defs/agent"}]
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "object",
+            "properties": {"value": {"type": "boolean"}, "source": {"enum": ["session", "environment", "plugin", "template"]}},
+            "required": ["value", "source"],
+            "additionalProperties": false
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "type": {"enum": ["string", "boolean", "number", "branch", "agent"]},
+                "label": {"type": "string", "minLength": 1},
+                "description": {"type": "string", "minLength": 1},
+                "required": {"type": "boolean"},
+                "defaultFrom": {"enum": ["session.branch", "session.agent"]},
+                "default": {"type": ["string", "number", "boolean"]},
+                "rule": {"$ref": "#/$defs/rule"},
+                "source": {"enum": ["session", "environment", "template"]},
+                "value": {"$ref": "#/$defs/resolved"}
+              },
+              "required": ["name", "type", "source", "value"],
+              "additionalProperties": false
+            }
+          },
+          "sources": {"$ref": "#/$defs/sources"}
+        },
+        "required": ["inputs", "sources"],
+        "additionalProperties": false,
+        "$defs": {
+          "agent": {
+            "description": "一个 Agent 组合：哪个 Agent，和用它开会话时的起始设置。",
+            "type": "object",
+            "properties": {
+              "agent": {"type": "string", "pattern": "^coda://(?:agents|coda\\.agent/instance)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+              "model": {"type": "string", "minLength": 1},
+              "effort": {"type": "string", "minLength": 1},
+              "mode": {"type": "string", "minLength": 1},
+              "options": {"type": "object", "additionalProperties": {"anyOf": [{"type": "boolean"}, {"type": "string", "minLength": 1, "maxLength": 200}]}}
+            },
+            "required": ["agent"],
+            "additionalProperties": false
+          },
+          "resolved": {
+            "description": "一次运行实际用的值；没有给的 agent 输入是 null。",
+            "anyOf": [{"type": "string", "maxLength": 16384}, {"type": "number"}, {"type": "boolean"}, {"$ref": "#/$defs/agent"}, {"type": "null"}]
+          },
+          "rule": {
+            "description": "没给值时从哪里取：写定的值，或所在会话的一个来源。",
+            "oneOf": [
+              {"type": "object", "properties": {"value": {"$ref": "#/$defs/value"}}, "required": ["value"], "additionalProperties": false},
+              {
+                "type": "object",
+                "properties": {"from": {"enum": ["session.branch", "session.agent"]}},
+                "required": ["from"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "sources": {
+            "description": "所在会话此刻给得出的来源。",
+            "type": "object",
+            "properties": {"session.branch": {"type": "string", "minLength": 1}, "session.agent": {"$ref": "#/$defs/agent"}},
+            "additionalProperties": false
+          },
+          "value": {
+            "description": "给一个输入的值，按声明的类型。",
+            "anyOf": [{"type": "string", "maxLength": 16384}, {"type": "number"}, {"type": "boolean"}, {"$ref": "#/$defs/agent"}]
+          }
+        }
+      }
+    }
+  },
+  "permissions": {
+    "read": {"title": "查看各环境里可用的流程与它们的设置", "trial": true, "read": true, "operations": ["settings"]},
+    "run": {"title": "发起流程", "trial": true, "operations": ["run"]},
+    "configure": {"title": "修改流程在会话里的设置", "trial": true, "operations": ["save-settings"]}
+  }
+}

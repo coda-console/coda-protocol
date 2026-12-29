@@ -20,6 +20,25 @@ function specProblem({ instances, parameters = [] }) {
   return parameters.some(({ options = [] }) => repeated(options)) ? '重复的候选 ID' : null;
 }
 
+// Of a removal refused: only a write that leaves an instance of an existing layer out is, and it is one of those left out. What holds it
+// is something else: whether that is itself left out by the same write, the holder alone knows, from the layer before.
+function useProblem({ operation, input }, { instanceId, blockers }) {
+  return operation !== 'write' || input.revision === null ? '只有更新一层会答 instance_in_use'
+    : input.spec.instances.some(({ id }) => id === instanceId) ? 'instance_in_use 说的实例没有被移除' : blockers.some(({ id }) => id === instanceId) ? '挡住移除的不能是它自己' : null;
+}
+
+// Of what can be mounted: rows with a kind answer `kinds` alone, are of those asked for, and a draft's source (which it must
+// have) says what its row does, no more and no less.
+const SOURCE_FIELDS = ['kind', 'path', 'projectId', 'packageVersion', 'sourceRef', 'providerMachineId', 'grantRef', 'type'];
+function sourcesProblem({ id, kinds }, { branches, sources }) {
+  if ((branches !== undefined) !== (id !== undefined)) return '来源回包与请求不符';
+  if (!sources) return null;
+  if (sources.some(row => kinds ? !kinds.includes(row.kind) : Object.hasOwn(row, 'kind'))) return '来源行的类别与请求不符';
+  if (!kinds) return null;
+  if (sources.some(({ instance: { source }, ...row }) => SOURCE_FIELDS.some(key => source[key] !== row[key]))) return '草稿的来源与这一行不符';
+  return kinds.some(kind => repeated(sources.filter(row => row.kind === kind))) ? '重复的来源 ID' : null;
+}
+
 const RESULTS = { list: 'env4ListResult', contents: 'env4Contents', act: 'env4Changed', write: 'env4WriteResult', remove: 'env4RemoveResult', 'write-secrets': 'env4Changed', sources: 'env4SourcesResult' };
 // The environment a call is of; none for one of the machine's own.
 const aimed = ({ operation, input }) => operation === 'act' ? input.action.layer : operation === 'write' && input.revision === null || ['list', 'sources'].includes(operation) ? null : input.id;
@@ -40,11 +59,14 @@ export function environmentCallProblem(request, response, { holder, visitor = fa
   const refusal = response !== null && typeof response === 'object' && Object.hasOwn(response, 'error');
   const outside = shape(refusal ? 'env4RefusalBody' : 'env4ResultBody', response);
   if (outside) return outside;
-  if (refusal) return response.error.code === 'environment_in_use' && operation !== 'remove' ? '只有删除会答 environment_in_use' : null;
+  if (refusal) {
+    const { code, details } = response.error;
+    return code === 'environment_in_use' && operation !== 'remove' ? '只有删除会答 environment_in_use' : code === 'instance_in_use' ? useProblem(request, details) : null;
+  }
   const { result } = response, invalid = shape(visitor ? 'env4VisitorContents' : RESULTS[operation], result);
   if (invalid) return invalid;
   if (operation === 'list') return repeated(result.environments) ? '重复的环境 ID' : null;
-  if (operation === 'sources') return Object.hasOwn(result, 'branches') === Object.hasOwn(input, 'id') ? null : '来源回包与请求不符';
+  if (operation === 'sources') return sourcesProblem(input, result);
   const answered = visitor ? result.environment.id : operation === 'contents' ? result.layer : result.id;
   if (answered !== (id ?? input.id)) return '回包不是请求的环境';
   return operation === 'write' || operation === 'contents' && !visitor ? specProblem(result.spec) : null;

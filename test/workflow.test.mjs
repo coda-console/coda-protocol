@@ -64,10 +64,10 @@ test('what the dialect does not have is said: not BPMN, an attribute or element 
   assert.match(await workflowProblem(workflow(`${'<task/>'.repeat(140_000)}<serviceTask id="wide" coda:action="nope" />`), 'w'), /^wide：coda:action 只能是 /);
   const run = params => workflow(`<serviceTask id="go" coda:action="run-workflows"><extensionElements>${params}</extensionElements></serviceTask>`);
   assert.equal(await workflowProblem(run('<coda:param name="hook" value="check" /><coda:param name="branch" value="main" />'), 'w'),
-    'go：coda:action run-workflows 只接受参数 hook、only、commit、inputs、project、expectedOptions、before、pr');
+    'go：coda:action run-workflows 只接受参数 hook、only、commit、inputs、project、instance、expectedOptions、before、pr');
   // Workflows are found by the hooks they join: there are no kinds to run, list or declare, and no coda:deploy.
   assert.equal(await workflowProblem(run('<coda:param name="hook" value="deploy" /><coda:param name="kind" value="deploy" />'), 'w'),
-    'go：coda:action run-workflows 只接受参数 hook、only、commit、inputs、project、expectedOptions、before、pr');
+    'go：coda:action run-workflows 只接受参数 hook、only、commit、inputs、project、instance、expectedOptions、before、pr');
   assert.equal(await workflowProblem(run('<coda:param name="only" value="a" /><coda:param name="commit" value="=inputs.head" />'), 'w'),
     'go：coda:action run-workflows 须写参数 hook');
   assert.equal(await workflowProblem(workflow('<serviceTask id="go" coda:action="run-workflows" />'), 'w'), 'go：coda:action run-workflows 须写参数 hook');
@@ -327,6 +327,48 @@ test('coda:project and coda:commit are optional on callActivity: static or FEEL,
     assert.match(await problem(` coda:${name}="=("`), new RegExp(`^n 的 coda:${name}：「\\(」不是有效的 FEEL 表达式`));
 });
 
+test('coda:instance on a callActivity names a repository instance of the environment, as coda:project does a project, and never both', async () => {
+  const call = attrs => workflow(`<startEvent id="start" /><sequenceFlow id="f" sourceRef="start" targetRef="n" />
+    <callActivity id="n" calledElement="deploy"${attrs} />`);
+  const read = async attrs => (await readWorkflow(call(attrs), 'w')).root?.rootElements[0].flowElements.find(e => e.id === 'n');
+  for (const instance of ['inst-1', '10000000-0000-4000-8000-000000000001', '=inputs.instance', ' =member.instanceId']) for (const commit of ['', ' coda:commit="abcdef1"', ' coda:commit="=inputs.sha"']) {
+    const attrs = ` coda:instance="${instance}"${commit}`;
+    assert.equal(await workflowProblem(call(attrs), 'w'), null, attrs);
+    assert.equal((await read(attrs)).instance, instance, attrs);
+  }
+  assert.equal((await read('')).instance, undefined);
+  for (const bad of ['', '   ', 'inst-{{ inputs.name }}', '{{ inputs.instance }}'])
+    assert.equal(await workflowProblem(call(` coda:instance="${bad}"`), 'w'), 'n：coda:instance 须为非空的仓实例 ID，或「=」开头的 FEEL 表达式', JSON.stringify(bad));
+  for (const bad of ['=', ' = ']) assert.equal(await workflowProblem(call(` coda:instance="${bad}"`), 'w'), 'n 的 coda:instance：表达式是空的');
+  assert.match(await workflowProblem(call(' coda:instance="=("'), 'w'), /^n 的 coda:instance：「\(」不是有效的 FEEL 表达式/);
+  for (const attrs of [' coda:project="demo" coda:instance="inst-1"', ' coda:project="=inputs.project" coda:instance="=inputs.instance" coda:commit="=inputs.sha"'])
+    assert.match(await workflowProblem(call(attrs), 'w'), /^n：coda:project 与 coda:instance 只能写一个/);
+});
+
+test('the actions of another repository take its instance in place of its project: what it needs, and not both', async () => {
+  const param = (name, value) => `<coda:param name="${name}" value="${value}" />`;
+  const problem = (action, given) => workflowProblem(workflow(`<startEvent id="start" /><sequenceFlow id="f" sourceRef="start" targetRef="go" />
+    <serviceTask id="go" coda:action="${action}"><extensionElements>${Object.entries(given).map(([name, value]) => param(name, value)).join('')}</extensionElements></serviceTask>`), 'w');
+  const said = async (action, given, message) => assert.equal(await problem(action, given), message && `go：coda:action ${action} ${message}`, `${action} ${JSON.stringify(given)}`);
+  const hook = 'after-merge', commit = 'abcdef1', instance = 'inst-1', project = 'p1', expectedOptions = '=joiners.optionsDigest';
+  await said('hook-joiners', { hook, commit, instance }, null);
+  await said('hook-joiners', { hook, instance: '=member.instanceId', commit: '=inputs.head', before: '=inputs.before', pr: '=inputs.pr' }, null);
+  await said('hook-joiners', { hook, instance }, '写了参数 instance 就须写参数 commit、hook');
+  await said('hook-joiners', { commit, instance }, '写了参数 instance 就须写参数 commit、hook');
+  await said('run-workflows', { hook, commit, instance }, null);
+  await said('run-workflows', { hook, instance }, '写了参数 instance 就须写参数 commit');
+  await said('run-workflows', { hook, commit, instance, only: 'a', expectedOptions }, null);
+  await said('run-workflows', { hook, commit, instance, expectedOptions }, '写了参数 expectedOptions 就须写参数 instance、only');
+  await said('run-workflows', { hook, commit, only: 'a', expectedOptions }, '写了参数 expectedOptions 就须写参数 project 或 instance、only');
+  await said('run-workflows', { hook, commit, project, expectedOptions }, '写了参数 expectedOptions 就须写参数 project、only');
+  await said('fast-forward-repo', { branch: 'main', commit, instance }, null);
+  for (const [action, rest] of [['hook-joiners', { hook, commit }], ['run-workflows', { hook, commit }], ['fast-forward-repo', { branch: 'main', commit }]]) {
+    await said(action, { ...rest, project }, null);
+    await said(action, { ...rest, project, instance }, '的参数 project、instance 只能写一个');
+    await said(action, { ...rest, project: '=inputs.project', instance: '=inputs.instance' }, '的参数 project、instance 只能写一个');
+  }
+});
+
 test('FEEL and durations are read as Coda reads them, and the schemas say the names the dialect has', () => {
   assert.equal(feelProblem('=review.verdict = "APPROVE"'), null);
   assert.equal(feelProblem('还在验证：{{verifying.what}}'), null);
@@ -362,8 +404,8 @@ test('hook-joiners and run-workflows take an optional project, which needs the c
     <sequenceFlow id="f" sourceRef="start" targetRef="go" />
     <serviceTask id="go" coda:action="${action}"><extensionElements>${params}</extensionElements></serviceTask>`);
   const param = (name, value) => `<coda:param name="${name}" value="${value}" />`;
-  assert.deepEqual(CODA_ACTIONS['hook-joiners'], ['hook', 'commit', 'project', 'before', 'pr']);
-  assert.deepEqual(CODA_ACTIONS['run-workflows'], ['hook', 'only', 'commit', 'inputs', 'project', 'expectedOptions', 'before', 'pr']);
+  assert.deepEqual(CODA_ACTIONS['hook-joiners'], ['hook', 'commit', 'project', 'instance', 'before', 'pr']);
+  assert.deepEqual(CODA_ACTIONS['run-workflows'], ['hook', 'only', 'commit', 'inputs', 'project', 'instance', 'expectedOptions', 'before', 'pr']);
   // hook-joiners: the old use stays, project needs commit and hook, as a value or an expression.
   const joiners = params => workflowProblem(task('hook-joiners', params), 'w');
   assert.equal(await joiners(param('hook', 'after-merge')), null);
@@ -387,8 +429,8 @@ test('hook-joiners and run-workflows take an optional project, which needs the c
   assert.equal(await run(param('hook', 'after-merge') + param('project', 'p1') + param('commit', 'abcdef1') + param('expectedOptions', '=joiners.optionsDigest')),
     'go：coda:action run-workflows 写了参数 expectedOptions 就须写参数 project、only');
   assert.equal(await run(param('hook', 'after-merge') + param('only', 'a') + param('expectedOptions', '=joiners.optionsDigest')),
-    'go：coda:action run-workflows 写了参数 expectedOptions 就须写参数 project、only');
-  assert.equal(await run(param('hook', 'after-merge') + param('expectedOptions', 'x')), 'go：coda:action run-workflows 写了参数 expectedOptions 就须写参数 project、only');
+    'go：coda:action run-workflows 写了参数 expectedOptions 就须写参数 project 或 instance、only');
+  assert.equal(await run(param('hook', 'after-merge') + param('expectedOptions', 'x')), 'go：coda:action run-workflows 写了参数 expectedOptions 就须写参数 project 或 instance、only');
 });
 
 test('hook-joiners and run-workflows take the start of a change, which needs its end, and its PR, which needs the start', async () => {
@@ -412,7 +454,7 @@ test('fast-forward-repo requires branch and commit, with optional project and re
     <sequenceFlow id="f" sourceRef="start" targetRef="sync" />
     <serviceTask id="sync" coda:action="fast-forward-repo">${params ? `<extensionElements>${params}</extensionElements>` : ''}</serviceTask>`);
   const param = (name, value) => `<coda:param name="${name}" value="${value}" />`;
-  assert.deepEqual(CODA_ACTIONS['fast-forward-repo'], ['branch', 'commit', 'project', 'repo']);
+  assert.deepEqual(CODA_ACTIONS['fast-forward-repo'], ['branch', 'commit', 'project', 'instance', 'repo']);
   const check = params => workflowProblem(task(params), 'w');
   assert.equal(await check(param('branch', 'main') + param('commit', 'abcdef1234567890abcdef1234567890abcdef12')), null);
   assert.equal(await check(param('branch', 'main') + param('commit', 'abcdef1') + param('project', 'p1')), null);
@@ -422,5 +464,5 @@ test('fast-forward-repo requires branch and commit, with optional project and re
   assert.equal(await check(param('branch', 'main')), 'sync：coda:action fast-forward-repo 须写参数 commit');
   assert.equal(await check(param('commit', 'abcdef1')), 'sync：coda:action fast-forward-repo 须写参数 branch');
   assert.equal(await check(param('branch', 'main') + param('commit', 'abcdef1') + param('path', '/tmp/x')),
-    'sync：coda:action fast-forward-repo 只接受参数 branch、commit、project、repo');
+    'sync：coda:action fast-forward-repo 只接受参数 branch、commit、project、instance、repo');
 });

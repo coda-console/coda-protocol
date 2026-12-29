@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/environment-changes-v2.schema.json",
+  "title": "Changes of an environment workspace, version 2",
+  "description": "valid：每份都是合法的清单（workflow/environment-changes-v2.json 加它说不出的规则）。invalid：每条从 from 指的那份起，先删 remove 的全部 JSON Pointer，再写 set 的全部值，改完必须不合法；指向数组末尾之后一位的是追加。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["valid", "invalid"],
+  "properties": {
+    "valid": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["version", "workspaceId", "environmentId", "members"],
+        "properties": {
+          "version": {"const": 2},
+          "workspaceId": {"type": "string", "minLength": 1},
+          "environmentId": {"type": "string", "minLength": 1},
+          "members": {"type": "array", "minItems": 1, "items": {"type": "object"}}
+        }
+      }
+    },
+    "invalid": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "from"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "from": {"type": "string", "minLength": 1},
+          "set": {"type": "object", "minProperties": 1, "propertyNames": {"pattern": "^/"}, "additionalProperties": true},
+          "remove": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^/"}}
+        },
+        "anyOf": [
+          {"type": "object", "required": ["set"], "properties": {"set": true}},
+          {"type": "object", "required": ["remove"], "properties": {"remove": true}}
+        ]
+      }
+    }
+  }
+}

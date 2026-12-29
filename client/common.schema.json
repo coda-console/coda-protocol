@@ -1490,8 +1490,66 @@
         "id": {"description": "持有机分配。新增的实例省略它。", "type": "string", "minLength": 1},
         "plugin": {"type": "string", "minLength": 1},
         "name": {"$ref": "#/$defs/env4Name"},
-        "config": {"type": "object", "additionalProperties": {"$ref": "#/$defs/env4ConfigEntry"}}
+        "config": {"type": "object", "additionalProperties": {"$ref": "#/$defs/env4ConfigEntry"}},
+        "source": {
+          "description": "是对象时说明来自哪个候选（env4InstanceSource）。不是对象的是旧草稿自带的扩展键，原样收下、原样带回，不作重验的线索。",
+          "if": {"type": "object"},
+          "then": {"$ref": "#/$defs/env4InstanceSource"}
+        }
       }
+    },
+    "env4InstanceSource": {
+      "description": "这个实例从哪个候选来。它是持有机 write 时重验的线索，不是许可。以前存下的实例没有它。",
+      "oneOf": [
+        {"$ref": "#/$defs/env4PathSource"},
+        {"$ref": "#/$defs/env4InstalledSource"},
+        {"$ref": "#/$defs/env4SharedSource"},
+        {"$ref": "#/$defs/env4BuiltinSource"}
+      ]
+    },
+    "env4PathSource": {
+      "description": "本机的目录或仓。重验：目录还在，仍是同一个仓。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "path"],
+      "properties": {
+        "kind": {"enum": ["directory", "repository"]},
+        "path": {"$ref": "#/$defs/env4Path"},
+        "projectId": {"description": "没登记的是 null。", "type": ["string", "null"], "minLength": 1}
+      }
+    },
+    "env4InstalledSource": {
+      "description": "本机已装的插件。packageVersion 与 sourceRef 至少有一项。重验：还装着，版本或来源对得上。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": {"const": "installed-plugin"},
+        "packageVersion": {"type": "string", "minLength": 1},
+        "sourceRef": {"type": "string", "minLength": 1}
+      },
+      "anyOf": [
+        {"type": "object", "required": ["packageVersion"], "properties": {"packageVersion": true}},
+        {"type": "object", "required": ["sourceRef"], "properties": {"sourceRef": true}}
+      ]
+    },
+    "env4SharedSource": {
+      "description": "别的机器分享来的插件。重验：授权此刻有效。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "providerMachineId", "grantRef"],
+      "properties": {
+        "kind": {"const": "shared-plugin"},
+        "providerMachineId": {"type": "string", "minLength": 1},
+        "grantRef": {"type": "string", "minLength": 1}
+      }
+    },
+    "env4BuiltinSource": {
+      "description": "宿主内置、可重复挂载的类型，如 timer。重验：类型存在，配置里引用的目标有效。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "type"],
+      "properties": {"kind": {"const": "builtin"}, "type": {"type": "string", "minLength": 1}}
     },
     "env4Spec": {
       "description": "一层的完整定义。不认识的键（顶层、实例、参数声明里）原样保留：客户端以读到的原始 JSON 为底稿只改编辑过的键，持有机不得丢掉，只校验自己认识的。可选文本清空时省略键。根没有 parentId。",
@@ -1715,6 +1773,30 @@
           }
         },
         "workspaceCount": {"type": "integer", "minimum": 0}
+      }
+    },
+    "env4InstanceUse": {
+      "description": "本层的这个实例为什么不能移除。required：被上层或本层列为必需，id、name 是那一层的；in_use：正在被用，id、name 是用着它的，如定时、在跑的流程。blockers 是要先处理的对象，summary 是给人看的补充。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instanceId", "blockers"],
+      "properties": {
+        "instanceId": {"type": "string", "minLength": 1},
+        "blockers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "id", "name"],
+            "properties": {
+              "kind": {"enum": ["required", "in_use"]},
+              "id": {"type": "string", "minLength": 1},
+              "name": {"type": "string"},
+              "summary": {"type": "string"}
+            }
+          }
+        }
       }
     },
     "env4Blocker": {
@@ -1971,6 +2053,7 @@
       "properties": {"id": {"$ref": "#/$defs/env4Id"}, "revision": {"$ref": "#/$defs/env4Revision"}}
     },
     "env4WriteInput": {
+      "description": "整层写入。spec.instances 里没有 id 的是新增，由持有机分配；本层原有而这次没写的是移除，不能移除时拒绝 instance_in_use，什么也没做。",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "revision", "spec"],
@@ -2032,15 +2115,110 @@
     },
     "env4Secret": {"type": ["string", "null"], "minLength": 1},
     "env4SourcesInput": {
-      "description": "都不给：列出来源。path：查这个目录。id：旧的分支查询，只为兼容，候选读来源行的 configuration。path 与 id 不能同时给。",
+      "description": "四种问法，字段不能混用。都不给：列出目录和仓。path：查这个目录。这两种只答旧的行（没有 kind）。id：旧的分支查询，只为兼容，候选读来源行的 configuration。environmentId 加 kinds：列出能挂到这一层的这几类候选，答带 kind 的行。",
       "oneOf": [
         {"type": "object", "additionalProperties": false, "required": [], "properties": {}},
         {"type": "object", "additionalProperties": false, "required": ["path"], "properties": {"path": {"$ref": "#/$defs/env4Path"}}},
-        {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1}}}
+        {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1}}},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["environmentId", "kinds"],
+          "properties": {
+            "environmentId": {"$ref": "#/$defs/env4Id"},
+            "kinds": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/env4SourceKind"}}
+          }
+        }
+      ]
+    },
+    "env4SourceKind": {
+      "description": "候选的类别：本机目录、本机仓、本机已装的插件、别的机器分享来的插件、宿主内置类型。",
+      "enum": ["directory", "repository", "installed-plugin", "shared-plugin", "builtin"]
+    },
+    "env4SourceDraft": {
+      "description": "带 kind 的行里的草稿，加进 spec.instances 的起点。没有 ID，由持有机在 write 时分配；source 必带，说明来自哪个候选。config 只有结构上的默认值，configuration 里 required 而草稿没给值的项（如 timer 的 flow）先由用户补填，再 write。",
+      "type": "object",
+      "required": ["plugin", "config", "source"],
+      "properties": {
+        "id": false,
+        "plugin": {"type": "string", "minLength": 1},
+        "name": {"$ref": "#/$defs/env4Name"},
+        "config": {"type": "object", "additionalProperties": {"$ref": "#/$defs/env4ConfigEntry"}},
+        "source": {"$ref": "#/$defs/env4InstanceSource"}
+      }
+    },
+    "env4SourceRow": {
+      "description": "能挂到一层的一个候选，只答带 kinds 的查询。它是线索，不是许可：write 时持有机一律重验。repeatable：同一层能不能再挂一份；为 false 又已在本层的，由客户端按 contents 标注。repeatable 为 false 的同层只能有一份，是不是同一份：installed-plugin 看 instance.plugin，shared-plugin 看 providerMachineId 加 grantRef。instance.source 必带，kind 与这一行带的各字段都同这一行。configuration 与 contents 里实例的同一形状。",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id", "name", "repeatable", "path", "projectId", "instance", "configuration"],
+          "properties": {
+            "kind": {"enum": ["directory", "repository"]},
+            "id": {"description": "只在本机有效。", "type": "string", "minLength": 1},
+            "name": {"type": "string"},
+            "repeatable": {"const": true},
+            "path": {"$ref": "#/$defs/env4Path"},
+            "projectId": {"description": "没登记的是 null。", "type": ["string", "null"], "minLength": 1},
+            "instance": {"$ref": "#/$defs/env4SourceDraft", "type": "object", "properties": {"source": {"$ref": "#/$defs/env4PathSource"}}},
+            "configuration": {"type": "array", "items": {"$ref": "#/$defs/env4Configuration"}}
+          }
+        },
+        {
+          "description": "packageVersion 与 sourceRef 至少有一项。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id", "name", "repeatable", "instance", "configuration"],
+          "properties": {
+            "kind": {"const": "installed-plugin"},
+            "id": {"type": "string", "minLength": 1},
+            "name": {"type": "string"},
+            "repeatable": {"const": false},
+            "packageVersion": {"type": "string", "minLength": 1},
+            "sourceRef": {"type": "string", "minLength": 1},
+            "instance": {"$ref": "#/$defs/env4SourceDraft", "type": "object", "properties": {"source": {"$ref": "#/$defs/env4InstalledSource"}}},
+            "configuration": {"type": "array", "items": {"$ref": "#/$defs/env4Configuration"}}
+          },
+          "anyOf": [
+            {"type": "object", "required": ["packageVersion"], "properties": {"packageVersion": true}},
+            {"type": "object", "required": ["sourceRef"], "properties": {"sourceRef": true}}
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id", "name", "repeatable", "providerMachineId", "grantRef", "instance", "configuration"],
+          "properties": {
+            "kind": {"const": "shared-plugin"},
+            "id": {"type": "string", "minLength": 1},
+            "name": {"type": "string"},
+            "repeatable": {"const": false},
+            "providerMachineId": {"type": "string", "minLength": 1},
+            "providerMachineName": {"type": "string", "minLength": 1},
+            "grantRef": {"type": "string", "minLength": 1},
+            "instance": {"$ref": "#/$defs/env4SourceDraft", "type": "object", "properties": {"source": {"$ref": "#/$defs/env4SharedSource"}}},
+            "configuration": {"type": "array", "items": {"$ref": "#/$defs/env4Configuration"}}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id", "name", "repeatable", "type", "instance", "configuration"],
+          "properties": {
+            "kind": {"const": "builtin"},
+            "id": {"type": "string", "minLength": 1},
+            "name": {"type": "string"},
+            "repeatable": {"const": true},
+            "type": {"description": "内置类型名，如 timer。", "type": "string", "minLength": 1},
+            "instance": {"$ref": "#/$defs/env4SourceDraft", "type": "object", "properties": {"source": {"$ref": "#/$defs/env4BuiltinSource"}}},
+            "configuration": {"type": "array", "items": {"$ref": "#/$defs/env4Configuration"}}
+          }
+        }
       ]
     },
     "env4Source": {
-      "description": "可以挂的一个来源。instance 是可以直接加进 spec.instances 的草稿（没有 ID）；configuration 与 contents 里实例的同一形状，放法、起点的候选和默认值都在这里。没有分支的目录没有 worktree 这个放法，也没有起点。",
+      "description": "可以挂的一个目录或仓，只答不带 kinds 的查询。instance 是可以直接加进 spec.instances 的草稿（没有 ID）；configuration 与 contents 里实例的同一形状，放法、起点的候选和默认值都在这里。没有分支的目录没有 worktree 这个放法，也没有起点。",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name", "path", "projectId", "instance", "configuration"],
@@ -2068,7 +2246,15 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["sources"],
-          "properties": {"sources": {"type": "array", "items": {"$ref": "#/$defs/env4Source"}}}
+          "properties": {
+            "sources": {
+              "description": "整份同一种行：问法带 kinds 的是 env4SourceRow，不带的是 env4Source。",
+              "anyOf": [
+                {"type": "array", "items": {"$ref": "#/$defs/env4Source"}},
+                {"type": "array", "items": {"$ref": "#/$defs/env4SourceRow"}}
+              ]
+            }
+          }
         },
         {
           "description": "只答 sources({id})。没有分支时 default 是 null。",
@@ -2144,7 +2330,7 @@
       "properties": {"parameter": {"type": "string", "minLength": 1}, "field": {"type": "string", "minLength": 1}}
     },
     "env4Refusal": {
-      "description": "@4 操作与环境开场的拒绝。environment_in_use 恒带最新的 details（同 removal）；能定位到字段的带 {parameter, field}；其余不带。message 与 details 不含密钥。",
+      "description": "@4 操作与环境开场的拒绝。environment_in_use 恒带最新的 details（同 removal）；instance_in_use 只答 write 移除本层实例，恒带 details（哪个实例、被什么挡住）；能定位到字段的带 {parameter, field}；其余不带。message 与 details 不含密钥。",
       "type": "object",
       "required": ["code", "message"],
       "properties": {
@@ -2155,7 +2341,15 @@
       },
       "if": {"type": "object", "properties": {"code": {"const": "environment_in_use"}}},
       "then": {"type": "object", "required": ["effects", "details"], "properties": {"effects": {"const": "none"}, "details": {"$ref": "#/$defs/env4Removal"}}},
-      "else": {"type": "object", "properties": {"details": {"$ref": "#/$defs/fieldDetails"}}}
+      "else": {
+        "if": {"type": "object", "properties": {"code": {"const": "instance_in_use"}}},
+        "then": {
+          "type": "object",
+          "required": ["effects", "details"],
+          "properties": {"message": {"type": "string", "minLength": 1}, "effects": {"const": "none"}, "details": {"$ref": "#/$defs/env4InstanceUse"}}
+        },
+        "else": {"type": "object", "properties": {"details": {"$ref": "#/$defs/fieldDetails"}}}
+      }
     },
     "env4ResultBody": {
       "description": "@4 操作成功的整个回包。封闭：result 之外多一个键就不合法。result 的形状由操作与调用方定。",

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/workflow-v2.schema.json",
+  "title": "Workflows and runs of an environment (coda/workflow@2, coda/workflow-run@2)",
+  "description": "workflows、runs：两种记录的样例，各自独立，spec 与 status 合各自的协议定义。calls：一次操作的 input 与 result。invalid：每条把 at 指的那个样例在 path 处改成 value（remove 为 true 则删去），改完必须不合法。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["workflows", "runs", "calls", "invalid"],
+  "properties": {
+    "workflows": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "spec", "status"],
+        "properties": {"id": {"type": "string", "minLength": 1}, "spec": {"type": "object"}, "status": {"type": "object"}}
+      }
+    },
+    "runs": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "spec", "status"],
+        "properties": {"id": {"type": "string", "minLength": 1}, "spec": {"type": "object"}, "status": {"type": "object"}}
+      }
+    },
+    "calls": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["protocol", "operation", "input", "result"],
+        "properties": {
+          "protocol": {"enum": ["coda/workflow@2", "coda/workflow-run@2"]},
+          "operation": {"type": "string", "minLength": 1},
+          "input": {"type": "object"},
+          "result": {"type": "object"}
+        }
+      }
+    },
+    "invalid": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "name", "path"],
+        "properties": {
+          "at": {"type": "string", "pattern": "^/(?:workflows|runs|calls)/"},
+          "name": {"type": "string", "minLength": 1},
+          "path": {"type": "string", "pattern": "^/"},
+          "value": true,
+          "remove": {"const": true}
+        },
+        "oneOf": [
+          {"type": "object", "required": ["value"], "properties": {"value": true}},
+          {"type": "object", "required": ["remove"], "properties": {"remove": true}}
+        ]
+      }
+    }
+  }
+}

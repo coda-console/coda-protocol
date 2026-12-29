@@ -38,6 +38,8 @@
       "properties": {
         "project": {"type": "string", "maxLength": 4000, "anyOf": [{"pattern": "^\\s*="}, {"pattern": "^(?!\\s*=)(?![\\s\\S]*\\{\\{)[\\s\\S]*\\S"}], "x-feel": true,
           "description": "coda:project 须为非空的项目名或项目 ID，或「=」开头的 FEEL 表达式"},
+        "instance": {"type": "string", "maxLength": 4000, "anyOf": [{"pattern": "^\\s*="}, {"pattern": "^(?!\\s*=)(?![\\s\\S]*\\{\\{)[\\s\\S]*\\S"}], "x-feel": true,
+          "description": "coda:instance 须为非空的仓实例 ID，或「=」开头的 FEEL 表达式"},
         "commit": {"type": "string", "maxLength": 4000, "anyOf": [{"pattern": "^\\s*="}, {"pattern": "^[0-9a-f]{7,40}$"}], "x-feel": true,
           "description": "coda:commit 须为 7–40 位小写十六进制提交 SHA，或「=」开头的 FEEL 表达式"}
       }
@@ -67,12 +69,6 @@
         "status": {"type": "string", "pattern": "\\S", "maxLength": 200, "x-feel": true, "description": "coda:status 须为 1–200 个字符"},
         "expect": {"type": "string", "anyOf": [{"pattern": "^\\s*=", "maxLength": 200}, {"maxLength": 200, "x-duration": true}], "x-feel": true,
           "description": "coda:expect 须为 ISO 8601 时长，如 PT1H，或读出时长的表达式"}
-      }
-    },
-    "StartEventProperties": {
-      "type": "object",
-      "properties": {
-        "scope": {"enum": ["project", "machine"], "description": "coda:scope 只能是 project、machine"}
       }
     },
     "EndEventProperties": {

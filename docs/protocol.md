@@ -940,14 +940,31 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 | `list` | `{}` | `{environments[]}` | 每行 `id,parentId,name,icon,summary,revision`，根的 `parentId` 是 null |
 | `contents` | `{id,answers?}` | 机主得 `env4Contents`，访客得 `env4VisitorContents` | 答案变了带 `answers` 再读，`open` 随之变。`open` 必有 |
 | `act` | `{revision,action}` | `{id,revision}` | `switch-layer`、`switch-instance`、`switch-item`、`write-field`；`mode` 为 `ask` 时不带 `value` |
-| `write` | `{id,revision,spec}` | `{id,revision,spec}` | `revision:null` 是新建，ID 由客户端生成。更新发整层 |
+| `write` | `{id,revision,spec}` | `{id,revision,spec}` | `revision:null` 是新建，ID 由客户端生成。更新发整层：没有 ID 的实例是新增，没写的本层实例是移除；不能移除时拒绝 `instance_in_use` |
 | `remove` | `{id,revision}` | `{id}` | 还有下层、有效授权或在用定时，拒绝 `environment_in_use`，`details` 是最新的 `removal` |
 | `write-secrets` | `{id,revision,instanceId,changes[]}` | `{id,revision}` | 值是非空字符串，null 清除；表格单元格另带 `row`、`column` |
-| `sources` | `{}`、`{path}` 或 `{id}` | `{sources[]}`；`{id}` 得 `{branches,default}` | 候选从来源行的 `configuration` 取。`{id}` 只为兼容 |
+| `sources` | `{}`、`{path}`、`{id}` 或 `{environmentId,kinds[]}` | `{sources[]}`；`{id}` 得 `{branches,default}` | 四种问法不能混用。前两种只列目录和仓，行里没有 `kind`；带 `kinds` 的按类别列，见下文「候选」。候选从来源行的 `configuration` 取。`{id}` 只为兼容 |
 
-**拒绝**　形状是 `env4Refusal`。都可能是 `forbidden`、`invalid_input`；已有的层可能是 `not_found`、`revision_conflict`。上层写死、项没传到本层、依赖没选、删根、工作区回收失败是 `invalid_state`；增装或卸载挂载以外的实例是 `unsupported`。能定位到字段的带 `details:{parameter,field}`。
+**拒绝**　形状是 `env4Refusal`。都可能是 `forbidden`、`invalid_input`；已有的层可能是 `not_found`、`revision_conflict`。上层写死、项没传到本层、依赖没选、删根、工作区回收失败是 `invalid_state`；能定位到字段的带 `details:{parameter,field}`。`write` 移除本层的一个实例，而它被上层或本层列为必需，或正在被用，是 `instance_in_use`：什么也没做（`effects:"none"`），`message` 直接给人看，`details:{instanceId,blockers[]}`，每个 `blocker` 是 `{kind,id,name,summary?}`，`kind` 为 `required`（要求它的那一层）或 `in_use`（用着它的定时、流程等）。先处理完再重试，客户端不自己拆。`instanceId` 必须是这次移除的一个：持有机拿旧 `revision` 那一层的实例集合，减去提交的 `spec.instances`，差集就是这次要移除的，只在其中找。`in_use` 的 `blocker` 要在这次写入之后仍然存在；同一次 `write` 里一起移除的定时不挡住它的目标。6.110.0 以前的后端对增装或卸载挂载以外的实例答 `unsupported`。
 
-**整层保存**　客户端以读到的原始 JSON `spec` 为底稿，只改编辑过的键，不认识的键（顶层、实例、参数声明里）原样带回；持有机不得丢掉。新增的实例不带 ID，由持有机给。移除挂载只需从 `instances` 删掉那一项，引用它的开关由持有机清理，客户端不用管，留在 `switches` 里也不算错。加参数时按 `parameterTypes[].fields` 一次写好声明和 `defaults`；`defaults` 只给默认值，写死由下层 `fills` 表达。只有 `choice` 类型带 `options`，它的字段是 `value`。
+**整层保存**　客户端以读到的原始 JSON `spec` 为底稿，只改编辑过的键，不认识的键（顶层、实例、参数声明里）原样带回；持有机不得丢掉。新增的实例不带 ID，由持有机给。移除本层的任何实例都是从 `instances` 删掉那一项，引用它的开关由持有机清理，客户端不用管，留在 `switches` 里也不算错。加参数时按 `parameterTypes[].fields` 一次写好声明和 `defaults`；`defaults` 只给默认值，写死由下层 `fills` 表达。只有 `choice` 类型带 `options`，它的字段是 `value`。
+
+**候选**　`sources({environmentId,kinds})` 列出能挂到那一层的候选，`kinds` 是要哪几类（非空、不重复）。每行都有 `kind`、`id`、`name`、`repeatable`、`instance`、`configuration`，另按类别带重验要用的字段：
+
+| `kind` | 是什么 | 另带 | `repeatable` | `write` 时持有机重验 |
+| --- | --- | --- | --- | --- |
+| `directory`、`repository` | 本机目录、仓 | `path`、`projectId`（没登记是 null） | `true` | 目录还在，仍是同一个仓 |
+| `installed-plugin` | 本机已装的插件 | `packageVersion`、`sourceRef` 至少一项 | `false` | 还装着，版本或来源对得上 |
+| `shared-plugin` | 别的机器分享来的插件 | `providerMachineId`、`grantRef`，可有 `providerMachineName` | `false` | 授权此刻有效 |
+| `builtin` | 宿主内置类型，如 `timer` | `type` | `true` | 类型存在，配置里引用的目标有效 |
+
+候选只是线索，不是许可：`write` 时一律重验。`instance` 是要加进 `spec.instances` 的草稿，没有 `id`；它的 `source` 必带：`kind` 和上表「另带」的重验字段，这一行有什么就写什么，值相同（只有 `providerMachineName` 是给人看的，不写），随实例存下。以前存下的实例没有 `source`，照常有效。不带 `kinds` 的旧行不受这条约束，草稿的形状同 6.109.0；`write` 收实例时，`source` 不是对象的当作旧草稿自带的扩展键，照收照存，是对象的才按来源核对。
+
+草稿的 `config` 只有结构上的默认值，不保证能直接 `write`：`configuration` 里 `required` 而草稿没给值的项，先由用户在客户端补填。例如 `timer` 的草稿有 `time` 的默认值，没有 `flow`，选了流程才能写入。
+
+`repeatable:false` 的在同一层只能挂一份。是不是同一份，`installed-plugin` 看插件 ID（`instance.plugin`，不看版本），`shared-plugin` 看 `(providerMachineId, grantRef)`；`write` 时持有机按同样的身份去重。已在本层的由客户端按 `contents` 里 `spec.instances` 的这两样标注，不从结果里藏掉。
+
+**定时**　定时是内置类型 `timer` 的实例，只有挂着它才会排期，流程里的 `timeCycle` 只是建议。它没有专门的页面，两项设置用通用控件：`time` 是周期（文本），`flow` 是目标（单选）。`flow` 的值是 `[实例 ID, 流程名]` 的紧凑 JSON 文本，如 `["inst-1","clean-uploads"]`，实例是流程定义所在的那个，所以同名流程不会互相顶替。`time` 是无限重复的 ISO 8601 间隔，至少 5 分钟，与 `timeCycle` 字面量同一条规则，不收 `=vars...` 表达式；只有一种写法：以 `R/` 开头，不留空白，`R-1/PT6H` 不收。JS 用 `@coda-console/protocol/timer` 编解码与校验，其他语言照[共用向量](../vectors/README.md#timer-target)；客户端只把候选的 `id` 原样写回，用不着解它。
 
 **设置描述**　`configuration` 只说怎么画、能填什么，不带值：普通值读 `spec` 里的 `config`，密钥在那里只有 `{secret:true}`，表格里填过的密钥单元格列在 `presentSecrets`。上层来的实例到它的来源层改。挂载带 `placement:"workspace"` 和 `path`，上层挂的也带。来源行的 `configuration` 是同一个形状；没有分支的目录没有 worktree 这个放法，也没有起点。
 
@@ -956,6 +973,29 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 **访客**　只能调 `contents`。先核身份与授权，再看答案；没有这个环境和没有授权是同一份 404。回包是独立、封闭的 `env4VisitorContents`，多一个字段就不合法，持有机发出前按它校验（操作的 result 同时容得下两种回包，单靠它挡不住漏裁剪）。
 
 **变了怎么知道**　没有新通道：变化流第 2 版的 `records["coda/work-environment@4"]` 列出变过的环境 ID，上层一改，受影响的下层也列出。见[变化流](../client/README.md#变化流changes)。
+
+## coda/workflow@2 与 coda/workflow-run@2
+
+[流程](../schemas/protocol/v1/workflow-v2.json)导出为 `WORKFLOW_V2_PROTOCOL`，[流程运行](../schemas/protocol/v1/workflow-run-v2.json)导出为 `WORKFLOW_RUN_V2_PROTOCOL`，由宿主登记、持有和写入，样例见[共用向量](../vectors/README.md#workflow-v2)。`@1` 说的是「目录里的流程」，由宿主自己定义，不在本包里；`@2` 说的是「某个环境里、某个实例带来的流程」。
+
+**归属**　四个字段都是文字，写了就不能为空：
+
+| 字段 | 是什么 | `coda/workflow@2` | `coda/workflow-run@2` |
+| --- | --- | --- | --- |
+| `environment` | 哪个环境 | 必填 | 只有换到环境以前的历史运行没有 |
+| `workspace` | 用的哪个工作区 | 不带 | 没有工作区的省略 |
+| `instance` | 定义出自环境里的哪个仓实例或插件实例 | 可省 | 可省 |
+| `project` | 仓所在的项目 | 没有仓的省略 | 没有仓的省略 |
+
+同名流程靠 `instance` 区分；同一个仓挂在两个环境里是两条流程。机器根上的定时没有仓：`project` 省略，`commit`、`ref` 是 null，不拿空串或假的项目 ID 填。
+
+**历史运行**　`spec` 没有 `environment` 的运行只读：读的操作和日志照常，`cancel`、`renew`、`resume`、`task`、`message` 一律拒绝。
+
+**定时**　流程自己不排期。`spec.schedule` 只有 `cycle`，是流程里 `timeCycle` 给出的建议周期；没有 `once`，`status` 里也没有排期。真正的定时是环境里的 `timer` 实例，见[上文](#codawork-environment4)。
+
+**设置**　`save-settings` 只存会话自己的（`scope` 只有 `"session"`）。环境里的设置写在环境记录里，由 `coda/work-environment@4` 的 `write` 改。`settings` 与 `save-settings` 的回包里，`enabled.source` 是 `session`、`environment`、`plugin`、`template` 之一；`inputs[].source` 是 `session`、`environment`、`template` 之一，插件设置不给输入取值，所以没有 `plugin`。两处都没有 `project`。刚为会话存下的项，来源是 `session`。
+
+其余的操作、权限组和 `log` 流与 `@1` 相同。
 
 ## coda/agent-sandbox@1
 
@@ -1590,8 +1630,8 @@ appendParameters(thread, [['mode', 'read only']]); // …?mode=read%20only，返
 | `coda.agent/quota` | `coda/agent-quota@1` | — | — |
 | `coda.model/source` | — | `openai-completions`、`openai-responses`、`anthropic-messages`、`openai-speech`、`gemini-generate` | — |
 | `coda.model/receiver` | `coda/model-receiver@1` | — | — |
-| `coda.workflow/workflow` | `coda/workflow@1` | — | — |
-| `coda.workflow/run` | `coda/workflow-run@1` | — | `workflow-runs` |
+| `coda.workflow/workflow` | `coda/workflow@1`、`coda/workflow@2` | — | — |
+| `coda.workflow/run` | `coda/workflow-run@1`、`coda/workflow-run@2` | — | `workflow-runs`（`coda/workflow-run@1`） |
 | `coda.workflow/group` | `coda/group@1` | — | — |
 | `coda.run/run` | `coda/run@1` | — | — |
 | `coda.card/card` | `coda/card@1` | — | `cards` |

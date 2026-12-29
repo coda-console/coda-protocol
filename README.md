@@ -8,7 +8,7 @@ Coda 与插件之间的约定，Coda 和插件都引用它，独立演进：
 - **流程方言**（`workflow/`）：项目和插件的流程（`.coda/workflows/*.bpmn`，BPMN 2.0）在 Coda 的命名空间 `https://coda.pub/schema/bpmn/1.0` 里能写什么。`moddle.json` 是 `coda:` 属性与元素（bpmn-moddle 的描述格式），`values.json` 是每个值能写什么（每个 `coda:` 类型的属性组成的对象的 JSON Schema，一个元素里同种 `coda:` 元素成组的 schema），`actions.json` 是 `coda:action` 的各个动作和它们接受的参数，`dialect.json` 是 Coda 自己发的事件、步骤失败的错误码、表达式能读的运行变量和运行的输入能是哪些类型。`workflow.mjs` 用它们读一份流程：方言里没有的、值不合 schema 的都拒绝，说法是「位置：schema 对那里的说明」。值的 schema 用清单的那几个关键字，另加三个：`x-feel`（是 FEEL：「=」开头是表达式，否则文字里的 `{{ … }}` 是，按这份流程里的名字读得通）、`x-duration`（ISO 8601 时长，不为负）、`x-number`（文字换算成数字是个有限的数）。`structure.json` 声明流程结构规则，`structure.mjs` 负责跨节点检查。
 - **Agent 接入扩展**（`schemas/agent/`、`agent.mjs`、`docs/agent-protocol.md`）：Coda 怎样用 ACP 接 Agent，以及 Coda 加的扩展（会话指令、插话、`_coda/wait`、`_coda/quota` 账号额度、`_coda/session/state` 会话状态对账、执行失败、工具调用的审核、配置探测）。
 - [目录封装助手好友接入 v1](docs/friend-packaged-access-v1.md) 随包提供独立定义、校验器和固定向量，尚未上线。
-- **共用测试向量**（`vectors/`）：后端与各客户端各自对照同一版本核对自己的实现：会话历史的 kind 清单、JCS 规范化、好友邀请封装、composer 协议样例、遥测 `gap` 事件、插件页面桥 `window.coda` 按 API Level 的成员、好友委托身份与资源授权（`friend-resource-grant`）、对象地址与旧引用（`address`、`address-failures`）。每个向量有一份 JSON 正本，[好友事实](docs/friend-graph.md) `friend-graph-v1` 没有单独的向量文件 schema，说明见 [`vectors/README.md`](vectors/README.md)；JS 用 `@coda-console/protocol/vectors/<名字>.json` 导入，Swift 直接读文件。
+- **共用测试向量**（`vectors/`）：后端与各客户端各自对照同一版本核对自己的实现：会话历史的 kind 清单、JCS 规范化、好友邀请封装、composer 协议样例、遥测 `gap` 事件、插件页面桥 `window.coda` 按 API Level 的成员、好友委托身份与资源授权（`friend-resource-grant`）、对象地址与旧引用（`address`、`address-failures`）、环境里定时的写法（`timer-target`）、环境工作区的改动清单（`environment-changes-v2`）、环境里的流程与运行（`workflow-v2`）。每个向量有一份 JSON 正本，[好友事实](docs/friend-graph.md) `friend-graph-v1` 没有单独的向量文件 schema，说明见 [`vectors/README.md`](vectors/README.md)；JS 用 `@coda-console/protocol/vectors/<名字>.json` 导入，Swift 直接读文件。
 - **客户端与后端的 HTTP 契约**（`client/`）：客户端只靠它与后端对话、不读后端源码。按客户端实际调用点整理的操作清单（方法、路径、认证、请求与响应的 JSON Schema、错误、版本或能力条件、样例）、共用定义与推送载荷，正文写明变化流、列表版本协商、历史分页、写操作身份与三种版本各自的含义，说明见 [`client/README.md`](client/README.md)；JS 用 `@coda-console/protocol/client/<文件>` 导入，Swift 直接读文件。
 
 流程方言的 **结构规则**从 1.8.0 起也由 `readWorkflow` / `workflowProblem` 检查。`workflow/structure.json` 声明支持的顶层元素与不支持的流程元素、各位置的事件定义、`coda:` 属性的位置限制、任务与多实例的局部写法、脚本数量、定时间隔和生命周期等待类型。`rules` 使用 JSON Schema 检查节点的无环投影（原始标量属性与父级、事件种类等固定事实），复用 `newAjv()` 和已有关键字；`moddle.json` 的 `extends` 仍声明属性可附着的基础类型。`CODA_STRUCTURE` 导出同一份表。新增局部规则改数据，不增加校验器分支。
@@ -17,7 +17,7 @@ Coda 与插件之间的约定，Coda 和插件都引用它，独立演进：
 
 读取定义时原有的 Coda 结构规则已全部纳入协议。Coda 接入 1.8.0 后，`parseBpmn` 只需调用 `readWorkflow`，再把 `root` 编译成引擎、任务、调度和图所需的结构；运行时才能知道的表达式结果、动态字段引用、调度设置实际值及能力是否存在，仍由宿主在运行时检查。
 
-流程方言的 **挂点**是流程之间互相找到的方式：被调用的流程在自己的 extensionElements 里写 `<coda:join hook name? detail? default? order?/>` 加入一个挂点（`hook` 是小写字母开头的名字，一个流程每个挂点只加入一次），`name`、`detail` 是它作为勾选项时的名字与说明，`default` 是否默认勾上（只写 true 或 false：挂点的列表在任何运行之外读出），`order` 是整数，小的在前；`inputs` 是它要从卡片拿的自己的文字参数（`coda:input`，type 为 string，逗号或空格分隔，最多 4 个，读流程时检查），`joinInputNames(join)` 读出这些名字。宿主用动作 `hook-joiners` 列出一个挂点的加入者（勾选项形状，带上各自的 `inputs`，可直接给 `coda:optionList`），用 `run-workflows` 的 `hook`（必写）调用它们，`only` 只调用勾中的几个。挂点名是普通字符串，传哪些参数、怎么选由声明它的宿主写在自己的说明里。流程属性 `coda:mergedOnly` 说它是否只运行已合并进默认分支的提交，不写为 false（任何提交都能跑）。`callActivity` 另有两个可选属性指明被调用的流程在哪里找：`coda:project` 是目标项目名或项目 ID（非空；不写则沿用父运行所在的项目），`coda:commit` 是目标提交（7–40 位小写十六进制 SHA；不写则同项目沿用既有的查找规则，跨项目取目标仓远端默认分支）。两者都可写静态值，或「=」开头的 FEEL 表达式（如 `=inputs.project`、`=prepare.client_sha`），文字里不收 `{{ … }}`；可只写 `coda:commit` 而不写 `coda:project`，也可与 `calledElement`、`coda:param` 并用；仍须有合法的 `calledElement`，仍不能在 `callActivity` 上写 `coda:output`，写在 `callActivity` 之外的节点或 process 上算无法识别。方言只检查写法与 FEEL 语法：项目与提交能否解析、提交是否在目标仓里、以及被调用流程声明了 `coda:mergedOnly` 时它是否已合并进默认分支，都由宿主在调用时按目标项目核对。这两个属性是 6.48.0 新增的，旧宿主读到会当作无法识别的内容，要运行写了它们的流程，宿主须已实现这一语义。
+流程方言的 **挂点**是流程之间互相找到的方式：被调用的流程在自己的 extensionElements 里写 `<coda:join hook name? detail? default? order?/>` 加入一个挂点（`hook` 是小写字母开头的名字，一个流程每个挂点只加入一次），`name`、`detail` 是它作为勾选项时的名字与说明，`default` 是否默认勾上（只写 true 或 false：挂点的列表在任何运行之外读出），`order` 是整数，小的在前；`inputs` 是它要从卡片拿的自己的文字参数（`coda:input`，type 为 string，逗号或空格分隔，最多 4 个，读流程时检查），`joinInputNames(join)` 读出这些名字。宿主用动作 `hook-joiners` 列出一个挂点的加入者（勾选项形状，带上各自的 `inputs`，可直接给 `coda:optionList`），用 `run-workflows` 的 `hook`（必写）调用它们，`only` 只调用勾中的几个。挂点名是普通字符串，传哪些参数、怎么选由声明它的宿主写在自己的说明里。流程属性 `coda:mergedOnly` 说它是否只运行已合并进默认分支的提交，不写为 false（任何提交都能跑）。`callActivity` 另有三个可选属性指明被调用的流程在哪里找：`coda:project` 是目标项目名或项目 ID（非空；不写则沿用父运行所在的项目），`coda:commit` 是目标提交（7–40 位小写十六进制 SHA；不写时，写了 `coda:instance` 的取当前工作区里那个仓冻结的提交，不问远端，没有 `origin` 的本地仓也能用；用 `coda:project` 指到别的仓的取目标仓远端默认分支；都没写的，同一个仓沿用既有的查找规则）；`coda:instance` 是目标仓在运行所在环境里的仓实例 ID，与 `coda:project` 只能写一个，不看项目登记。三者都可写静态值，或「=」开头的 FEEL 表达式（如 `=inputs.project`、`=prepare.client_sha`），文字里不收 `{{ … }}`；可只写 `coda:commit` 而不写 `coda:project`，也可与 `calledElement`、`coda:param` 并用；仍须有合法的 `calledElement`，仍不能在 `callActivity` 上写 `coda:output`，三者写在 `callActivity` 之外的节点或 process 上算无法识别。方言只检查写法与 FEEL 语法：项目与提交能否解析、提交是否在目标仓里、以及被调用流程声明了 `coda:mergedOnly` 时它是否已合并进默认分支，都由宿主在调用时按目标项目核对。`coda:project`、`coda:commit` 是 6.48.0 新增的，`coda:instance` 是 6.110.0 新增的，旧宿主读到会当作无法识别的内容，要运行写了它们的流程，宿主须已实现这一语义。
 
 加入挂点时可以写 **触发条件**：触发方只说发生了什么，要不要跑由流程自己用一行 FEEL 判断。**目前宿主只检查和读出，不按它决定跑不跑；没写就是要跑；更早的 Coda 会忽略它。** 触发方用 `hook-joiners`、`run-workflows` 的 `before`、`commit`、`pr` 说清这次改动，条件只在写了 `before` 时求值，宿主接上以后才有。 条件写在独立的命名空间里，根元素上声明 `xmlns:trigger="https://coda.pub/schema/trigger/1.0"`（前缀可以换，认的是 URI）：
 
@@ -99,7 +99,7 @@ pointProblem(valueSchema, value, 'contributes.panels', 'plugin');
 ```js
 import {
   RUN_PROTOCOL, AGENT_PROTOCOL, AGENT_GATEWAY_PROTOCOL, SESSION_PROTOCOL, ENVIRONMENT_PROTOCOL, CARD_PROTOCOL, RESOURCE_PROTOCOL, CORE_PROTOCOLS,
-  RESOURCE_GRANT_PROTOCOL, SHARE_RECEIVER_PROTOCOL, WORK_ENVIRONMENT_PROTOCOL, WORK_ENVIRONMENT_V4_PROTOCOL, WORK_ENVIRONMENT_BLUEPRINT, AGENT_RUNTIME_PROTOCOL, RUNTIME_CATALOG_FIELDS, LOCAL_SEALED_BINDING,
+  RESOURCE_GRANT_PROTOCOL, SHARE_RECEIVER_PROTOCOL, WORK_ENVIRONMENT_PROTOCOL, WORK_ENVIRONMENT_V4_PROTOCOL, WORKFLOW_V2_PROTOCOL, WORKFLOW_RUN_V2_PROTOCOL, WORK_ENVIRONMENT_BLUEPRINT, AGENT_RUNTIME_PROTOCOL, RUNTIME_CATALOG_FIELDS, LOCAL_SEALED_BINDING,
   definitionProblem, ownedProtocolsProblem, runStatusProblem,
   invocationRequestProblem, invocationResponseProblem,
   parseProtocolName, formatProtocolName, protocolShortName,
@@ -160,6 +160,25 @@ const agent = parseAddress('coda://coda.agent/instance/0f1e2d3c-4b5a-4978-8a6b-5
 formatAddress(appendParameters(agent, [['model', 'a b']])); // '…/0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b?model=a%20b'
 recordOf(agent, 'coda/agent@1'); // { kind: 'coda/agent@1', id: '0f1e2d3c-…' }；ID 不是 UUID 或协议不对给 null
 decodeReference('coda://threads/0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b'); // { ok: true, value: { form: 'legacy', address, … } }，新旧引用都收
+```
+
+```js
+import { formatTimerTarget, parseTimerTarget, timerTargetProblem, timerCycleProblem } from '@coda-console/protocol/timer';
+
+// 环境里的定时（内置类型 `timer`）的两项设置。目标是「哪个实例的哪个流程」，只有一种写法；跨语言向量是 vectors/timer-target.json。
+formatTimerTarget('inst-1', 'clean-uploads'); // '["inst-1","clean-uploads"]'，不能作目标时给 null
+parseTimerTarget('["inst-1","clean-uploads"]'); // { instanceId: 'inst-1', workflow: 'clean-uploads' }，不合法给 null
+timerTargetProblem('clean-uploads'); // 一句说明，合法给 null
+timerCycleProblem('R/PT6H'); // null；须是无限重复的 ISO 8601 间隔，以 R/ 开头，至少 5 分钟，与 timeCycle 字面量同一条规则（不收 =vars... 表达式）
+```
+
+```js
+import { CODA_ENVIRONMENT_CHANGES_V2, environmentChangesV2Problem } from '@coda-console/protocol/workflow';
+
+// 动作 session-environment-changes 给出的清单：环境工作区里每个仓的改动，和能不能交付。合法给 null。
+// repo 是规范的仓库身份（如 github.com/owner/repo），没有可用的远端 origin 是 null：有改动时因 NO_REMOTE 挡住。
+environmentChangesV2Problem(JSON.parse(snapshot));
+// 第 1 版（CODA_ENVIRONMENT_CHANGES、environmentChangesProblem）原样保留，只用来读历史运行的清单。
 ```
 
 ```js
@@ -274,6 +293,7 @@ agentValueProblem('review.json', review, '工具的审核');
 - **[本机运行时](docs/protocol.md#codaagent-runtime1)**（宿主登记，不进 `CORE_PROTOCOLS`）：[工作环境配方清单](docs/protocol.md#工作环境配方清单)（`schemas/protocol/v1/work-environment-blueprint.json`）、`coda/agent-runtime@1`、本机净室绑定、共用运行时目录字段和 [测试向量](vectors/README.md#agent-runtime)。客户端接入见 [HTTP 契约](client/README.md)。
 - **[工作环境](docs/protocol.md#codawork-environment3)**（宿主登记，不进 `CORE_PROTOCOLS`）：`coda/work-environment@3`，机器、分组、目录、无目录环境都是这同一种记录，由宿主持有。下面可以挂别的环境或目录，插件配置往下继承，生效结果由宿主算好给出。
 - **[环境](docs/protocol.md#codawork-environment4)**（宿主登记，不进 `CORE_PROTOCOLS`）：`coda/work-environment@4`（`WORK_ENVIRONMENT_V4_PROTOCOL`），新环境界面用的记录：一棵树，每层有自己的实例、开关、参数和说明，会话在它的工作区里开。与 `@3` 各是各的记录，`@3` 不变。类型在 `@coda-console/protocol/types/work-environment-v4`。
+- **[流程与流程运行](docs/protocol.md#codaworkflow2-与-codaworkflow-run2)**（宿主登记，不进 `CORE_PROTOCOLS`）：`coda/workflow@2`（`WORKFLOW_V2_PROTOCOL`）、`coda/workflow-run@2`（`WORKFLOW_RUN_V2_PROTOCOL`），按环境说流程和它的运行。按目录说的 `@1` 由宿主自己定义，不在本包里。
 - **`coda/resource-grant@1`**（不是核心协议，不在 `CORE_PROTOCOLS` 里，由宿主实现后自己登记）：资源授权（Resource Grant），把一份资源的一项好友共享能力授给经个人证书认证的根身份 `rootAuthor`，正本只在持有机。写操作 `issue`、`update-scope`、`revoke` 不标 `safe`、`idempotent`，按信封的 `requestId` 在持有机的幂等保留窗口内去重：自动重发只限调用方能确认仍在窗口内的短时连接重试；无法确认仍在窗口内（进程重启、离线恢复、跨会话恢复或超窗）时不得自动重发，须先用 `lookup-request` 查回，命中就采用它的 `result` 或 `error`，明确 `not-found` 就进入「结果无法确认」、由用户核对目标实际状态后再决定是否以新的 `requestId` 重新发起，持有机不可达就保持待确认、稍后再查；只读操作 `get`、`list`、`lookup-request`（`safe`）归权限组 `inspect`，`lookup-request` 凭原写请求的 `requestId` 查回结局，不受窗口限制。写操作不进任何权限组。受让方的格式另收群 `group`，目前只保证读得进、留得住，不表示可以放行。
 - **[收到的分享](docs/protocol.md#codashare-receiver1)**（宿主登记，不进 `CORE_PROTOCOLS`）：`coda/share-receiver@1`，每台机器一条，列出好友分享来的东西，并按签发人与目标答有效、已停止或从没见过。
 

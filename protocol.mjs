@@ -26,6 +26,9 @@ export const SHARE_RECEIVER_PROTOCOL = read('share-receiver.json');
 export const WORK_ENVIRONMENT_PROTOCOL = read('work-environment.json');
 // The environments the clients' new screens are made on. A machine lists it once every entry it has is open.
 export const WORK_ENVIRONMENT_V4_PROTOCOL = read('work-environment-v4.json');
+// Workflows and their runs, of an environment; version 1, of a project, is the host's own and not here.
+export const WORKFLOW_V2_PROTOCOL = read('workflow-v2.json');
+export const WORKFLOW_RUN_V2_PROTOCOL = read('workflow-run-v2.json');
 // The portable blueprint file (.coda/work-environment.json) a coda/work-environment@3 record is made from.
 export const WORK_ENVIRONMENT_BLUEPRINT = read('work-environment-blueprint.json');
 export const LOCAL_SEALED_BINDING = read('local-sealed-binding.json');
