@@ -2,7 +2,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -64,7 +64,9 @@ test('普通改动与只改小版本不拦', () => {
 test('门禁、发布通道与约定文档按路径报出', () => {
   const { reasons } = repository();
   for (const path of ['.coda/workflows/approval-check.bpmn', '.coda/workflows/nested/x.bpmn', '.Coda/Workflows/x.bpmn', '.coda/review.md',
-    '.github/workflows/publish.yml', 'scripts/approval-check.mjs', 'scripts/wait-release.mjs', 'scripts/stable-grows.mjs', 'scripts/publish-npm.mjs']) {
+    '.github/workflows/publish.yml', 'scripts/approval-check.mjs', 'scripts/wait-release.mjs', 'scripts/stable-grows.mjs', 'scripts/publish-npm.mjs',
+    'scripts/check-workflows.mjs', 'test/approval-check.test.mjs', 'test/wait-release.test.mjs', 'test/stable.test.mjs', 'test/validate.test.mjs',
+    'test/vectors.test.mjs', 'test/types.test.mjs']) {
     const [reason, ...rest] = reasons({ [path]: 'changed\n' });
     assert.equal(rest.length, 0, path);
     assert.match(reason, /^门禁、稳定面或发布通道改动：/, path);
@@ -73,6 +75,22 @@ test('门禁、发布通道与约定文档按路径报出', () => {
   }
   for (const path of ['AGENTS.md', 'CLAUDE.md', 'docs/AGENTS.md', '.coda/construction-rules.md'])
     assert.deepEqual(reasons({ [path]: '新约定\n' }), [`项目约定文档改动：${path}`]);
+});
+
+test('工作流里点名的脚本与单测都在门禁清单里', () => {
+  const root = new URL('../', import.meta.url);
+  const workflows = ['.coda/workflows', '.github/workflows'].flatMap(directory =>
+    readdirSync(new URL(`${directory}/`, root)).map(file => readFileSync(new URL(`${directory}/${file}`, root), 'utf8')));
+  const called = new Set(workflows.flatMap(text => text.match(/\b(?:scripts|test)\/[a-z0-9-]+(?:\.test)?\.mjs\b/g) ?? []));
+  assert.ok(called.has('scripts/check-workflows.mjs'));
+  const { reasons } = repository();
+  const [reason, ...rest] = reasons(Object.fromEntries([...called].map(path => [path, 'changed\n'])));
+  assert.equal(rest.length, 0);
+  // 原因单行有长度上限，逐个单独核对。
+  assert.match(reason, /^门禁、稳定面或发布通道改动：/);
+  for (const path of called) assert.equal(reasons({ [path]: 'changed\n' }).length, 1, path);
+  // 门禁不点名的单测与生成脚本是日常改动。
+  assert.deepEqual(reasons({ 'test/address.test.mjs': 'changed\n', 'scripts/sync-work-environment.mjs': 'changed\n' }), []);
 });
 
 test('删掉或改名挪走受保护文件，按原路径报出', () => {

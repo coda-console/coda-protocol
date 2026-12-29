@@ -13,7 +13,8 @@ const SHA = /^[0-9a-f]{40}$/;
 const MAX_REASON = 200;
 
 // 路径一律不分大小写：默认的 macOS 文件系统上，换个大小写的同名路径检出后就是同一个文件。
-const GATE = /^(?:\.coda\/workflows\/|\.coda\/review\.md$|\.github\/workflows\/|scripts\/(?:approval-check|wait-release|stable-grows|publish-npm))/i;
+// 工作流直接调用的脚本，和门禁步骤逐个点名运行的单测，都算门禁。
+const GATE = /^(?:\.coda\/workflows\/|\.coda\/review\.md$|\.github\/workflows\/|scripts\/(?:approval-check|wait-release|stable-grows|publish-npm|check-workflows)|test\/(?:approval-check|wait-release|stable|validate|vectors|types)\.test\.mjs$)/i;
 const CONVENTION = /(?:^|\/)(?:AGENTS|CLAUDE)\.md$|^\.coda\/construction-rules\.md$/i;
 // 对外授权：授权、分享接收、好友关系与好友封装访问的契约（只改说明文字不算），以及校验它们的代码（改了就算）。
 const AUTH_SCHEMA = /^(?:schemas\/protocol\/v1\/(?:resource-grant|share-receiver)\.json$|schemas\/(?:accord|friend-packaged-access)\/|schemas\/plugin\/friend-[a-z-]+\.json$)/i;
