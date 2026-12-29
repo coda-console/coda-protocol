@@ -7,7 +7,7 @@
 没声明 `compact` 的 Agent，Coda 用它自带的 `/compact` 命令请它压缩上下文。新增可选声明，稳定面未变。
 
 - Agent 能力 `_meta.coda` 加可选的 `compactCommand`（布尔）：`false` 表示 Coda 不替用户发它的 `/compact` 命令，给有这个命令、但不报 `compaction_update` 的 Agent 用。不写时照常发。
-- 用量里的 `lastRequestAt`、`contextTokens`、`compactedAt`，这样压缩的 Agent 没报时由 Coda 补上，见 `docs/agent-protocol.md`「用量里的数据」。
+- 用量里的 `lastRequestAt`、`contextTokens`、`compactedAt`，这样压缩的 Agent 没报时由 Coda 补上，所以它不带 `_meta.coda` 时事实 `usage` 也可能不为 `null`，见 `docs/agent-protocol.md`「Coda 补的用量数据」。
 - **兼容**：6.107.0 及以前的校验放过不认识的能力键，早于这项支持的 Coda 不读它，也不发这条命令。
 
 ## 6.107.0 — 2026-12-29

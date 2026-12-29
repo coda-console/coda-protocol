@@ -316,21 +316,31 @@ Coda 统一按 15、30、60 秒退避，每次执行最多重试三次，沿用�
 扩展对象及大小限制见 [usage.json](../schemas/agent/usage.json)。
 
 Agent 在 `session/update` 的 `usage_update` 里可以带 `_meta.coda`：一个 JSON 对象，放生命周期流程用得着的数据。Coda 不改写里面的字段，
-原样作为会话事实 `usage` 交给生命周期流程（Coda 的 docs/workflows.md「生命周期流程」），由流程（通常是同一个插件带的）读、判断。
+作为会话事实 `usage` 交给生命周期流程（Coda 的 docs/workflows.md「生命周期流程」），由流程（通常是同一个插件带的）读、判断。
+事实 `usage` 由两部分组成：Agent 报的这个对象，和 Coda 给[符合条件的 Agent](#coda-补的用量数据) 补上的几项。其余 Agent 的事实就是它报的对象，原样不动。
 
 ```json
 {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"usage_update","used":53000,"size":200000,"_meta":{"coda":{"lastRequestAt":"2026-10-28T01:06:12.418Z","contextTokens":53000,"cacheTtl":"PT1H","compactedAt":"2026-10-27T22:40:03.120Z"}}}}}
 ```
 
-- Coda 只收会话本身（不是子 Agent 的会话）报来的，按会话记下最新的一个，后端重启后还在；之后的 `usage_update` 不带 `_meta.coda` 的，记下的不变。
-- 不是对象的丢弃；序列化后超过 4 KiB 的丢弃，并在后端日志里记一行。内容变了，Coda 重新发布会话事实。没报过时事实 `usage` 为 `null`。
+- Coda 只收会话本身（不是子 Agent 的会话）报来的，按会话记下最新的一个，后端重启后还在；之后的 `usage_update` 不带 `_meta.coda` 的，Agent 报的部分不变。
+- 不是对象的丢弃；序列化后超过 4 KiB 的丢弃，并在后端日志里记一行。内容变了，Coda 重新发布会话事实。Agent 没报过、Coda 也没补过时，事实 `usage` 为 `null`。
 - 时刻写 ISO 8601，Coda 原样转交、不换算，流程可以直接拿来当计时起点（`{{facts.usage.lastRequestAt}}/PT54M`）或比较。
 - Claude 插件（Agent `claude-sdk`）每轮结束发 `usage_update` 时都带上，自主轮次也带：
   `lastRequestAt`（主线程最后一次请求模型的时刻，提示词缓存从这一刻起算；比一轮结束早一段输出的时间）、`contextTokens`（那次请求带的上下文 token 数）、
   `cacheTtl`（缓存时长，`PT1H` 或 `PT5M`）、`compactedAt`（最近一次压缩的时刻）。
-- 由 Coda 发 `/compact` 命令压缩的 Agent（见[压缩上下文](#压缩上下文)）没报的，由 Coda 按已收到的补上，Agent 报了的以它报的为准：
-  `lastRequestAt` 取带过用量的一轮结束的时刻，`contextTokens` 取那一轮里最后一次 `usage_update` 的 `used`，`compactedAt` 取 `compaction_update` 报 `completed` 的时刻。
-  没报过 `used` 的 Agent 不补。
+
+### Coda 补的用量数据
+
+由 Coda 发 `/compact` 命令压缩的 Agent（条件见[压缩上下文](#压缩上下文)），不带 `_meta.coda` 也会有事实 `usage`。Coda 按已收到的补下面几项，同名的以 Agent 报的为准：
+
+| 字段 | 取值 | 什么时候补 |
+| --- | --- | --- |
+| `lastRequestAt` | 这一轮结束的时刻 | 一轮结束，且这一轮里（有压缩的，在最后一次压缩之后）收到过带 `used` 的 `usage_update` |
+| `contextTokens` | 其中最后一次的 `used` | 同上 |
+| `compactedAt` | 收到 `compaction_update` 报 `completed` 的时刻 | 每次压缩完成，不管是谁发起的 |
+
+三项都没补过、Agent 也没报过的仍为 `null`：如刚打开的会话，或从不报 `used` 也没压缩过的 Agent。只补了 `compactedAt` 的，没有前两项。
 
 ## 每轮的用量
 
