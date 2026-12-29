@@ -39,6 +39,12 @@ test('what the dialect does not have is said: not BPMN, an attribute or element 
   // Whether an event starts it is known before any run: what it reads is the plugin's settings.
   const asked = '<startEvent id="s" /><sequenceFlow id="f" sourceRef="s" targetRef="ask" /><userTask id="ask" />';
   for (const value of ['true', 'false', '=vars.review.autoRun']) assert.equal(await workflowProblem(workflow(asked, ` coda:autoRun="${value}"`), 'w'), null, value);
+  // Whether it is enabled is known before any run too, and moddle keeps it as written.
+  for (const value of ['true', 'false', '=vars.composer.developmentWorkflows']) {
+    const source = workflow(asked, ` coda:enabled="${value}"`);
+    assert.equal(await workflowProblem(source, 'w'), null, value);
+    assert.equal((await readWorkflow(source, 'w')).root.rootElements[0].enabled, value, value);
+  }
   assert.match(await workflowProblem(workflow('<scriptTask id="s"><extensionElements><coda:envv name="A" /></extensionElements></scriptTask>'), 'w'),
     /^w\.bpmn 有无法识别的内容：unparsable content <coda:envv>[\s\S]*unknown type <coda:Envv>/);
   assert.match(await workflowProblem(workflow('<userTask id="ask" coda:handback="false" />'), 'w'), /^w\.bpmn 有无法识别的内容：unknown attribute <coda:handback>/);
@@ -72,6 +78,8 @@ test('what the dialect does not have is said: not BPMN, an attribute or element 
     new RegExp(`^w\\.bpmn 有无法识别的内容：unknown attribute <coda:${attribute}>`));
   // Absent coda:mergedOnly is false: the workflow runs any commit.
   assert.equal((await readWorkflow(workflow(asked), 'w')).root.rootElements[0].mergedOnly, undefined);
+  // Absent coda:enabled is left unset: the host takes it as enabled.
+  assert.equal((await readWorkflow(workflow(asked), 'w')).root.rootElements[0].enabled, undefined);
 });
 
 test('expire-tool-details accepts olderThan and rejects other parameter names; cold-store remains compatible', async () => {
@@ -233,6 +241,9 @@ test('a coda: value its schema does not take is said where it is: an attribute, 
     // Whether an event starts it is decided before any run: a setting of the plugin's is all there is to read.
     ...['sometimes', '=inputs.autoRun', '=session.autoRun', '=review.verdict', '=vars.review.autoRun and inputs.go', '=not(vars.review.autoRun)'].map(value =>
       [workflow('', ` coda:autoRun="${value}"`), /^p：coda:autoRun 须为 true、false 或 =vars\.<插件>\.<设置>/]),
+    // Whether it is enabled is decided before any run as well.
+    ...['', 'sometimes', '=inputs.enabled', '=session.enabled', '=review.verdict', '=vars.composer.developmentWorkflows and inputs.go', '=not(vars.x.y)'].map(value =>
+      [workflow('', ` coda:enabled="${value}"`), /^p：coda:enabled 须为 true、false 或 =vars\.<插件>\.<设置>/]),
     [step(' coda:retry="9"'), /^say：coda:retry 是失败后最多再试几次，须为 1 到 5 的整数$/],
     [step(' coda:timeout="0"'), /^say：coda:timeout 须为 0–1440 之间的分钟数$/],
     [step(' coda:checkout="no"'), /^say：coda:checkout 只能是 true 或 false$/],
