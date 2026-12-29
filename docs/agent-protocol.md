@@ -64,7 +64,7 @@ Coda 是 ACP 的客户端。每个会话的 Agent 进程由一个会话托管进
 | --- | --- | --- |
 | `initialize` | Coda → Agent | 握手。`clientCapabilities` 带 `elicitation.form`、`elicitation.url`、`session.compaction`、`session.configOptions.boolean`、`_meta.coda.waits`（见[能力协商](#能力协商)）、`_meta.coda.unrecognized`（见[没适配的东西](#没适配的东西)）与 `_meta.coda.remote`（见[远端入口](#远端入口)） |
 | `session/new`、`session/load`、`session/resume` | Coda → Agent | 新建或恢复原生会话，会话 ID 由 Agent 给；Agent 声明 `loadSession` 才会被要求恢复，用哪个方法见[恢复会话](#恢复会话)。Agent 声明了才带 `systemPrompt`（[会话指令](#会话指令)）。带 `_meta.coda.probe: true` 时改为连接内虚拟会话，见[配置探测](#配置探测)。结果里要报出当前模型（见下）。`session/load` 期间重放的历史 Coda 不收（它有自己的），只收命令与标题 |
-| `session/prompt` | Coda → Agent | 一轮：Coda 送出用户的消息或它自己合成的输入（子会话结果等），Agent 回复 `stopReason` 即本轮结束；答复可带本轮的 `usage`，见[每轮的用量](#每轮的用量) |
+| `session/prompt` | Coda → Agent | 一轮：Coda 送出用户的消息或它自己合成的输入（子会话结果等），Agent 回复 `stopReason` 即本轮结束；答复可带本轮的 `usage`，见[每轮的用量](#每轮的用量)。唯一的例外是 Coda 自己发的 `/compact`，它不是一轮，见[代发 `/compact`](#代发-compact) |
 | `_session/steering` | Coda → Agent | [插话](#插话)：把用户的消息加进正在进行的一轮；只对声明支持的 Agent 发 |
 | `session/cancel` | Coda → Agent | 停止：本轮在进行时取消本轮；Agent 在一轮之外处理活动（`handling`）时，停止处理 |
 | `_coda/session/compact` | Coda → Agent | [压缩上下文](#压缩上下文)：请 Agent 压缩这个会话的上下文；只对声明支持的 Agent 发，两轮之间也发 |
@@ -77,7 +77,7 @@ Coda 是 ACP 的客户端。每个会话的 Agent 进程由一个会话托管进
 | `_coda/remote/code`、`_coda/remote` | Agent → Coda、Coda → Agent | [远端入口](#远端入口)：Agent 要绑定码；Coda 转交远端来的请求 |
 | `$/cancel_request` | Agent → Coda | 撤回它发出、还没得到回答的审批或提问：卡片失效，Coda 回 `cancelled`（表单回 `cancel`），之后用户的回答不再转交 |
 
-ACP 只允许在一轮（`session/prompt`）进行时交互。Agent 在两轮之间发来的审批或提问，Coda 拒绝（审批回 `cancelled`，表单回 `cancel`）
+ACP 只允许在一轮（`session/prompt`）进行时交互。Agent 在两轮之间（[代发 `/compact`](#代发-compact) 期间也算）发来的审批或提问，Coda 拒绝（审批回 `cancelled`，表单回 `cancel`）
 并在会话里记一条说明；它正在处理某项活动时例外，那时请求属于处理它的那一轮。两轮之间的 `session/update` 照收。
 
 - **审批**：选项由 Agent 列出，Coda 原样展示，用户选哪个回哪个；授权的范围、对象与期限写在选项名里，Coda 不另分栏、不自行扩展授权。
@@ -332,7 +332,7 @@ Agent 在 `session/update` 的 `usage_update` 里可以带 `_meta.coda`：一个
 
 ### Coda 补的用量数据
 
-由 Coda 发 `/compact` 命令压缩的 Agent（条件见[压缩上下文](#压缩上下文)），不带 `_meta.coda` 也会有事实 `usage`。Coda 按已收到的补下面几项，同名的以 Agent 报的为准：
+由 Coda [代发 `/compact`](#代发-compact) 压缩的 Agent，不带 `_meta.coda` 也会有事实 `usage`。Coda 按已收到的补下面几项，同名的以 Agent 报的为准：
 
 | 字段 | 取值 | 什么时候补 |
 | --- | --- | --- |
@@ -389,11 +389,7 @@ Coda 可以请 Agent 压缩会话的上下文（同 Claude Code 的 `/compact`�
 什么时候压、值不值得压由流程按[用量里的数据](#用量里的数据)判断，Agent 只执行。
 
 - **声明**：Agent 在 `initialize` 结果的 `agentCapabilities` 里带 `_meta.coda.compact: {}`，Coda 就发下面的请求。
-- **没声明的，用它的 `/compact` 命令**：`available_commands_update` 里有 `compact` 的 Agent，Coda 在两轮之间发一条内容为 `/compact` 的 `session/prompt`。它不是一轮：
-  不记用户消息，不改会话显示，Agent 对它的文字答复不进会话；用户这时发的消息等它结束再发出。压没压成只看 Agent 报的 `compaction_update`：`completed` 才算，
-  报 `failed` 时 Coda 随即取消这条提示，没报的算没压成。最多等 10 分钟，到时取消；取消后 10 秒内仍不答复这条提示的，Coda 结束它的进程，下一条输入在新进程里恢复会话。
-  - 借来的 Agent 不走这条路（它的每条提示都属于一轮），要声明 `compact`。
-  - 有 `/compact` 但不报 `compaction_update` 的 Agent，带 `_meta.coda.compactCommand: false`，Coda 就不替用户发这条命令；用户自己发 `/compact` 不受影响。
+- **没声明、但有 `/compact` 命令的**，由 Coda [代发 `/compact`](#代发-compact)。
 - 两样都没有的，这一步不发请求，结果是没压缩。
 - **请求** `_coda/session/compact`，Coda → Agent，参数 `{ "sessionId": … }`。它是 Agent 与 Coda 之间的一来一回，不是一轮：Coda 不开轮次、不改会话显示，
   两轮之间也发（与 [`_coda/wait/stop`](#_codawaitstop) 一样，不受「只在一轮里交互」的限制）；压缩期间 Agent 发来的 `session/update`（如 `compaction_update`）照收。
@@ -407,6 +403,17 @@ Coda 可以请 Agent 压缩会话的上下文（同 Claude Code 的 `/compact`�
   | `before`、`after` | 否 | 压缩前后的上下文 token 数 |
 
   别的字段 Coda 不收。Coda 最多等 10 分钟；超时、出错、等待期间进程结束，都当作没压缩，原因由 Coda 写。
+
+### 代发 `/compact`
+
+没声明 `compact`、`available_commands_update` 里有 `compact` 命令的 Agent，Coda 在两轮之间发一条内容为 `/compact` 的 `session/prompt`。它不是一轮：Coda 不开轮次、不记用户消息。
+
+- **期间 Agent 发来的**：`usage_update`、`compaction_update` 等照收；文字回复与思考不进会话；审批与提问按两轮之间处理：Coda 不出卡片，审批回 `cancelled`、表单回 `cancel`，
+  并在会话里记一条说明。只有 Agent 同时报 `handling` 时例外：Coda 照[规则](#规则)第 3 条开一轮自主轮次，它的输出、审批与提问归那一轮。所以 `/compact` 不应向用户要审批或提问。
+- **用户这时发的消息**：等这条提示结束再发出。
+- **成败**：只看 Agent 报的 `compaction_update`，`completed` 才算压成，没报的算没压成；报 `failed` 时 Coda 随即取消这条提示。
+- **期限**：最多等 10 分钟，到时取消；取消后 10 秒内仍不答复这条提示的，Coda 结束它的进程，下一条输入在新进程里恢复会话。
+- **不代发的**：借来的 Agent（它的每条提示都属于一轮），要压缩就声明 `compact`；带 `_meta.coda.compactCommand: false` 的 Agent，给有 `/compact` 但不报 `compaction_update` 的用。用户自己发 `/compact` 不受影响，那是普通的一轮。
 
 ## 文字里的时刻
 
@@ -561,7 +568,7 @@ Coda 发给 Agent 的请求，参数 `{ "sessionId": …, "waitId": … }`，Age
 3. **处理（`handling`）**：Agent 在一轮之外处理活动时，Coda 为它开一轮自主轮次。这一轮的起因是最先进入 `handling` 的那一项，
    所以这一轮属于那一项的调用，它说的话算进这次调用的结果，调用结清时只交回一次。这一轮进行中别的项进入 `handling`，并入这一轮，起因不变。所有项都离开 `handling`
    （回到 `waiting`，或结束）时这一轮结束。这一轮里 Agent 的输出、审批与提问都归它，子会话发来的也一样；用户这时发的消息排队，等这一轮结束再送。
-   在 Coda 发起的一轮（`session/prompt`）进行中进入 `handling` 的，算在那一轮里；那一轮结束时还有项在 `handling`，接着开一轮自主轮次。
+   在 Coda 发起的一轮（`session/prompt`，不含[代发的 `/compact`](#代发-compact)）进行中进入 `handling` 的，算在那一轮里；那一轮结束时还有项在 `handling`，接着开一轮自主轮次。
    用户停止这一轮时，Coda 对本会话发 `session/cancel`：Agent 应停止处理，把这些项改回 `waiting` 或报结束；这一轮随之结束，
    因为分不清停止和做完谁先到，结果记为未知。没有 `session/prompt` 的自主轮收到 `session/cancel` 时，Agent 若依据原生状态确认会话实际已空闲，
    对已有明确去向的项立即经 `_coda/wait` 报出：周期定时回 `waiting`，已有真实终态的报 `done`、`failed` 或 `cancelled`；已退出但成败不明的项，不伪造 `cancelled` 或 `done`
