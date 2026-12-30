@@ -245,7 +245,7 @@ export function activate(coda) {
 }
 ```
 
-<!-- 生成：coda/thread@1 fdbc24bc -->
+<!-- 生成：coda/thread@1 e81d2dea -->
 
 ### 权限组 `read`：查看你的会话：标题、所在目录、用的 Agent 与是否归档
 
@@ -516,7 +516,7 @@ const all = await response.text();
 
 一条记录是用户在这台机器上加进 Coda 的一个目录，ID 是目录 ID。只有这台机器的，不给目录在磁盘上的路径。
 
-<!-- 生成：coda/project@1 6fb3fb98 -->
+<!-- 生成：coda/project@1 644182ae -->
 
 ### 权限组 `read`：查看目录名与分支
 
@@ -566,7 +566,7 @@ repository-identity(): { identity: null | string }
 
 一条记录是一个输入框里选的模式和参数，读不到用户正在打的字。会话的输入框，ID 就是会话 ID；还没开始的新任务，ID 是 `new:<目录 ID>`。没用过模式的输入框没有记录，`get` 得到 `null`。只有这台机器的。
 
-<!-- 生成：coda/composer@1 c50b6324 -->
+<!-- 生成：coda/composer@1 0f10f5a3 -->
 
 ### 权限组 `read`：查看输入框里选的模式与参数
 
@@ -603,7 +603,7 @@ status: {
 
 一条记录是空间里的一台机器，ID 是机器 ID。空间是用户连在一起的几台机器，别台的也读得到。
 
-<!-- 生成：coda/machine@1 0b58ffc4 -->
+<!-- 生成：coda/machine@1 af63745e -->
 
 ### 权限组 `read`：查看空间里的机器
 
@@ -648,7 +648,7 @@ status: {
 
 一条记录是这台机器装的一个插件，ID 是插件 ID。只有这台机器的。
 
-<!-- 生成：coda/plugin@1 5c720b5f -->
+<!-- 生成：coda/plugin@1 9cf197bc -->
 
 ### 权限组 `read`：查看这台机器装了哪些插件
 
@@ -702,7 +702,7 @@ status: {
 
 Mac 上有一条记录，ID 是这台机器的 ID，说 macOS 的版本，如 `27.0`。别的系统上没有记录。只有这台机器的。
 
-<!-- 生成：coda/macos@1 726aee01 -->
+<!-- 生成：coda/macos@1 691177c7 -->
 
 ### 权限组 `read`：查看本机的 macOS 版本
 
@@ -723,7 +723,7 @@ status: {}
 
 这台机器上用掉的 Token。只有一条记录，ID 固定是 `local`；数字用 `buckets` 读。插件自己调了模型，用 `report` 记进来。
 
-<!-- 生成：coda/usage@1 cce61ca8 -->
+<!-- 生成：coda/usage@1 4dea507b -->
 
 ### 权限组 `read`：查看本机的 Token 用量统计
 
@@ -842,7 +842,7 @@ const { buckets } = await coda.query(usage, 'buckets', { from: now - 3_600_000, 
 
 一条记录是一台机器上一个 Agent 账号的额度，由 Agent 报给 Coda。空间里别台的也读得到。
 
-<!-- 生成：coda/agent-quota@1 f58ecb5b -->
+<!-- 生成：coda/agent-quota@1 50c302cd -->
 
 ### 权限组 `read`：查看各台 Agent 账号的额度
 
