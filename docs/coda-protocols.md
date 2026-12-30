@@ -2,7 +2,7 @@
 
 插件可以用 Coda 自带的协议读会话、目录、机器、插件和用量，也可以往输入框里添字、告诉 Agent 用户刚做了什么。这一页列出能用的每一样：传什么、返回什么、要声明哪个权限、从哪个 API Level 起。
 
-> **都在试行。** 这一页的协议以后可能改，不在兼容承诺里。没有它们插件也能用的，写在清单的 `optionalUses` 里：旧版 Coda 上插件照常装、照常开，只是用不了这一项。写在 `uses` 里是「必须有」：用户的 Coda 没有这一项，插件就不能用。
+> **都在试行。** 这一页的协议以后可能改，不在兼容承诺里。没有它们插件也能用的，写在清单的 `optionalUses`（API Level 13 起）里：旧版 Coda 上插件照常装、照常开，只是用不了这一项。写在 `uses` 里是「必须有」：用户的 Coda 没有这一项，插件就不能用。
 
 <!-- 生成：总览 -->
 
@@ -96,21 +96,27 @@ watching.dispose();                                                         // �
 | 什么时候在跑 | 页面开着的时候 | 不用开着页面 |
 | 旁边的会话 | `coda.session`，没有就是 `null` | 从打开的页面拿：`view.context.session` |
 | 问哪台机器 | 页面所在的那台；`coda.machines` 里还有别的时，最后多传一个 `{ machine }` 选 | 按记录的 ID 自动找到 |
-| `list`、`watch` 能看到 | 只有 `coda.machines` 里那几台的 | 这台的，加上共享到空间里的别台的；只要这台的传 `{ scope: 'local' }` |
+| `list`、`watch` 能看到 | 只有 `coda.machines` 里那几台的 | 这台的，加上共享到空间里的别台的 |
 | 读流 | `fetch('coda-view://record/<协议名>/<ID>/streams/<流名>')` | `coda.openStream(记录, 流名)` |
 
 后台模块的 TypeScript 类型在 [`plugin.d.mts`](https://github.com/coda-console/coda-protocol/blob/main/plugin.d.mts)：`import type { Coda } from '@coda-console/protocol/types'`。
 
 ### 没成的时候
 
-方法会抛错。看 `error.code` 知道为什么，看 `error.effects` 知道做没做：`'none'` 是什么也没做，`'some'` 是做了一部分，`'unknown'` 是说不准，别直接重试。
+方法会抛错。看 `error.code` 知道为什么，看 `error.effects` 知道做没做：`'none'` 是什么也没做，`'some'` 是做了一部分，`'unknown'` 是说不准，没带下面说的 `{ id }` 就别直接重试。
 
 | `code` | 多半是 |
 | --- | --- |
 | `forbidden` | 清单里没声明这个权限组 |
 | `not_found` | 没有这条记录，或这个版本的 Coda 没有这个操作 |
 | `invalid_input` | 传的内容不合下面写的格式，或查询和做事用反了 |
-| `idempotency_conflict` | 记用量时，同一个 `changeKey` 换了内容 |
+| `idempotency_conflict` | 同一个编号换了内容：下面说的 `id`，或记用量的 `changeKey` |
+
+做事的操作要能放心重试，就在最后多传一个 `{ id }`，编号自己定、每件事一个。编号和内容都一样就算同一次，不会做两次，得到的是第一次的结果。不传时每次都算新的：
+
+```js
+await coda.call({ kind: 'coda/thread@1', id: session }, 'wake', { text }, { id: `deploy-${number}` });
+```
 
 ### 下面的签名怎么读
 
@@ -135,7 +141,7 @@ Agent 看不见用户在插件里做了什么。做完一件它该知道的事�
 - **连续操作停稳了再说。** 拖滑块、翻页这类，停下来再说一次，每次带同一个 `key`：Agent 还没读到的旧话会被换成最新的。`wake` 没有 `key`。
 - **用第三人称写用户做了什么**，如「用户暂停了自动发布」。Coda 会在前面标上插件名。
 - **不写密钥，也不写带参数的网址**：这句话会留在会话里。
-- **旁边没有会话就说不了。** 会话侧栏里的页面旁边才有会话，单独打开的页面和浮窗没有，这时 `coda.session` 是 `null`。
+- **先看旁边有没有会话。** 会话侧栏里的页面旁边才有会话；单独打开的页面和浮窗没有，这时 `coda.session` 是 `null`，要说给哪个会话，得另外知道它的 ID。
 - **别让插件和 Agent 互相叫醒。** Agent 自己引起的变化不要再 `wake`。
 - 返回 `{ told: false }` 是会话已经归档，这句没有说到。
 - 插件在那个会话的目录里没有启用时，`tell` 和 `wake` 会得到 `not_found`。
@@ -239,7 +245,7 @@ export function activate(coda) {
 }
 ```
 
-<!-- 生成：coda/thread@1 -->
+<!-- 生成：coda/thread@1 fdbc24bc -->
 
 ### 权限组 `read`：查看你的会话：标题、所在目录、用的 Agent 与是否归档
 
@@ -348,7 +354,7 @@ wake(input: {
 
 在清单里写 `"coda/thread@1": ["workflows"]`，API Level 1 起。
 
-**`workflows`**（只读查询，用 `query`，API Level 1 起）：会话所在目录里能发起的流程，与它们在这个会话里的设置；目录自己的流程读不出时 error 说原因。在环境的工作区里的会话用 environment-workflows。
+**`workflows`**（只读查询，用 `query`，API Level 1 起）：会话所在目录里能发起的流程，与它们在这个会话里的设置；目录自己的流程读不出时 error 说原因。
 
 ```ts
 workflows(): {
@@ -438,7 +444,7 @@ environment-workflows(): {
       environment: string  // 流程出自哪个环境
       workflow: string  // 流程的文件名，不带 .bpmn
       instance?: string  // 定义出自这个环境里的哪个实例：仓实例或插件实例。同名流程靠它区分
-      project?: string  // 仓所在的项目；没有仓的省略，不写空串
+      project?: string  // 流程所在目录的 ID，没有就省略
       plugin?: string
       capability?: true
       name?: string
@@ -482,14 +488,16 @@ environment-workflows(): {
 ### 会话的字段怎么看
 
 - `spec.project` 是会话所在目录的 ID，可以拿去读 `coda/project@1`。
-- `spec.environment`、`spec.workspace` 是在环境的工作区里开的会话才有的。环境是一套插件、仓库和设置的组合，工作区是照它开出来的一份工作目录。**这种会话插件现在还读不到**：`get` 是 `null`，`list` 里没有，每个查询（包括 `environment-workflows`）和流 `diff` 都是 `not_found`，旁边也打不开插件的页面。`append-draft`、`tell`、`wake` 能用。
+- `spec.environment`、`spec.workspace` 是在环境的工作区里开的会话才有的。环境是一套插件、仓库和设置的组合，工作区是照它开出来的一份工作目录。**这种会话插件现在还读不到**：`get` 是 `null`，`list` 里没有，每个查询（包括 `environment-workflows`）和流 `diff` 都是 `not_found`，旁边也打不开插件的页面。只有已经知道它的 ID 时，`append-draft`、`tell`、`wake` 能用。
 - `spec.parent` 是派出这个会话的会话，没有就不是派出来的。
 - `status.archived` 是它自己归档了没有，`familyArchived` 是最上层的那个会话归档了没有。界面上的「已归档」看后一个。
 - `status.lastTurn` 是最近做完的一轮的 ID。它变了，就是 Agent 又做完了一轮。
 - 别台机器的会话只有标题和 `archived`，`spec` 是空的。
-- `workspace` 只在 `state` 为 `'ready'` 时给 `path`；`members` 只有多个仓库的会话才有，是各仓库的目录名。
-- `changes` 的 `available` 为 `false`，是这个会话没有自己单独的工作目录，看不出改动。`files` 每项是 `{ path, status, additions, deletions, binary? }`。
-- 流 `diff` 是全部改动的原文，和 `git diff` 的输出一样。会话没有自己单独的工作目录时是 `not_found`。
+- `workspace` 只在 `state` 为 `'ready'` 时给 `path`；`members` 是各仓库的目录名，只有目录配了几个仓库一起工作时才有；说明里的「多仓环境」指这种目录，不是上面说的环境的工作区。
+- 说明里有的地方把目录叫「项目」，`workspace` 返回的 `project` 也是它，都是 `coda/project@1` 的一条记录。
+- 有的会话有自己单独的工作目录，也就是说明里的「工作树」。没有、还没准备好或已经不在时，`changes` 的 `available` 是 `false`，流 `diff` 是 `not_found`。`files` 每项是 `{ path, status, additions, deletions, binary? }`。
+- 流 `diff` 是全部改动的原文，和 `git diff` 的输出一样。
+- 读流程用哪个查询：平时用 `workflows`；还要知道环境的名字、每条流程出自哪个实例时，用 `environment-workflows`（API Level 114 起）。两个列出的流程和设置一样，同名的都只列一条。
 - 流程是写在仓库或插件里的自动化步骤。`manual` 为 `true` 的，用户可以手动发起；`startedBy` 是能触发它的事件；`mergedOnly` 是只跑已经合并的提交；`joins` 是它挂在别的流程的哪一步上。`settings` 是在这个会话里的设置，`source` 说每个值从哪来。
 
 清单里要声明 `"coda/thread@1": ["changes"]`：
@@ -508,7 +516,7 @@ const all = await response.text();
 
 一条记录是用户在这台机器上加进 Coda 的一个目录，ID 是目录 ID。只有这台机器的，不给目录在磁盘上的路径。
 
-<!-- 生成：coda/project@1 -->
+<!-- 生成：coda/project@1 6fb3fb98 -->
 
 ### 权限组 `read`：查看目录名与分支
 
@@ -558,7 +566,7 @@ repository-identity(): { identity: null | string }
 
 一条记录是一个输入框里选的模式和参数，读不到用户正在打的字。会话的输入框，ID 就是会话 ID；还没开始的新任务，ID 是 `new:<目录 ID>`。没用过模式的输入框没有记录，`get` 得到 `null`。只有这台机器的。
 
-<!-- 生成：coda/composer@1 -->
+<!-- 生成：coda/composer@1 c50b6324 -->
 
 ### 权限组 `read`：查看输入框里选的模式与参数
 
@@ -595,7 +603,7 @@ status: {
 
 一条记录是空间里的一台机器，ID 是机器 ID。空间是用户连在一起的几台机器，别台的也读得到。
 
-<!-- 生成：coda/machine@1 -->
+<!-- 生成：coda/machine@1 0b58ffc4 -->
 
 ### 权限组 `read`：查看空间里的机器
 
@@ -640,7 +648,7 @@ status: {
 
 一条记录是这台机器装的一个插件，ID 是插件 ID。只有这台机器的。
 
-<!-- 生成：coda/plugin@1 -->
+<!-- 生成：coda/plugin@1 5c720b5f -->
 
 ### 权限组 `read`：查看这台机器装了哪些插件
 
@@ -694,7 +702,7 @@ status: {
 
 Mac 上有一条记录，ID 是这台机器的 ID，说 macOS 的版本，如 `27.0`。别的系统上没有记录。只有这台机器的。
 
-<!-- 生成：coda/macos@1 -->
+<!-- 生成：coda/macos@1 726aee01 -->
 
 ### 权限组 `read`：查看本机的 macOS 版本
 
@@ -715,7 +723,7 @@ status: {}
 
 这台机器上用掉的 Token。只有一条记录，ID 固定是 `local`；数字用 `buckets` 读。插件自己调了模型，用 `report` 记进来。
 
-<!-- 生成：coda/usage@1 -->
+<!-- 生成：coda/usage@1 cce61ca8 -->
 
 ### 权限组 `read`：查看本机的 Token 用量统计
 
@@ -834,7 +842,7 @@ const { buckets } = await coda.query(usage, 'buckets', { from: now - 3_600_000, 
 
 一条记录是一台机器上一个 Agent 账号的额度，由 Agent 报给 Coda。空间里别台的也读得到。
 
-<!-- 生成：coda/agent-quota@1 -->
+<!-- 生成：coda/agent-quota@1 f58ecb5b -->
 
 ### 权限组 `read`：查看各台 Agent 账号的额度
 
