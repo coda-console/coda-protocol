@@ -110,10 +110,13 @@ watching.dispose();                                                         // �
 | `forbidden` | 清单里没声明这个权限组 |
 | `not_found` | 没有这条记录，或这个版本的 Coda 没有这个操作 |
 | `invalid_input` | 传的内容不合下面写的格式，或查询和做事用反了 |
+| `idempotency_conflict` | 记用量时，同一个 `changeKey` 换了内容 |
 
 ### 下面的签名怎么读
 
 写法接近 TypeScript。字段名后有 `?` 是可以没有，`//` 后面是限制和说明。操作后的括号空着，就是不用传内容。要传的内容只收列出来的字段，多传别的会被拒绝；能多传的，说明里会写。
+
+文字里不能有 NUL 字符（`\0`），只有 `tell` 的 `key` 例外。字数用 JavaScript 的 `length` 数最稳：有几处一个表情算两个字。
 
 ## 会话 `coda/thread@1`
 
@@ -135,6 +138,7 @@ Agent 看不见用户在插件里做了什么。做完一件它该知道的事�
 - **旁边没有会话就说不了。** 会话侧栏里的页面旁边才有会话，单独打开的页面和浮窗没有，这时 `coda.session` 是 `null`。
 - **别让插件和 Agent 互相叫醒。** Agent 自己引起的变化不要再 `wake`。
 - 返回 `{ told: false }` 是会话已经归档，这句没有说到。
+- 插件在那个会话的目录里没有启用时，`tell` 和 `wake` 会得到 `not_found`。
 
 ### 例子：一个部署看板
 
@@ -298,7 +302,7 @@ changes(): {
 
 ```ts
 diff: {
-  path?: string  // 不能为空
+  path?: string  // 只要这一个文件的：changes 的 files 里列出的完整路径，别的会被拒绝；不能为空
 }
 ```
 
@@ -306,7 +310,7 @@ diff: {
 
 在清单里写 `"coda/thread@1": ["append-draft"]`，API Level 1 起。
 
-**`append-draft`**（做事，用 `call`，API Level 1 起）：往会话输入框的草稿末尾追加一段文字，不发出去；草稿里已有文字时用空格隔开，line 为 true 就另起一行。
+**`append-draft`**（做事，用 `call`，API Level 1 起）：往会话输入框的草稿末尾追加一段文字，不发出去；草稿里已有文字时用空格隔开，line 为 true 就另起一行。加完后整份草稿不能超过 100000 字。
 
 ```ts
 append-draft(input: {
@@ -323,7 +327,7 @@ append-draft(input: {
 
 ```ts
 tell(input: {
-  text: string  // 1–4000 字
+  text: string  // 不能全是空白；1–4000 字
   key?: string  // 1–80 字
 }): { told: boolean }
 ```
@@ -336,7 +340,7 @@ tell(input: {
 
 ```ts
 wake(input: {
-  text: string  // 1–4000 字
+  text: string  // 不能全是空白；1–4000 字
 }): { told: boolean }
 ```
 
@@ -477,14 +481,15 @@ environment-workflows(): {
 
 ### 会话的字段怎么看
 
-- `spec.project` 是会话所在目录的 ID，可以拿去读 `coda/project@1`。在工作区里开的会话没有它，给的是 `environment`（环境 ID）和 `workspace`（工作区 ID）。环境是一套插件、仓库和设置的组合，工作区是照它开出来的一份工作目录。
+- `spec.project` 是会话所在目录的 ID，可以拿去读 `coda/project@1`。
+- `spec.environment`、`spec.workspace` 是在环境的工作区里开的会话才有的。环境是一套插件、仓库和设置的组合，工作区是照它开出来的一份工作目录。**这种会话插件现在还读不到**：`get` 是 `null`，`list` 里没有，每个查询（包括 `environment-workflows`）和流 `diff` 都是 `not_found`，旁边也打不开插件的页面。`append-draft`、`tell`、`wake` 能用。
 - `spec.parent` 是派出这个会话的会话，没有就不是派出来的。
 - `status.archived` 是它自己归档了没有，`familyArchived` 是最上层的那个会话归档了没有。界面上的「已归档」看后一个。
 - `status.lastTurn` 是最近做完的一轮的 ID。它变了，就是 Agent 又做完了一轮。
 - 别台机器的会话只有标题和 `archived`，`spec` 是空的。
 - `workspace` 只在 `state` 为 `'ready'` 时给 `path`；`members` 只有多个仓库的会话才有，是各仓库的目录名。
 - `changes` 的 `available` 为 `false`，是这个会话没有自己单独的工作目录，看不出改动。`files` 每项是 `{ path, status, additions, deletions, binary? }`。
-- 流 `diff` 是全部改动的原文，和 `git diff` 的输出一样；给 `path` 只要一个文件的，写 `files` 里列出的完整路径。会话没有自己单独的工作目录时是 `not_found`。
+- 流 `diff` 是全部改动的原文，和 `git diff` 的输出一样。会话没有自己单独的工作目录时是 `not_found`。
 - 流程是写在仓库或插件里的自动化步骤。`manual` 为 `true` 的，用户可以手动发起；`startedBy` 是能触发它的事件；`mergedOnly` 是只跑已经合并的提交；`joins` 是它挂在别的流程的哪一步上。`settings` 是在这个会话里的设置，`source` 说每个值从哪来。
 
 清单里要声明 `"coda/thread@1": ["changes"]`：
@@ -723,7 +728,7 @@ spec: { bucketMs: number; capabilities?: { [name: string]: boolean } }
 status: { settlementSeq: number; receiptSeq: number }
 ```
 
-**`buckets`**（只读查询，用 `query`，API Level 4 起）：按时间读 Token 用量，每 10 分钟、每个人、每个 Agent、每个模型一行，新的在前。超过 limit 行时 truncated 为 true。
+**`buckets`**（只读查询，用 `query`，API Level 4 起）：按时间读 Token 用量，每 10 分钟、每个人、每个 Agent、每个模型一行，新的在前。超过 limit 行时 truncated 为 true。from 不能大于 to，一次最多 90 天。scope 为 app 时不能写 agent。
 
 ```ts
 buckets(input: {
@@ -731,11 +736,11 @@ buckets(input: {
   to: number  // 整数；0–Number.MAX_SAFE_INTEGER
   person?: string  // 至多 200 字
   scope?: 'agent' | 'app'
-  agent?: string  // 1–100 字
-  service?: string  // 1–200 字
-  asked?: string  // 1–200 字
-  served?: string  // 1–200 字
-  model?: string  // 1–200 字
+  agent?: string  // 不能全是空白；1–100 字
+  service?: string  // 不能全是空白；1–200 字
+  asked?: string  // 不能全是空白；1–200 字
+  served?: string  // 不能全是空白；1–200 字
+  model?: string  // 不能全是空白；1–200 字
   limit?: number  // 整数；1–500
 }): {
   buckets: {
@@ -758,14 +763,14 @@ buckets(input: {
 }
 ```
 
-**`receipts`**（只读查询，用 `query`，API Level 70 起）：读访客对自己用量签过名的回执，每份只给最新的一版。还有更多时 more 为 true，把 nextCursor 当作下一次的 after。
+**`receipts`**（只读查询，用 `query`，API Level 70 起）：读访客对自己用量签过名的回执，每份只给最新的一版。还有更多时 more 为 true。from 不能大于 to。
 
 ```ts
 receipts(input: {
   from?: number  // 整数；0–Number.MAX_SAFE_INTEGER
   to?: number  // 整数；0–Number.MAX_SAFE_INTEGER
   author?: string  // 格式 ^ed25519:[0-9a-f]{64}$
-  after?: string  // 1–1000 字
+  after?: string  // 上一次给的 nextCursor，不能自己写；1–1000 字
   limit?: number  // 整数；1–200
 }): {
   receipts: {
@@ -786,17 +791,17 @@ receipts(input: {
 
 在清单里写 `"coda/usage@1": ["report"]`，API Level 70 起。
 
-**`report`**（做事，用 `call`，API Level 70 起）：登记这个插件自己调模型用掉的 Token，记在这个插件名下。同一个 changeKey 只记一次，重复登记时 recorded 为 false。
+**`report`**（做事，用 `call`，API Level 70 起）：登记这个插件自己调模型用掉的 Token，记在这个插件名下。同一个 changeKey 只记一次，重复登记时 recorded 为 false；换了内容会被拒绝。模型必须写：只写 model，或写 service、asked、served 中的至少一样，两种不能混着写。四项 Token 不能全是 0。
 
 ```ts
 report(input: {
   changeKey: string  // 1–200 字
-  at?: number  // 整数；0–Number.MAX_SAFE_INTEGER
-  person?: string  // 至多 200 字
-  service?: string  // 1–200 字
-  asked?: string  // 1–200 字
-  served?: string  // 1–200 字
-  model?: string  // 1–200 字
+  at?: number  // 不写就是现在，不能晚于 9999 年；整数；0–Number.MAX_SAFE_INTEGER
+  person?: string  // 空字符串，或机主、这台机器认识的访客的公钥；至多 200 字
+  service?: string  // 不能全是空白；1–200 字
+  asked?: string  // 不能全是空白；1–200 字
+  served?: string  // 不能全是空白；1–200 字
+  model?: string  // 不能全是空白；1–200 字
   input: number  // 整数；0–Number.MAX_SAFE_INTEGER
   output: number  // 整数；0–Number.MAX_SAFE_INTEGER
   cacheRead?: number  // 整数；0–Number.MAX_SAFE_INTEGER
@@ -806,13 +811,13 @@ report(input: {
 
 <!-- 生成结束 -->
 
-- 时刻都是毫秒时间戳。`buckets` 取起点在 `from` 到 `to` 之间的，含 `from`、不含 `to`，一次最多 90 天；不写 `limit` 是 500 行。
-- `scope` 不写或 `'agent'` 是 Agent 用掉的；`'app'` 是插件自己记进来的，这时每行多一个 `app`，是插件 ID，不能再按 `agent` 筛。先看 `spec.capabilities.bucketScope` 为 `true` 再用它。
+- 时刻都是毫秒时间戳。`buckets` 取起点在 `from` 到 `to` 之间的，含 `from`、不含 `to`；不写 `limit` 是 500 行。
+- `scope` 不写或 `'agent'` 是 Agent 用掉的；`'app'` 是插件自己记进来的，这时每行多一个 `app`，是插件 ID。先看 `spec.capabilities.bucketScope` 为 `true` 再用它。
 - 四项 Token：`input` 不含缓存，`output`，`cacheRead` 是读缓存，`cacheWrite` 是写缓存。`turns` 是轮数，`reportedTurns` 是其中报了用量的轮数。
-- 模型说三样：`service` 是哪个模型服务，`asked` 是请求的型号，`served` 是实际跑的型号，不知道的是 `null`。只有一个名字、分不清是哪样的，写在 `model` 里。`report` 也一样：写前三样中知道的，或只写 `model`。
-- `person` 是给谁用的，用那个人的公钥表示，空字符串是没有写明。
+- 模型说三样：`service` 是哪个模型服务，`asked` 是请求的型号，`served` 是实际跑的型号，不知道的是 `null`。只有一个名字、分不清是哪样的，写在 `model` 里。
+- `person` 是给谁用的，用那个人的公钥表示，形如 `ed25519:` 加 64 位小写十六进制；空字符串是没有写明。
 - 访客是用户请来用这台机器的人。`receipts` 的 `body` 是他签过名的用量，`sig` 是签名。
-- `report` 的 `changeKey` 由插件定，每次用量一个。重试时用同一个，不会重复记；同一个 `changeKey` 换了内容会被拒绝。`at` 不写就是现在。四项 Token 不能全是 0。
+- `report` 的 `changeKey` 由插件定，每次用量一个。重试时用同一个，不会重复记。同一个 10 分钟里，同一个人、同一个模型的每项 Token 加起来不能超过 `Number.MAX_SAFE_INTEGER`。
 - `status` 里的两个数变了，是有了新的用量要核对；一般插件不用看。
 
 清单里要声明 `"coda/usage@1": ["read", "report"]`，`report` 记用量，`read` 读回来：
