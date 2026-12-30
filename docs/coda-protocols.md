@@ -294,7 +294,7 @@ async function show(note, label) {
 - 后台模块正在处理某个会话的 Agent 发来的调用时，用 `delivery` 查别台机器上的会话会得到 `forbidden`。
 - 115 上没有这两个操作，会得到 `not_found`。插件离了它们不能用的，把清单的 `engines.coda` 写成 116：更早的 Coda 就不会装上它。
 
-<!-- 生成：coda/thread@1 f627c73d -->
+<!-- 生成：coda/thread@1 6d245b6e -->
 
 ### 权限组 `read`：查看你的会话：标题、所在目录、用的 Agent 与是否归档
 
@@ -387,7 +387,7 @@ tell(input: {
 }): { told: boolean }
 ```
 
-**`withdraw`**（做事，用 `call`，API Level 116 起）：收回自己用这个 key 说的、还没交给 Agent 的那句，tell 和 wake 说的都行；收回后 Agent 不会读到，也不会为它开工。withdrawn 为 true 是这句现在是撤回了的，之前已撤回也算；为 false 是已经交给 Agent、正在交的路上，从没说过，或会话已归档。
+**`withdraw`**（做事，用 `call`，API Level 116 起）：收回自己用这个 key 说的、还没交给 Agent 的那句，tell 和 wake 说的都行；收回后 Agent 不会读到，也不会为它开工。withdrawn 说这句现在是不是撤回了的：之前就撤回的也是 true；已经交给 Agent、正在交的路上、从没说过的是 false。会话归档后，还在等的收不回，也是 false。
 
 ```ts
 withdraw(input: {
@@ -416,7 +416,7 @@ wake(input: {
 }): { told: boolean }
 ```
 
-**`withdraw`**（做事，用 `call`，API Level 116 起）：收回自己用这个 key 说的、还没交给 Agent 的那句，tell 和 wake 说的都行；收回后 Agent 不会读到，也不会为它开工。withdrawn 为 true 是这句现在是撤回了的，之前已撤回也算；为 false 是已经交给 Agent、正在交的路上，从没说过，或会话已归档。
+**`withdraw`**（做事，用 `call`，API Level 116 起）：收回自己用这个 key 说的、还没交给 Agent 的那句，tell 和 wake 说的都行；收回后 Agent 不会读到，也不会为它开工。withdrawn 说这句现在是不是撤回了的：之前就撤回的也是 true；已经交给 Agent、正在交的路上、从没说过的是 false。会话归档后，还在等的收不回，也是 false。
 
 ```ts
 withdraw(input: {
