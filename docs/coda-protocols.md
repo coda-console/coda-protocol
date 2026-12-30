@@ -35,7 +35,7 @@
 - **记录**：协议下的一个具体东西，如某一个会话。用 `{ kind, id }` 指它：`kind` 是协议名，`id` 是它的 ID。它有两部分内容：`spec` 是它是什么，`status` 是它现在怎样。
 - **操作**：对一条记录能问的事、能做的事，如告诉这个会话的 Agent 一句话。
 - **权限组**：一个协议的能力分成几组，插件在清单里按组声明，用户安装时看得到。没声明的用不了。
-- **API Level**：Coda 对插件开放的能力每变一次，这个整数加一。「API Level 115 起」就是 115 和更新的 Coda 才有。它只说这一项什么时候出现，后来加的字段不另外标。
+- **API Level**：Coda 对插件开放的能力每变一次，这个整数加一。「API Level 115 起」就是 115 和更新的 Coda 才有。它只说这一项什么时候出现；后来加的字段在签名里看不出，如 `wake` 的 `key` 是 116 才有的。
 
 ## 怎么调用
 
@@ -101,6 +101,8 @@ watching.dispose();                                                         // �
 
 后台模块的 TypeScript 类型在 [`plugin.d.mts`](https://github.com/coda-console/coda-protocol/blob/main/plugin.d.mts)：`import type { Coda } from '@coda-console/protocol/types'`。
 
+访客是用户请来用这台机器的人。他们打开的页面里，这一页的查询和做事都不能直接用，会得到 `forbidden`；要 `tell`、`wake`、`withdraw`，就发消息给后台模块，由它来做。
+
 ### 没成的时候
 
 方法会抛错。看 `error.code` 知道为什么，看 `error.effects` 知道做没做：`'none'` 是什么也没做，`'some'` 是做了一部分，`'unknown'` 是说不准，没带下面说的 `{ id }` 就别直接重试。
@@ -109,7 +111,8 @@ watching.dispose();                                                         // �
 | --- | --- |
 | `forbidden` | 清单里没声明这个权限组 |
 | `not_found` | 没有这条记录，或这个版本的 Coda 没有这个操作 |
-| `invalid_input` | 传的内容不合下面写的格式，或查询和做事用反了 |
+| `invalid_input` | 传的内容不合下面写的格式，或用 `call` 去做只读查询 |
+| `unsupported` | 用 `query` 去做事 |
 | `idempotency_conflict` | 同一个编号换了内容：下面说的 `id`，或记用量的 `changeKey` |
 
 做事的操作要能放心重试，就在最后多传一个 `{ id }`，编号自己定、每件事一个。编号和内容都一样就算同一次，不会做两次，得到的是第一次的结果。那次调用结束后 7 天内保证如此，更久不保证。不传时每次都算新的：
@@ -122,7 +125,7 @@ await coda.call({ kind: 'coda/thread@1', id: session }, 'wake', { text }, { id: 
 
 写法接近 TypeScript。字段名后有 `?` 是可以没有，`//` 后面是限制和说明。操作后的括号空着，就是不用传内容。要传的内容只收列出来的字段，多传别的会被拒绝；能多传的，说明里会写。
 
-文字里不能有 NUL 字符（`\0`），只有 `tell` 的 `key` 例外。字数用 JavaScript 的 `length` 数最稳：有几处一个表情算两个字。
+文字里不能有 NUL 字符（`\0`），只有会话操作里的 `key` 例外。字数用 JavaScript 的 `length` 数最稳：有几处一个表情算两个字。
 
 ## 会话 `coda/thread@1`
 
@@ -138,13 +141,16 @@ Agent 看不见用户在插件里做了什么。做完一件它该知道的事�
 | Agent 什么时候读到 | 跟着会话的下一条消息；用户在输入框上方看得到，也可以提前交给它 | 立刻。Agent 正忙时：页面里叫的会尽量插进它正在做的事，后台模块叫的等它做完这一轮 |
 | 花不花额度 | 不会因此多跑一轮 | **会花用户的额度** |
 
-- **连续操作停稳了再说。** 拖滑块、翻页这类，停下来再说一次，每次带同一个 `key`：Agent 还没读到的旧话会被换成最新的。`wake` 没有 `key`。
+- **连续操作停稳了再说。** 拖滑块、翻页这类，停下来再说一次，每次带同一个 `key`：还没交给 Agent 的旧话会被换掉。留下的是最后送到的那句，所以要等上一句有了结果，再说下一句。
+- **同一个 `key` 只有一件事。** `tell` 和 `wake` 共用：后说的整个换掉前一句，连同要不要叫醒 Agent。每个插件、每个会话各算各的。
+- **`wake` 带 `key` 从 API Level 116 起。** 在 115 上带了会得到 `invalid_input`，这句也没有说到。
+- **还没交给 Agent 的，用户能在 App 里删掉**（API Level 116 起），删掉就是撤回了。
 - **用第三人称写用户做了什么**，如「用户暂停了自动发布」。Coda 会在前面标上插件名。
-- **不写密钥，也不写带参数的网址**：这句话会留在会话里。
+- **不写密钥，也不写带参数的网址**：这句话会留在会话里，收回了也不保证抹掉。
 - **先看旁边有没有会话。** 会话侧栏里的页面旁边才有会话；单独打开的页面和浮窗没有，这时 `coda.session` 是 `null`，要说给哪个会话，得另外知道它的 ID。
 - **别让插件和 Agent 互相叫醒。** Agent 自己引起的变化不要再 `wake`。
 - 返回 `{ told: false }` 是会话已经归档，这句没有说到。
-- 插件在那个会话的目录里没有启用时，`tell` 和 `wake` 会得到 `not_found`。
+- 插件在那个会话的目录里没有启用时，`tell`、`wake` 和下面的 `withdraw`、`delivery` 都会得到 `not_found`。
 
 ### 例子：一个部署看板
 
@@ -195,12 +201,15 @@ Agent 看不见用户在插件里做了什么。做完一件它该知道的事�
   // 让 Agent 知道就行：tell。
   $('pause').onclick = () => say(coda.session, 'tell', { text: '用户在部署看板里暂停了自动发布。' });
 
-  // 连续操作：停稳半秒再说，用同一个 key，只留最新的一句。
-  let timer;
+  // 连续操作：停稳半秒再说，用同一个 key，只留一句。
+  // 留下的是最后送到的那句，所以等上一句说完再说下一句，免得先说的后到。
+  let timer, last = Promise.resolve();
   $('replicas').oninput = event => {
     const session = coda.session, count = event.target.value;
     clearTimeout(timer);
-    timer = setTimeout(() => say(session, 'tell', { key: 'replicas', text: `用户把实例数调成了 ${count}。` }), 500);
+    timer = setTimeout(() => {
+      last = last.then(() => say(session, 'tell', { key: 'replicas', text: `用户把实例数调成了 ${count}。` }));
+    }, 500);
   };
 
   // 用户要 Agent 现在就动手：wake。
@@ -245,7 +254,47 @@ export function activate(coda) {
 }
 ```
 
-<!-- 生成：coda/thread@1 e81d2dea -->
+### 反悔，和查到哪了
+
+说的时候带了 `key`，之后就能用同一个 `key` 收回它，或查它到哪了（API Level 116 起）：
+
+- 用户撤销了刚才做的事，那句不该再给 Agent：用 `withdraw` 收回。
+- 要在页面上显示那句到哪了：用 `delivery` 查。
+
+声明了 `tell` 或 `wake` 任一组，这两个都能用。下面是页面里的例子，部署看板那份清单就够：用户写了批注就告诉 Agent，删了就收回，批注旁显示到哪了。
+
+```js
+// note 是一条批注：{ id, page, text, session }。session 是写它时的 coda.session，是 null 就别调下面这些。
+const at = note => ({ kind: 'coda/thread@1', id: note.session });
+const keyOf = note => `note-${note.id}`; // 每条批注一个 key
+
+// 写了批注：说一句。等它有了结果，再收回、再查。text 连前面的话至多 4000 字，太长要先截短。
+async function added(note) {
+  await coda.call(at(note), 'tell', { key: keyOf(note), text: `用户在第 ${note.page} 页写了批注：${note.text}` });
+}
+
+// 删了批注：收回那句。收不回，就再告诉 Agent 批注删了。
+async function removed(note) {
+  const { withdrawn } = await coda.call(at(note), 'withdraw', { key: keyOf(note) });
+  if (!withdrawn) await coda.call(at(note), 'tell', { key: keyOf(note), text: `用户删掉了第 ${note.page} 页的批注。` });
+}
+
+// 在批注旁的元素 label 里显示那句到哪了。
+const words = { waiting: '等待中', delivered: '已交给 Agent', withdrawn: '已撤回' };
+async function show(note, label) {
+  const { state } = await coda.query(at(note), 'delivery', { key: keyOf(note) });
+  label.textContent = words[state] ?? '';
+}
+```
+
+- **状态变了不会通知插件。** 要用时查一次，如打开页面时、用户回到页面时。
+- `'waiting'` 包括正在交的路上，这时收不回。Agent 闲着时 `wake` 一说就在路上，多半收不回。
+- `'delivered'` 是 Agent 拿到了，不是它处理完了。
+- 撤回后再用同一个 `key` 说，是新的一件，`delivery` 说的是新的这件。要是还传了 `{ id }`，每次说、每次撤都换一个：用旧的只会得到上次的结果，什么也不做。
+- 后台模块正在处理某个会话的 Agent 发来的调用时，用 `delivery` 查别台机器上的会话会得到 `forbidden`。
+- 115 上没有这两个操作，会得到 `not_found`。插件离了它们不能用的，把清单的 `engines.coda` 写成 116：更早的 Coda 就不会装上它。
+
+<!-- 生成：coda/thread@1 f627c73d -->
 
 ### 权限组 `read`：查看你的会话：标题、所在目录、用的 Agent 与是否归档
 
@@ -329,7 +378,7 @@ append-draft(input: {
 
 在清单里写 `"coda/thread@1": ["tell"]`，API Level 115 起。
 
-**`tell`**（做事，用 `call`，API Level 115 起）：告诉会话里的 Agent 发生了什么：不叫醒它，跟着会话的下一条消息一起给它。同一个 key 只留最新、还没给出去的那条。told 为 false 是会话已归档，没有告诉。
+**`tell`**（做事，用 `call`，API Level 115 起）：告诉会话里的 Agent 发生了什么：不叫醒它，跟着会话的下一条消息一起给它。同一个 key 只留最新、还没给出去的那条，与 wake 共用。told 为 false 是会话已归档，没有告诉。
 
 ```ts
 tell(input: {
@@ -338,16 +387,49 @@ tell(input: {
 }): { told: boolean }
 ```
 
+**`withdraw`**（做事，用 `call`，API Level 116 起）：收回自己用这个 key 说的、还没交给 Agent 的那句，tell 和 wake 说的都行；收回后 Agent 不会读到，也不会为它开工。withdrawn 为 true 是这句现在是撤回了的，之前已撤回也算；为 false 是已经交给 Agent、正在交的路上，从没说过，或会话已归档。
+
+```ts
+withdraw(input: {
+  key: string  // 1–80 字
+}): { withdrawn: boolean }
+```
+
+**`delivery`**（只读查询，用 `query`，API Level 116 起）：查自己用这个 key 最近说的那句到哪了：waiting 还没交到 Agent，delivered 已交给 Agent，withdrawn 已撤回（用户删掉的也是），从没说过是 null。
+
+```ts
+delivery(input: {
+  key: string  // 1–80 字
+}): { state: 'waiting' | 'delivered' | 'withdrawn' | null }
+```
+
 ### 权限组 `wake`：主动叫醒会话里的 Agent（会花额度）
 
 在清单里写 `"coda/thread@1": ["wake"]`，API Level 115 起。
 
-**`wake`**（做事，用 `call`，API Level 115 起）：告诉会话里的 Agent 一件事，并叫它马上处理，会花用户的额度。told 为 false 是会话已归档，没有叫醒。
+**`wake`**（做事，用 `call`，API Level 115 起）：告诉会话里的 Agent 一件事，并叫它马上处理，会花用户的额度。同一个 key 只留最新、还没给出去的那条，与 tell 共用。told 为 false 是会话已归档，没有叫醒。
 
 ```ts
 wake(input: {
   text: string  // 不能全是空白；1–4000 字
+  key?: string  // 1–80 字
 }): { told: boolean }
+```
+
+**`withdraw`**（做事，用 `call`，API Level 116 起）：收回自己用这个 key 说的、还没交给 Agent 的那句，tell 和 wake 说的都行；收回后 Agent 不会读到，也不会为它开工。withdrawn 为 true 是这句现在是撤回了的，之前已撤回也算；为 false 是已经交给 Agent、正在交的路上，从没说过，或会话已归档。
+
+```ts
+withdraw(input: {
+  key: string  // 1–80 字
+}): { withdrawn: boolean }
+```
+
+**`delivery`**（只读查询，用 `query`，API Level 116 起）：查自己用这个 key 最近说的那句到哪了：waiting 还没交到 Agent，delivered 已交给 Agent，withdrawn 已撤回（用户删掉的也是），从没说过是 null。
+
+```ts
+delivery(input: {
+  key: string  // 1–80 字
+}): { state: 'waiting' | 'delivered' | 'withdrawn' | null }
 ```
 
 ### 权限组 `workflows`：查看会话能发起的流程，以及它们在这个会话里的设置
@@ -488,7 +570,7 @@ environment-workflows(): {
 ### 会话的字段怎么看
 
 - `spec.project` 是会话所在目录的 ID，可以拿去读 `coda/project@1`。
-- `spec.environment`、`spec.workspace` 是在环境的工作区里开的会话才有的。环境是一套插件、仓库和设置的组合，工作区是照它开出来的一份工作目录。**这种会话插件现在还读不到**：`get` 是 `null`，`list` 里没有，每个查询（包括 `environment-workflows`）和流 `diff` 都是 `not_found`，旁边也打不开插件的页面。只有已经知道它的 ID 时，`append-draft`、`tell`、`wake` 能用。
+- `spec.environment`、`spec.workspace` 是在环境的工作区里开的会话才有的。环境是一套插件、仓库和设置的组合，工作区是照它开出来的一份工作目录。**这种会话插件现在还读不到**：`get` 是 `null`，`list` 里没有，每个查询（包括 `environment-workflows` 和 `delivery`）和流 `diff` 都是 `not_found`，它旁边也不一定打得开插件的页面。只有已经知道它的 ID 时，`append-draft`、`tell`、`wake`、`withdraw` 能用。
 - `spec.parent` 是派出这个会话的会话，没有就不是派出来的。
 - `status.archived` 是它自己归档了没有，`familyArchived` 是最上层的那个会话归档了没有。界面上的「已归档」看后一个。
 - `status.lastTurn` 是最近做完的一轮的 ID。它变了，就是 Agent 又做完了一轮。
@@ -824,7 +906,7 @@ report(input: {
 - 四项 Token：`input` 不含缓存，`output`，`cacheRead` 是读缓存，`cacheWrite` 是写缓存。`turns` 是轮数，`reportedTurns` 是其中报了用量的轮数。
 - 模型说三样：`service` 是哪个模型服务，`asked` 是请求的型号，`served` 是实际跑的型号，不知道的是 `null`。只有一个名字、分不清是哪样的，写在 `model` 里。
 - `person` 是给谁用的，用那个人的公钥表示，形如 `ed25519:` 加 64 位小写十六进制；空字符串是没有写明。
-- 访客是用户请来用这台机器的人。`receipts` 的 `body` 是他签过名的用量，`sig` 是签名。
+- `receipts` 的 `body` 是访客签过名的用量，`sig` 是签名。
 - `report` 的 `changeKey` 由插件定，每次用量一个。重试时用同一个，不会重复记。同一个 10 分钟里，同一个人、同一个模型的每项 Token 加起来不能超过 `Number.MAX_SAFE_INTEGER`。
 - `status` 里的两个数变了，是有了新的用量要核对；一般插件不用看。
 
