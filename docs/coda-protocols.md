@@ -41,12 +41,12 @@
 
 ### 在清单里声明
 
-清单是插件目录里的 `package.json`。在最外层写协议名和要用的权限组：
+清单是插件目录里的 `package.json`。在最外层写协议名和要用的权限组。下面「三种用法」里的例子，这一份就够：
 
 ```json
 {
   "uses": { "coda/project@1": ["read"] },
-  "optionalUses": { "coda/thread@1": ["read", "tell"] }
+  "optionalUses": { "coda/thread@1": ["read", "workspace", "tell"] }
 }
 ```
 
@@ -113,7 +113,7 @@ watching.dispose();                                                         // �
 
 ### 下面的签名怎么读
 
-写法接近 TypeScript。字段名后有 `?` 是可以没有，`//` 后面是限制和说明。操作后的括号空着，就是不用传内容。
+写法接近 TypeScript。字段名后有 `?` 是可以没有，`//` 后面是限制和说明。操作后的括号空着，就是不用传内容。要传的内容只收列出来的字段，多传别的会被拒绝；能多传的，说明里会写。
 
 ## 会话 `coda/thread@1`
 
@@ -244,7 +244,7 @@ export function activate(coda) {
 **读记录**（`get`、`list`、`watch`，API Level 1 起），记录里有：
 
 ```ts
-// 有 project；或有 environment、workspace
+// 只合一种：有 project；或有 environment、workspace
 spec: {
   project?: string
   environment?: string
@@ -287,7 +287,7 @@ changes(): {
   available: boolean
   kind: string
   base?: { ref: string | null; commit: string }
-  files?: object[]
+  files?: unknown[]
   count?: number
   additions?: number
   deletions?: number
@@ -351,7 +351,7 @@ workflows(): {
   project: string
   workflows: {
     id: string
-    // 有 error；或有 name、inputs、mergedOnly、manual
+    // 只合一种：有 error；或有 name、inputs、mergedOnly、manual
     spec: {
       workflow: string  // 流程的文件名，不带 .bpmn
       project: string  // 会话所在目录的 ID，同外层的 project
@@ -429,7 +429,7 @@ environment-workflows(): {
   environment: { id: string; name: string }
   workflows: {
     id: string
-    // 有 error；或有 name、inputs、mergedOnly、manual
+    // 只合一种：有 error；或有 name、inputs、mergedOnly、manual
     spec: {
       environment: string  // 流程出自哪个环境
       workflow: string  // 流程的文件名，不带 .bpmn
@@ -486,6 +486,8 @@ environment-workflows(): {
 - `changes` 的 `available` 为 `false`，是这个会话没有自己单独的工作目录，看不出改动。`files` 每项是 `{ path, status, additions, deletions, binary? }`。
 - 流 `diff` 是全部改动的原文，和 `git diff` 的输出一样；给 `path` 只要一个文件的，写 `files` 里列出的完整路径。会话没有自己单独的工作目录时是 `not_found`。
 - 流程是写在仓库或插件里的自动化步骤。`manual` 为 `true` 的，用户可以手动发起；`startedBy` 是能触发它的事件；`mergedOnly` 是只跑已经合并的提交；`joins` 是它挂在别的流程的哪一步上。`settings` 是在这个会话里的设置，`source` 说每个值从哪来。
+
+清单里要声明 `"coda/thread@1": ["changes"]`：
 
 ```js
 // 页面里读一个文件的改动
@@ -560,7 +562,7 @@ repository-identity(): { identity: null | string }
 **读记录**（`get`、`list`、`watch`，API Level 1 起），记录里有：
 
 ```ts
-// 有 thread；或有 project
+// 只合一种：有 thread；或有 project
 spec: {
   thread?: string
   project?: string
@@ -573,7 +575,7 @@ status: {
     sent: number
     changedSinceSent: boolean
     presets: { [name: string]: { name: unknown; values: object[] }[] }
-    edited?: string[]
+    edited?: string[]  // 不重复
   }[]
 }
 ```
@@ -725,8 +727,8 @@ status: { settlementSeq: number; receiptSeq: number }
 
 ```ts
 buckets(input: {
-  from: number  // 整数；至少 0
-  to: number  // 整数；至少 0
+  from: number  // 整数；0–Number.MAX_SAFE_INTEGER
+  to: number  // 整数；0–Number.MAX_SAFE_INTEGER
   person?: string  // 至多 200 字
   scope?: 'agent' | 'app'
   agent?: string  // 1–100 字
@@ -760,8 +762,8 @@ buckets(input: {
 
 ```ts
 receipts(input: {
-  from?: number  // 整数；至少 0
-  to?: number  // 整数；至少 0
+  from?: number  // 整数；0–Number.MAX_SAFE_INTEGER
+  to?: number  // 整数；0–Number.MAX_SAFE_INTEGER
   author?: string  // 格式 ^ed25519:[0-9a-f]{64}$
   after?: string  // 1–1000 字
   limit?: number  // 整数；1–200
@@ -789,16 +791,16 @@ receipts(input: {
 ```ts
 report(input: {
   changeKey: string  // 1–200 字
-  at?: number  // 整数；至少 0
+  at?: number  // 整数；0–Number.MAX_SAFE_INTEGER
   person?: string  // 至多 200 字
   service?: string  // 1–200 字
   asked?: string  // 1–200 字
   served?: string  // 1–200 字
   model?: string  // 1–200 字
-  input: number  // 整数；至少 0
-  output: number  // 整数；至少 0
-  cacheRead?: number  // 整数；至少 0
-  cacheWrite?: number  // 整数；至少 0
+  input: number  // 整数；0–Number.MAX_SAFE_INTEGER
+  output: number  // 整数；0–Number.MAX_SAFE_INTEGER
+  cacheRead?: number  // 整数；0–Number.MAX_SAFE_INTEGER
+  cacheWrite?: number  // 整数；0–Number.MAX_SAFE_INTEGER
 }): { recorded: boolean; bucketStart: number }
 ```
 
@@ -812,6 +814,8 @@ report(input: {
 - 访客是用户请来用这台机器的人。`receipts` 的 `body` 是他签过名的用量，`sig` 是签名。
 - `report` 的 `changeKey` 由插件定，每次用量一个。重试时用同一个，不会重复记；同一个 `changeKey` 换了内容会被拒绝。`at` 不写就是现在。四项 Token 不能全是 0。
 - `status` 里的两个数变了，是有了新的用量要核对；一般插件不用看。
+
+清单里要声明 `"coda/usage@1": ["read", "report"]`，`report` 记用量，`read` 读回来：
 
 ```js
 // 后台模块：记一次自己调模型的用量，再读最近一小时的
@@ -838,6 +842,7 @@ spec: {
   plugin: string
   resourceType: string  // 1–256 字
   accountId: string  // 1–128 字
+  // 每个名字 1–64 字
   windows: { [name: string]: {
     label: string  // 1–64 字
     usedFraction: number  // 0–1
