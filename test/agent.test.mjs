@@ -447,7 +447,7 @@ test('the documentation states when tokens are counted and the three places a us
   for (const text of ['`at`', 'UTC 10 分钟', '记在结束时', '当没带', '绝不因此丢用量', '两种不能混用', '`service`', '`asked`', '`served`', '`error.data._meta.coda.usage`', '只计 Token，不计回合', '参数名用了 `id`、`kind`、`options`', '`±HH:MM`', '`+0800`'])
     assert.ok(part('## 每轮的用量', '## 工具调用的审核').includes(text), text);
   for (const text of ['`error.data._meta.coda.usage`', '只计 Token，不计回合']) assert.ok(part('## 执行失败', '### 额度不足').includes(text), text);
-  for (const text of ['| `usage` |', '不影响这条报告', '离开 `handling`', '原样再报一次 `handling`', '只计 Token，不计回合']) assert.ok(part('### `_coda/wait`', '### `_coda/wait/stop`').includes(text), text);
+  for (const text of ['| `usage` |', '不影响这条报告', '离开 `handling`', '第一次就报 `done` 并带上 `usage`', '只计 Token，不计回合']) assert.ok(part('### `_coda/wait`', '### `_coda/wait/stop`').includes(text), text);
 });
 
 test('the documentation states the hard constraints of session state reconciliation', () => {
