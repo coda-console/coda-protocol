@@ -1,7 +1,7 @@
 # Agent 接入协议
 
 Coda 用 [ACP](https://agentclientprotocol.com)（Agent Client Protocol）接 Agent，把[会话指令](#会话指令)交给 Agent（ACP 的 `systemPrompt`；不收它的由 Coda 在第一轮送入），
-可选支持[插话](#插话)（`_session/steering`），另收 Agent 活动报告（`_coda/wait`）、入口[没适配的东西](#没适配的东西)（`_coda/unrecognized`）、账号[额度](#账号额度)（`_coda/quota`）、[执行失败事实](#执行失败)（ACP 错误数据里的 `_meta.coda.failure`）、[工具调用的审核](#工具调用的审核)（`_meta.coda.review`）和[每轮的用量](#每轮的用量)（`session/prompt` 答复的 `usage`）。本文是这份协议的唯一正文，写给要让一个 Agent（比如 Cursor 的）接入 Coda 的人：照它实现，
+可选支持[插话](#插话)（`_session/steering`），另收 Agent 活动报告（`_coda/wait`）、入口[没适配的东西](#没适配的东西)（`_coda/unrecognized`）、账号[额度](#账号额度)（`_coda/quota`）、[执行失败事实](#执行失败)（ACP 错误数据里的 `_meta.coda.failure`）、[工具调用的审核](#工具调用的审核)（`_meta.coda.review`）和[每轮的用量](#每轮的用量)（`session/prompt` 答复、它的错误和 `_coda/wait` 里的 `usage`）。本文是这份协议的唯一正文，写给要让一个 Agent（比如 Cursor 的）接入 Coda 的人：照它实现，
 Coda 就知道这个 Agent 在一轮之外还在做什么，如实显示、不回收它的进程，把它处理这些东西时的输出、审批和提问放进正确的一轮，
 并在这次调用结清时把结果只交回一次。产品上这些规则的来由见会话行为契约（Coda 的 docs/session-contracts.md）与完成唤醒契约（Coda 的 docs/subagent-design.md「完成唤醒契约」）。
 
@@ -30,7 +30,7 @@ ACP 的消息、内容块、会话指令和能力由 ACP SDK 校验，这里只�
 | `error.data._meta.coda.failure` | [failure.json](../schemas/agent/failure.json) |
 | 工具更新的 `_meta.coda.review` | [review.json](../schemas/agent/review.json)；已知风险值见 `$defs/risk` |
 | 用量更新的 `_meta.coda` | [usage.json](../schemas/agent/usage.json) |
-| `session/prompt` 答复的 `usage` | [prompt-usage.json](../schemas/agent/prompt-usage.json) |
+| `session/prompt` 答复的 `usage`、`error.data._meta.coda.usage`、`_coda/wait` 的 `usage` | [prompt-usage.json](../schemas/agent/prompt-usage.json) |
 | 配置选项的 `_meta.coda.default` | [default.json](../schemas/agent/default.json)（传入 `_meta.coda` 对象） |
 | 模型、模式、配置项及其选项的 `_meta.coda.shortName` | [display.json](../schemas/agent/display.json)（传入 `_meta.coda` 对象） |
 | `elicitation/create` 表单结果的 `_meta.coda.reason`（宿主拦下表单时） | [elicitation-denial.json](../schemas/agent/elicitation-denial.json)（传入整个结果对象，如 `{"action":"decline","_meta":…}`） |
@@ -64,7 +64,7 @@ Coda 是 ACP 的客户端。每个会话的 Agent 进程由一个会话托管进
 | --- | --- | --- |
 | `initialize` | Coda → Agent | 握手。`clientCapabilities` 带 `elicitation.form`、`elicitation.url`、`session.compaction`、`session.configOptions.boolean`、`_meta.coda.waits`（见[能力协商](#能力协商)）、`_meta.coda.unrecognized`（见[没适配的东西](#没适配的东西)）与 `_meta.coda.remote`（见[远端入口](#远端入口)） |
 | `session/new`、`session/load`、`session/resume` | Coda → Agent | 新建或恢复原生会话，会话 ID 由 Agent 给；Agent 声明 `loadSession` 才会被要求恢复，用哪个方法见[恢复会话](#恢复会话)。Agent 声明了才带 `systemPrompt`（[会话指令](#会话指令)）。带 `_meta.coda.probe: true` 时改为连接内虚拟会话，见[配置探测](#配置探测)。结果里要报出当前模型（见下）。`session/load` 期间重放的历史 Coda 不收（它有自己的），只收命令与标题 |
-| `session/prompt` | Coda → Agent | 一轮：Coda 送出用户的消息或它自己合成的输入（子会话结果等），Agent 回复 `stopReason` 即本轮结束；答复可带本轮的 `usage`，见[每轮的用量](#每轮的用量)。唯一的例外是 Coda 自己发的 `/compact`，它不是一轮，见[代发 `/compact`](#代发-compact) |
+| `session/prompt` | Coda → Agent | 一轮：Coda 送出用户的消息或它自己合成的输入（子会话结果等），Agent 回复 `stopReason` 即本轮结束；答复可带本轮的 `usage`，失败时放在错误里，见[每轮的用量](#每轮的用量)。唯一的例外是 Coda 自己发的 `/compact`，它不是一轮，见[代发 `/compact`](#代发-compact) |
 | `_session/steering` | Coda → Agent | [插话](#插话)：把用户的消息加进正在进行的一轮；只对声明支持的 Agent 发 |
 | `session/cancel` | Coda → Agent | 停止：本轮在进行时取消本轮；Agent 在一轮之外处理活动（`handling`）时，停止处理 |
 | `_coda/session/compact` | Coda → Agent | [压缩上下文](#压缩上下文)：请 Agent 压缩这个会话的上下文；只对声明支持的 Agent 发，两轮之间也发 |
@@ -212,6 +212,13 @@ Coda 使用的形状见 [steering.json](../schemas/agent/steering.json)；`promp
 `session/prompt` 的 JSON-RPC 错误通过 `error.data._meta.coda.failure` 报告类别。标准 `error.message` 保留可读的失败原因；
 其他 ACP 客户端可以忽略扩展。未标记、未知或不合格式的类别按普通错误处理，不自动重试。
 
+失败前已经用掉的 token 写在 `error.data._meta.coda.usage`，与 `failure` 并列，形状同[每轮的用量](#每轮的用量)。两者互不依赖：没有类别的普通错误也能带 `usage`，
+`usage` 不合格式只丢用量，不影响这次失败怎么处理。它只计 Token，不计回合；自动重试的每一次失败各报各的，只写那一次用掉的，不要累计。
+
+```json
+{"jsonrpc":"2.0","id":"prompt-1","error":{"code":-32603,"message":"服务暂不可用","data":{"_meta":{"coda":{"failure":{"kind":"service_unavailable","input":"accepted"},"usage":{"breakdown":[{"model":"claude-sonnet-5-5","at":"2026-12-31T23:52:10Z","inputTokens":900,"outputTokens":60}]}}}}}}
+```
+
 四个类别说的是故障的性质，Coda 据此决定怎么恢复：
 
 | 类别 | 性质 | Coda 的恢复 |
@@ -344,21 +351,40 @@ Agent 在 `session/update` 的 `usage_update` 里可以带 `_meta.coda`：一个
 
 ## 每轮的用量
 
-`session/prompt` 答复里 `usage` 的形状见 [prompt-usage.json](../schemas/agent/prompt-usage.json)。
+`usage` 的形状见 [prompt-usage.json](../schemas/agent/prompt-usage.json)，下面三处共用。
 
-Agent 在 `session/prompt` 成功答复的 `result.usage` 里报这一轮新用掉的 token（增量），Coda 据此按轮、按模型统计用量。`usage` 在 `result` 顶层，不放 `_meta`：`_meta` 留给各客户端的私有扩展，Coda 不解析 `_meta.usage`。
+Agent 报的是新用掉的 token（增量），Coda 据此按时间、按模型统计用量。同一批 token 只在一处报一次：
+
+| 在哪里报 | 报什么 | 计回合 |
+| --- | --- | --- |
+| `session/prompt` 成功答复的 `result.usage` | 这一轮用掉的 | 计一回合 |
+| `session/prompt` 错误的 `error.data._meta.coda.usage` | 这次失败前用掉的，见[执行失败](#执行失败) | 只计 Token，不计回合 |
+| [`_coda/wait`](#_codawait) 报告的 `usage` | Agent 在一轮之外处理活动时用掉、没有随任何 `session/prompt` 答复或错误报过的 | 只计 Token，不计回合 |
+
+成功答复的 `usage` 在 `result` 顶层，不放 `_meta`，Coda 不解析 `result._meta.usage`；JSON-RPC 错误没有这样的位置，才放在 `_meta.coda` 里。三处都可选，没报就没有这份用量，不代表用了 0。
 
 ```json
-{"jsonrpc":"2.0","id":7,"result":{"stopReason":"end_turn","usage":{"inputTokens":1200,"outputTokens":480,"cachedReadTokens":53000,"cachedWriteTokens":null,"totalTokens":54680,"thoughtTokens":150,"breakdown":[{"model":"claude-sonnet-5-5","inputTokens":1000,"outputTokens":400,"cachedReadTokens":50000},{"model":"claude-haiku-5-5","inputTokens":200,"outputTokens":80,"cachedReadTokens":3000}]}}}
+{"jsonrpc":"2.0","id":7,"result":{"stopReason":"end_turn","usage":{"inputTokens":1200,"outputTokens":480,"cachedReadTokens":53000,"cachedWriteTokens":null,"totalTokens":54680,"thoughtTokens":150,"breakdown":[{"model":"claude-sonnet-5-5","at":"2026-12-31T23:58:41Z","inputTokens":700,"outputTokens":300,"cachedReadTokens":20000},{"model":"claude-sonnet-5-5","at":"2027-01-01T00:03:05Z","inputTokens":300,"outputTokens":100,"cachedReadTokens":30000},{"model":"claude-haiku-5-5","inputTokens":200,"outputTokens":80,"cachedReadTokens":3000}]}}}
 ```
 
 - 计数都是 0 到 9007199254740991（安全整数上限）的整数；缺失或 `null` 表示没报告，不代表 0。顶层须至少有一个非 `null` 的 `inputTokens`、`outputTokens`、`cachedReadTokens`、`cachedWriteTokens`，或带 `breakdown`；只有 `totalTokens`、`thoughtTokens` 不算。
 - `inputTokens` 是未缓存的输入，不含 `cachedReadTokens`、`cachedWriteTokens`；`outputTokens` 若来源已含思考 token，不再另加 `thoughtTokens`。`totalTokens` 与 `thoughtTokens` 只作同一轮的展示，Coda 不拿 `totalTokens` 求和。
-- 只报本轮增量，绝不传会话累计的总量。失败或没有 `result` 的轮次不计入。
-- `breakdown` 可选，非空数组，每项是 `model`（模型 ID，1 到 200 个 UTF-16 字符，即 JS 的 `string.length`，不含 NUL，不全是空白）加上述计数，且至少有一个非 `null` 的 `inputTokens`、`outputTokens`、`cachedReadTokens`、`cachedWriteTokens`。有 `breakdown` 时它是分模型的唯一来源，Coda 绝不把它与顶层相加。
-- 同一 `model` 可以出现在多项里，Coda 把它们的 `inputTokens`、`outputTokens`、`cachedReadTokens`、`cachedWriteTokens` 分别相加；这四个核心计数同模型的合计各自不得超过 9007199254740991，超过即整份 `usage` 不合法。`totalTokens`、`thoughtTokens` 与其他键不参与合并，也不检查合计。
-- 顶层汇总写不写都行：它供支持本节每轮增量约定、但不处理 `breakdown` 的读取方使用，建议填各模型之和。它不与 ACP 实验版的 `usage`（要求三项同时存在，按累计口径）互通，不要当成通用 ACP 客户端能读的字段。
-- 不许带提示词、文件路径、项目名、代码或费用，只许模型 ID。未知键照旧允许、不改写，Coda 只读本节列出的字段。
+- 只报增量，绝不传会话累计的总量。连接断开、进程被强制关闭而没有答复的轮次，没有地方报，不计入。
+- `breakdown` 可选，非空数组，每项是身份、可选的 `at` 加上述计数，且至少有一个非 `null` 的 `inputTokens`、`outputTokens`、`cachedReadTokens`、`cachedWriteTokens`。有 `breakdown` 时它是各模型用量的唯一来源，Coda 绝不把它与顶层相加。
+- 每项的身份有两种写法，两种不能混用，一样都没写也不行；写成 `null` 等于没写：
+  - 只写 `model`：未分层的标签，分不清是请求的还是实际跑的模型时用。
+  - 写 `service`、`asked`、`served` 中的至少一样：`service` 是模型服务的资源引用 `coda://<模型接口种类>/<UUID>`（种类如 `anthropic-messages`，查询参数不留），`asked` 是请求里写的模型 ID，`served` 是实际跑的模型 ID。
+  - `model`、`asked`、`served` 都是 1 到 200 个 UTF-16 字符（即 JS 的 `string.length`），不含 NUL，不全是空白。
+- 顶层也可以写 `service`、`asked`，说明这一轮请求的是哪项服务、哪个模型；顶层不收 `model`、`served`。
+- 同一身份可以出现在多项里，Coda 把它们的 `inputTokens`、`outputTokens`、`cachedReadTokens`、`cachedWriteTokens` 分别相加；这四个核心计数同一身份的合计各自不得超过 9007199254740991，不论 `at` 是否相同，超过即整份 `usage` 不合法。`totalTokens`、`thoughtTokens` 与其他键不参与合并，也不检查合计。
+- 每项可带 `at`：这些 token 用掉的时刻，带时区的 ISO 8601 文本，推荐 UTC、以 `Z` 结尾（JS 的 `toISOString()`）。
+  - Coda 把它们记进那个时刻所在的 UTC 10 分钟。发送方按「身份 + UTC 10 分钟」合并，不必一次请求一项；`at` 写这 10 分钟里的任一时刻。
+  - 没带 `at` 的记在结束时，即 Coda 入账的时刻。没有时区、只有日期或读不出时间的 `at` 当没带，绝不因此丢用量。
+  - 早于会话创建的按创建时刻算，晚于入账时刻的按入账时刻算。
+  - 顶层没有 `at`：只用了一个模型、又要说明时间的，也写成 `breakdown`。
+  - 时间只决定 token 记在哪 10 分钟；回合仍在结束时计一次，一轮里跨了几段也只算一回合。
+- 顶层汇总写不写都行：它供支持本节每轮增量约定、但不处理 `breakdown` 的读取方使用，建议填各项之和。它不与 ACP 实验版的 `usage`（要求三项同时存在，按累计口径）互通，不要当成通用 ACP 客户端能读的字段。
+- 不许带提示词、文件路径、项目名、代码或费用，只许上面说的身份、时间与计数。未知键照旧允许、不改写，Coda 只读本节列出的字段。
 
 ## 工具调用的审核
 
@@ -469,8 +495,13 @@ Agent 发给 Coda 的通知（没有 `id`，不回复），和 `session/update` 
 | `at` | `timer` 知道时带 | 下次触发的时刻，ISO 8601。不带时会话底部的定时一行只写 `detail`（没有就是标题），不显示下次时间；定时照样登记，到点仍由 Agent 报 `handling` |
 | `recurring` | 否 | 定时是否反复触发 |
 | `awaited` | 否 | 是否在等；省略按 `kind`（见下表）。`false` 即「不等它了」：照样登记、显示，但不参与调用完成与会话静止，结束时结果只记下，不叫醒谁 |
+| `usage` | 否 | 这次处理用掉的 token，见下 |
 
 缺必填字段、`state` 不在上表、字段过长或 `at` 读不出时间的，整条丢弃，不报错。之后的报告只需带变了的字段，没带的保持原样。
+
+`usage` 由让这一项离开 `handling` 的那条报告（回到 `waiting`，或结束）带上，形状同[每轮的用量](#每轮的用量)，内容是这次处理用掉、没有随任何 `session/prompt` 答复或错误报过的 token。
+它只计 Token，不计回合。一次处理同时结束多项时只由其中一条带，Coda 把收到的都加起来，同一批 token 写两遍就会算两遍。
+不合格式只丢用量，不影响这条报告；`wait.json` 因此不校验它，要自查用 `agentValueProblem('prompt-usage.json', usage)`。
 
 `awaited` 省略时按 `kind`：`task` 与其他词（`observation` 除外）、`subagent`、一次性 `timer` 在等；反复的 `timer` 与 `observation` 不等。第一次报告或之后任何一次都可以报 `false`；报了 `false` 之后再报 `true` 不算，不等是单向的。Coda 也可能替用户或父会话把一项改成不等，Agent 不会收到通知。
 
@@ -492,7 +523,7 @@ Agent 发给 Coda 的通知（没有 `id`，不回复），和 `session/update` 
 ```json
 {"jsonrpc":"2.0","method":"_coda/wait","params":{"sessionId":"s1","waitId":"build-1","kind":"task","state":"waiting","title":"构建","detail":"npm run build","stoppable":true,"outputFile":"/tmp/build-1.log"}}
 {"jsonrpc":"2.0","method":"_coda/wait","params":{"sessionId":"s1","waitId":"build-1","state":"handling"}}
-{"jsonrpc":"2.0","method":"_coda/wait","params":{"sessionId":"s1","waitId":"build-1","state":"done"}}
+{"jsonrpc":"2.0","method":"_coda/wait","params":{"sessionId":"s1","waitId":"build-1","state":"done","usage":{"breakdown":[{"model":"claude-sonnet-5-5","at":"2026-10-12T09:41:07Z","inputTokens":350,"outputTokens":120,"cachedReadTokens":18000}]}}}
 {"jsonrpc":"2.0","method":"_coda/wait","params":{"sessionId":"s1","waitId":"review","kind":"subagent","state":"waiting","title":"评审改动","childSessionId":"s1/review","stoppable":true}}
 {"jsonrpc":"2.0","method":"_coda/wait","params":{"sessionId":"s1","waitId":"hourly","kind":"timer","state":"waiting","title":"每小时看一次 CI","at":"2026-10-12T10:00:00Z","recurring":true}}
 {"jsonrpc":"2.0","method":"_coda/wait","params":{"sessionId":"s1","waitId":"watch-1","kind":"task","state":"waiting","title":"看日志","detail":"tail -f build.log","awaited":false}}
@@ -623,7 +654,7 @@ Coda 封装的 Agent 会自己长出新能力：上游 Agent 升级、服务端�
 
 通知参数及字段上限见 [quota.json](../schemas/agent/quota.json)。
 
-额度属于账号，不属于某一轮：它可能在失败的轮次里更新，也可能在两轮之间更新。[每轮的用量](#每轮的用量)（`usage`）属于轮次，只报这一轮新用掉的 token；两者互不替代。
+额度属于账号，不属于某一轮：它可能在失败的轮次里更新，也可能在两轮之间更新。[每轮的用量](#每轮的用量)（`usage`）只报新用掉的 token，随一轮的答复、失败或一次处理的报告来；两者互不替代。
 `_coda/quota` 让 Agent 入口把上游报来的账号额度交给 Coda，由 Coda 写进它自己会同步的记录（`coda/agent-quota@1`），资源页直接读这条记录；记录的形状由 Coda 定义，不在本协议里。
 
 **通知**：Agent 发给 Coda（没有 `id`，不回复），和 `session/update`、`_coda/wait` 走同一个顺序。没有对应的能力声明。

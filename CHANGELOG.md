@@ -2,6 +2,19 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.111.0 — 2026-12-31
+
+Agent 报的用量可以说明是什么时候用掉的，失败的轮次和一轮之外的处理也能报。稳定面未变。
+
+**Agent 接入协议**
+
+- `prompt-usage.json`：`breakdown` 每项可带 `at`（带时区的 ISO 8601），Coda 把这些 token 记进那个时刻所在的 UTC 10 分钟；没带的记在结束时，读不出的当没带，不影响这份用量，所以 schema 不校验它。
+- `session/prompt` 的 JSON-RPC 错误可在 `error.data._meta.coda.usage` 带失败前用掉的 token，与 `failure` 并列。只计 Token，不计回合。
+- `_coda/wait` 可带 `usage`，由让这一项离开 `handling` 的那条报告带上。只计 Token，不计回合。不合格式只丢用量，不影响这条报告，`wait.json` 不校验它。
+- 改正 `breakdown` 每项必须有 `model` 的说法：每项要么只写 `model`（未分层的标签），要么写 `service`、`asked`、`served` 中的至少一样；顶层可写 `service`、`asked`。Coda 早已这样收，schema 与正文现在跟上。同一身份（不再只按 `model`）的核心计数合计不超过安全整数上限。
+
+**兼容**：三处新增都可选，老格式照旧有效，旧 Coda 忽略它不认识的键（失败与一轮之外的用量在旧 Coda 上不入账）。`service`、`asked`、`served` 以前在 schema 里是不校验的未知键，现在校验，与 `model` 混用或格式不对的不再通过，而 Coda 本来就整份丢弃这样的用量。
+
 ## 6.110.0 — 2026-12-29
 
 环境只认显式挂载：什么能挂、怎么挂、怎么移除，定时怎么写，多仓的改动怎么报，流程按环境归属。稳定面未变。

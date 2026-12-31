@@ -329,17 +329,45 @@ test('prompt usage is a per-turn increment with non-negative integer counts', ()
     assert.equal(check({ inputTokens: bad }), `值.inputTokens：${count}`);
     assert.equal(check({ breakdown: [{ model, inputTokens: 1, totalTokens: bad }] }), `值.breakdown[0].totalTokens：${count}`);
   }
-  const merged = '值.breakdown：breakdown 须为至少一项的数组，同一 model 的 inputTokens、outputTokens、cachedReadTokens、cachedWriteTokens 各自合计不超过 9007199254740991';
+  const merged = '值.breakdown：breakdown 须为至少一项的数组，同一身份的 inputTokens、outputTokens、cachedReadTokens、cachedWriteTokens 各自合计不超过 9007199254740991';
   assert.equal(check({ breakdown: [{ model, inputTokens: 9007199254740991 }, { model, inputTokens: 1 }] }), merged);
   assert.equal(check({ breakdown: [{ model, outputTokens: 1 }, { model: 'other', outputTokens: 9007199254740991 }, { model, inputTokens: 9007199254740991 }, { model, outputTokens: 9007199254740991 }] }), merged);
   assert.equal(check({ breakdown: [{ model, cachedWriteTokens: 9007199254740991 }, { model, cachedReadTokens: 1, cachedWriteTokens: 1 }] }), merged);
   assert.equal(check({ breakdown: [{ model, inputTokens: 1, totalTokens: 9007199254740991, thoughtTokens: 9007199254740991, extra: 9007199254740991 }, { model, inputTokens: 1, totalTokens: 1, thoughtTokens: 1, extra: 1 }] }), null);
   assert.equal(check({ breakdown: [] }), merged);
   assert.equal(check({ breakdown: {} }), merged);
-  const entry = '带 model 和至少一个非 null 的 inputTokens、outputTokens、cachedReadTokens 或 cachedWriteTokens';
+  const entry = '写明身份并带至少一个非 null 的 inputTokens、outputTokens、cachedReadTokens 或 cachedWriteTokens';
   for (const item of [{ model }, { model, inputTokens: null }, { model, totalTokens: 3 }, { model, thoughtTokens: 3 }, { model, inputTokens: null, totalTokens: 3, thoughtTokens: 3 }, 1, null, 'x']) assert.ok(check({ breakdown: [item] }).endsWith(entry), JSON.stringify(item));
-  assert.ok(check({ breakdown: [{ inputTokens: 1 }] }).startsWith('值.breakdown[0].model：'));
-  for (const bad of ['', ' ', ' \t\n', 'a\u0000', 'x'.repeat(201), 'x'.repeat(199) + '😀', null, 1]) assert.ok(check({ breakdown: [{ model: bad, inputTokens: 1 }] }).startsWith('值.breakdown[0].model：'), JSON.stringify(bad));
+  for (const name of ['model', 'asked', 'served']) for (const bad of ['', ' ', ' \t\n', 'a\u0000', 'x'.repeat(201), 'x'.repeat(199) + '😀', 1]) assert.equal(check({ breakdown: [{ [name]: bad, inputTokens: 1 }] }), `值.breakdown[0].${name}：model、asked、served 须为 1 到 200 个 UTF-16 字符、不含 NUL、不全是空白的模型 ID`, JSON.stringify(bad));
+});
+
+test('a breakdown item is of a label or of its layers, never both, and says when it was used without risking the counts', () => {
+  const check = value => valueProblem('prompt-usage.json', value), service = 'coda://anthropic-messages/0f0e0d0c-0b0a-4908-8706-050403020100', most = 9007199254740991;
+  for (const layers of [{ service }, { asked: 'sonnet' }, { served: 'claude-sonnet-5-5' }, { service, asked: 'sonnet', served: 'claude-sonnet-5-5' }, { model: null, asked: 'sonnet' }, { model: 'sonnet', service: null, asked: null, served: null }, { service: `${service}?model=sonnet` }])
+    assert.equal(check({ breakdown: [{ ...layers, inputTokens: 1 }] }), null, JSON.stringify(layers));
+  assert.equal(check({ service, asked: 'sonnet', inputTokens: 1 }), null);
+  assert.equal(check({ service, asked: 'sonnet', breakdown: [{ service, asked: 'sonnet', served: 'claude-sonnet-5-5', inputTokens: 1 }] }), null);
+  const identity = '：breakdown 的每一项要么只写 model（未分层的标签），要么写 service、asked、served 中的至少一样，两种不能混用';
+  for (const layers of [{}, { model: null }, { service: null, asked: null }, { model: 'sonnet', service }, { model: 'sonnet', asked: 'sonnet' }, { model: 'sonnet', served: 'sonnet' }]) {
+    const said = check({ breakdown: [{ ...layers, inputTokens: 1 }] });
+    assert.ok(said.startsWith('值.breakdown[0]') && said.endsWith(identity), JSON.stringify(layers));
+  }
+  for (const bad of ['', 'sonnet', 'coda://threads/0f0e0d0c-0b0a-4908-8706-050403020100', 'coda://anthropic-messages/1', 1]) {
+    assert.ok(check({ service: bad, inputTokens: 1 }).startsWith('值.service：service 须为 coda://<模型接口种类>/<UUID>'), JSON.stringify(bad));
+    assert.ok(check({ breakdown: [{ service: bad, inputTokens: 1 }] }).startsWith('值.breakdown[0].service：'), JSON.stringify(bad));
+  }
+  assert.ok(check({ asked: ' ', inputTokens: 1 }).startsWith('值.asked：'));
+  for (const at of ['2026-12-31T23:50:00Z', '2026-12-31T23:50:00.000+08:00', '昨天', '2026-12-31', '', null, 5, {}]) assert.equal(check({ breakdown: [{ model: 'sonnet', at, inputTokens: 1 }] }), null, JSON.stringify(at));
+  // One identity's items are added up whatever their times are; another's are its own.
+  const at = ['2026-12-31T23:50:00Z', '2027-01-01T00:00:00Z'], layers = { service, asked: 'sonnet' };
+  assert.ok(check({ breakdown: at.map(at => ({ ...layers, at, inputTokens: most })) }).startsWith('值.breakdown：breakdown 须为至少一项的数组，同一身份'));
+  assert.ok(check({ breakdown: [{ ...layers, inputTokens: most }, { ...layers, service: `${service}?model=sonnet`, inputTokens: 1 }] }));
+  assert.equal(check({ breakdown: [{ ...layers, inputTokens: most }, { ...layers, served: 'other', inputTokens: most }, { model: 'sonnet', inputTokens: most }, { asked: 'sonnet', inputTokens: most }] }), null);
+});
+
+test('a usage in a report of an activity is never a reason to drop the report', () => {
+  for (const usage of [{ breakdown: [{ model: 'sonnet', at: '2026-12-31T23:50:00Z', inputTokens: 1 }] }, { inputTokens: -1 }, {}, null, [], 'x', 1]) assert.equal(checkWait({ ...wait, usage }), null, JSON.stringify(usage));
+  assert.ok(AGENT_SCHEMAS['wait.json'].properties.usage.description.includes('不影响这条报告'));
 });
 
 test('usage is an opaque JSON object, bounded by serialized UTF-8 bytes', () => {
@@ -393,7 +421,8 @@ test('documentation wire examples remain valid for the extension parts', () => {
     if (capabilities) { assert.equal(agentCapabilitiesProblem(capabilities), null); checked++; }
     const failure = message.error?.data?._meta?.coda?.failure;
     if (failure) { assert.equal(valueProblem('failure.json', failure), null); checked++; }
-    if (message.result?.usage) { assert.equal(valueProblem('prompt-usage.json', message.result.usage), null); checked++; }
+    for (const usage of [message.result?.usage, message.error?.data?._meta?.coda?.usage, message.method === '_coda/wait' ? message.params.usage : undefined])
+      if (usage) { assert.equal(valueProblem('prompt-usage.json', usage), null); checked++; }
     const update = message.params?.update;
     if (update?._meta?.coda) { assert.equal(valueProblem(update.sessionUpdate === 'usage_update' ? 'usage.json' : 'review.json', update.sessionUpdate === 'usage_update' ? update._meta.coda : update._meta.coda.review), null); checked++; }
   }
@@ -407,6 +436,15 @@ test('the documentation states what the host checks and how a quota is trusted',
   for (const text of ['`coda/agent-quota@1`', '窗口按局部更新', '没带的窗口保留原值', '16 KiB', '窗口 `id` 不能重复', '有限数', '账号身份未知时不发', '替代模型服务', '会话身份建立之前',
     'Agent 注册来源', '不信任何自报', '不暂存，不补发', '丢弃', '可关联的标识，不是匿名的', '`usage`'])
     assert.ok(section.includes(text), text);
+});
+
+test('the documentation states when tokens are counted and the three places a usage is reported', () => {
+  const doc = readFileSync(new URL('../docs/agent-protocol.md', import.meta.url), 'utf8');
+  const part = (from, to) => doc.slice(doc.indexOf(from), doc.indexOf(to));
+  for (const text of ['`at`', 'UTC 10 分钟', '记在结束时', '当没带', '绝不因此丢用量', '两种不能混用', '`service`', '`asked`', '`served`', '`error.data._meta.coda.usage`', '只计 Token，不计回合'])
+    assert.ok(part('## 每轮的用量', '## 工具调用的审核').includes(text), text);
+  for (const text of ['`error.data._meta.coda.usage`', '只计 Token，不计回合']) assert.ok(part('## 执行失败', '### 额度不足').includes(text), text);
+  for (const text of ['| `usage` |', '不影响这条报告', '离开 `handling`', '只计 Token，不计回合']) assert.ok(part('### `_coda/wait`', '### `_coda/wait/stop`').includes(text), text);
 });
 
 test('the documentation states the hard constraints of session state reconciliation', () => {
