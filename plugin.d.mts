@@ -69,10 +69,11 @@ export interface CallOptions {
  * The page's opener (`device`, `name`, `local`) is relayed by the originating backend as well.
  * - `source`: the direct entry verified by the holder for a protocol call. Only the host sets it. A page keeps its
  *   plugin and instance even when opened by the owner. An absent source never proves native origin.
- * - `principal`: the verified personal identity behind the call (`CallerPrincipal`), filled only by this machine's host from a
- *   checked human proof, never from anything a page, a request body or its parameters, or another caller says of itself, and never
- *   relayed on trust: a call forwarded from another backend, which this machine cannot verify, carries none. Absent also on an
- *   older channel or host. Its absence never grants a guest any write permission.
+ * - `principal`: whom the call is for (`CallerPrincipal`), filled only by this machine's host: from a checked human proof, or, for
+ *   a session of this machine calling a plugin's tool or publishing an event, from whom the host finds that session belongs to.
+ *   Never from anything a page, a request body or its parameters, or another caller says of itself, and never relayed on trust: a
+ *   call forwarded from another backend, which this machine cannot verify, carries none. Absent also on an older channel or host.
+ *   Its absence never grants a guest any write permission.
  *
  * Read where a call came from by value, not by whether a property exists. Since 6.25.0 `machine` and `plugin` may be on any
  * branch of `Caller` and `StreamCaller` but a friend's (`FriendCaller`, which has neither), so `'machine' in caller` and `'plugin' in caller` no longer tell the branches apart,
@@ -94,16 +95,22 @@ export interface CallerOrigin {
 }
 
 /**
- * Who is behind a call or a page, as this machine's host verified from a human proof. Read-only, and set by the host alone: it
- * is never taken from what a page, a request body or its parameters, or any other caller says of itself. It is absent when
- * nothing was verified (an older channel or host, or a call forwarded across machines that this machine cannot verify), and a
+ * Whom a call or a page is for, as this machine's host judges it. Read-only, and set by the host alone: it is
+ * never taken from what a page, a request body or its parameters, or any other caller says of itself. It has two sources:
+ * - A native client's or a page's entrance: the human proof the host verified on that request.
+ * - A session of this machine calling a plugin's tool or publishing an event (from API Level 117): whom the session belongs to,
+ *   worked out by the host at each use, whatever began the turn. It says only that: not that the person sent this turn, nor that
+ *   they have just consented. What needs their consent is asked with a card only they can answer.
+ *
+ * It is absent when the host has nobody to name (an older channel or host; a call forwarded across machines that this machine
+ * cannot verify; for a session, no administrator anchored on this machine, or a parent session on another machine), and a
  * missing `principal` must never be read as a guest holding write permission. `owner` identifies the person only.
  * A native resource operation requires a verified native source as well. To check a lost write reply the same subject
  * re-signs the request to the original holder with the same record, operation and requestId, `lookupOnly: true` and
  * `input: {}`. The host reads the retained outcome without invoking the handler, even when no outcome is found.
  */
 export interface CallerPrincipal {
-  /** The personal public key the proof verified, `ed25519:` and 64 lowercase hexadecimal digits. */
+  /** The person's public key, `ed25519:` and 64 lowercase hexadecimal digits. */
   readonly subject: string;
   /** `true` for this machine's administrator (its owner), `false` for a restricted guest. */
   readonly owner: boolean;
@@ -120,8 +127,8 @@ export interface CallerPrincipal {
  * injected by the host alone: after verifying a single-hop delegation signed by the backend it names (`viaMachine`), or, for a
  * friend bound to this machine itself, after checking the binding again here; one a caller writes of itself is of no effect.
  * It is not relayed on ordinary cross-machine calls and cannot be delegated again: a call its handler makes onward carries
- * none. It is kept apart from `CallerPrincipal`, this machine's own human proof: neither stands for the other, nor is one
- * turned into the other. It grants no access to any resource by itself: admitting a friend by a Resource Grant
+ * none. It is kept apart from `CallerPrincipal`, whom the call is for as this machine's host judges it: neither stands for the
+ * other, nor is one turned into the other. It grants no access to any resource by itself: admitting a friend by a Resource Grant
  * (`coda/resource-grant@1`) checks `rootAuthor` against the grant, which the holder verifies on its original, live, then.
  *
  * Its keys are bound as the host checked them, and one not so bound is never injected: `author` is always `bindingAuthor`.
