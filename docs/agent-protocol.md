@@ -502,6 +502,7 @@ Agent 发给 Coda 的通知（没有 `id`，不回复），和 `session/update` 
 
 `usage` 由让这一项离开 `handling` 的那条报告（回到 `waiting`，或结束）带上，形状同[每轮的用量](#每轮的用量)，内容是这次处理用掉、没有随任何 `session/prompt` 答复或错误报过的 token。
 它只计 Token，不计回合。一次处理同时结束多项时只由其中一条带，Coda 把收到的都加起来，同一批 token 写两遍就会算两遍。
+进程要退出、来不及说清处理结果时，不要为了带 `usage` 编一个终态：把正在处理的一项原样再报一次 `handling` 并带上 `usage`，这一项的状态不变，之后照[规则](#规则)第 6 条收尾。
 不合格式只丢用量，不影响这条报告；`wait.json` 因此不校验它，要自查用 `agentValueProblem('prompt-usage.json', usage)`。
 
 `awaited` 省略时按 `kind`：`task` 与其他词（`observation` 除外）、`subagent`、一次性 `timer` 在等；反复的 `timer` 与 `observation` 不等。第一次报告或之后任何一次都可以报 `false`；报了 `false` 之后再报 `true` 不算，不等是单向的。Coda 也可能替用户或父会话把一项改成不等，Agent 不会收到通知。
