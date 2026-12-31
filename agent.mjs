@@ -20,11 +20,10 @@ ajv.addFormat('date-time', value => {
   const day = new Date(Date.UTC(+parts[1], +parts[2] - 1, +parts[3]));
   return day.getUTCMonth() === +parts[2] - 1 && day.getUTCDate() === +parts[3];
 });
-// Entries of one identity (a label, or the layers given; a service's query is no part of it) are merged by adding the four core
+// Entries of one identity (a label, or the layers given) are merged by adding the four core
 // counts, whatever their times; each sum must stay a safe integer.
 const CORE_COUNTS = ['inputTokens', 'outputTokens', 'cachedReadTokens', 'cachedWriteTokens'];
-const identityOf = entry => JSON.stringify([entry.model, entry.service, entry.asked, entry.served]
-  .map((name, i) => typeof name !== 'string' ? '' : i === 1 ? name.split('?')[0] : name));
+const identityOf = entry => JSON.stringify([entry.model, entry.service, entry.asked, entry.served].map(name => typeof name === 'string' ? name : ''));
 ajv.addKeyword({
   keyword: 'x-sum-max', type: 'array', schemaType: 'number', errors: true,
   compile(limit, parentSchema) {

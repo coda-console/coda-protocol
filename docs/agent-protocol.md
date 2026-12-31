@@ -373,13 +373,13 @@ Agent 报的是新用掉的 token（增量），Coda 据此按时间、按模型
 - `breakdown` 可选，非空数组，每项是身份、可选的 `at` 加上述计数，且至少有一个非 `null` 的 `inputTokens`、`outputTokens`、`cachedReadTokens`、`cachedWriteTokens`。有 `breakdown` 时它是各模型用量的唯一来源，Coda 绝不把它与顶层相加。
 - 每项的身份有两种写法，两种不能混用，一样都没写也不行；写成 `null` 等于没写：
   - 只写 `model`：未分层的标签，分不清是请求的还是实际跑的模型时用。
-  - 写 `service`、`asked`、`served` 中的至少一样：`service` 是模型服务的资源引用 `coda://<模型接口种类>/<UUID>`（种类如 `anthropic-messages`，查询参数不留），`asked` 是请求里写的模型 ID，`served` 是实际跑的模型 ID。
+  - 写 `service`、`asked`、`served` 中的至少一样：`service` 是模型服务的资源引用 `coda://<模型接口种类>/<UUID>`（种类如 `anthropic-messages`；写到 UUID 为止，不带查询参数，有的参数会让 Coda 丢弃整份用量），`asked` 是请求里写的模型 ID，`served` 是实际跑的模型 ID。
   - `model`、`asked`、`served` 都是 1 到 200 个 UTF-16 字符（即 JS 的 `string.length`），不含 NUL，不全是空白。
 - 顶层也可以写 `service`、`asked`，说明这一轮请求的是哪项服务、哪个模型；顶层不收 `model`、`served`。
 - 同一身份可以出现在多项里，Coda 把它们的 `inputTokens`、`outputTokens`、`cachedReadTokens`、`cachedWriteTokens` 分别相加；这四个核心计数同一身份的合计各自不得超过 9007199254740991，不论 `at` 是否相同，超过即整份 `usage` 不合法。`totalTokens`、`thoughtTokens` 与其他键不参与合并，也不检查合计。
-- 每项可带 `at`：这些 token 用掉的时刻，带时区的 ISO 8601 文本，推荐 UTC、以 `Z` 结尾（JS 的 `toISOString()`）。
+- 每项可带 `at`：这些 token 用掉的时刻，ISO 8601 文本，推荐 UTC、以 `Z` 结尾（JS 的 `toISOString()`）。写法是 `YYYY-MM-DDTHH:MM`，后面可接 `:SS` 与小数秒，最后必须是时区：`Z` 或 `±HH:MM`。时区里的冒号不能省，`+0800` 这样的读不出。
   - Coda 把它们记进那个时刻所在的 UTC 10 分钟。发送方按「身份 + UTC 10 分钟」合并，不必一次请求一项；`at` 写这 10 分钟里的任一时刻。
-  - 没带 `at` 的记在结束时，即 Coda 入账的时刻。没有时区、只有日期或读不出时间的 `at` 当没带，绝不因此丢用量。
+  - 没带 `at` 的记在结束时，即 Coda 入账的时刻。不合上面写法的 `at`（没有时区、时区没有冒号、只有日期等）当没带，绝不因此丢用量。
   - 早于会话创建的按创建时刻算，晚于入账时刻的按入账时刻算。
   - 顶层没有 `at`：只用了一个模型、又要说明时间的，也写成 `breakdown`。
   - 时间只决定 token 记在哪 10 分钟；回合仍在结束时计一次，一轮里跨了几段也只算一回合。

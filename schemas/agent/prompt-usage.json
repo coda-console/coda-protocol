@@ -27,8 +27,8 @@
         "string",
         "null"
       ],
-      "pattern": "^coda://(openai-completions|openai-responses|anthropic-messages|openai-speech|gemini-generate)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\\?[^\\s#]*)?$",
-      "description": "service 须为 coda://<模型接口种类>/<UUID>，种类是 openai-completions、openai-responses、anthropic-messages、openai-speech、gemini-generate 之一"
+      "pattern": "^coda://(openai-completions|openai-responses|anthropic-messages|openai-speech|gemini-generate)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "service 须为 coda://<模型接口种类>/<UUID>，不带查询参数，种类是 openai-completions、openai-responses、anthropic-messages、openai-speech、gemini-generate 之一"
     },
     "counts": {
       "properties": {
@@ -145,7 +145,7 @@
           "$ref": "#/$defs/model"
         },
         "at": {
-          "description": "这些 token 用掉的时刻，带时区的 ISO 8601 文本（推荐 UTC，以 Z 结尾）；没带的记在结束时，读不出的当没带，不影响这份 usage，所以这里不校验"
+          "description": "这些 token 用掉的时刻，如 2026-12-31T23:58:41Z：日期、时间、时区都要写，时区是 Z 或 ±HH:MM（要有冒号）；没带的记在结束时，读不出的当没带，不影响这份 usage，所以这里不校验"
         }
       },
       "anyOf": [

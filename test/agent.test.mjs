@@ -343,7 +343,7 @@ test('prompt usage is a per-turn increment with non-negative integer counts', ()
 
 test('a breakdown item is of a label or of its layers, never both, and says when it was used without risking the counts', () => {
   const check = value => valueProblem('prompt-usage.json', value), service = 'coda://anthropic-messages/0f0e0d0c-0b0a-4908-8706-050403020100', most = 9007199254740991;
-  for (const layers of [{ service }, { asked: 'sonnet' }, { served: 'claude-sonnet-5-5' }, { service, asked: 'sonnet', served: 'claude-sonnet-5-5' }, { model: null, asked: 'sonnet' }, { model: 'sonnet', service: null, asked: null, served: null }, { service: `${service}?model=sonnet` }])
+  for (const layers of [{ service }, { asked: 'sonnet' }, { served: 'claude-sonnet-5-5' }, { service, asked: 'sonnet', served: 'claude-sonnet-5-5' }, { model: null, asked: 'sonnet' }, { model: 'sonnet', service: null, asked: null, served: null }])
     assert.equal(check({ breakdown: [{ ...layers, inputTokens: 1 }] }), null, JSON.stringify(layers));
   assert.equal(check({ service, asked: 'sonnet', inputTokens: 1 }), null);
   assert.equal(check({ service, asked: 'sonnet', breakdown: [{ service, asked: 'sonnet', served: 'claude-sonnet-5-5', inputTokens: 1 }] }), null);
@@ -352,7 +352,8 @@ test('a breakdown item is of a label or of its layers, never both, and says when
     const said = check({ breakdown: [{ ...layers, inputTokens: 1 }] });
     assert.ok(said.startsWith('值.breakdown[0]') && said.endsWith(identity), JSON.stringify(layers));
   }
-  for (const bad of ['', 'sonnet', 'coda://threads/0f0e0d0c-0b0a-4908-8706-050403020100', 'coda://anthropic-messages/1', 1]) {
+  // One spelling of a service: Coda drops the whole of a usage whose reference takes some names (`?id=`), so none passes here.
+  for (const bad of ['', 'sonnet', 'coda://threads/0f0e0d0c-0b0a-4908-8706-050403020100', 'coda://anthropic-messages/1', `${service}?id=other`, `${service}?model=sonnet`, `${service}?`, `${service}#x`, 1]) {
     assert.ok(check({ service: bad, inputTokens: 1 }).startsWith('值.service：service 须为 coda://<模型接口种类>/<UUID>'), JSON.stringify(bad));
     assert.ok(check({ breakdown: [{ service: bad, inputTokens: 1 }] }).startsWith('值.breakdown[0].service：'), JSON.stringify(bad));
   }
@@ -361,7 +362,7 @@ test('a breakdown item is of a label or of its layers, never both, and says when
   // One identity's items are added up whatever their times are; another's are its own.
   const at = ['2026-12-31T23:50:00Z', '2027-01-01T00:00:00Z'], layers = { service, asked: 'sonnet' };
   assert.ok(check({ breakdown: at.map(at => ({ ...layers, at, inputTokens: most })) }).startsWith('值.breakdown：breakdown 须为至少一项的数组，同一身份'));
-  assert.ok(check({ breakdown: [{ ...layers, inputTokens: most }, { ...layers, service: `${service}?model=sonnet`, inputTokens: 1 }] }));
+  assert.ok(check({ breakdown: [{ ...layers, inputTokens: most }, { ...layers, inputTokens: 1 }] }).startsWith('值.breakdown：'));
   assert.equal(check({ breakdown: [{ ...layers, inputTokens: most }, { ...layers, served: 'other', inputTokens: most }, { model: 'sonnet', inputTokens: most }, { asked: 'sonnet', inputTokens: most }] }), null);
 });
 
@@ -441,7 +442,7 @@ test('the documentation states what the host checks and how a quota is trusted',
 test('the documentation states when tokens are counted and the three places a usage is reported', () => {
   const doc = readFileSync(new URL('../docs/agent-protocol.md', import.meta.url), 'utf8');
   const part = (from, to) => doc.slice(doc.indexOf(from), doc.indexOf(to));
-  for (const text of ['`at`', 'UTC 10 分钟', '记在结束时', '当没带', '绝不因此丢用量', '两种不能混用', '`service`', '`asked`', '`served`', '`error.data._meta.coda.usage`', '只计 Token，不计回合'])
+  for (const text of ['`at`', 'UTC 10 分钟', '记在结束时', '当没带', '绝不因此丢用量', '两种不能混用', '`service`', '`asked`', '`served`', '`error.data._meta.coda.usage`', '只计 Token，不计回合', '不带查询参数', '`±HH:MM`', '`+0800`'])
     assert.ok(part('## 每轮的用量', '## 工具调用的审核').includes(text), text);
   for (const text of ['`error.data._meta.coda.usage`', '只计 Token，不计回合']) assert.ok(part('## 执行失败', '### 额度不足').includes(text), text);
   for (const text of ['| `usage` |', '不影响这条报告', '离开 `handling`', '只计 Token，不计回合']) assert.ok(part('### `_coda/wait`', '### `_coda/wait/stop`').includes(text), text);
