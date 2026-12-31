@@ -127,8 +127,8 @@ export interface CallerPrincipal {
  * injected by the host alone: after verifying a single-hop delegation signed by the backend it names (`viaMachine`), or, for a
  * friend bound to this machine itself, after checking the binding again here; one a caller writes of itself is of no effect.
  * It is not relayed on ordinary cross-machine calls and cannot be delegated again: a call its handler makes onward carries
- * none. It is kept apart from `CallerPrincipal`, this machine's own human proof: neither stands for the other, nor is one
- * turned into the other. It grants no access to any resource by itself: admitting a friend by a Resource Grant
+ * none. It is kept apart from `CallerPrincipal`, whom the call is for as this machine's host judges it: neither stands for the
+ * other, nor is one turned into the other. It grants no access to any resource by itself: admitting a friend by a Resource Grant
  * (`coda/resource-grant@1`) checks `rootAuthor` against the grant, which the holder verifies on its original, live, then.
  *
  * Its keys are bound as the host checked them, and one not so bound is never injected: `author` is always `bindingAuthor`.
