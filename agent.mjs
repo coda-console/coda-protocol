@@ -2,6 +2,7 @@
 // ACP itself stays with its SDK. These checks neither normalize values nor decide anything about a live session.
 import { readFileSync, readdirSync } from 'node:fs';
 import { newAjv, explain, schemaAt } from './validate.mjs';
+import { parseReference } from './address.mjs';
 import { jsonFits, valueKeywords } from './workflow/keywords.mjs';
 
 const dir = new URL('./schemas/agent/', import.meta.url), base = 'https://coda.pub/schemas/agent/v1/';
@@ -20,16 +21,27 @@ ajv.addFormat('date-time', value => {
   const day = new Date(Date.UTC(+parts[1], +parts[2] - 1, +parts[3]));
   return day.getUTCMonth() === +parts[2] - 1 && day.getUTCDate() === +parts[3];
 });
-// Entries of one model are merged by adding the four core counts; each sum must stay a safe integer.
+// A model service's reference as Coda takes it, `<interface>/<UUID>`: what using it takes may follow (its query) and is not kept,
+// but one of a name a reference says of itself, or of no such name, is none. Null for that and for any other reference.
+const TAKEN = /^(?:option\..+|[a-z][a-z0-9-]{0,62})$/s, OWN = ['id', 'kind', 'options'];
+function modelService(text) {
+  const read = parseReference(text);
+  return read?.interface && read.anchor === null && read.values.every(([name]) => TAKEN.test(name) && !OWN.includes(name)) ? `${read.kind}/${read.id}` : null;
+}
+ajv.addFormat('model-service', text => modelService(text) !== null);
+// Entries of one identity (a label, or the layers given; a service's query is no part of it) are merged by adding the four core
+// counts, whatever their times; each sum must stay a safe integer.
 const CORE_COUNTS = ['inputTokens', 'outputTokens', 'cachedReadTokens', 'cachedWriteTokens'];
+const identityOf = entry => JSON.stringify([entry.model, entry.service, entry.asked, entry.served]
+  .map((name, i) => typeof name !== 'string' ? '' : i === 1 ? modelService(name) ?? name : name));
 ajv.addKeyword({
   keyword: 'x-sum-max', type: 'array', schemaType: 'number', errors: true,
   compile(limit, parentSchema) {
     return function sum(entries) {
       const totals = new Map();
       for (const entry of entries) {
-        if (typeof entry?.model !== 'string') continue;
-        const counts = totals.get(entry.model) ?? totals.set(entry.model, {}).get(entry.model);
+        if (entry === null || typeof entry !== 'object') continue;
+        const identity = identityOf(entry), counts = totals.get(identity) ?? totals.set(identity, {}).get(identity);
         for (const name of CORE_COUNTS) {
           const count = entry[name];
           if (!Number.isInteger(count)) continue;

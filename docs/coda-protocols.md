@@ -903,7 +903,8 @@ report(input: {
 
 - 时刻都是毫秒时间戳。`buckets` 取起点在 `from` 到 `to` 之间的，含 `from`、不含 `to`；不写 `limit` 是 500 行。
 - `scope` 不写或 `'agent'` 是 Agent 用掉的；`'app'` 是插件自己记进来的，这时每行多一个 `app`，是插件 ID。先看 `spec.capabilities.bucketScope` 为 `true` 再用它。
-- 四项 Token：`input` 不含缓存，`output`，`cacheRead` 是读缓存，`cacheWrite` 是写缓存。`turns` 是轮数，`reportedTurns` 是其中报了用量的轮数。
+- 四项 Token：`input` 不含缓存，`output`，`cacheRead` 是读缓存，`cacheWrite` 是写缓存。`turns` 是轮数，`reportedTurns` 是其中报了用量的轮数。失败的轮次和 Agent 在一轮之外自己接着干的活只算 Token，不算轮数。
+- Agent 说了 Token 是什么时候用掉的，就记在那 10 分钟，没说的记在一轮结束时。所以过去时段的数之后还可能变大，别把它当定值存下来。
 - 模型说三样：`service` 是哪个模型服务，`asked` 是请求的型号，`served` 是实际跑的型号，不知道的是 `null`。只有一个名字、分不清是哪样的，写在 `model` 里。
 - `person` 是给谁用的，用那个人的公钥表示，形如 `ed25519:` 加 64 位小写十六进制；空字符串是没有写明。
 - `receipts` 的 `body` 是访客签过名的用量，`sig` 是签名。

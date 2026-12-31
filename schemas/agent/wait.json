@@ -93,6 +93,9 @@
       "type": "string",
       "description": "at 读不出时间",
       "format": "date-parse"
+    },
+    "usage": {
+      "description": "这次处理用掉、没有随 session/prompt 答复报过的 token，形状见 prompt-usage.json；不合格式只丢用量，不影响这条报告，所以这里不校验"
     }
   },
   "required": [
