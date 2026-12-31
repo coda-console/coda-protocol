@@ -352,17 +352,19 @@ test('a breakdown item is of a label or of its layers, never both, and says when
     const said = check({ breakdown: [{ ...layers, inputTokens: 1 }] });
     assert.ok(said.startsWith('值.breakdown[0]') && said.endsWith(identity), JSON.stringify(layers));
   }
-  // One spelling of a service: Coda drops the whole of a usage whose reference takes some names (`?id=`), so none passes here.
-  for (const bad of ['', 'sonnet', 'coda://threads/0f0e0d0c-0b0a-4908-8706-050403020100', 'coda://anthropic-messages/1', `${service}?id=other`, `${service}?model=sonnet`, `${service}?`, `${service}#x`, 1]) {
+  for (const bad of ['', 'sonnet', 'coda://threads/0f0e0d0c-0b0a-4908-8706-050403020100', 'coda://anthropic-messages/1', `${service}?id=other`, `${service}?kind=x`, `${service}?options=1`, `${service}?%69d=other`, `${service}?Model=x`, `${service}?option.=1`, `${service}?model=%zz`, `${service}#x`, service.replace('coda://', 'coda+space://'), service.replace('anthropic-messages', 'coda.model/source'), 1]) {
     assert.ok(check({ service: bad, inputTokens: 1 }).startsWith('值.service：service 须为 coda://<模型接口种类>/<UUID>'), JSON.stringify(bad));
     assert.ok(check({ breakdown: [{ service: bad, inputTokens: 1 }] }).startsWith('值.breakdown[0].service：'), JSON.stringify(bad));
   }
+  // What using the service takes is taken as Coda takes it, and dropped: only a name a reference says of itself costs the usage.
+  for (const taken of ['?model=sonnet', '?option.effort=high&model=a%2Fb', '?', '?id=', '?id'])
+    for (const usage of [{ service: `${service}${taken}`, inputTokens: 1 }, { breakdown: [{ service: `${service}${taken}`, inputTokens: 1 }] }]) assert.equal(check(usage), null, taken);
   assert.ok(check({ asked: ' ', inputTokens: 1 }).startsWith('值.asked：'));
   for (const at of ['2026-12-31T23:50:00Z', '2026-12-31T23:50:00.000+08:00', '昨天', '2026-12-31', '', null, 5, {}]) assert.equal(check({ breakdown: [{ model: 'sonnet', at, inputTokens: 1 }] }), null, JSON.stringify(at));
   // One identity's items are added up whatever their times are; another's are its own.
   const at = ['2026-12-31T23:50:00Z', '2027-01-01T00:00:00Z'], layers = { service, asked: 'sonnet' };
   assert.ok(check({ breakdown: at.map(at => ({ ...layers, at, inputTokens: most })) }).startsWith('值.breakdown：breakdown 须为至少一项的数组，同一身份'));
-  assert.ok(check({ breakdown: [{ ...layers, inputTokens: most }, { ...layers, inputTokens: 1 }] }).startsWith('值.breakdown：'));
+  assert.ok(check({ breakdown: [{ ...layers, inputTokens: most }, { ...layers, service: `${service}?model=sonnet`, inputTokens: 1 }] }).startsWith('值.breakdown：'));
   assert.equal(check({ breakdown: [{ ...layers, inputTokens: most }, { ...layers, served: 'other', inputTokens: most }, { model: 'sonnet', inputTokens: most }, { asked: 'sonnet', inputTokens: most }] }), null);
 });
 
@@ -442,7 +444,7 @@ test('the documentation states what the host checks and how a quota is trusted',
 test('the documentation states when tokens are counted and the three places a usage is reported', () => {
   const doc = readFileSync(new URL('../docs/agent-protocol.md', import.meta.url), 'utf8');
   const part = (from, to) => doc.slice(doc.indexOf(from), doc.indexOf(to));
-  for (const text of ['`at`', 'UTC 10 分钟', '记在结束时', '当没带', '绝不因此丢用量', '两种不能混用', '`service`', '`asked`', '`served`', '`error.data._meta.coda.usage`', '只计 Token，不计回合', '不带查询参数', '`±HH:MM`', '`+0800`'])
+  for (const text of ['`at`', 'UTC 10 分钟', '记在结束时', '当没带', '绝不因此丢用量', '两种不能混用', '`service`', '`asked`', '`served`', '`error.data._meta.coda.usage`', '只计 Token，不计回合', '参数名用了 `id`、`kind`、`options`', '`±HH:MM`', '`+0800`'])
     assert.ok(part('## 每轮的用量', '## 工具调用的审核').includes(text), text);
   for (const text of ['`error.data._meta.coda.usage`', '只计 Token，不计回合']) assert.ok(part('## 执行失败', '### 额度不足').includes(text), text);
   for (const text of ['| `usage` |', '不影响这条报告', '离开 `handling`', '只计 Token，不计回合']) assert.ok(part('### `_coda/wait`', '### `_coda/wait/stop`').includes(text), text);

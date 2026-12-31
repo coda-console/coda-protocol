@@ -27,8 +27,8 @@
         "string",
         "null"
       ],
-      "pattern": "^coda://(openai-completions|openai-responses|anthropic-messages|openai-speech|gemini-generate)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-      "description": "service 须为 coda://<模型接口种类>/<UUID>，不带查询参数，种类是 openai-completions、openai-responses、anthropic-messages、openai-speech、gemini-generate 之一"
+      "format": "model-service",
+      "description": "service 须为 coda://<模型接口种类>/<UUID>，种类是 openai-completions、openai-responses、anthropic-messages、openai-speech、gemini-generate 之一；可带查询参数，参数名不能是 id、kind、options"
     },
     "counts": {
       "properties": {

@@ -373,7 +373,8 @@ Agent 报的是新用掉的 token（增量），Coda 据此按时间、按模型
 - `breakdown` 可选，非空数组，每项是身份、可选的 `at` 加上述计数，且至少有一个非 `null` 的 `inputTokens`、`outputTokens`、`cachedReadTokens`、`cachedWriteTokens`。有 `breakdown` 时它是各模型用量的唯一来源，Coda 绝不把它与顶层相加。
 - 每项的身份有两种写法，两种不能混用，一样都没写也不行；写成 `null` 等于没写：
   - 只写 `model`：未分层的标签，分不清是请求的还是实际跑的模型时用。
-  - 写 `service`、`asked`、`served` 中的至少一样：`service` 是模型服务的资源引用 `coda://<模型接口种类>/<UUID>`（种类如 `anthropic-messages`；写到 UUID 为止，不带查询参数，有的参数会让 Coda 丢弃整份用量），`asked` 是请求里写的模型 ID，`served` 是实际跑的模型 ID。
+  - 写 `service`、`asked`、`served` 中的至少一样：`service` 是模型服务的资源引用 `coda://<模型接口种类>/<UUID>`（种类如 `anthropic-messages`），`asked` 是请求里写的模型 ID，`served` 是实际跑的模型 ID。
+  - `service` 写到 UUID 为止就够。后面带查询参数的也收，Coda 不留参数，带不带都算同一项服务。但参数名用了 `id`、`kind`、`options`，或既不是 `option.<名>`、又不是小写字母开头且只含小写字母、数字与 `-`（至多 63 字）的，以及带 `#` 片段的，整份用量都会被丢弃。
   - `model`、`asked`、`served` 都是 1 到 200 个 UTF-16 字符（即 JS 的 `string.length`），不含 NUL，不全是空白。
 - 顶层也可以写 `service`、`asked`，说明这一轮请求的是哪项服务、哪个模型；顶层不收 `model`、`served`。
 - 同一身份可以出现在多项里，Coda 把它们的 `inputTokens`、`outputTokens`、`cachedReadTokens`、`cachedWriteTokens` 分别相加；这四个核心计数同一身份的合计各自不得超过 9007199254740991，不论 `at` 是否相同，超过即整份 `usage` 不合法。`totalTokens`、`thoughtTokens` 与其他键不参与合并，也不检查合计。
