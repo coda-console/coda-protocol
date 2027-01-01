@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schemas/agent/v1/elicitation-supplement.json",
+  "description": "表单答案之外的补充：Agent 在参数里声明收得下，Coda 随 accept 的结果带回。内容块的其余部分仍交 ACP SDK 校验。",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "description": "表单参数须为对象",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "description": "_meta 须为对象",
+          "properties": {
+            "coda": {
+              "type": "object",
+              "description": "_meta.coda 须为对象",
+              "properties": {
+                "supplement": {
+                  "type": "object",
+                  "description": "supplement 须为对象：{} 收一段文字，images 为 true 时另收图片内容",
+                  "properties": {
+                    "images": {
+                      "type": "boolean",
+                      "description": "images 须为 true 或 false"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "description": "表单结果须为对象",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "description": "_meta 须为对象",
+          "properties": {
+            "coda": {
+              "type": "object",
+              "description": "_meta.coda 须为对象",
+              "properties": {
+                "supplement": {
+                  "type": "array",
+                  "description": "supplement 须为内容块的数组",
+                  "allOf": [
+                    {
+                      "contains": {
+                        "type": "object",
+                        "required": ["type", "text"],
+                        "properties": {"type": {"const": "text"}, "text": {"type": "string", "minLength": 1}}
+                      },
+                      "items": {
+                        "type": "object",
+                        "required": ["type"],
+                        "properties": {"type": {"enum": ["text", "image"]}}
+                      },
+                      "description": "supplement 须有一块非空文字，其余是文字或图片"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "required": ["_meta"],
+        "properties": {"_meta": {"type": "object", "required": ["coda"], "properties": {"coda": {"type": "object", "required": ["supplement"]}}}}
+      },
+      "then": {
+        "required": ["action"],
+        "properties": {"action": {"const": "accept", "description": "action 须为 accept：_meta.coda.supplement 只出现在 accept 的表单结果里"}}
+      }
+    }
+  }
+}

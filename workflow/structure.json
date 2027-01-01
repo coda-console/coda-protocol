@@ -484,6 +484,29 @@
       }
     },
     {
+      "description": "有 coda:questions 的任务只交给用户，写 coda:assignee=\"user\"",
+      "schema": {
+        "required": [
+          "assignee"
+        ],
+        "properties": {
+          "assignee": {
+            "const": "user"
+          }
+        }
+      },
+      "on": [
+        "bpmn:UserTask"
+      ],
+      "when": {
+        "properties": {
+          "hasQuestions": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
       "description": "coda:wake=\"false\" 只写在交给 Agent 的任务上：交给用户的（coda:assignee=\"user\"、有输入字段的）本来就不叫醒 Agent",
       "schema": {
         "properties": {
@@ -951,6 +974,7 @@
       "hasOutputs / outputHasValue": "是否有 coda:output，以及是否有输出声明 value",
       "documentation": "人工任务 documentation 合并后的文字",
       "hasInputFields": "是否有 inputFields 中类型的字段或动态 coda:fields",
+      "hasQuestions": "是否有 coda:questions",
       "hasTimeCycle": "是否声明 timeCycle 元素（包括空元素）"
     }
   }

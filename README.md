@@ -65,6 +65,8 @@ Coda 与插件之间的约定，Coda 和插件都引用它，独立演进：
 
 流程方言的 **勾选项**写在答复（外层的 `coda:choice`）里：`coda:option` 是一项，`coda:optionList` 的 `value` 是一个表达式，任务打开时读出一组勾选项（列表或它的 JSON），在它写的位置展开，两者按写的顺序排。`<coda:options>` 不是它的写法（那个名字是答复自己的勾选项集合）。定义里每个 `coda:optionList` 算一项；打开后的整组由 `workflow/options.json` 定义：每项是 `{ id, name, detail?, default?, inputs? }`（`default` 为布尔值，没有 `shown`），最多 12 项，id 不重复；`inputs` 是勾上这一项时卡片上出现的文字输入，每个 `{ id, label }`，一项最多 4 个、id 不重复，几项带同一个 id 时卡上只出一个。`optionsProblem(options, where)` 检查一个答复打开后的整组（静态项已求值、各组已展开），合法时返回 `null`，否则返回「位置：说明」；表达式求值与展开仍由 Coda 完成。
 
+流程方言的 **题目**由人工任务里的 `coda:questions` 声明：`value` 是一个表达式，任务打开时读出一组题目（列表或它的 JSON），卡片逐题给出选项、「自己填写」，以及整张卡共用的补充说明和附件。一个任务最多一个，不和 `coda:field`、`coda:fields` 写在一起，任务须 `coda:assignee="user"`。打开后的整组由 `workflow/questions.json` 定义：最多 12 题，每题 `{ question?, options?, multiple? }`（`question` 一行、1–500 个字，只有一道题时可省，用任务名；`multiple` 为 true 是多选，要有 `options`；没有 `options` 的题填文字）。`options` 是 1–32 项，每项是文字，或 `{ label, detail?, recommended?, image? }`（`label` 一行、1–200 个字，同一题里不重复；`detail` 不超过 500 个字；`recommended` 只做标记，不预先选上；`image` 是提问的会话所在机器上图片的绝对路径）。读出空列表时，这张卡就是任务名这一个问题，答文字和附件。`fields=""` 的答复不带各题答案（如「不答」）。流程读 `=<任务>.answers`：按题目顺序的列表，每项 `{ question, selected?, text? }`，`selected` 是选中项的文字；补充说明在 `.note`，附件在 `.attachments`。`questionsProblem(questions, where)` 检查打开后的整组，合法时返回 `null`，否则返回「位置：说明」；求值、去空白和用户答复的处理由 Coda 完成。
+
 流程方言的 **卡片字段**由 `workflow/fields.json` 定义：九种字段各能写哪些属性、必填项、文字长度与单行限制、路径与网址、视图参数、输入框与密钥选项、多选的选项表、一组客户端操作；`values.json` 的 `Field` 引用它，`Fields` 声明读出 JSON 字段列表的表达式，`UserTask.children` 限定最多 12 个静态字段、id 不重复，以及全部字段已知时答复的 `fields` 只能引用输入字段（含按住出现的答复）。
 
 输入字段有 `text`、`secret` 与多选 `choices`。`choices` 的 `options` 是选项表，每项 `{ id, label, detail?, disabled? }`（`id` 一行、1–64 个字、前后不带空白、表中不重复，`label` 一行、1–80 个字、前后不带空白，`detail` 一行不超过 200 字，`disabled` 为 true 的列出但不能勾），1–32 项，至少一项能勾；`default` 是初始勾上的选项 id，每个须是 options 里能勾的一项，不写就是都不勾；两者都可写表达式在任务打开时读，读出（或直接写下）的是 JSON 数组或它的文字。`required`（默认 true）要求至少勾一项。答复是勾中项的 id 组成的数组，按 options 的顺序，在答复的 `values.<id>` 里（其余输入是文字，它是数组），流程读 `=<任务>.values.<id>`，是 FEEL 列表；它不认识机器或别的什么，选项的意思由给出它的步骤定（如 `check-setting` 的 `machines`）。
@@ -183,7 +185,7 @@ environmentChangesV2Problem(JSON.parse(snapshot));
 ```
 
 ```js
-import { workflowProblem, readWorkflow, fieldProblem, fieldsProblem, optionsProblem, joinInputNames, CODA_FIELDS, CODA_OPTIONS } from '@coda-console/protocol/workflow';
+import { workflowProblem, readWorkflow, fieldProblem, fieldsProblem, optionsProblem, questionsProblem, joinInputNames, CODA_FIELDS, CODA_OPTIONS, CODA_QUESTIONS } from '@coda-console/protocol/workflow';
 
 // 一份流程（名字不带 .bpmn，用在说明里）：方言里都有就返回 null，否则是一句说明。
 const problem = await workflowProblem(readFileSync('.coda/workflows/deploy.bpmn', 'utf8'), 'deploy');
@@ -194,6 +196,8 @@ fieldProblem({ type: 'text', id: 'name', label: '名称' }, 'ask 的字段 name'
 fieldsProblem(JSON.parse(fieldsJSON), 'ask');
 // 一个答复打开后的整组勾选项（静态项已求值、coda:optionList 已展开）。
 optionsProblem([{ id: 'release', name: '发布正式版', default: false, inputs: [{ id: 'notes', label: '发布说明' }] }], 'approve 的答复 merge');
+// 一个任务打开后的整组题目（coda:questions 读出来的）。
+questionsProblem([{ question: '导出用哪种外观？', options: ['跟随系统', { label: '保留当前外观', recommended: true }] }], 'ask');
 // CODA_FIELDS 是同一份 fields.json，也可从 @coda-console/protocol/workflow/fields.json 导入。
 ```
 

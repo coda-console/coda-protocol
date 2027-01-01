@@ -15,7 +15,7 @@
             "reason": {
               "type": "string",
               "minLength": 1,
-              "description": "reason 须为非空字符串，只出现在 action 为 decline 的表单结果里；普通 decline 不带它"
+              "description": "reason 须为非空字符串，只出现在 action 为 decline 的表单结果里；宿主没拦、用户也没写原因的 decline 不带它"
             }
           }
         }

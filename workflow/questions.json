@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/schema/bpmn/1.0/questions.json",
+  "title": "一张任务卡在任务打开时的题目",
+  "description": "题目须为数组",
+  "type": "array",
+  "items": {"$ref": "#/$defs/question"},
+  "allOf": [{"maxItems": 12, "description": "最多 12 道题"}],
+  "$defs": {
+    "question": {
+      "type": "object",
+      "properties": {
+        "question": {"type": "string", "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$", "x-length": 500, "description": "question 须为一行、1–500 个字"},
+        "options": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/option"},
+          "allOf": [{"minItems": 1, "maxItems": 32, "description": "options 须有 1–32 个选项"}],
+          "description": "options 须为选项的数组"
+        },
+        "multiple": {"type": "boolean", "description": "multiple 须为 true 或 false"}
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties": {"multiple": {"const": true}}, "required": ["multiple"]},
+          "then": {"required": ["options"], "description": "多选题要有 options"}
+        }
+      ],
+      "description": "题目须为对象，可有 question、options 与 multiple"
+    },
+    "option": {
+      "$comment": "一个选项可以只写它的文字，也可以写成对象。推荐只是标记，不预先选上；image 是提问的会话所在机器上的图片。",
+      "if": {"type": "string"},
+      "then": {"$ref": "#/$defs/label"},
+      "else": {
+        "type": "object",
+        "properties": {
+          "label": {"$ref": "#/$defs/label"},
+          "detail": {"type": "string", "x-length": 500, "description": "选项的 detail 须为文字，不超过 500 个字"},
+          "recommended": {"type": "boolean", "description": "选项的 recommended 须为 true 或 false"},
+          "image": {"type": "string", "format": "absolute-path", "description": "选项的 image 须为本机图片的绝对路径"}
+        },
+        "required": ["label"],
+        "additionalProperties": false,
+        "description": "选项须为文字，或有 label 的对象，可有 detail、recommended 与 image"
+      }
+    },
+    "label": {"type": "string", "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$", "x-length": 200, "description": "选项的文字须为一行、1–200 个字"}
+  }
+}
