@@ -24,6 +24,7 @@ import actions from './workflow/actions.json' with { type: 'json' };
 import dialect from './workflow/dialect.json' with { type: 'json' };
 import fields from './workflow/fields.json' with { type: 'json' };
 import options from './workflow/options.json' with { type: 'json' };
+import questions from './workflow/questions.json' with { type: 'json' };
 import environmentChanges from './workflow/environment-changes.json' with { type: 'json' };
 import environmentChangesV2 from './workflow/environment-changes-v2.json' with { type: 'json' };
 import { valueKeywords } from './workflow/keywords.mjs';
@@ -38,6 +39,7 @@ export const CODA_NAMESPACE = moddle.uri;
 export const CODA_VALUES = values;
 export const CODA_FIELDS = fields;
 export const CODA_OPTIONS = options;
+export const CODA_QUESTIONS = questions;
 export const CODA_ENVIRONMENT_CHANGES = environmentChanges;
 export const CODA_ENVIRONMENT_CHANGES_V2 = environmentChangesV2;
 export const CODA_TRIGGER_FACTS = triggerFacts;
@@ -110,6 +112,7 @@ ajv.addKeyword({ keyword: 'x-duration', type: 'string', schemaType: 'boolean', c
 ajv.addKeyword({ keyword: 'x-number', type: 'string', schemaType: 'boolean', compile: spec => value => !spec || Number.isFinite(Number(value)) });
 ajv.addSchema(fields);
 ajv.addSchema(options);
+ajv.addSchema(questions);
 ajv.addSchema(environmentChanges);
 ajv.addSchema(environmentChangesV2);
 ajv.addSchema(values);
@@ -170,7 +173,7 @@ function said(error, at, attribute) {
   if (error.keyword === 'x-unique-by') return `${at}：${error.message}`;
   return `${at}：${description(error)}`;
 }
-const description = (error, object = {}) => (described(error, { schemas: [values, fields, options, environmentChanges, environmentChangesV2] }) ?? error.message)
+const description = (error, object = {}) => (described(error, { schemas: [values, fields, options, questions, environmentChanges, environmentChangesV2] }) ?? error.message)
   .replace(/\{(\w+)\}/g, (whole, key) => Object.hasOwn(error.params, key) ? String(error.params[key])
     : object && Object.hasOwn(object, key) ? String(object[key]) : whole);
 // Required values and allowed attributes come from the same schema as validation; none of the field types is named here.
@@ -251,6 +254,25 @@ export function optionsProblem(list, where = '答复') {
   }
   const all = ajv.getSchema(options.$id);
   return all(list) ? null : `${where}：勾选项的 ${all.errors[0].message}`;
+}
+// The questions of one task as it opens (coda:questions), as whoever asks writes them: at most 12, each of its words, its
+// choices (none: it is answered in words) and whether several may be taken. An only question may leave its words to the
+// task's name. A choice is told back by its words, so that no two of a question are the same.
+let questionsBound;
+export function questionsProblem(list, where = '任务') {
+  const { $id, $schema, $defs, items, ...shape } = questions;
+  const bound = questionsBound ??= ajv.compile(shape);
+  if (!bound(list)) return `${where}：${description(bound.errors[0])}`;
+  const validate = ajv.getSchema(`${questions.$id}#/$defs/question`);
+  for (const [index, question] of list.entries()) {
+    const at = `${where} 的第 ${index + 1} 题`;
+    if (!validate(question)) return `${at}：${description(validate.errors[0], question)}`;
+    if (question.question === undefined && list.length > 1) return `${at}：多道题时每题都要写 question`;
+    const words = (question.options ?? []).map(option => (option.label ?? option).trim());
+    const again = words.find((word, i) => words.indexOf(word) !== i);
+    if (again !== undefined) return `${at}：选项不能重复：${again}`;
+  }
+  return null;
 }
 // The snapshot session-environment-changes gives (workflow/environment-changes.json), as the schema takes it and then as
 // the schema cannot say it: who the entry is, what each mapping, tree state and Git fact implies of the reasons, and what

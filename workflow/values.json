@@ -215,9 +215,14 @@
           "maxContains": 1,
           "description": "最多 6 个 coda:choice，最多一个主按钮；所有答复的 id（包括按住出现的）不重复"
         },
-        "field": {"type": "array", "x-unique-by": ["id"], "description": "coda:fields 须为字段的 JSON 数组", "allOf": [{"maxItems": 12, "description": "最多 12 个字段"}]}
+        "field": {"type": "array", "x-unique-by": ["id"], "description": "coda:fields 须为字段的 JSON 数组", "allOf": [{"maxItems": 12, "description": "最多 12 个字段"}]},
+        "questions": {"maxItems": 1, "description": "一个任务最多一个 coda:questions"}
       },
       "allOf": [
+        {
+          "if": {"required": ["questions"]},
+          "then": {"properties": {"field": {"maxItems": 0}, "fields": {"maxItems": 0}}, "description": "coda:questions 不和 coda:field、coda:fields 写在同一个任务里"}
+        },
         {
           "if": {"not": {"properties": {"fields": {"minItems": 1}}, "required": ["fields"]}},
           "then": {
@@ -313,6 +318,14 @@
       },
       "required": ["value"],
       "description": "coda:fields 须用 value 写一个「=」开头的表达式（字段的列表）"
+    },
+    "Questions": {
+      "type": "object",
+      "properties": {
+        "value": {"type": "string", "pattern": "^\\s*=", "x-feel": true, "description": "coda:questions 须用 value 写一个「=」开头的表达式（题目的列表）"}
+      },
+      "required": ["value"],
+      "description": "coda:questions 须用 value 写一个「=」开头的表达式（题目的列表）"
     }
   }
 }

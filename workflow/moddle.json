@@ -257,6 +257,14 @@
       ]
     },
     {
+      "name": "Questions",
+      "superClass": ["Element"],
+      "description": "卡片上的题目：value 是表达式，任务打开时读出题目的列表（或它的 JSON）。选择、自己填写、补充说明和附件由卡片给出",
+      "properties": [
+        {"name": "value", "isAttr": true, "type": "String"}
+      ]
+    },
+    {
       "name": "Param",
       "superClass": ["Element"],
       "description": "coda:action 或 callActivity 的一个参数：value 可以是表达式",

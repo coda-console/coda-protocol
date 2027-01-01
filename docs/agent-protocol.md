@@ -34,7 +34,8 @@ ACP 的消息、内容块、会话指令和能力由 ACP SDK 校验，这里只�
 | `session/prompt` 答复的 `usage`、`error.data._meta.coda.usage`、`_coda/wait` 的 `usage` | [prompt-usage.json](../schemas/agent/prompt-usage.json) |
 | 配置选项的 `_meta.coda.default` | [default.json](../schemas/agent/default.json)（传入 `_meta.coda` 对象） |
 | 模型、模式、配置项及其选项的 `_meta.coda.shortName` | [display.json](../schemas/agent/display.json)（传入 `_meta.coda` 对象） |
-| `elicitation/create` 表单结果的 `_meta.coda.reason`（宿主拦下表单时） | [elicitation-denial.json](../schemas/agent/elicitation-denial.json)（传入整个结果对象，如 `{"action":"decline","_meta":…}`） |
+| `elicitation/create` 表单的 `_meta.coda.supplement`（答案之外的补充） | [elicitation-supplement.json](../schemas/agent/elicitation-supplement.json) 的 `$defs/params`（传入整个参数）、`$defs/result`（传入整个结果对象） |
+| `elicitation/create` 表单结果的 `_meta.coda.reason`（宿主拦下表单，或用户不答时写了原因） | [elicitation-denial.json](../schemas/agent/elicitation-denial.json)（传入整个结果对象，如 `{"action":"decline","_meta":…}`） |
 
 `@coda-console/protocol/agent` 导出 `agentMessageProblem(method, params)`、`agentResultProblem(method, result)`、
 `agentCapabilitiesProblem(meta, party = 'agent')` 和 `agentValueProblem(ref, value, where)`，合法返回 `null`，
@@ -84,6 +85,11 @@ ACP 只允许在一轮（`session/prompt`）进行时交互。Agent 在两轮之
 - **审批**：选项由 Agent 列出，Coda 原样展示，用户选哪个回哪个；授权的范围、对象与期限写在选项名里，Coda 不另分栏、不自行扩展授权。
 - **表单**：`requestedSchema` 是标准 JSON Schema，Coda 按它展示并校验回答；单选、多选用
   `enum` 或 `oneOf`/`anyOf` 的 `{const, title}`，不认私有键。
+- **答案之外的补充**：表单参数带 `_meta.coda.supplement`（对象）时，卡片上另有「补充说明」和附件入口；不带时只收 `requestedSchema` 里的字段。
+  `{}` 表示收一段文字，附件以路径写在里面；`{"images": true}` 表示另收图片内容。用户写了补充或加了附件时，`accept` 的结果带 `_meta.coda.supplement`：ACP 内容块的数组，
+  第一块是文字（用户的话，接着列出附件；借用时是 Agent 读得到的路径），其后是图片块（声明了 `images` 才有，读不了或太大的图片只留路径）。没有补充就不带这个键。
+  Agent 插件把它和答案一起交给模型，不丢弃：`{"action":"accept","content":{…},"_meta":{"coda":{"supplement":[{"type":"text","text":"……"}]}}}`。
+- **用户不答时写的原因**：放在 `decline` 结果的 `_meta.coda.reason` 里，与下面的「宿主当场拒绝表单」同一个键，插件同样原样交给模型；没写原因的 `decline` 不带它。
 - **链接**（`mode: url`）：带 `url` 与 `elicitationId`，没有要填的字段；Coda 展示链接，用户打开、办完后确认，回 `{action}`（`accept`、`decline` 或 `cancel`）。
 - **宿主当场拒绝表单**：流程可以声明运行期间拦下会话向用户的提问（流程属性 `coda:questionDenial`，见 README 的流程方言）。被拦的 `elicitation/create` 表单，Coda 不展示卡片，回 `{action: "decline"}`，且**必须**在结果的 `_meta.coda.reason` 里带一段文字（拦它的流程写的）：`{"action":"decline","_meta":{"coda":{"reason":"……"}}}`。Agent 插件见到 `_meta.coda.reason` 就把这段文字原样交给模型（作为这次提问的结果），不改写、不丢弃；`reason` 须为非空字符串，只出现在 `action: "decline"` 的结果里（[elicitation-denial.json](../schemas/agent/elicitation-denial.json)）；没有 `_meta.coda.reason` 的 `decline` 仍合法，语义不变，仍是用户拒绝。轮次之外的表单照旧回 `cancel`（见上文），不在此例。审批、链接（`mode: url`）不被这样拦。
 - **模型的分组**：`category: model` 的配置项可以按来源分组，用 ACP 选择型配置项的分组写法：`options` 是一组 `{ group, name, options }`，
@@ -847,7 +853,7 @@ coda-console/coda-plugins 的 `plugins/<插件>/`、`test/plugins/<插件>/`，�
 Claude 的提问（AskUserQuestion）是这样一张表单：第 i 个问题是必填字段 `q{i}`，`title` 是问题、`description` 是它的标题；单选为
 `type: string` 加 `oneOf: [{const, title}]`，多选为 `type: array`、`items.anyOf`、`minItems: 1`。每个问题的选项最后多一个
 `{"const": "coda:other", "title": "其他（写在下面）"}`，另有可选字段 `q{i}_other`（`type: string`）写其他的内容：表单说不出「两个字段至少填一个」，
-所以用这个选项表示答案在旁边。
+所以用这个选项表示答案在旁边。它的 `_meta.coda.supplement` 是 `{"images": true}`：补充的文字放进最后一题的 `annotations`（`notes`），图片作为用户消息插进同一轮。
 
 ```json
 {"type":"object","required":["q0"],"properties":{

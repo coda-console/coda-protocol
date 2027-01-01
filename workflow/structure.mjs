@@ -32,6 +32,7 @@ function facts(n, process) {
     hasScriptExtension: extras(n, 'coda:Script').length > 0, hasOutputs: extras(n, 'coda:Output').length > 0,
     outputHasValue: extras(n, 'coda:Output').some(o => o.value !== undefined),
     documentation: n.$type === 'bpmn:UserTask' ? (n.documentation ?? []).map(d => d.text ?? '').join('\n').trim() : undefined,
+    hasQuestions: extras(n, 'coda:Questions').length > 0,
     hasInputFields: extras(n, 'coda:Fields').length > 0 || extras(n, 'coda:Field').some(f => structure.inputFields.includes(f.type)),
   };
 }

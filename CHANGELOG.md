@@ -2,6 +2,20 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.114.0 — 2027-01-01
+
+提问卡：Agent 自带的提问能收答案之外的补充，流程的人工任务能带一组题目。稳定面未变，新增的都可选，旧插件和旧流程不受影响。
+
+**Agent 接入协议**
+
+- `elicitation/create` 表单的参数可带 `_meta.coda.supplement`，声明答案之外还收得下什么：`{}` 收一段文字，`{"images": true}` 另收图片内容。用户有补充时，`accept` 的结果在同一个键里带回 ACP 内容块。形状见新增的 `schemas/agent/elicitation-supplement.json`。
+- `decline` 结果的 `_meta.coda.reason` 除了宿主拦下表单，也用来带用户不答时写的原因。已经把它交给模型的插件不用改。
+
+**流程方言**
+
+- 人工任务新增 `<coda:questions value="=…" />`：任务打开时读出一组题目，单选、多选或填文字，选项可带说明、推荐标记和图片。形状见新增的 `workflow/questions.json`，导出 `CODA_QUESTIONS` 与 `questionsProblem(questions, where)`。
+- 流程从 `=<任务>.answers` 按题读答案。
+
 ## 6.113.0 — 2027-01-01
 
 Agent 可以在一轮当中报出用量，供 Coda 实时显示。稳定面未变。

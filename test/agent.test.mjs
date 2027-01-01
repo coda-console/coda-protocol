@@ -257,9 +257,20 @@ test('a host-denied form result carries _meta.coda.reason only on decline, as a 
   const check = value => valueProblem('elicitation-denial.json', value);
   for (const value of [{ action: 'decline', _meta: { coda: { reason: '这个流程由上层主控' } } }, { action: 'decline' }, { action: 'accept', content: {} }, { action: 'decline', _meta: { coda: {} } }])
     assert.equal(check(value), null);
-  assert.equal(check({ action: 'decline', _meta: { coda: { reason: '' } } }), '值._meta.coda.reason：reason 须为非空字符串，只出现在 action 为 decline 的表单结果里；普通 decline 不带它');
+  assert.equal(check({ action: 'decline', _meta: { coda: { reason: '' } } }), '值._meta.coda.reason：reason 须为非空字符串，只出现在 action 为 decline 的表单结果里；宿主没拦、用户也没写原因的 decline 不带它');
   for (const reason of [null, 1, {}]) assert.notEqual(check({ action: 'decline', _meta: { coda: { reason } } }), null);
   for (const action of ['accept', 'cancel', undefined]) assert.notEqual(check({ ...(action && { action }), _meta: { coda: { reason: 'x' } } }), null);
+});
+
+test('what a form takes beside its answers: said in its params, brought back with an accept alone, its words first', () => {
+  const params = value => valueProblem('elicitation-supplement.json#/$defs/params', value), result = value => valueProblem('elicitation-supplement.json#/$defs/result', value);
+  const coda = supplement => ({ _meta: { coda: { supplement } } }), words = { type: 'text', text: '保留网格' }, image = { type: 'image', mimeType: 'image/png', data: 'AA==' };
+  for (const value of [{}, { _meta: { coda: { holdsTurn: false } } }, coda({}), coda({ images: true }), coda({ images: false, later: 1 })]) assert.equal(params(value), null);
+  for (const value of [coda(true), coda([]), coda(null)]) assert.equal(params(value), '值._meta.coda.supplement：supplement 须为对象：{} 收一段文字，images 为 true 时另收图片内容');
+  assert.equal(params(coda({ images: 'yes' })), '值._meta.coda.supplement.images：images 须为 true 或 false');
+  for (const value of [{ action: 'accept', content: {} }, { action: 'decline' }, { action: 'accept', ...coda([words]) }, { action: 'accept', ...coda([words, image, image]) }]) assert.equal(result(value), null);
+  for (const blocks of [[], [image], [{ type: 'text', text: '' }], [words, { type: 'audio' }]]) assert.match(result({ action: 'accept', ...coda(blocks) }), /supplement 须有一块非空文字，其余是文字或图片$/);
+  for (const action of ['decline', 'cancel']) assert.equal(result({ action, ...coda([words]) }), '值.action：action 须为 accept：_meta.coda.supplement 只出现在 accept 的表单结果里');
 });
 
 test('failure categories match agentFailure, including quota retryAfterMs that is deliberately ignored', () => {
