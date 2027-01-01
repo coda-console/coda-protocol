@@ -2,6 +2,24 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.115.0 — 2027-01-02
+
+写清一次模型调用的用量由谁记。只改文档，稳定面、schema 与类型都没变。
+
+**Agent 接入协议**
+
+- `docs/agent-protocol.md`「每轮的用量」新增「谁来记账」：经 Coda 模型服务的，由 Coda 的入口按答复里的用量记，Agent 照报并写明 `service`，只用来显示；用自己的登录直连厂商，或用户自填地址的，Coda 看不到，Agent 必须报。没报的回合标成「没报用量」，不当成用了 0。
+- 「实时用量」：走模型服务的部分照样写，由入口记账的会话，Coda 收下后会去掉它。
+- 已有的字段和形状都没变。写了 `service` 的 Agent 不用改。
+
+**模型服务**
+
+- `docs/protocol.md`：服务要照接口的写法把用量写进答复，没写的不记。数字是估的，在答复头写 `x-coda-usage: estimated`，Coda 就不记。
+
+**Coda 自带协议**
+
+- `docs/coda-protocols.md` 跟上后端：`coda/usage@1` 的 `buckets` 多一个 `scope: 'friend'`，读好友用了本机哪些模型服务，`spec.capabilities.friendScope` 为 `true` 才有。
+
 ## 6.114.0 — 2027-01-01
 
 提问卡：Agent 自带的提问能收答案之外的补充，流程的人工任务能带一组题目。稳定面未变，新增的都可选，旧插件和旧流程不受影响。
