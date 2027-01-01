@@ -5627,7 +5627,7 @@
         {
           "status": 409,
           "code": "environment_in_use",
-          "when": "删除时还有下层、有效授权或在用定时，什么也没做。details 是最新的 removal。",
+          "when": "删除时还有下层，什么也没做；旧后端在还有有效授权或在用定时时也答这个。details 是最新的 removal。",
           "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
         },
         {

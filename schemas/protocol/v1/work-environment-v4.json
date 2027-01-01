@@ -587,7 +587,7 @@
             }
           },
           "env4Removal": {
-            "description": "现在能不能删。blockers 空才能删；workspaceCount 是删除时要回收的工作区的会话数，只用来提醒。",
+            "description": "删之前要给人看的。blockers 列出下层、有效授权和在用定时：有下层就删不掉，其余的删了随它一起没，客户端先让人看过、处理过再删；workspaceCount 是删除时要回收的工作区的会话数，只用来提醒。",
             "type": "object",
             "additionalProperties": false,
             "required": ["blockers", "workspaceCount"],
@@ -1251,7 +1251,7 @@
       }
     },
     "remove": {
-      "description": "删除一层并回收它的工作区。有下层、有效授权或在用定时时拒绝 environment_in_use。",
+      "description": "删除一层，连同挂在里面的东西、密钥、定时、工作区、给访客的授权和没认领的邀请。还有下层时拒绝 environment_in_use。",
       "input": {
         "type": "object",
         "$ref": "#/$defs/env4RemoveInput",

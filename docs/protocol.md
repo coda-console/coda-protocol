@@ -941,7 +941,7 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 | `contents` | `{id,answers?}` | 机主得 `env4Contents`，访客得 `env4VisitorContents` | 答案变了带 `answers` 再读，`open` 随之变。`open` 必有 |
 | `act` | `{revision,action}` | `{id,revision}` | `switch-layer`、`switch-instance`、`switch-item`、`write-field`；`mode` 为 `ask` 时不带 `value` |
 | `write` | `{id,revision,spec}` | `{id,revision,spec}` | `revision:null` 是新建，ID 由客户端生成。更新发整层：没有 ID 的实例是新增，没写的本层实例是移除；不能移除时拒绝 `instance_in_use` |
-| `remove` | `{id,revision}` | `{id}` | 还有下层、有效授权或在用定时，拒绝 `environment_in_use`，`details` 是最新的 `removal` |
+| `remove` | `{id,revision}` | `{id}` | 挂在里面的东西、密钥、定时、工作区、给访客的授权和没认领的邀请随它一起没。还有下层时拒绝 `environment_in_use`，`details` 是最新的 `removal`；旧后端在还有有效授权或在用定时时也这样拒绝 |
 | `write-secrets` | `{id,revision,instanceId,changes[]}` | `{id,revision}` | 值是非空字符串，null 清除；表格单元格另带 `row`、`column` |
 | `sources` | `{}`、`{path}`、`{id}` 或 `{environmentId,kinds[]}` | `{sources[]}`；`{id}` 得 `{branches,default}` | 四种问法不能混用。前两种只列目录和仓，行里没有 `kind`；带 `kinds` 的按类别列，见下文「候选」。候选从来源行的 `configuration` 取。`{id}` 只为兼容 |
 
