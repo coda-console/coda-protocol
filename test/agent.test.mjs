@@ -98,6 +98,21 @@ test('quota notifications carry the account window readings; every other shape i
   assert.equal(check({ ...quota, windows: [window, window] }), null);
 });
 
+test('a live usage is a whole total or null, taken under the rules of a batch usage or not at all', () => {
+  const check = value => valueProblem('live-usage.json', value);
+  const usage = { service: 'coda://anthropic-messages/0f0e0d0c-0b0a-4908-8706-050403020100', breakdown: [{ model: 'sonnet', at: '2026-12-31T23:58:41Z', inputTokens: 1 }] };
+  for (const value of [usage, null, { outputTokens: 0 }]) assert.equal(check(value), null, JSON.stringify(value));
+  // What is not null is held to prompt-usage.json itself: the same values pass and fail, for the same reason.
+  const most = 9007199254740991;
+  for (const value of [undefined, {}, [], 0, false, 'x', { totalTokens: 1 }, { inputTokens: -1 }, { breakdown: [] }, { breakdown: [{ inputTokens: 1 }] },
+    { breakdown: [{ model: 'sonnet', asked: 'sonnet', inputTokens: 1 }] }, { service: 'coda://agents/x', inputTokens: 1 },
+    { breakdown: [{ model: 'sonnet', inputTokens: most }, { model: 'sonnet', inputTokens: 1 }] }]) {
+    const batch = valueProblem('prompt-usage.json', value);
+    assert.notEqual(batch, null, JSON.stringify(value));
+    assert.equal(check(value), batch, JSON.stringify(value));
+  }
+});
+
 const messages = [
   ['_coda/wait/stop', { sessionId: 's1', waitId: 'w' }, {}],
   ['_coda/session/compact', { sessionId: 's1' }, { compacted: true, before: 100000, after: 20000 }],
@@ -202,7 +217,7 @@ test('capabilities are optional, extensible declarations; each known declaration
     for (const value of [undefined, {}, { future: true }, { coda: {} }]) assert.equal(agentCapabilitiesProblem(value, side), null);
     for (const value of [null, 0, [], 'x']) assert.equal(agentCapabilitiesProblem(value, side, '能力'), '能力：_meta 须为对象');
     for (const coda of [null, 0, [], 'x']) assert.equal(agentCapabilitiesProblem({ coda }, side, '能力'), '能力.coda：_meta.coda 须为对象');
-    for (const key of side === 'agent' ? ['waits', 'remote', 'compact', 'probe', 'sessionState'] : ['waits', 'remote', 'unrecognized']) {
+    for (const key of side === 'agent' ? ['waits', 'remote', 'compact', 'probe', 'sessionState'] : ['waits', 'remote', 'unrecognized', 'liveUsage']) {
       assert.equal(agentCapabilitiesProblem({ coda: { [key]: { future: true } } }, side), null);
       for (const value of [null, 1, true, [], 'yes']) assert.equal(agentCapabilitiesProblem({ coda: { [key]: value } }, side, '能力'), `能力.coda.${key}：${key} 能力用对象声明（通常为 {}）`);
     }
@@ -427,7 +442,9 @@ test('documentation wire examples remain valid for the extension parts', () => {
     for (const usage of [message.result?.usage, message.error?.data?._meta?.coda?.usage, message.method === '_coda/wait' ? message.params.usage : undefined])
       if (usage) { assert.equal(valueProblem('prompt-usage.json', usage), null); checked++; }
     const update = message.params?.update;
-    if (update?._meta?.coda) { assert.equal(valueProblem(update.sessionUpdate === 'usage_update' ? 'usage.json' : 'review.json', update.sessionUpdate === 'usage_update' ? update._meta.coda : update._meta.coda.review), null); checked++; }
+    if (update?.sessionUpdate === 'session_info_update' && update._meta?.coda && Object.hasOwn(update._meta.coda, 'liveUsage')) {
+      assert.equal(valueProblem('live-usage.json', update._meta.coda.liveUsage), null); checked++;
+    } else if (update?._meta?.coda) { assert.equal(valueProblem(update.sessionUpdate === 'usage_update' ? 'usage.json' : 'review.json', update.sessionUpdate === 'usage_update' ? update._meta.coda : update._meta.coda.review), null); checked++; }
   }
   assert.ok(checked >= 10);
   for (const [file, schema] of Object.entries(AGENT_SCHEMAS)) assert.equal(schema.$id, `https://coda.pub/schemas/agent/v1/${file}`);
@@ -448,6 +465,18 @@ test('the documentation states when tokens are counted and the three places a us
     assert.ok(part('## 每轮的用量', '## 工具调用的审核').includes(text), text);
   for (const text of ['`error.data._meta.coda.usage`', '只计 Token，不计回合']) assert.ok(part('## 执行失败', '### 额度不足').includes(text), text);
   for (const text of ['| `usage` |', '不影响这条报告', '离开 `handling`', '第一次就报 `done` 并带上 `usage`', '只计 Token，不计回合']) assert.ok(part('### `_coda/wait`', '### `_coda/wait/stop`').includes(text), text);
+});
+
+test('the documentation states how a live usage stands beside the batch reports', () => {
+  const doc = readFileSync(new URL('../docs/agent-protocol.md', import.meta.url), 'utf8');
+  const part = (from, to) => doc.slice(doc.indexOf(from), doc.indexOf(to));
+  for (const text of ['只供显示，不入账', '`_meta.coda.liveUsage: {}`', '`update._meta.coda.liveUsage`', '`session_info_update`', '手里的不动', '子会话 ID 发的', '不要放进 `usage_update` 的 `_meta.coda`',
+    '只放行固定的几个方法名', '会话就卡住', '还没随任何批量上报交出去的总数', '不是「本轮累计」', '覆盖，不累加', '压缩上下文', 'UTC 10 分钟', '收到这条的时刻', '实时与批量两处都要带 `at`', '只有身份、时间与计数',
+    '三处批量上报照旧要报全', '借用结算、额度、回执只看批量上报', '入账多少，减多少', '从手里这个会话的实时数里减去同样多，剩下的留着', '总数不因入账而变', '没有入账，手里的也不动',
+    '交出一批，紧接着再报一次', '带不带 `usage` 都算', '连接没了', '每秒至多一条', '手里的上一份不动'])
+    assert.ok(part('## 实时用量', '## 工具调用的审核').includes(text), text);
+  assert.ok(part('## 每轮的用量', '## 实时用量').includes('[实时用量](#实时用量)'));
+  assert.ok(part('### 能力协商', '### `_coda/wait`').includes('`_meta.coda.liveUsage: {}`'));
 });
 
 test('the documentation states the hard constraints of session state reconciliation', () => {

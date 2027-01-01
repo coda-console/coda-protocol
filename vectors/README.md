@@ -454,3 +454,14 @@ reject 每项独立复制 at 指定的对象（clock 初始为 {now}），按点
 [跨根互认、管理回读和仅发现向量](friend-packaged-discovery-v1.json) 复用前两份样本的测试身份和通道，档为 `discovery/2`。按[互验说明](../docs/friend-packaged-access-v1.md#互验与运行时边界)逐次核挑战、签答、请求、定位答复与回读。reject 中已签对象改值后须重签。gathered 是 a 与 b（B=A）两台持有机对同一 locate 的 Located，gathered 反例改其中第 N 份，有 signer 时以该种子重签那一份。relay.reject 断言持有机的 checkRelay，arrival.reject 断言网关的 checkArrival，均从 locate 封套起，覆盖提供方根、发送网关、轮次、受众、Owner 与 Request 不一致、篡改 Request、Owner 与 dCert、旧档与完整档、裸封套和混入字段。arrival.discover 与 arrival.discoverOwner 是受众为 b 的 B=A discover。retired 原样保存 6.78.0 的 `discovery/1` locate 封套、B 签的定位答复与 Hint，须一律拒绝。本文件全部由 Node 24 生成：签名原文取本包 `signingBytes`，摘要取 `digest`，Ed25519 签名用 `test/signed-vectors.mjs` 的 `signature` 与 seeds。字节约定与上文相同，生成脚本不随包保留。6.79.0 新签的样本（含上文 locate、gathered 与 provider）已另用 Python 规范化与 OpenSSL Ed25519 逐一复核签名与摘要。见 `test/friend-packaged-discovery.test.mjs`。
 
 [使用向量](friend-packaged-use-v1.json) 复用原样本的 now、keys、seeds。apply 沿用原签名，open 由 Node 24 按上述方法签名，两组均经 Python 规范化与 OpenSSL Ed25519 复核。start-use 取 request，其余三跳取 {request,owner}，accept-use 用 expected.search，D 验 reply。各跳传顶层 profile，C 沿用发现 route 的机器和轮次、原样本的 owner.space 与 keys.b。B、A、原行分别取 arrival、relay、target。reject 从 apply 起按 at 和点分 path 改值，有 signer 时重签 Owner，request 和 owner 反例在 B、A 都须拒绝。四跳都拒绝省略 profile 的调用，后两跳也拒绝裸 request 和发现封套。target 原样传入，不补 profile。target 反例须先通过当前关系的转送校验，再因原行不匹配被拒。原样本 retry 与 apply 的 expected.fingerprint 相同，conflict 同号异指纹。见 `test/friend-packaged-use.test.mjs`。
+
+## live-usage
+
+**用途**　[实时用量](../docs/agent-protocol.md#实时用量)（`session_info_update` 的 `_meta.coda.liveUsage`）收哪些、入账时怎么减、什么时候丢。
+
+- `values`：`liveUsage` 这个键的各种取值，`valid` 说收不收。
+- `held`：每一例从手里没有实时数开始，按顺序过 `steps`。打开的会话是 `s1`，`s1-child` 是它的子会话。一步或是 Agent 发来的一条 JSON-RPC 消息（`receive`，其中没有 `method` 的是 `s1` 的 `session/prompt` 的答复），或是进程退出、连接没了（`exit`）；`held` 是这一步之后手里应有的实时数。
+
+**来源**　本包 `docs/agent-protocol.md` 的「实时用量」。协议先行，整理时 Coda 主库还没有实现。
+
+**接入**　本包 `test/vectors.test.mjs` 已校验。后端用 `held` 核对覆盖、入账时的减法与丢弃；报实时用量的 Agent 入口用 `values` 核对发出的值。

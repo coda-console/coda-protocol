@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coda.pub/vectors/live-usage.schema.json",
+  "title": "Live usage vectors",
+  "description": "What is taken of `_meta.coda.liveUsage` on a `session_info_update` and when it is dropped. `values`: whether a value of that key is taken. `held`: each case starts with no live figure and goes through `steps` in order; `s1` is the opened session and `s1-child` a child of it. A step is a JSON-RPC message from the agent (`receive`; one with no `method` answers the `session/prompt` of `s1`) or the end of the process or connection (`exit`); `held` is the figure in hand after it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "values",
+    "held"
+  ],
+  "properties": {
+    "values": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "value",
+          "valid"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {},
+          "valid": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "held": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "steps"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/step"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "held"
+      ],
+      "properties": {
+        "receive": {
+          "type": "object",
+          "required": [
+            "jsonrpc"
+          ],
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            }
+          }
+        },
+        "exit": {
+          "const": true
+        },
+        "held": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "description": "`held` and exactly one of `receive` and `exit`.",
+      "minProperties": 2,
+      "maxProperties": 2
+    }
+  }
+}

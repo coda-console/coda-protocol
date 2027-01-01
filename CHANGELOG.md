@@ -2,6 +2,21 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.113.0 — 2027-01-01
+
+Agent 可以在一轮当中报出用量，供 Coda 实时显示。稳定面未变。
+
+**Agent 接入协议**
+
+- `session/update` 的 `session_info_update` 可带 `_meta.coda.liveUsage`：这个会话已经用掉、还没随任何批量上报交出的总数。值的形状见新增的 `schemas/agent/live-usage.json`，引用 `prompt-usage.json`，或为 `null`；没有这个键表示这条更新没说，手里的不动。只认 Coda 打开的那个会话。
+- 后一个整个替换前一个。只供显示，不入账：`session/prompt` 的答复与错误、`_coda/wait` 三处批量上报照旧要报全。
+- 三处批量上报入账多少，Coda 就在同一步从实时数里减去多少，所以「已入账加实时」的总数不因入账而变；Agent 每交出一批，紧接着再报一次此刻准确的总数或 `null`。Agent 进程退出或连接没了，整份丢掉。
+- 没带 `at` 的部分按 Coda 收到的时刻算时段；跨了 UTC 10 分钟时，实时与批量两处都要带 `at`。
+- `client-capabilities.json`：`_meta.coda` 新增 `liveUsage`（对象，通常为 `{}`）。Coda 没声明时 Agent 不发。
+- 走 `session/update` 而不另开通知方法：借用经过的旧版中转只放行固定的方法名，新方法会让会话卡住。
+- 新增向量 `vectors/live-usage.json`：值的收与拒，以及一串消息过后手里应剩的实时数，含只交出一部分的情形。
+- 文档：`docs/agent-protocol.md` 新增「实时用量」一节。
+
 ## 6.112.0 — 2027-01-01
 
 `principal` 多一个来源：本机会话的归属。类型与稳定面未变。
