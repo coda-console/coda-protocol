@@ -805,7 +805,7 @@ status: {}
 
 这台机器上用掉的 Token。只有一条记录，ID 固定是 `local`；数字用 `buckets` 读。插件自己调了模型，用 `report` 记进来。
 
-<!-- 生成：coda/usage@1 b520ff78 -->
+<!-- 生成：coda/usage@1 5a4d2a06 -->
 
 ### 权限组 `read`：查看本机的 Token 用量统计
 
@@ -824,7 +824,7 @@ status: { settlementSeq: number; receiptSeq: number }
 buckets(input: {
   from: number  // 整数；0–Number.MAX_SAFE_INTEGER
   to: number  // 整数；0–Number.MAX_SAFE_INTEGER
-  person?: string  // 至多 200 字
+  person?: string  // 空字符串是这台机器的机主，还没有可以对外说的身份；至多 200 字
   scope?: 'agent' | 'app' | 'friend'
   agent?: string  // 不能全是空白；1–100 字
   service?: string  // 不能全是空白；1–200 字
@@ -835,7 +835,7 @@ buckets(input: {
 }): {
   buckets: {
     start: number
-    person: string
+    person: string  // 空字符串是这台机器的机主，还没有可以对外说的身份
     app?: string
     agent: string
     service: string | null
@@ -877,7 +877,7 @@ receipts(input: {
 }
 ```
 
-**流 `live`**（读一串帧：ndjson，一行一个 JSON 对象，API Level 118 起）：本机的用量有了动静就转达，只给本机的调用方。Coda 不合并、不换算，怎么合由读的一方按 Agent 接入协议的「实时用量」做。第一帧 `{ type: "snapshot", at, buckets, sessions }` 是全部：buckets 是已入账的行，字段与查询 buckets 一样（不写 scope 的那一种）；sessions 是有一轮在跑、或有没交出的用量的会话，每项 `{ key, person, agent, model, running, said, counted? }`，key 只在这条流里有用，不是会话 ID，model 是用量没写型号时记在哪个型号名下，said 是 Agent 最后一次说的 `{ at, usage }` 或 null，at 是收到的时刻，usage 是原话，counted 是说完 said 之后已经入账的几份原话，按先后排，没有就没有这一项；没入账的就是 said.usage 减去 counted 里的每一份。之后 `{ type: "session", at, key, person, agent, model, running, said, counted? }` 是一个会话变了，给整份；running 是 false 且 said 是 null 的，以后不再提。`{ type: "counted", at, key, usage, buckets }` 是一份用量刚入账：usage 是原话，没报或不合格式的是 null，buckets 是动到的行现在的值，按 start、person、agent、service、asked、served、model 整行覆盖；它一定在 Agent 接着补报的那条 session 之前，不再为它另发 session。读得慢、落下太多的，读完手上的会再收到一份 snapshot，替换此前的一切。空行是心跳，每 30 秒一个。snapshot 是一行，行数多时会超过 1 MiB，读的时候把 maxBytes 放大。
+**流 `live`**（读一串帧：ndjson，一行一个 JSON 对象，API Level 118 起）：本机的用量有了动静就转达，只给本机的调用方。Coda 不合并、不换算，怎么合由读的一方按 Agent 接入协议的「实时用量」做。第一帧 `{ type: "snapshot", at, buckets, sessions }` 是全部：buckets 是已入账的行，字段与查询 buckets 一样（不写 scope 的那一种）；sessions 是有一轮在跑、或有没交出的用量的会话，每项 `{ key, person, agent, model, running, said, counted? }`，key 只在这条流里有用，不是会话 ID，model 是用量没写型号时记在哪个型号名下，said 是 Agent 最后一次说的 `{ at, usage }` 或 null，at 是收到的时刻，usage 是原话，counted 是说完 said 之后已经入账的几份原话，按先后排，没有就没有这一项；没入账的就是 said.usage 减去 counted 里的每一份。之后 `{ type: "session", at, key, person, agent, model, running, said, counted? }` 是一个会话变了，给整份；running 是 false 且 said 是 null 的，以后不再提。person 与查询 buckets 的一样，空字符串是这台机器的机主，还没有可以对外说的身份；打开时是这样的，这条流就一直这样说，机主后来有了身份，要重新打开才说。`{ type: "counted", at, key, usage, buckets }` 是一份用量刚入账：usage 是原话，没报或不合格式的是 null，buckets 是动到的行现在的值，按 start、person、agent、service、asked、served、model 整行覆盖；它一定在 Agent 接着补报的那条 session 之前，不再为它另发 session。读得慢、落下太多的，读完手上的会再收到一份 snapshot，替换此前的一切。空行是心跳，每 30 秒一个。snapshot 是一行，行数多时会超过 1 MiB，读的时候把 maxBytes 放大。
 
 ```ts
 live: {
@@ -914,7 +914,7 @@ report(input: {
 - 四项 Token：`input` 不含缓存，`output`，`cacheRead` 是读缓存，`cacheWrite` 是写缓存。`turns` 是轮数，`reportedTurns` 是其中报了用量的轮数。失败的轮次和 Agent 在一轮之外自己接着干的活只算 Token，不算轮数。
 - Agent 说了 Token 是什么时候用掉的，就记在那 10 分钟，没说的记在一轮结束时。所以过去时段的数之后还可能变大，别把它当定值存下来。
 - 模型说三样：`service` 是哪个模型服务，`asked` 是请求的型号，`served` 是实际跑的型号，不知道的是 `null`。只有一个名字、分不清是哪样的，写在 `model` 里。
-- `person` 是给谁用的，用那个人的公钥表示，形如 `ed25519:` 加 64 位小写十六进制；空字符串是没有写明。
+- `person` 是给谁用的，用那个人的公钥表示，形如 `ed25519:` 加 64 位小写十六进制；空字符串是这台机器的机主，机器还没有人认领，机主没有可以对外说的身份。用 `person: ''` 查，得到的就是这些行；机器认领以后，机主的行用机主的公钥表示。流 `live` 打开时机主还是空字符串的，这条流就一直这样说，重新打开才换成公钥。
 - 要跟着看，用流 `live`（API Level 118 起），不用反复查 `buckets`：有用量入账就发 `counted`，带上动到的行现在的值，整行替换，不要相加。断了就重新打开，从新的快照开始。
 - 还没入账的在会话的 `said` 里，是 Agent 的原话，Coda 不替你加。要算进去，照 Agent 接入协议的「实时用量」把 `said.usage` 换成行，再减去会话的 `counted` 里的每一份；收到 `counted` 帧，就把它的 `usage`（不是 `null` 时）添到这个会话的 `counted` 末尾。同一个会话的 `counted` 帧一定在 Agent 接着补报的那条之前。
 - `live` 只在本机打开：好友、访客是 `forbidden`，插件在处理函数里替他们打开也是。
