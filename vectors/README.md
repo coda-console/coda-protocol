@@ -457,11 +457,11 @@ reject 每项独立复制 at 指定的对象（clock 初始为 {now}），按点
 
 ## live-usage
 
-**用途**　[实时用量](../docs/agent-protocol.md#实时用量)（`session_info_update` 的 `_meta.coda.liveUsage`）收哪些、什么时候丢。
+**用途**　[实时用量](../docs/agent-protocol.md#实时用量)（`session_info_update` 的 `_meta.coda.liveUsage`）收哪些、入账时怎么减、什么时候丢。
 
 - `values`：`liveUsage` 这个键的各种取值，`valid` 说收不收。
 - `held`：每一例从手里没有实时数开始，按顺序过 `steps`。打开的会话是 `s1`，`s1-child` 是它的子会话。一步或是 Agent 发来的一条 JSON-RPC 消息（`receive`，其中没有 `method` 的是 `s1` 的 `session/prompt` 的答复），或是进程退出、连接没了（`exit`）；`held` 是这一步之后手里应有的实时数。
 
 **来源**　本包 `docs/agent-protocol.md` 的「实时用量」。协议先行，整理时 Coda 主库还没有实现。
 
-**接入**　本包 `test/vectors.test.mjs` 已校验。后端用 `held` 核对覆盖与清零；报实时用量的 Agent 入口用 `values` 核对发出的值。
+**接入**　本包 `test/vectors.test.mjs` 已校验。后端用 `held` 核对覆盖、入账时的减法与丢弃；报实时用量的 Agent 入口用 `values` 核对发出的值。

@@ -472,7 +472,8 @@ test('the documentation states how a live usage stands beside the batch reports'
   const part = (from, to) => doc.slice(doc.indexOf(from), doc.indexOf(to));
   for (const text of ['只供显示，不入账', '`_meta.coda.liveUsage: {}`', '`update._meta.coda.liveUsage`', '`session_info_update`', '手里的不动', '子会话 ID 发的', '不要放进 `usage_update` 的 `_meta.coda`',
     '只放行固定的几个方法名', '会话就卡住', '还没随任何批量上报交出去的总数', '不是「本轮累计」', '覆盖，不累加', '压缩上下文', 'UTC 10 分钟', '收到这条的时刻', '实时与批量两处都要带 `at`', '只有身份、时间与计数',
-    '三处批量上报照旧要报全', '借用结算、额度、回执只看批量上报', '带不带 `usage` 都算', '一条带 `usage` 的 [`_coda/wait`]', '连接没了', '每秒至多一条', '手里的上一份不动'])
+    '三处批量上报照旧要报全', '借用结算、额度、回执只看批量上报', '入账多少，减多少', '从手里这个会话的实时数里减去同样多，剩下的留着', '总数不因入账而变', '没有入账，手里的也不动',
+    '交出一批，紧接着再报一次', '带不带 `usage` 都算', '连接没了', '每秒至多一条', '手里的上一份不动'])
     assert.ok(part('## 实时用量', '## 工具调用的审核').includes(text), text);
   assert.ok(part('## 每轮的用量', '## 实时用量').includes('[实时用量](#实时用量)'));
   assert.ok(part('### 能力协商', '### `_coda/wait`').includes('`_meta.coda.liveUsage: {}`'));

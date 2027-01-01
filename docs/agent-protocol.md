@@ -427,23 +427,24 @@ Agent 在一轮当中就用 `session/update` 报出用量。**它只供显示，
 **和批量上报的关系**
 
 - 三处批量上报照旧要报全，就当没发过实时用量。借用结算、额度、回执只看批量上报。
-- 下面任一发生，Coda 就在入账的同一步丢掉手里这个会话的实时数：
-  - 这个会话的 `session/prompt` 有了答复：成功或错误，带不带 `usage` 都算；
-  - 到了一条带 `usage` 的 [`_coda/wait`](#_codawait)，子会话的 `sessionId` 报的也算；
-  - Agent 进程退出，或连接没了（这时没有可入账的，直接丢）。
-- 丢掉之后还有没交出的（如还在跑的子 Agent），Agent 在那份批量上报之后再发一条新的，不必等下一次模型请求。
+- **入账多少，减多少**：三处里任何一处带来一份合格的 `usage`（子会话的 `sessionId` 报的 [`_coda/wait`](#_codawait) 也算），Coda 在入账的同一步，从手里这个会话的实时数里减去同样多，剩下的留着。所以「已入账加实时」的总数不因入账而变，只交出一部分时也不会先掉再涨。
+  四项计数各减各的：先减身份与 UTC 10 分钟都相同的，不够再减身份相同的（从早到晚），还不够减其余的，减到 0 为止。
+- 没带 `usage`、或 `usage` 不合格式的，没有入账，手里的也不动。
+- **交出一批，紧接着再报一次**：每次 `session/prompt` 有了答复（成功或错误，带不带 `usage` 都算），或发了带 `usage` 的 `_coda/wait`，Agent 随后立刻再发一条：还有没交出的（如还在跑的子 Agent），写此刻准确的总数；没有了，写 `null`。这一条不受下面每秒一条的限制。减法留下的零头由它改正。
 - Agent 交出一批时，一并丢掉节流中还没发出的旧数：批量上报之后发出的，不得再含已经交出的部分。
+- Agent 进程退出或连接没了，没有可入账的，手里的整份丢掉。
 
-**何时发**：每次模型请求之后发，同一会话每秒至多一条，只发最新的。不逐字发。
+**何时发**：每次模型请求之后发，同一会话每秒至多一条，只发最新的（交出一批之后紧接着的那条除外）。不逐字发。
 
 **Coda 怎么收**：不合格式的 `liveUsage` 整个丢弃，手里的上一份不动，同一条里别的内容照常处理；不报错，不影响会话和轮次。
 
-下面是一轮跨了 UTC 午夜的例子：两条实时用量，后一条整个替换前一条；随后的答复照常报全，Coda 入账并丢掉实时数。
+下面是一轮跨了 UTC 午夜的例子：两条实时用量，后一条整个替换前一条；随后的答复照常报全，Coda 入账，手里的减到没有，Agent 再报一次 `null`。
 
 ```json
 {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"session_info_update","_meta":{"coda":{"liveUsage":{"breakdown":[{"model":"claude-sonnet-5-5","at":"2026-12-31T23:58:41Z","inputTokens":700,"outputTokens":300,"cachedReadTokens":20000}]}}}}}}
 {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"session_info_update","_meta":{"coda":{"liveUsage":{"breakdown":[{"model":"claude-sonnet-5-5","at":"2026-12-31T23:58:41Z","inputTokens":700,"outputTokens":300,"cachedReadTokens":20000},{"model":"claude-sonnet-5-5","at":"2027-01-01T00:03:05Z","inputTokens":300,"outputTokens":100,"cachedReadTokens":30000}]}}}}}}
 {"jsonrpc":"2.0","id":7,"result":{"stopReason":"end_turn","usage":{"breakdown":[{"model":"claude-sonnet-5-5","at":"2026-12-31T23:58:41Z","inputTokens":700,"outputTokens":300,"cachedReadTokens":20000},{"model":"claude-sonnet-5-5","at":"2027-01-01T00:03:05Z","inputTokens":300,"outputTokens":100,"cachedReadTokens":30000}]}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"session_info_update","_meta":{"coda":{"liveUsage":null}}}}}
 ```
 
 ## 工具调用的审核

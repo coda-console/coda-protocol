@@ -395,21 +395,46 @@ test('runtime metadata: each field is independently valid or invalid, regardless
     assert.equal(checks[field](value), valid, name);
 });
 
-test('live usage: a later figure replaces the one before, and every batch report drops what is in hand', () => {
+// What is left of the live figure `held` once the batch report `given` is booked: as much is taken off as was booked, each count by itself — the
+// same identity in the same ten minutes (UTC) first, then the same identity's other times, the earliest first, then the rest.
+const COUNTS = ['inputTokens', 'outputTokens', 'cachedReadTokens', 'cachedWriteTokens'];
+const rowsOf = usage => usage.breakdown ?? [usage];
+function less(held, given) {
+  const left = rowsOf(held).map(row => ({ ...row })), due = rowsOf(given).map(row => ({ ...row }));
+  const who = row => JSON.stringify(['model', 'service', 'asked', 'served'].map(key => row[key] ?? null)), slot = ({ at }) => at && Math.floor(Date.parse(at) / 600_000);
+  const near = [(a, b) => who(a) === who(b) && slot(a) === slot(b), (a, b) => who(a) === who(b), () => true];
+  for (const same of near) for (const row of due) for (const one of left.filter(one => same(one, row))) for (const count of COUNTS) {
+    const taken = Math.min(row[count] ?? 0, one[count] ?? 0);
+    if (taken) { row[count] -= taken; one[count] -= taken; }
+  }
+  const rest = left.filter(row => COUNTS.some(count => row[count] > 0));
+  return !rest.length ? null : held.breakdown ? { breakdown: rest } : rest[0];
+}
+const sumOf = usage => usage === null ? 0 : rowsOf(usage).reduce((sum, row) => sum + COUNTS.reduce((all, count) => all + (row[count] ?? 0), 0), 0);
+
+test('live usage: a later figure replaces the one before, and booking a batch report takes as much off what is in hand', () => {
   const { values, held } = vector['live-usage'];
   for (const { name, value, valid } of values) assert.equal(agentValueProblem('live-usage.json', value) === null, valid, name);
   for (const { name, steps } of held) {
     let inHand = null;
     for (const [at, { receive, exit, held: expected }] of steps.entries()) {
-      if (exit || (receive.method === undefined && ('result' in receive || 'error' in receive))) inHand = null;
+      let given;
+      if (exit) inHand = null;
+      else if (receive.method === undefined) given = 'error' in receive ? receive.error.data?._meta?.coda?.usage : receive.result.usage;
       else if (receive.method === '_coda/wait') {
         assert.equal(agentMessageProblem(receive.method, receive.params), null, name);
-        if (receive.params.usage !== undefined) inHand = null;
+        given = receive.params.usage;
       } else {
         assert.equal(receive.method, 'session/update', name);
         const { sessionId, update } = receive.params, coda = update._meta?.coda;
         if (sessionId === 's1' && update.sessionUpdate === 'session_info_update' && coda && Object.hasOwn(coda, 'liveUsage') &&
             agentValueProblem('live-usage.json', coda.liveUsage) === null) inHand = coda.liveUsage;
+      }
+      if (given !== undefined && agentValueProblem('prompt-usage.json', given) === null) {
+        const before = sumOf(inHand);
+        if (inHand !== null) inHand = less(inHand, given);
+        // What is booked and what is in hand come to as much as before, unless more is booked than was in hand.
+        assert.equal(sumOf(inHand) + sumOf(given), Math.max(before, sumOf(given)), `${name}：第 ${at + 1} 步入账前后总数不变`);
       }
       if (expected !== null) assert.equal(agentValueProblem('prompt-usage.json', expected), null, name);
       assert.deepEqual(inHand, expected, `${name}：第 ${at + 1} 步`);
