@@ -805,7 +805,7 @@ status: {}
 
 这台机器上用掉的 Token。只有一条记录，ID 固定是 `local`；数字用 `buckets` 读。插件自己调了模型，用 `report` 记进来。
 
-<!-- 生成：coda/usage@1 4dea507b -->
+<!-- 生成：coda/usage@1 75bd0b68 -->
 
 ### 权限组 `read`：查看本机的 Token 用量统计
 
@@ -877,6 +877,14 @@ receipts(input: {
 }
 ```
 
+**流 `live`**（读一串帧：ndjson，一行一个 JSON 对象，API Level 118 起）：本机的用量有了动静就转达，只给本机的调用方。Coda 不合并、不换算，怎么合由读的一方按 Agent 接入协议的「实时用量」做。第一帧 `{ type: "snapshot", at, buckets, sessions }` 是全部：buckets 是已入账的行，字段与查询 buckets 一样（不写 scope 的那一种）；sessions 是有一轮在跑、或有没交出的用量的会话，每项 `{ key, person, agent, model, running, said, counted? }`，key 只在这条流里有用，不是会话 ID，model 是用量没写型号时记在哪个型号名下，said 是 Agent 最后一次说的 `{ at, usage }` 或 null，at 是收到的时刻，usage 是原话，counted 是说完 said 之后已经入账的几份原话，按先后排，没有就没有这一项；没入账的就是 said.usage 减去 counted 里的每一份。之后 `{ type: "session", at, key, person, agent, model, running, said, counted? }` 是一个会话变了，给整份；running 是 false 且 said 是 null 的，以后不再提。`{ type: "counted", at, key, usage, buckets }` 是一份用量刚入账：usage 是原话，没报或不合格式的是 null，buckets 是动到的行现在的值，按 start、person、agent、service、asked、served、model 整行覆盖；它一定在 Agent 接着补报的那条 session 之前，不再为它另发 session。读得慢、落下太多的，读完手上的会再收到一份 snapshot，替换此前的一切。空行是心跳，每 30 秒一个。snapshot 是一行，行数多时会超过 1 MiB，读的时候把 maxBytes 放大。
+
+```ts
+live: {
+  from: string  // 毫秒时间戳，只给 start 不早于它的行；不能早于 49 小时前；格式 ^[0-9]{1,15}$
+}
+```
+
 ### 权限组 `report`：登记本机插件产生的模型用量
 
 在清单里写 `"coda/usage@1": ["report"]`，API Level 70 起。
@@ -907,6 +915,10 @@ report(input: {
 - Agent 说了 Token 是什么时候用掉的，就记在那 10 分钟，没说的记在一轮结束时。所以过去时段的数之后还可能变大，别把它当定值存下来。
 - 模型说三样：`service` 是哪个模型服务，`asked` 是请求的型号，`served` 是实际跑的型号，不知道的是 `null`。只有一个名字、分不清是哪样的，写在 `model` 里。
 - `person` 是给谁用的，用那个人的公钥表示，形如 `ed25519:` 加 64 位小写十六进制；空字符串是没有写明。
+- 要跟着看，用流 `live`（API Level 118 起），不用反复查 `buckets`：有用量入账就发 `counted`，带上动到的行现在的值，整行替换，不要相加。断了就重新打开，从新的快照开始。
+- 还没入账的在会话的 `said` 里，是 Agent 的原话，Coda 不替你加。要算进去，照 Agent 接入协议的「实时用量」把 `said.usage` 换成行，再减去会话的 `counted` 里的每一份；收到 `counted` 帧，就把它的 `usage`（不是 `null` 时）添到这个会话的 `counted` 末尾。同一个会话的 `counted` 帧一定在 Agent 接着补报的那条之前。
+- `live` 只在本机打开：好友、访客是 `forbidden`，插件在处理函数里替他们打开也是。
+- 没人读 `live` 时，Coda 不为它查库、不计时。`said` 只在内存里，不进会话列表，不同步到别的机器，进程或连接没了就丢。
 - `receipts` 的 `body` 是访客签过名的用量，`sig` 是签名。
 - `report` 的 `changeKey` 由插件定，每次用量一个。重试时用同一个，不会重复记。同一个 10 分钟里，同一个人、同一个模型的每项 Token 加起来不能超过 `Number.MAX_SAFE_INTEGER`。
 - `status` 里的两个数变了，是有了新的用量要核对；一般插件不用看。
@@ -919,6 +931,19 @@ const usage = { kind: 'coda/usage@1', id: 'local' };
 await coda.call(usage, 'report', { changeKey: 'summary-42', model: 'my-model', input: 1200, output: 300 });
 const now = Date.now();
 const { buckets } = await coda.query(usage, 'buckets', { from: now - 3_600_000, to: now, scope: 'app' });
+```
+
+声明了 `"coda/usage@1": ["read"]` 就能跟着看最近两天的：
+
+```js
+// 后台模块：跟着看最近 48 小时入账的用量，和有几个会话在跑
+const live = await coda.openStream({ kind: 'coda/usage@1', id: 'local' }, 'live', { search: `?from=${Date.now() - 48 * 3_600_000}` });
+const cells = new Map(), running = new Set();
+for await (const frame of coda.frames.read(live.body, { maxBytes: 16 * 1024 * 1024 })) {
+  if (frame.type === 'snapshot') { cells.clear(); running.clear(); }
+  for (const row of frame.buckets ?? []) cells.set(JSON.stringify([row.start, row.person, row.agent, row.service, row.asked, row.served, row.model]), row);
+  for (const session of frame.sessions ?? (frame.type === 'session' ? [frame] : [])) running[session.running ? 'add' : 'delete'](session.key);
+}
 ```
 
 ## Agent 额度 `coda/agent-quota@1`
