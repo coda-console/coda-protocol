@@ -5563,7 +5563,7 @@
       "path": "/v1/calls",
       "auth": "bearer",
       "description": "机主原生客户端调用 coda/work-environment@4 的七个操作：list、contents、act、write、remove、write-secrets、sources。成功在 result 里，失败是 HTTP 错误。请求与应答由 environmentCallProblem 一起核对（目标 ID 相同、按操作取对应的 result）。各操作见 docs/protocol.md。",
-      "requires": "这台机器的 coda/control@1:protocols 列出 coda/work-environment@4。没有就用旧界面。访客见 environment-visitor-contents；拒绝跨机、插件、会话及好友。",
+      "requires": "这台机器的后端有 coda/work-environment@4：直接调 list，答得出就有。coda/control@1:protocols 有意不列它，不能凭那份清单判断。访客见 environment-visitor-contents；拒绝跨机、插件、会话及好友。",
       "request": {"contentType": "application/json", "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Call"}},
       "response": {
         "status": [200],
