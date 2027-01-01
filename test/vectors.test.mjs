@@ -8,10 +8,11 @@ import { isDeepStrictEqual } from 'node:util';
 import { test } from 'node:test';
 import Ajv from 'ajv/dist/2020.js';
 import { manifestProblem } from '../validate.mjs';
+import { agentMessageProblem, agentValueProblem } from '../agent.mjs';
 import pkg from '../package.json' with { type: 'json' };
 import { RUNTIME_CATALOG_FIELDS, CORE_PROTOCOLS, RESOURCE_GRANT_PROTOCOL, SESSION_PROTOCOL, SHARE_RECEIVER_PROTOCOL, compileFriendConditions, definitionProblem, invocationRequestProblem, invocationResponseProblem, ownedProtocolsProblem } from '../protocol.mjs';
 
-const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'friend-share', 'session-attachments', 'session-interactions', 'resource-calls', 'agent-runtime', 'work-environment', 'work-environment-blueprint', 'work-environment-v4', 'timer-target', 'environment-changes-v2', 'workflow-v2', 'address', 'address-failures', 'capabilities'];
+const NAMES = ['timeline-kinds', 'jcs', 'friend-invite-seal', 'composer-protocol', 'telemetry-gap', 'view-bridge', 'friend-resource-grant', 'friend-share', 'session-attachments', 'session-interactions', 'resource-calls', 'agent-runtime', 'work-environment', 'work-environment-blueprint', 'work-environment-v4', 'timer-target', 'environment-changes-v2', 'workflow-v2', 'address', 'address-failures', 'capabilities', 'live-usage'];
 const read = file => JSON.parse(readFileSync(new URL(`../vectors/${file}`, import.meta.url), 'utf8'));
 const vector = Object.fromEntries(NAMES.map(name => [name, read(`${name}.json`)]));
 const fail = message => { throw new Error(message); };
@@ -392,4 +393,26 @@ test('runtime metadata: each field is independently valid or invalid, regardless
   const checks = Object.fromEntries(Object.entries(RUNTIME_CATALOG_FIELDS).map(([name, schema]) => [name, ajv().compile(schema)]));
   for (const { name, field, value, valid } of vector['agent-runtime'].cases)
     assert.equal(checks[field](value), valid, name);
+});
+
+test('live usage: a later figure replaces the one before, and every batch report drops what is in hand', () => {
+  const { values, held } = vector['live-usage'];
+  for (const { name, value, valid } of values) assert.equal(agentValueProblem('live-usage.json', value) === null, valid, name);
+  for (const { name, steps } of held) {
+    let inHand = null;
+    for (const [at, { receive, exit, held: expected }] of steps.entries()) {
+      if (exit || (receive.method === undefined && ('result' in receive || 'error' in receive))) inHand = null;
+      else if (receive.method === '_coda/wait') {
+        assert.equal(agentMessageProblem(receive.method, receive.params), null, name);
+        if (receive.params.usage !== undefined) inHand = null;
+      } else {
+        assert.equal(receive.method, 'session/update', name);
+        const { sessionId, update } = receive.params, coda = update._meta?.coda;
+        if (sessionId === 's1' && update.sessionUpdate === 'session_info_update' && coda && Object.hasOwn(coda, 'liveUsage') &&
+            agentValueProblem('live-usage.json', coda.liveUsage) === null) inHand = coda.liveUsage;
+      }
+      if (expected !== null) assert.equal(agentValueProblem('prompt-usage.json', expected), null, name);
+      assert.deepEqual(inHand, expected, `${name}：第 ${at + 1} 步`);
+    }
+  }
 });
