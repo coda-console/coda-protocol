@@ -931,7 +931,7 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 
 [定义](../schemas/protocol/v1/work-environment-v4.json)导出为 `WORK_ENVIRONMENT_V4_PROTOCOL`，形状的正本是 `client/common.schema.json` 里 `env4` 开头的定义，类型在 `@coda-console/protocol/types/work-environment-v4`。一台机器上的环境是一棵树：根没有上级，每层有自己的实例、开关、参数和说明，往下传。它与 `@3` 各是各的记录，`@3` 照旧。
 
-宿主自己登记，只在本机，只给机主的原生客户端，访客另有一条窄口。机器把整条新入口都开放了才在 `coda/control@1:protocols` 里列出它，客户端凭这个决定用新界面还是旧界面。
+宿主自己登记，只在本机。下表的全部操作只给机主的原生客户端，访客另有一条窄口。记录还可经控制面 `coda/control@1` 的 `list`、`get` 读：密钥只有 `{secret:true}`，持有机认不出哪项是密钥的实例不带 `config`，它绑的参数也不带默认值和填值；`query`、`invoke` 对它一律拒绝。`coda/control@1:protocols` 有意不列它，点名问也没有：旧客户端凭那份清单决定用新界面还是旧界面。新客户端不看清单，直接调本协议的 `list`，答得出就用新界面。
 
 调用走 `POST /v1/calls`（[`environment-calls`](../client/README.md#按环境开场codawork-environment4)）。`record.id` 是目标：`list`、`sources` 和新建用持有机 ID，其余用环境 ID，且与 `input.id` 或 `input.action.layer` 相同。`revision` 是不透明字符串，原样带回。
 
