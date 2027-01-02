@@ -14,7 +14,7 @@
     "older": {"description": "Definitions only the older keys can say: one name for different things.", "type": "array", "minItems": 1, "items": {
       "type": "object", "required": ["name", "definition", "rows"], "additionalProperties": false,
       "properties": {"name": {"type": "string"}, "definition": {"$ref": "#/$defs/definition"}, "rows": {"$ref": "#/$defs/rows"}}}},
-    "carried": {"description": "Definitions written with carriers, the rows they normalize to, and the very definition an older Coda is sent: what its keys cannot say of the same carriers, or would let be granted, is left out.", "type": "array", "minItems": 1, "items": {
+    "carried": {"description": "Definitions written with carriers, the rows they normalize to, and the very definition an older Coda is sent: what its keys would open to other carriers, or let be granted, is left out, and none of it is made tools of sessions.", "type": "array", "minItems": 1, "items": {
       "type": "object", "required": ["name", "definition", "rows", "older"], "additionalProperties": false,
       "properties": {"name": {"type": "string"}, "definition": {"$ref": "#/$defs/definition"}, "rows": {"$ref": "#/$defs/rows"}, "older": {"$ref": "#/$defs/definition"}}}},
     "limits": {"description": "So many capabilities for each audience, each capability for one; problem is null when taken.", "type": "array", "minItems": 1, "items": {

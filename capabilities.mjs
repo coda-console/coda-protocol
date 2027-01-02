@@ -46,11 +46,13 @@ const made = ({ id, audience, name, does, carriers, trial, sessions, grantable }
   carriers: [...carriers], trial: trial === true, sessions, grantable, conditions: grantable?.conditions ?? null, give: grantable?.give ?? null,
 });
 const granted = ({ conditions = null, give = null }) => ({ conditions: copied(conditions), give: copied(give) });
-// A row of an audience, as the two older ways have it. `#` is in no capability's name, so no two rows of a definition are of one `id`.
+// A row of an audience, as the two older ways have it. What a person may start, the sessions acting for them may too, so no audience is
+// of the client alone; `sessions` says only whether a permission group is made tools of sessions. `#` is in no capability's name, so no
+// two rows of a definition are of one `id`.
 function row(audience, name, { title, operations, streams, events, read }, terms) {
   const plugin = audience === 'plugin', friend = audience === 'friend', sessions = plugin && terms.sessions === true;
   return made({ id: `${name}#${audience}`, audience, name, does: { title, operations, streams, ...(plugin ? { events, read } : {}) },
-    carriers: plugin ? ['plugin', 'host', ...(sessions ? ['session'] : [])] : friend ? CAPABILITY_CARRIERS : ['client'],
+    carriers: plugin ? ['plugin', 'session', 'host'] : friend ? CAPABILITY_CARRIERS : ['client', 'session'],
     trial: plugin && terms.trial, sessions, grantable: friend ? granted(terms) : null });
 }
 // A row of a capability written with `carriers`: of no audience, so whoever asks by audience is not told of it, and opens nothing by it.
@@ -71,13 +73,21 @@ function mixedProblem(capabilities, where) {
   }
   return null;
 }
+// The client and sessions are one face: nothing is declared for people alone. Of events it is not said here, which neither may have.
+function clientAloneProblem(capabilities, where) {
+  if (!holds(capabilities)) return null;
+  for (const [name, entry] of Object.entries(capabilities))
+    if (Array.isArray(entry?.carriers) && !entry.events && entry.carriers.includes('client') && !entry.carriers.includes('session'))
+      return `${where}.capabilities.${name}.carriers：写了 client 就要写 session：人能做的，替他做事的 Agent 也能提。请补上 session；要限制，就让这个操作要审批`;
+  return null;
+}
 // Two ways at once are never read: which one holds would be a guess. Nor are rows `loadDefinition` did not put there.
 export function capabilityFormProblem(definition, where = '协议定义') {
   if (definition === null || typeof definition !== 'object') return null;
   const older = Object.values(OLDER).filter(key => Object.hasOwn(definition, key));
   if (Object.hasOwn(definition, 'capabilities') && older.length) return `${where}：capabilities 不能与 ${older.join('、')} 同时写，只能用一种写法`;
-  const mixed = mixedProblem(definition.capabilities, where);
-  if (mixed) return mixed;
+  const written = mixedProblem(definition.capabilities, where) ?? clientAloneProblem(definition.capabilities, where);
+  if (written) return written;
   return Object.hasOwn(definition, 'capabilityRows') && !LOADED.has(definition)
     ? `${where}：capabilityRows 只由 loadDefinition 给出，不能自己写` : null;
 }
@@ -108,8 +118,9 @@ const ASKED = Object.freeze({
   operation: ({ operations }, operation) => operations.includes(operation), stream: ({ streams }, stream) => streams.includes(stream),
   event: ({ events }, event) => events.includes(event), read: ({ read }) => read,
 });
-// A permission group's `sessions` opens its operations and streams to sessions, never its records nor its events.
-const closedTo = ({ audience }, { carrier, event, read }) => audience === 'plugin' && carrier === 'session' && (event !== undefined || read !== undefined);
+// A permission group is open to sessions but for its events: they are subscribed to, which a session has no way to do. One of events has
+// nothing else in it.
+const closedTo = ({ events }, { carrier }) => carrier === 'session' && events.length > 0;
 // The rows that open all that is asked, of whichever way they were written. What is asked is said in full: a key not known, or one
 // with nothing in it, would find more than was meant, so it is an error.
 export function capabilitiesOpening(rows, asked) {
@@ -146,16 +157,17 @@ function olderGive({ install: _i, ...give }) {
 // What of a row the older keys can say, as a row of their audiences, or null: then it is left out, never said as something near.
 // - Given only to install, it is left out whole. Sent with no `give`, an older Coda would grant it as what is never handed over:
 //   without asking for the owner's own client, and in force still once the friend was removed and made again.
-// - Written with `carriers`, it is said only where a key opens it to those very carriers: `["session", "client"]` as a permission
-//   group with `sessions` would open it to plugins and the host as well.
+// - Written with `carriers`, it is said only where a key opens it to no other carrier: a permission group is of plugins and the host,
+//   so it says what both may start, and a friend's is of all four.
+// - Never with `sessions: true`: to an older Coda that is a tool of every session, and `carriers` says only who may start it. Its
+//   sessions are opened less by it.
 // - Never as `resourceCapabilities`: an older Coda lets a grant be made of what is there, and this was written not to be granted.
 function olderRow(each) {
-  const { audience, name, carriers, operations, streams, trial, grantable, give } = each;
+  const { audience, name, carriers, trial, grantable, give } = each;
   if (give && !olderGive(give)) return null;
   if (audience !== null) return each;
   if (grantable) return carriers.length === CAPABILITY_CARRIERS.length ? row('friend', name, each, grantable) : null;
-  const [client, session, plugin, host] = CAPABILITY_CARRIERS.map(carrier => carriers.includes(carrier));
-  return plugin && host && !client && (!session || operations.length + streams.length) ? row('plugin', name, each, { trial, sessions: session }) : null;
+  return carriers.includes('plugin') && carriers.includes('host') && !carriers.includes('client') ? row('plugin', name, each, { trial }) : null;
 }
 // Of rows written with `carriers`, those one older key takes together: fifty at most, and in `permissions` each operation, stream
 // and event in one group. The first that has it keeps it, and a later one is left out whole.
@@ -170,7 +182,8 @@ function olderTogether(rows) {
   }).slice(0, OLDER_MAX);
 }
 
-// The same definition in the older keys, for where it leaves for a machine whose Coda knows no other, and nowhere else. Of one
+// The same definition in the older keys, for where it leaves for a machine whose Coda knows no other, and nowhere else: a Coda that
+// knows `carriers` opens a permission group to sessions as well, and would read more in it than was written. Of one
 // written for audiences nothing is lost: normalized, both are equal. Of one written with `carriers`, and of `install`, what those
 // keys cannot say is left out, so that an older Coda opens less than was written, never more.
 export function olderDefinition(definition) {
