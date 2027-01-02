@@ -56,11 +56,13 @@
       "additionalProperties": {"$ref": "#/$defs/friendCapability"}
     },
     "capabilities": {
-      "description": "能力：能力名 → 能做什么（操作、流、事件、读记录）与给谁（audiences）。它取代 permissions、resourceCapabilities、friendCapabilities 三个旧键；同一份定义只能用一种写法，写了它就不能再写任何一个旧键，空对象也不行。旧键照旧可用。每种受众至多 50 项。一个名字只有一份内容；不同受众要不同内容就用不同名字。没写进 audiences 的受众得不到这项能力。各受众的限制由 definitionProblem 查",
+      "description": "能力：能力名 → 能做什么（操作、流、事件、读记录）、允许哪类程序载体发起（carriers）、能不能授给别人（grantable）。它取代 permissions、resourceCapabilities、friendCapabilities 三个旧键；同一份定义只能用一种写法，写了它就不能再写任何一个旧键，空对象也不行。至多 50 项，一个名字只有一份内容。旧键与较早的 audiences 写法照旧可用：只要有一项写了 audiences，整份就是那种写法，各项都不能再写 carriers、grantable，每种受众至多 50 项。引用、各载体与各受众的限制由 definitionProblem 查",
       "type": "object",
       "maxProperties": 150,
       "propertyNames": {"$ref": "#/$defs/operationName"},
-      "additionalProperties": {"$ref": "#/$defs/capability"}
+      "if": {"not": {"additionalProperties": {"not": {"required": ["audiences"]}}}},
+      "then": {"additionalProperties": {"$ref": "#/$defs/capability"}},
+      "else": {"maxProperties": 50, "additionalProperties": {"$ref": "#/$defs/carriedCapability"}}
     }
   },
   "required": ["name"],
@@ -139,8 +141,31 @@
       "additionalProperties": false
     },
     "mixed": {"description": "不能与 capabilities 同时写，同一份定义只能用一种写法", "not": {}},
+    "mixedForms": {"description": "不能与 audiences 同时写，同一份定义只能用一种写法", "not": {}},
+    "carriedCapability": {
+      "description": "一项能力：title 是给人看的一句话；operations、streams、events、read 说放行什么，至少写一个；carriers 说允许哪类程序载体发起，是代码上限，不是人群；写了 grantable 才能授给别人",
+      "type": "object",
+      "properties": {
+        "title": {"$ref": "#/$defs/title"},
+        "operations": {"$ref": "#/$defs/capability/properties/operations"},
+        "streams": {"$ref": "#/$defs/capability/properties/streams"},
+        "events": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": {"$ref": "#/$defs/eventName"}, "description": "可订阅的事件名，不重复，都在本定义的 events 里；载体只能是 plugin、host，且不与 operations、streams、read、grantable 同写"},
+        "read": {"const": true, "description": "只能写 true，表示读这个协议的记录（get、list、watch）；不能与 grantable 同写"},
+        "carriers": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["client", "session", "plugin", "host"], "description": "载体只能是 client、session、plugin、host"}, "description": "允许哪类程序载体发起，至少一种，不重复：client 是人在原生客户端直接发起；session 是会话里的工具调用；plugin 是插件模块、插件页面与流程步骤，另受清单 uses 约束；host 是宿主自己的后台工作。由宿主按入口判定，调用方不能自报"},
+        "trial": {"type": "boolean", "description": "是否试行：只影响展示，不影响能否调用；carriers 里有 plugin 才能写"},
+        "grantable": {
+          "description": "写了才能经资源授权（coda/resource-grant@1）授给别人，可以是空对象；conditions 是授出时须附的条件的 JSON Schema，give 是怎样经 @ 给出去，规则与 friendCapabilities 的同名键相同；这项能力不能有 events、read",
+          "type": "object",
+          "properties": {"conditions": {"$ref": "#/$defs/schema"}, "give": {"$ref": "#/$defs/give"}},
+          "additionalProperties": false
+        }
+      },
+      "required": ["title", "carriers"],
+      "anyOf": [{"required": ["operations"]}, {"required": ["streams"]}, {"required": ["events"]}, {"required": ["read"]}],
+      "additionalProperties": false
+    },
     "capability": {
-      "description": "一项能力：title 是给人看的一句话；operations、streams、events、read 说能做什么，至少写一个；audiences 说给谁，至少一个受众",
+      "description": "较早的 audiences 写法里的一项能力：title 是给人看的一句话；operations、streams、events、read 说能做什么，至少写一个；audiences 说给谁，至少一个受众",
       "type": "object",
       "properties": {
         "title": {"$ref": "#/$defs/title"},
@@ -148,6 +173,8 @@
         "streams": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": {"$ref": "#/$defs/operationName"}, "description": "放行的流名，不重复，都在本定义的 streams 里"},
         "events": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": {"$ref": "#/$defs/eventName"}, "description": "可订阅的事件名，不重复，都在本定义的 events 里；只能给 plugin，且不与 operations、streams、read 同写"},
         "read": {"const": true, "description": "只能写 true，表示读这个协议的记录（get、list、watch）；只能给 plugin"},
+        "carriers": {"$ref": "#/$defs/mixedForms"},
+        "grantable": {"$ref": "#/$defs/mixedForms"},
         "audiences": {
           "description": "给谁：plugin 是在 uses 或 optionalUses 里申请了它的插件；owner 是经原生调用的机主；friend 是持有授权的好友。owner 与 friend 不能同写",
           "type": "object",
@@ -192,7 +219,7 @@
       "additionalProperties": false
     },
     "give": {
-      "description": "怎样经 @ 给好友：open 与 agents: true 至少有一个；一个种类至多一项能力写它（definitionProblem 查）",
+      "description": "怎样经 @ 给好友：open、install 与 agents: true 至少有一个；一个种类至多一项能力写它（definitionProblem 查）",
       "type": "object",
       "properties": {
         "agents": {"type": "boolean", "description": "对方能不能在会话里 @ 给自己的 Agent 用"},
@@ -206,10 +233,17 @@
           "required": ["view", "label"],
           "additionalProperties": false
         },
+        "install": {
+          "type": "object",
+          "description": "对方把它装到自己机器上的动作",
+          "properties": {"label": {"$ref": "#/$defs/title", "description": "这个动作的按钮上的字，如「安装到此机器」"}},
+          "required": ["label"],
+          "additionalProperties": false
+        },
         "note": {"type": "string", "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]*$", "description": "给之前画在输入框上方的一句话，说清给出去会带来什么"}
       },
       "required": ["agents"],
-      "anyOf": [{"required": ["open"]}, {"properties": {"agents": {"const": true}}}],
+      "anyOf": [{"required": ["open"]}, {"required": ["install"]}, {"properties": {"agents": {"const": true}}}],
       "additionalProperties": false
     },
     "event": {

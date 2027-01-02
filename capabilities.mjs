@@ -1,6 +1,8 @@
-// What a definition opens, and to whom, in one shape whichever way it is written: the three older keys, or `capabilities`.
-// Each row is of one audience. A name may be a plugin's and a friend's at once, of different things (the older keys let it):
-// nothing here joins rows by name, and what is asked of them always says for whom.
+// What a definition opens, by which carriers and whether it may be granted, in one shape whichever of three ways it is written:
+// the three older keys, `capabilities` with `audiences`, or `capabilities` with `carriers`. The first two are of audiences, each
+// row of one: a name may be a plugin's and a friend's at once, of different things (the older keys let it), so nothing here
+// joins rows by name, and each has an `id` of its own.
+export const CAPABILITY_CARRIERS = Object.freeze(['client', 'session', 'plugin', 'host']);
 export const CAPABILITY_AUDIENCES = Object.freeze(['plugin', 'owner', 'friend']);
 const OLDER = Object.freeze({ plugin: 'permissions', owner: 'resourceCapabilities', friend: 'friendCapabilities' });
 // The definitions `loadDefinition` made: known by being here, never by a key they have, which anyone can write.
@@ -36,24 +38,46 @@ function copied(value) {
   }
   return whole;
 }
-const row = (audience, name, does, terms) => frozen({
-  audience, name, title: does.title,
-  operations: [...does.operations ?? []], streams: [...does.streams ?? []], events: audience === 'plugin' ? [...does.events ?? []] : [],
-  read: audience === 'plugin' && does.read === true,
-  trial: audience === 'plugin' && terms.trial === true, sessions: audience === 'plugin' && terms.sessions === true,
-  conditions: audience === 'friend' && terms.conditions !== undefined ? copied(terms.conditions) : null,
-  give: audience === 'friend' && terms.give !== undefined ? copied(terms.give) : null,
+// `conditions` and `give` are also told on the row itself, as they were before there was `grantable`: whoever reads only these
+// never takes a capability with conditions for one with none.
+const made = ({ id, audience, name, does, carriers, trial, sessions, grantable }) => frozen({
+  id, audience, name, title: does.title,
+  operations: [...does.operations ?? []], streams: [...does.streams ?? []], events: [...does.events ?? []], read: does.read === true,
+  carriers: [...carriers], trial: trial === true, sessions, grantable, conditions: grantable?.conditions ?? null, give: grantable?.give ?? null,
 });
+const granted = ({ conditions = null, give = null }) => ({ conditions: copied(conditions), give: copied(give) });
+// A row of an audience, as the two older ways have it. `#` is in no capability's name, so no two rows of a definition are of one `id`.
+function row(audience, name, { title, operations, streams, events, read }, terms) {
+  const plugin = audience === 'plugin', friend = audience === 'friend', sessions = plugin && terms.sessions === true;
+  return made({ id: `${name}#${audience}`, audience, name, does: { title, operations, streams, ...(plugin ? { events, read } : {}) },
+    carriers: plugin ? ['plugin', 'host', ...(sessions ? ['session'] : [])] : friend ? CAPABILITY_CARRIERS : ['client'],
+    trial: plugin && terms.trial, sessions, grantable: friend ? granted(terms) : null });
+}
+// A row of a capability written with `carriers`: of no audience, so whoever asks by audience is not told of it, and opens nothing by it.
+const carriedRow = (name, entry) => made({ id: name, audience: null, name, does: entry, carriers: entry.carriers, trial: entry.trial,
+  sessions: false, grantable: entry.grantable === undefined ? null : granted(entry.grantable) });
 function audienceNamed(audience) {
   if (!CAPABILITY_AUDIENCES.includes(audience)) throw new TypeError(`没有这个受众：${audience}`);
   return audience;
 }
 
-// Both ways at once are never read: which one holds would be a guess. Nor are rows `loadDefinition` did not put there.
+// `capabilities` written with `audiences`, in one of them or in all.
+const audienced = capabilities => Object.values(capabilities).some(entry => holds(entry) && Object.hasOwn(entry, 'audiences'));
+function mixedProblem(capabilities, where) {
+  if (!holds(capabilities) || !audienced(capabilities)) return null;
+  for (const [name, entry] of Object.entries(capabilities)) {
+    const key = holds(entry) && ['carriers', 'grantable'].find(each => Object.hasOwn(entry, each));
+    if (key) return `${where}.capabilities.${name}.${key}：不能与 audiences 同时写，同一份定义只能用一种写法`;
+  }
+  return null;
+}
+// Two ways at once are never read: which one holds would be a guess. Nor are rows `loadDefinition` did not put there.
 export function capabilityFormProblem(definition, where = '协议定义') {
   if (definition === null || typeof definition !== 'object') return null;
   const older = Object.values(OLDER).filter(key => Object.hasOwn(definition, key));
   if (Object.hasOwn(definition, 'capabilities') && older.length) return `${where}：capabilities 不能与 ${older.join('、')} 同时写，只能用一种写法`;
+  const mixed = mixedProblem(definition.capabilities, where);
+  if (mixed) return mixed;
   return Object.hasOwn(definition, 'capabilityRows') && !LOADED.has(definition)
     ? `${where}：capabilityRows 只由 loadDefinition 给出，不能自己写` : null;
 }
@@ -70,12 +94,37 @@ export function normalizeCapabilities(definition) {
   readable(definition);
   if (LOADED.has(definition)) return definition.capabilityRows;
   const one = Object.hasOwn(definition, 'capabilities') ? Object.entries(definition.capabilities) : null;
+  if (one && !audienced(definition.capabilities)) return Object.freeze(one.map(([name, entry]) => carriedRow(name, entry)));
   return Object.freeze(CAPABILITY_AUDIENCES.flatMap(audience => one
     ? one.filter(([, { audiences }]) => Object.hasOwn(audiences, audience)).map(([name, entry]) => row(audience, name, entry, entry.audiences[audience]))
     : Object.entries(definition[OLDER[audience]] ?? {}).map(([name, entry]) => row(audience, name, entry, entry))));
 }
+// By the audience a row was written for. One written with `carriers` is of none and never found here.
 export const capabilitiesFor = (rows, audience) => rows.filter(each => each.audience === audienceNamed(audience));
 export const capabilityFor = (rows, audience, name) => capabilitiesFor(rows, audience).find(each => each.name === name) ?? null;
+
+const ASKED = Object.freeze({
+  carrier: ({ carriers }, carrier) => carriers.includes(carrier), name: (each, name) => each.name === name,
+  operation: ({ operations }, operation) => operations.includes(operation), stream: ({ streams }, stream) => streams.includes(stream),
+  event: ({ events }, event) => events.includes(event), read: ({ read }) => read,
+});
+// The rows that open all that is asked, of whichever way they were written. What is asked is said in full: a key not known, or one
+// with nothing in it, would find more than was meant, so it is an error.
+export function capabilitiesOpening(rows, asked) {
+  const asks = Object.entries(asked);
+  if (!asks.length) throw new TypeError('要查什么能力：至少写 carrier、name、operation、stream、event、read 中的一个');
+  for (const [key, value] of asks) {
+    if (!Object.hasOwn(ASKED, key)) throw new TypeError(`能力不能按「${key}」查`);
+    if (key === 'read' ? value !== true : typeof value !== 'string') throw new TypeError(`能力的 ${key} 要写${key === 'read' ? ' true' : '文本'}`);
+    if (key === 'carrier' && !CAPABILITY_CARRIERS.includes(value)) throw new TypeError(`没有这种载体：${value}`);
+  }
+  return rows.filter(each => asks.every(([key, value]) => ASKED[key](each, value)));
+}
+// The capability a grant names, which holds its name alone: the friend's of that name, or the owner's, or one written with
+// `carriers` that may be granted. Never a plugin's: a permission group of the same name opens other things. An owner's may be
+// named by a grant made before, and has no `grantable`: whether a new grant may be made is asked of that.
+export const grantedCapability = (rows, name) => capabilityFor(rows, 'friend', name)
+  ?? rows.find(each => each.audience === null && each.name === name && each.grantable) ?? capabilityFor(rows, 'owner', name);
 
 // A definition as it is held once taken in: no key it could be read by twice, its rows in their place.
 export function loadDefinition(definition) {
@@ -87,20 +136,40 @@ export function loadDefinition(definition) {
   return loaded;
 }
 
-// The same definition in the older keys, for where it leaves for a machine whose Coda knows no other, and nowhere else. Nothing
-// is lost: normalized, both are equal.
+// What of a row the older keys can say, as rows of their audiences. One of an audience is said as it is. One written with
+// `carriers` is said only where a key opens it to those very carriers, and is left out otherwise, never said as something near:
+// `["session", "client"]` as a permission group with `sessions` would open it to plugins and the host as well.
+function olderRows(each) {
+  const { audience, name, carriers, operations, streams, events, read, trial, grantable } = each;
+  if (audience !== null) return [each];
+  if (grantable) return carriers.length === CAPABILITY_CARRIERS.length ? [row('friend', name, each, grantable)] : [];
+  const [client, session, plugin, host] = CAPABILITY_CARRIERS.map(carrier => carriers.includes(carrier));
+  if (plugin !== host || (session && !(plugin && operations.length + streams.length))) return [];
+  if (client && (operations.length !== 1 || streams.length || events.length || read)) return [];
+  return [...(plugin ? [row('plugin', name, each, { trial, sessions: session })] : []), ...(client ? [row('owner', name, each, {})] : [])];
+}
+// `give` as an older Coda knows it: with no `install`, and none at all when that was all there was to do.
+function olderGive({ install: _i, ...give }) {
+  return give.open || give.agents ? give : null;
+}
+
+// The same definition in the older keys, for where it leaves for a machine whose Coda knows no other, and nowhere else. Of one
+// written for audiences nothing is lost: normalized, both are equal. Of one written with `carriers`, and of `install`, what those
+// keys cannot say is left out, so that an older Coda opens less than was written, never more.
 export function olderDefinition(definition) {
   const rows = normalizeCapabilities(definition);
-  if (!LOADED.has(definition) && !Object.hasOwn(definition, 'capabilities')) return definition;
-  const { capabilities: _c, capabilityRows: _r, ...rest } = definition;
+  if (!LOADED.has(definition) && !Object.hasOwn(definition, 'capabilities') && !rows.some(({ give }) => give?.install)) return definition;
+  const { capabilities: _c, capabilityRows: _r, permissions: _p, resourceCapabilities: _o, friendCapabilities: _f, ...rest } = definition;
+  const older = rows.flatMap(olderRows);
   for (const audience of CAPABILITY_AUDIENCES) {
-    const own = capabilitiesFor(rows, audience);
+    const own = capabilitiesFor(older, audience);
     if (own.length) rest[OLDER[audience]] = Object.fromEntries(own.map(each => [each.name, olderEntry(each)]));
   }
   return rest;
 }
 // What a row does not say is left out. Conditions of `false` say something: that no grant holds.
-function olderEntry({ audience: _a, name: _n, ...says }) {
+function olderEntry({ title, operations, streams, events, read, trial, sessions, conditions, give }) {
+  const says = { title, operations, streams, events, read, trial, sessions, conditions, give: give && olderGive(give) };
   return copied(Object.fromEntries(Object.entries(says).filter(([key, value]) =>
     Array.isArray(value) ? value.length : value !== null && (value !== false || key === 'conditions'))));
 }

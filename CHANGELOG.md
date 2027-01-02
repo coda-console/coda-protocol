@@ -2,6 +2,28 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.116.0 — 2027-01-02
+
+协议定义的能力可以按程序载体声明，不再写给哪类人；插件看到的调用人不再带「是不是机主」。稳定面（`stable/`）未变。后端还没按新写法放行，插件暂时不要用。
+
+**能力声明**
+
+- `capabilities` 的每项可写 `carriers`（`client`、`session`、`plugin`、`host`，至少一种）、`trial` 与 `grantable`（`conditions`、`give`），写了 `grantable` 才能授给别人。见[统一的能力声明](docs/protocol.md#统一的能力声明)。
+- 三个旧键和 `capabilities` 加 `audiences` 照旧可用。三种写法在同一份定义里不能混用。
+- `give` 新增 `install: { label }`，与 `open`、`agents: true` 三者至少有一个。一个种类仍至多一项能力写 `give`。
+
+**归一与降写**
+
+- 每行新增 `id`、`carriers`、`grantable`，原有字段都在。较早写法的同名能力按受众各成一行，不合并。用 `carriers` 写的行 `audience` 是 `null`，`capabilitiesFor`、`capabilityFor` 查不到它。
+- 新增 `CAPABILITY_CARRIERS`、`capabilitiesOpening`（按载体、名字、操作、流、事件、读记录查）与 `grantedCapability`（读只存了能力名的授权账：先 `friend`，后 `owner`，跳过 `plugin`）。
+- `olderDefinition` 对较早的写法结果不变。用 `carriers` 写的，旧键不能对同样几种载体说出来的整项省略，`give.install` 也不发，旧机器只会少开放，不会多开放。
+- 向量 `capabilities` 的各行跟着多了三个字段，新增 `carried` 段。
+
+**插件类型**
+
+- `CallerPrincipal` 移除 `owner`（内部面，按「版本」一节升次版本）。谁能调用由宿主在入口判定，处理器要区分各人的数据就按 `subject` 分。`TransactScope.owner` 不变。
+- **兼容**：只影响按这个版本的类型做检查的代码。还在读 `principal.owner` 的插件升级类型包前要先改掉；运行时何时不再给这个字段，由后端按 API Level 决定。
+
 ## 6.115.0 — 2027-01-02
 
 写清一次模型调用的用量由谁记。只改文档，稳定面、schema 与类型都没变。
