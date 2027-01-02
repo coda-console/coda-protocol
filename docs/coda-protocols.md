@@ -294,7 +294,7 @@ async function show(note, label) {
 - 后台模块正在处理某个会话的 Agent 发来的调用时，用 `delivery` 查别台机器上的会话会得到 `forbidden`。
 - 115 上没有这两个操作，会得到 `not_found`。插件离了它们不能用的，把清单的 `engines.coda` 写成 116：更早的 Coda 就不会装上它。
 
-<!-- 生成：coda/thread@1 6d245b6e -->
+<!-- 生成：coda/thread@1 f2fd9e93 -->
 
 ### 权限组 `read`：查看你的会话：标题、所在目录、用的 Agent 与是否归档
 
@@ -365,7 +365,7 @@ diff: {
 
 在清单里写 `"coda/thread@1": ["append-draft"]`，API Level 1 起。
 
-**`append-draft`**（做事，用 `call`，API Level 1 起）：往会话输入框的草稿末尾追加一段文字，不发出去；草稿里已有文字时用空格隔开，line 为 true 就另起一行。加完后整份草稿不能超过 100000 字。
+**`append-draft`**（做事，用 `call`，API Level 1 起）：往会话输入框的草稿末尾追加一段文字，不发出去。草稿里已有文字时用空格隔开，line 为 true 就另起一行。加完后整份草稿不能超过 100000 字。
 
 ```ts
 append-draft(input: {
@@ -378,7 +378,7 @@ append-draft(input: {
 
 在清单里写 `"coda/thread@1": ["tell"]`，API Level 115 起。
 
-**`tell`**（做事，用 `call`，API Level 115 起）：告诉会话里的 Agent 发生了什么：不叫醒它，跟着会话的下一条消息一起给它。同一个 key 只留最新、还没给出去的那条，与 wake 共用。told 为 false 是会话已归档，没有告诉。
+**`tell`**（做事，用 `call`，API Level 115 起）：告诉会话里的 Agent 发生了什么。不叫醒它，跟着会话的下一条消息一起给它。同一个 key 只留最新、还没给出去的那条，与 wake 共用。told 为 false 是会话已归档，没有告诉。
 
 ```ts
 tell(input: {
@@ -387,7 +387,7 @@ tell(input: {
 }): { told: boolean }
 ```
 
-**`withdraw`**（做事，用 `call`，API Level 116 起）：收回自己用这个 key 说的、还没交给 Agent 的那句，tell 和 wake 说的都行；收回后 Agent 不会读到，也不会为它开工。withdrawn 说这句现在是不是撤回了的：之前就撤回的也是 true；已经交给 Agent、正在交的路上、从没说过的是 false。会话归档后，还在等的收不回，也是 false。
+**`withdraw`**（做事，用 `call`，API Level 116 起）：收回还没交给 Agent 的一句话。是自己用这个 key 说的，tell 和 wake 说的都行；收回后 Agent 不会读到，也不会为它开工。withdrawn 说这句现在是不是撤回了的：之前就撤回的也是 true；已经交给 Agent、正在交的路上、从没说过的是 false。会话归档后，还在等的收不回，也是 false。
 
 ```ts
 withdraw(input: {
@@ -416,7 +416,7 @@ wake(input: {
 }): { told: boolean }
 ```
 
-**`withdraw`**（做事，用 `call`，API Level 116 起）：收回自己用这个 key 说的、还没交给 Agent 的那句，tell 和 wake 说的都行；收回后 Agent 不会读到，也不会为它开工。withdrawn 说这句现在是不是撤回了的：之前就撤回的也是 true；已经交给 Agent、正在交的路上、从没说过的是 false。会话归档后，还在等的收不回，也是 false。
+**`withdraw`**（做事，用 `call`，API Level 116 起）：收回还没交给 Agent 的一句话。是自己用这个 key 说的，tell 和 wake 说的都行；收回后 Agent 不会读到，也不会为它开工。withdrawn 说这句现在是不是撤回了的：之前就撤回的也是 true；已经交给 Agent、正在交的路上、从没说过的是 false。会话归档后，还在等的收不回，也是 false。
 
 ```ts
 withdraw(input: {
