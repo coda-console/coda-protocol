@@ -1261,7 +1261,7 @@ Cache-Control: no-store
 `parts` 的每一项是下面之一：
 
 - `{ type: "text", text }`；
-- `{ type: "image"|"video"|"file"|"audio", name, size?, mime?, width?, height?, duration?, thumb?, blob?, preview?, service?, path?, upload? }`：媒体，大文件只给引用，字段见下；
+- `{ type: "image"|"video"|"file"|"audio", name, size?, mime?, width?, height?, duration?, thumb?, blob?, preview?, service?, path?, upload?, reply? }`：媒体，大文件只给引用，字段见下；
 - `{ type: "thinking"|"tool", text }`；
 - `{ type: "reference", kindTitle, symbol, title, machine, target? }`：引用，消息里 @ 到的一样东西，见下。
 
@@ -1285,9 +1285,27 @@ Cache-Control: no-store
 | `service` | **将退役，改用 `blob` 和指针的 `preview`**。旧写法：provider 插件登记的本机流式服务 ID |
 | `path` | **将退役，改用 `blob`**。旧写法：原文件的服务内路径，1 到 2048 个字符 |
 | `upload` | 只在 `post` 的输入里：持有这条记录的机器上 Coda 上传的 ID（那台机器 `POST /v1/uploads` 返回、`GET /v1/uploads/<id>` 能读回的），1 到 200 个字符 |
+| `reply` | 只在 `file` 上：这个文件是 Agent 会话里一条回复的快照，见下 |
 
 新旧写法不混写：`blob` 与 `service`、`path` 互斥，指针的 `preview` 与 `service` 互斥。旧写法照收：有 `path` 或字符串的 `preview` 就必须有 `service`。什么都不指的 part（如只有 `thumb`）也有效。
 `upload` 与 `service`、`path`、`preview` 互斥。`post` 的输入里 `service`、`path`、字符串的 `preview` 的形状没变。
+
+**回复快照**是把 Agent 会话里的一条回复存成 Markdown 文件发出来，`reply` 说它从哪来。`read` 的消息和 `post` 的输入写法一样，只有 `type` 是 `file` 时可以写。形状是 `{ title, agent, at, source? }`，不许别的键：
+
+| 字段 | 含义 |
+| --- | --- |
+| `title` | 来源会话的标题，1 到 200 个字符 |
+| `agent` | Agent 的名字，1 到 200 个字符 |
+| `at` | 时间，只供显示，1 到 40 个字符，约束同消息的 `createdAt` |
+| `source` | 可选，来源会话，`{ kind, id, holder }`，写法同引用的 `target`；不知道就不写 |
+
+`source` 只说明来源，**没有权力**：打不打得开，打开时现查授权。附件的 `mime` 写普通的 `text/markdown`；认快照只看有没有 `reply`，不看 `mime` 和文件内容。`post` 发一条回复快照：
+
+```json
+{"text": "[文件] 修登录超时.md", "parts": [{"type": "file", "name": "修登录超时.md", "size": 2048, "mime": "text/markdown", "upload": "up_2",
+ "reply": {"title": "修登录超时", "agent": "Codex", "at": "2027-01-02T08:00:00Z",
+  "source": {"kind": "coda/thread@1", "id": "1c79fe8d-d534-4cb8-a53a-64c03a117027", "holder": "9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1"}}}]}
+```
 
 **指针**说内容在哪台后端的哪个地址，内容本身不在消息和记录里。形状是 `{ owner, path, name?, size?, mime?, sha256? }`，`owner`、`path` 必写，不许别的键：
 

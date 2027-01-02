@@ -198,7 +198,19 @@
                     ]
                   },
                   "service": {"type": "string", "minLength": 1, "maxLength": 200, "description": "将退役，改用 blob 和指针的 preview。旧写法：provider 插件登记的本机流式服务 ID"},
-                  "path": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "将退役，改用 blob。旧写法：原文件的服务内路径，原样接在 /v1/plugins/<provider 插件>/services/<service>/ 之后"}
+                  "path": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "将退役，改用 blob。旧写法：原文件的服务内路径，原样接在 /v1/plugins/<provider 插件>/services/<service>/ 之后"},
+                  "reply": {
+                    "type": "object",
+                    "description": "有它就是回复快照：这个文件是 Agent 会话里一条回复的 Markdown 正文。只在 type 是 file 时写",
+                    "properties": {
+                      "title": {"type": "string", "minLength": 1, "maxLength": 200, "description": "来源会话的标题"},
+                      "agent": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Agent 的名字"},
+                      "at": {"type": "string", "minLength": 1, "maxLength": 40, "description": "只供显示"},
+                      "source": {"$ref": "#/$defs/target", "description": "来源会话，只说明来源，不带任何权限；不知道就不写"}
+                    },
+                    "required": ["title", "agent", "at"],
+                    "additionalProperties": false
+                  }
                 },
                 "required": ["type", "name"],
                 "dependentRequired": {"path": ["service"]},
@@ -208,7 +220,8 @@
                     "if": {"properties": {"preview": {"type": "string"}}},
                     "then": {"required": ["service"]},
                     "else": {"properties": {"service": false}}
-                  }
+                  },
+                  "reply": {"properties": {"type": {"const": "file"}}}
                 },
                 "additionalProperties": false
               },
@@ -375,11 +388,23 @@
                   "service": {"type": "string", "minLength": 1, "maxLength": 200, "description": "provider 插件登记的本机流式服务 ID"},
                   "path": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "原文件的服务内路径，原样接在 /v1/plugins/<provider 插件>/services/<service>/ 之后"},
                   "preview": {"type": "string", "minLength": 1, "maxLength": 2048, "description": "预览图在同一个 service 里的服务内路径：图片是长边一般不超过约 1280 像素的静图，视频是封面帧"},
-                  "upload": {"type": "string", "minLength": 1, "maxLength": 200, "description": "持有这条记录的机器上 Coda 上传的 ID（POST /v1/uploads 返回的）；与 service、path、preview 互斥"}
+                  "upload": {"type": "string", "minLength": 1, "maxLength": 200, "description": "持有这条记录的机器上 Coda 上传的 ID（POST /v1/uploads 返回的）；与 service、path、preview 互斥"},
+                  "reply": {
+                    "type": "object",
+                    "description": "有它就是回复快照：这个文件是 Agent 会话里一条回复的 Markdown 正文。只在 type 是 file 时写",
+                    "properties": {
+                      "title": {"type": "string", "minLength": 1, "maxLength": 200, "description": "来源会话的标题"},
+                      "agent": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Agent 的名字"},
+                      "at": {"type": "string", "minLength": 1, "maxLength": 40, "description": "只供显示"},
+                      "source": {"$ref": "#/$defs/target", "description": "来源会话，只说明来源，不带任何权限；不知道就不写"}
+                    },
+                    "required": ["title", "agent", "at"],
+                    "additionalProperties": false
+                  }
                 },
                 "required": ["type", "name"],
                 "dependentRequired": {"path": ["service"], "preview": ["service"]},
-                "dependentSchemas": {"upload": {"properties": {"service": false, "path": false, "preview": false}}},
+                "dependentSchemas": {"upload": {"properties": {"service": false, "path": false, "preview": false}}, "reply": {"properties": {"type": {"const": "file"}}}},
                 "additionalProperties": false
               },
               {

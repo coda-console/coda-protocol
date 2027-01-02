@@ -549,6 +549,26 @@ test('session records, messages, posts and drafts follow coda/session@1', () => 
   assert.equal(draft.result({ accepted: true }), false);
 });
 
+test('a file part of coda/session@1 may carry reply, read and posted alike; no other media part may', () => {
+  const { operations: { read, post } } = checks(SESSION_PROTOCOL);
+  const source = { kind: 'coda/thread@1', id: 'thread-1', holder: '9f0c0a9e-6d0b-4a4c-9a36-0c4b8ae7e0d1' };
+  const bare = { title: '修登录超时', agent: 'Codex', at: '2027-01-02T08:00:00Z' };
+  const file = { type: 'file', name: '回复.md', mime: 'text/markdown' };
+  const accepts = {
+    read: part => read.result({ messages: [{ id: 'm1', cursor: 'c1', sender: 'u1', text: '回复', parts: [part] }], cursor: 'c1', more: false }),
+    post: part => post.input({ text: '回复', parts: [part] }),
+  };
+  for (const [part, expected] of [
+    [file, true],
+    [{ ...file, reply: { ...bare, source } }, true],
+    [{ ...file, reply: bare }, true],
+    ...['image', 'video', 'audio'].map(type => [{ ...file, type, reply: bare }, false]),
+    ...['kind', 'id', 'holder'].map(key => [{ ...file, reply: { ...bare, source: { ...source, [key]: undefined } } }, false]),
+    [{ ...file, reply: { ...bare, source: { ...source, grant: 'g1' } } }, false],
+  ])
+    for (const [side, accept] of Object.entries(accepts)) assert.equal(accept(part), expected, `${side} ${JSON.stringify(part)}`);
+});
+
 test('environment records, listings and reads follow the read-only coda/environment@1', () => {
   const { spec, status, operations: { list, read } } = checks(ENVIRONMENT_PROTOCOL);
   assert.deepEqual(Object.keys(ENVIRONMENT_PROTOCOL.operations), ['list', 'read']);

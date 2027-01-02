@@ -2,6 +2,17 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.118.0 — 2027-01-02
+
+把 Agent 会话里的一条回复存成 Markdown 附件发进群时，来源有了正式字段。稳定面（`stable/`）未变。
+
+**会话（`coda/session@1`）**
+
+- `read` 的消息与 `post` 的输入里，`file` 片段可带 `reply: { title, agent, at, source? }`：来源会话的标题、Agent 的名字、只供显示的时间，以及来源会话的 `{ kind, id, holder }`。`image`、`video`、`audio` 不许带。见[会话一节](docs/protocol.md#codasession1)的「回复快照」。
+- `source` 只说明来源，不带任何权限；不知道就不写。
+- 附件的 `mime` 写普通的 `text/markdown`，认快照只看有没有 `reply`。
+- **兼容**：6.117.0 及以前的 schema 不许这个键，带 `reply` 的消息会被还没升级的一方拒绝。
+
 ## 6.117.0 — 2027-01-02
 
 人能发起的，替他做事的会话也能发起：能力不能再声明成只由人发起。6.116.0 的 `carriers` 写法还没有后端和插件在用，这里直接改掉。稳定面（`stable/`）未变。
