@@ -416,12 +416,13 @@ header 恰好是 11 个字段。
 
 ## capabilities
 
-**用途**：协议定义的能力声明，旧三键（`permissions`、`resourceCapabilities`、`friendCapabilities`）与 `capabilities` 怎样归一成同一种结果，哪些写法要拒绝。规则见[统一的能力声明](../docs/protocol.md#统一的能力声明)。只供 JS 用，客户端不读协议定义的能力，不用接入。
+**用途**：协议定义的能力声明，旧三键（`permissions`、`resourceCapabilities`、`friendCapabilities`）、`capabilities` 加 `audiences`、`capabilities` 加 `carriers` 三种写法怎样归一成同一种行，发给旧机器时写成什么，哪些写法要拒绝。规则见[统一的能力声明](../docs/protocol.md#统一的能力声明)。只供 JS 用，客户端不读协议定义的能力，不用接入。
 
 | 段 | 每条的字段与断言 |
 | --- | --- |
-| `same` | 同一份定义的旧写法 `older` 与新写法 `unified`，都合法，归一都得 `rows` |
+| `same` | 同一份定义的旧键写法 `older` 与 `audiences` 写法 `unified`，都合法，归一都得 `rows` |
 | `older` | 只有旧键写得出的同名异义定义 `definition`，归一得 `rows`，各受众一行、互不覆盖 |
+| `carried` | 用 `carriers` 写的定义 `definition`，归一得 `rows`，`olderDefinition` 得 `older`。旧键不能对同样几种载体说出来、或说出来会让旧机器多授出的能力，`older` 里没有 |
 | `limits` | 按 `plugin`、`owner`、`friend` 的项数造一份 `capabilities`，每项只给一个受众，`definitionProblem` 得 `problem`，`null` 是合法 |
 | `refused` | `definitionProblem(definition)` 的报错以 `problem` 开头 |
 | `conditions` | 好友能力的条件 `conditions` 归一后不变，编译后收 `accepts`、拒 `refuses` 里的每个值。`false` 不等于没写 |
@@ -430,8 +431,8 @@ header 恰好是 11 个字段。
 
 **接入**：
 
-- 本包：`test/capabilities.test.mjs` 跑全部各段。合法的定义还要经 `olderDefinition` 改写成旧键，由 npm 上的 6.104.0（开发依赖 `@coda-console/protocol-baseline`）校验，再归一与原来相等。
-- 后端：尚未接入。接入时装载入口对 `same`、`older` 得同样的 `rows`，对 `refused` 拒绝。
+- 本包：`test/capabilities.test.mjs` 跑全部各段。合法的定义还要经 `olderDefinition` 改写成旧键，由 npm 上的 6.104.0（开发依赖 `@coda-console/protocol-baseline`）校验；`same`、`older` 再归一与原来相等，用 `carriers` 写的另穷举各种载体组合，核对旧机器不多开放、不多授出任何一项。
+- 后端：尚未接入。接入时装载入口对 `same`、`older`、`carried` 得同样的 `rows`，对 `refused` 拒绝。
 
 ## friend-graph-v1
 

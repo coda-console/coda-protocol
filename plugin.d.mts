@@ -68,7 +68,7 @@ export interface CallOptions {
  * - `parent`: whoever made the call directly, e.g. the session that did, an opaque reference. Relayed too, not checkable.
  * The page's opener (`device`, `name`, `local`) is relayed by the originating backend as well.
  * - `source`: the direct entry verified by the holder for a protocol call. Only the host sets it. A page keeps its
- *   plugin and instance even when opened by the owner. An absent source never proves native origin.
+ *   plugin and instance whoever opened it. An absent source never proves native origin.
  * - `principal`: whom the call is for (`CallerPrincipal`), filled only by this machine's host: from a checked human proof, or, for
  *   a session of this machine calling a plugin's tool or publishing an event, from whom the host finds that session belongs to.
  *   Never from anything a page, a request body or its parameters, or another caller says of itself, and never relayed on trust: a
@@ -104,7 +104,11 @@ export interface CallerOrigin {
  *
  * It is absent when the host has nobody to name (an older channel or host; a call forwarded across machines that this machine
  * cannot verify; for a session, no administrator anchored on this machine, or a parent session on another machine), and a
- * missing `principal` must never be read as a guest holding write permission. `owner` identifies the person only.
+ * missing `principal` must never be read as a guest holding write permission.
+ *
+ * It says who, never what kind of person: the host has judged at its entrance whether the call may be made, so a handler
+ * keeps apart what is different people's by `subject` and does not ask whether the person is this machine's own. What only some
+ * callers may do is declared by the protocol (`capabilities`: `carriers`, `grantable`).
  * A native resource operation requires a verified native source as well. To check a lost write reply the same subject
  * re-signs the request to the original holder with the same record, operation and requestId, `lookupOnly: true` and
  * `input: {}`. The host reads the retained outcome without invoking the handler, even when no outcome is found.
@@ -112,9 +116,7 @@ export interface CallerOrigin {
 export interface CallerPrincipal {
   /** The person's public key, `ed25519:` and 64 lowercase hexadecimal digits. */
   readonly subject: string;
-  /** `true` for this machine's administrator (its owner), `false` for a restricted guest. */
-  readonly owner: boolean;
-  /** The ID of the access grant a restricted guest matched. */
+  /** The ID of the access grant the person matched, when they are let in by one. */
   readonly grant?: string;
   /** The ID of the project the matched grant is for. */
   readonly project?: string;

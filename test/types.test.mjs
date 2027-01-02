@@ -172,7 +172,9 @@ test('Coda declares openStream, a friend is a caller of a stream only', () => {
 test('CallerPrincipal is a read-only verified identity, hung on CallerOrigin and the view instance, with its safety boundary written', () => {
   const principal = /export interface CallerPrincipal \{([\s\S]*?)\n\}/.exec(source)?.[1];
   assert.match(principal, /^  readonly subject: string;$/m);
-  assert.match(principal, /^  readonly owner: boolean;$/m);
+  assert.doesNotMatch(principal, /\bowner\b/);
+  execFileSync(process.execPath, [fileURLToPath(import.meta.resolve('typescript/bin/tsc')), '--strict', '--noEmit', '--skipLibCheck',
+    '--module', 'nodenext', fileURLToPath(new URL('./caller-principal.mts', import.meta.url))], { stdio: 'inherit' });
   assert.match(principal, /^  readonly grant\?: string;$/m);
   assert.match(principal, /^  readonly project\?: string;$/m);
   assert.match(principal, /^  readonly scopes\?: readonly string\[\];$/m);
@@ -219,7 +221,7 @@ test('DelegatedFriend is a read-only friend the host verified, on Caller and Str
 
   // CallerPrincipal, CallerOrigin, ServiceCaller and the contexts never name DelegatedFriend.
   const principal = /export interface CallerPrincipal \{([\s\S]*?)\n\}/.exec(source)?.[1];
-  assert.deepEqual([...principal.matchAll(/^  readonly (\w+\??):/gm)].map(([, name]) => name), ['subject', 'owner', 'grant?', 'project?', 'scopes?']);
+  assert.deepEqual([...principal.matchAll(/^  readonly (\w+\??):/gm)].map(([, name]) => name), ['subject', 'grant?', 'project?', 'scopes?']);
   assert.match(source, /^export type ServiceCaller = \(\{ local: true \} \| \{ device: string; role: 'client' \| 'backend'; name\?: string \} \| \{ plugin: string \}\) & CallerOrigin;$/m);
   const bodyOf = head => {
     const at = source.indexOf(`export interface ${head} {`);

@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://coda.pub/vectors/capabilities.schema.json",
   "title": "Capability declaration vectors",
-  "description": "What a protocol definition opens and to whom: the older keys (permissions, resourceCapabilities, friendCapabilities) and capabilities, normalized to the same rows; and what is refused.",
+  "description": "What a protocol definition opens, by which carriers and whether it may be granted: the older keys (permissions, resourceCapabilities, friendCapabilities), capabilities with audiences and capabilities with carriers, normalized to rows of one shape; what of the last leaves for an older Coda; and what is refused.",
   "type": "object",
-  "required": ["same", "older", "limits", "refused", "conditions"],
+  "required": ["same", "older", "carried", "limits", "refused", "conditions"],
   "additionalProperties": false,
   "properties": {
     "$schema": {"type": "string"},
@@ -14,6 +14,9 @@
     "older": {"description": "Definitions only the older keys can say: one name for different things.", "type": "array", "minItems": 1, "items": {
       "type": "object", "required": ["name", "definition", "rows"], "additionalProperties": false,
       "properties": {"name": {"type": "string"}, "definition": {"$ref": "#/$defs/definition"}, "rows": {"$ref": "#/$defs/rows"}}}},
+    "carried": {"description": "Definitions written with carriers, the rows they normalize to, and the very definition an older Coda is sent: what its keys cannot say of the same carriers, or would let be granted, is left out.", "type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["name", "definition", "rows", "older"], "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "definition": {"$ref": "#/$defs/definition"}, "rows": {"$ref": "#/$defs/rows"}, "older": {"$ref": "#/$defs/definition"}}}},
     "limits": {"description": "So many capabilities for each audience, each capability for one; problem is null when taken.", "type": "array", "minItems": 1, "items": {
       "type": "object", "required": ["name", "plugin", "owner", "friend", "problem"], "additionalProperties": false,
       "properties": {"name": {"type": "string"}, "plugin": {"$ref": "#/$defs/count"}, "owner": {"$ref": "#/$defs/count"}, "friend": {"$ref": "#/$defs/count"}, "problem": {"type": ["string", "null"]}}}},
@@ -29,11 +32,16 @@
     "count": {"type": "integer", "minimum": 0},
     "names": {"type": "array", "items": {"type": "string"}},
     "rows": {"type": "array", "items": {
-      "type": "object", "required": ["audience", "name", "title", "operations", "streams", "events", "read", "trial", "sessions", "conditions", "give"], "additionalProperties": false,
+      "type": "object", "required": ["id", "audience", "name", "title", "operations", "streams", "events", "read", "carriers", "grantable", "trial", "sessions", "conditions", "give"], "additionalProperties": false,
       "properties": {
-        "audience": {"enum": ["plugin", "owner", "friend"]}, "name": {"type": "string"}, "title": {"type": "string"},
+        "id": {"description": "Of no other row of the definition: the name, and of a row of an audience # and the audience.", "type": "string"},
+        "audience": {"description": "null of a capability written with carriers.", "enum": ["plugin", "owner", "friend", null]}, "name": {"type": "string"}, "title": {"type": "string"},
         "operations": {"$ref": "#/$defs/names"}, "streams": {"$ref": "#/$defs/names"}, "events": {"$ref": "#/$defs/names"},
-        "read": {"type": "boolean"}, "trial": {"type": "boolean"}, "sessions": {"type": "boolean"},
-        "conditions": {"description": "null is none declared; false is a schema no value conforms to.", "anyOf": [{"type": "object"}, {"type": "boolean"}, {"type": "null"}]}, "give": {"type": ["object", "null"]}}}}
+        "read": {"type": "boolean"}, "carriers": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["client", "session", "plugin", "host"]}},
+        "grantable": {"description": "null of one that may not be granted.", "type": ["object", "null"], "required": ["conditions", "give"], "additionalProperties": false, "properties": {"conditions": {"$ref": "#/$defs/conditions"}, "give": {"$ref": "#/$defs/give"}}},
+        "trial": {"type": "boolean"}, "sessions": {"type": "boolean"},
+        "conditions": {"$ref": "#/$defs/conditions"}, "give": {"$ref": "#/$defs/give"}}}},
+    "conditions": {"description": "null is none declared; false is a schema no value conforms to.", "anyOf": [{"type": "object"}, {"type": "boolean"}, {"type": "null"}]},
+    "give": {"type": ["object", "null"]}
   }
 }

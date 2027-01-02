@@ -280,7 +280,7 @@ function resourceProblem({ spec, resource }, where) {
   return null;
 }
 
-// Written as `capabilities`: what only this way can say wrong is checked here; the rest as the older keys are, of the very
+// Written as `capabilities` with `audiences`: what only this way can say wrong is checked here; the rest as the older keys are, of the very
 // entries written (their conditions not copied), sorted by audience, each problem told where it was written. Each audience has
 // no more than an older key may hold, so that every definition taken can be said in them.
 const AUDIENCE_MAX = 50;
@@ -312,6 +312,37 @@ function unifiedProblem(definition, where) {
     .replace(/^\.(?:permissions|resourceCapabilities|friendCapabilities)\./, '.capabilities.');
 }
 
+// Written as `capabilities` with `carriers`. Capabilities may name the same operation, stream or event (`tell` and `wake` both with
+// `withdraw`): whoever has one of them has what it opens. What is granted is operations and streams of a record alone.
+function carriedProblem(definition, where) {
+  const { operations = {}, streams = {}, events = {}, capabilities } = definition;
+  const things = { operations: ['操作', operations], streams: ['流', streams], events: ['事件', events] };
+  let given = null;
+  for (const [name, { carriers, trial, grantable, ...does }] of Object.entries(capabilities)) {
+    const at = `${where}.capabilities.${name}`;
+    for (const [key, [label, defined]] of Object.entries(things)) for (const [index, each] of (does[key] ?? []).entries())
+      if (!Object.hasOwn(defined, each)) return `${at}.${key}[${index}]：没有${label}「${each}」`;
+    if (does.events && (does.operations || does.streams || does.read)) return `${at}：有 events 的能力只放事件，不能再写 operations、streams、read`;
+    if (does.events && carriers.some(carrier => carrier !== 'plugin' && carrier !== 'host')) return `${at}.carriers：有 events 的能力，载体只能是 plugin、host`;
+    if (does.read && !protocolHasRecords(definition)) return `${at}.read：没有记录的协议（没写 spec、status）不能有读记录的能力`;
+    if (trial !== undefined && !carriers.includes('plugin')) return `${at}.trial：carriers 里有 plugin 才能写 trial`;
+    if (!grantable) continue;
+    if (does.events || does.read) return `${at}.grantable：可授出的能力只放 operations、streams，不能有 events、read`;
+    if (grantable.give !== undefined) {
+      if (given !== null) return `${at}.grantable.give：一个种类至多一项能力写 give，「${given}」已经写了`;
+      given = name;
+    }
+    if (grantable.conditions === undefined) continue;
+    try { compileFriendConditions(grantable.conditions, `${at}.grantable.conditions`); } catch (error) { return error.message; }
+  }
+  return null;
+}
+function declaredProblem(definition, where) {
+  if (definition.capabilities === undefined) return recordsProblem(definition, where);
+  if (Object.values(definition.capabilities).some(entry => entry.audiences)) return unifiedProblem(definition, where);
+  return recordsProblem(definition, where) ?? carriedProblem(definition, where);
+}
+
 // `namespace`: the plugin ID a manifest owns definitions under; omitted for core definitions and standalone checks.
 export function definitionProblem(definition, { namespace = null, where = '协议定义' } = {}) {
   const form = capabilityFormProblem(definition, where);
@@ -325,7 +356,7 @@ export function definitionProblem(definition, { namespace = null, where = '协�
     return `${where}.name：命名空间须为「${namespace}」，不能在自己的命名空间之外定义协议`;
   const eventing = eventsProblem(definition, parsed.namespace, where);
   if (eventing) return eventing;
-  const recording = definition.capabilities ? unifiedProblem(definition, where) : recordsProblem(definition, where);
+  const recording = declaredProblem(definition, where);
   if (recording) return recording;
   const grouping = permissionsProblem(definition, where);
   if (grouping) return grouping;
