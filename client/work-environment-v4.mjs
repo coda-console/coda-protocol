@@ -20,11 +20,13 @@ function specProblem({ instances, parameters = [] }) {
   return parameters.some(({ options = [] }) => repeated(options)) ? '重复的候选 ID' : null;
 }
 
-// Of a removal refused: only a write that leaves an instance of an existing layer out is, and it is one of those left out. What holds it
-// is something else: whether that is itself left out by the same write, the holder alone knows, from the layer before.
+// Of a removal refused: only a write that leaves an instance of an existing layer out is, and a reset, and it is one of those taken out. A
+// reset does not say which those are: the holder alone knows. What holds it is something else: whether that is itself taken out by the same
+// call, the holder alone knows too, from the layer before.
 function useProblem({ operation, input }, { instanceId, blockers }) {
-  return operation !== 'write' || input.revision === null ? '只有更新一层会答 instance_in_use'
-    : input.spec.instances.some(({ id }) => id === instanceId) ? 'instance_in_use 说的实例没有被移除' : blockers.some(({ id }) => id === instanceId) ? '挡住移除的不能是它自己' : null;
+  if (operation !== 'reset' && (operation !== 'write' || input.revision === null)) return '只有更新或重置一层会答 instance_in_use';
+  return operation === 'write' && input.spec.instances.some(({ id }) => id === instanceId) ? 'instance_in_use 说的实例没有被移除'
+    : blockers.some(({ id }) => id === instanceId) ? '挡住移除的不能是它自己' : null;
 }
 
 // Of what can be mounted: rows with a kind answer `kinds` alone, are of those asked for, and a draft's source (which it must
@@ -39,7 +41,7 @@ function sourcesProblem({ id, kinds }, { branches, sources }) {
   return kinds.some(kind => repeated(sources.filter(row => row.kind === kind))) ? '重复的来源 ID' : null;
 }
 
-const RESULTS = { list: 'env4ListResult', contents: 'env4Contents', act: 'env4Changed', write: 'env4WriteResult', remove: 'env4RemoveResult', 'write-secrets': 'env4Changed', sources: 'env4SourcesResult' };
+const RESULTS = { list: 'env4ListResult', contents: 'env4Contents', act: 'env4Changed', write: 'env4WriteResult', remove: 'env4RemoveResult', reset: 'env4WriteResult', 'write-secrets': 'env4Changed', sources: 'env4SourcesResult' };
 // The environment a call is of; none for one of the machine's own.
 const aimed = ({ operation, input }) => operation === 'act' ? input.action.layer : operation === 'write' && input.revision === null || ['list', 'sources'].includes(operation) ? null : input.id;
 
@@ -69,7 +71,7 @@ export function environmentCallProblem(request, response, { holder, visitor = fa
   if (operation === 'sources') return sourcesProblem(input, result);
   const answered = visitor ? result.environment.id : operation === 'contents' ? result.layer : result.id;
   if (answered !== (id ?? input.id)) return '回包不是请求的环境';
-  return operation === 'write' || operation === 'contents' && !visitor ? specProblem(result.spec) : null;
+  return ['write', 'reset'].includes(operation) || operation === 'contents' && !visitor ? specProblem(result.spec) : null;
 }
 
 /** Why the request that opens a session in an environment is not as agreed: its shape, and the composer being of the environment aimed at. */

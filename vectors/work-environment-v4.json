@@ -4024,6 +4024,52 @@
       "refusals": {"invalid_state": {"code": "invalid_state", "message": "根环境不能删除", "effects": "none"}}
     }
   },
+  "reset": {
+    "plain": {
+      "request": {"id": "env-patrol", "revision": "1"},
+      "success": {"id": "env-patrol", "revision": "2", "spec": {"parentId": "env-harbor", "name": "夜间巡检", "instances": []}},
+      "refusals": {
+        "revision_conflict": {"code": "revision_conflict", "message": "环境已更新，请重新读取", "effects": "none"}
+      }
+    },
+    "directory": {
+      "request": {"id": "env-notes", "revision": "1"},
+      "success": {
+        "id": "env-notes",
+        "revision": "2",
+        "spec": {
+          "parentId": "env-spruce",
+          "name": "岸线笔记",
+          "instances": [
+            {
+              "id": "10000000-0000-4000-8000-000000000021",
+              "plugin": "demo-mount",
+              "name": "shore-notes",
+              "config": {"demo-mount.source": {"value": "/demo/repos/shore-notes"}, "demo-mount.placement": {"value": "original"}},
+              "source": {"kind": "repository", "path": "/demo/repos/shore-notes", "projectId": "project-notes"}
+            }
+          ]
+        }
+      }
+    },
+    "blocked": {
+      "request": {"id": "env-harbor", "revision": "1"},
+      "refusals": {
+        "instance_in_use": {
+          "code": "instance_in_use",
+          "message": "「测潮台 2」还不能移除：夜间巡检要求有它",
+          "effects": "none",
+          "details": {"instanceId": "10000000-0000-4000-8000-000000000003", "blockers": [{"kind": "required", "id": "env-patrol", "name": "夜间巡检"}]}
+        }
+      }
+    },
+    "root": {
+      "request": {"id": "env-spruce", "revision": "1"},
+      "refusals": {
+        "invalid_state": {"code": "invalid_state", "message": "根环境不能重置", "effects": "none"}
+      }
+    }
+  },
   "write-secrets": {
     "set": {
       "request": {
@@ -5303,6 +5349,19 @@
       "value": "10000000-0000-4000-8000-000000000003"
     },
     {"at": "/remove/blocked/refusals/environment_in_use", "name": "删除环境答了实例的说法", "path": "/code", "value": "instance_in_use"},
+    {"at": "/reset/plain/request", "name": "重置没写 revision", "path": "/revision", "remove": true},
+    {"at": "/reset/plain/request", "name": "重置的 revision 是 null", "path": "/revision", "value": null},
+    {"at": "/reset/plain/request", "name": "重置没写 id", "path": "/id", "remove": true},
+    {"at": "/reset/plain/request", "name": "重置的 id 是空的", "path": "/id", "value": ""},
+    {"at": "/reset/plain/request", "name": "重置夹带 spec", "path": "/spec", "value": {"name": "夜间巡检", "instances": []}},
+    {"at": "/reset/plain/success", "name": "重置回包缺整层", "path": "/spec", "remove": true},
+    {"at": "/reset/plain/success", "name": "重置回包缺 revision", "path": "/revision", "remove": true},
+    {"at": "/reset/plain/success", "name": "重置回的是别的环境", "path": "/id", "value": "env-notes"},
+    {"at": "/reset/directory/success", "name": "重置回包的实例缺 ID", "path": "/spec/instances/0/id", "remove": true},
+    {"at": "/reset/blocked/refusals/instance_in_use", "name": "重置的在用拒绝缺 details", "path": "/details", "remove": true},
+    {"at": "/reset/blocked/refusals/instance_in_use", "name": "重置的在用拒绝没说什么也没做", "path": "/effects", "value": "unknown"},
+    {"at": "/reset/blocked/refusals/instance_in_use", "name": "重置答了删除环境的说法", "path": "/code", "value": "environment_in_use"},
+    {"at": "/reset/blocked/refusals/instance_in_use", "name": "重置时被自己挡住", "path": "/details/blockers/0/id", "value": "10000000-0000-4000-8000-000000000003"},
     {"at": "/access/invite/request", "name": "邀请同时给目录", "path": "/projectId", "value": "p-1"},
     {"at": "/access/claim/success", "name": "认领回包带机主备注", "path": "/grant/label", "value": "芦苇"},
     {"at": "/access/list/success", "name": "环境授权行夹带目录", "path": "/environmentGrants/0/projectId", "value": "p-1"},

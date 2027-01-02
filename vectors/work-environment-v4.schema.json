@@ -11,6 +11,7 @@
     "act",
     "write",
     "remove",
+    "reset",
     "write-secrets",
     "sources",
     "access",
@@ -88,6 +89,20 @@
         "properties": {
           "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RemoveInput"},
           "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RemoveResult"},
+          "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
+        }
+      }
+    },
+    "reset": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request"],
+        "properties": {
+          "request": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4ResetInput"},
+          "success": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4WriteResult"},
           "refusals": {"type": "object", "additionalProperties": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Refusal"}}
         }
       }

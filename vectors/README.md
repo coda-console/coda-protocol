@@ -299,7 +299,7 @@ header 恰好是 11 个字段。
 
 | 段 | 内容 |
 | --- | --- |
-| list、contents、act、write、remove、write-secrets、sources | 每个操作的情景。`request` 是 input，`success` 是 result，`refusals` 是 `error` 对象 |
+| list、contents、act、write、remove、reset、write-secrets、sources | 每个操作的情景。`request` 是 input，`success` 是 result，`refusals` 是 `error` 对象 |
 | visitor | `snapshot` 是访客的快照，其余的 `request` 是 `POST /v1/calls` 的整个请求体，`success` 须合 `env4VisitorContents` |
 | access | 授权清单、发码、认领、取消、撤销 |
 | submissions、sessions、session-actions | 开场的请求与记录、会话行与详情、归档与重试 |
@@ -307,6 +307,8 @@ header 恰好是 11 个字段。
 | invalid | 该判不合法的。每条把 `at` 指的样例在 `path` 处改成 `value`，或 `remove` 为 true 时删去，改完必须被拒 |
 
 `sources` 的 `list`、`lookup`、`noBranches` 是不带 `kinds` 的旧问法，`branches`、`unregistered` 是 `{id}` 的分支查询，`mountable`、`noneOfKind` 是按类别问的。`write` 的 `mount` 一次挂上插件和两个定时，两个定时指向同名、不同来源的流程；`unmount` 从这之后的一层移除「测潮台 2」，被拒绝：本层的 `requires` 列着它，仍留在提交的 `spec.instances` 里的定时在用它。`unmountTogether` 把它和那个定时一起移除，不再列为必需，就成功。`legacySource` 是旧客户端把不带 `kinds` 的行里的草稿原样写回：`source` 不是对象，照收照存。
+
+`reset` 的 `plain` 清掉一个自建层；`directory` 是已登记目录对应的层，重置后只剩原目录挂载；`blocked` 是下层把要清掉的实例列为必需；`root` 是机器根。
 
 情景各自独立，不是一串先后的请求。密钥都是占位文字。
 

@@ -5562,7 +5562,7 @@
       "method": "POST",
       "path": "/v1/calls",
       "auth": "bearer",
-      "description": "机主原生客户端调用 coda/work-environment@4 的七个操作：list、contents、act、write、remove、write-secrets、sources。成功在 result 里，失败是 HTTP 错误。请求与应答由 environmentCallProblem 一起核对（目标 ID 相同、按操作取对应的 result）。各操作见 docs/protocol.md。",
+      "description": "机主原生客户端调用 coda/work-environment@4 的八个操作：list、contents、act、write、remove、reset（6.118.0 起）、write-secrets、sources。成功在 result 里，失败是 HTTP 错误。请求与应答由 environmentCallProblem 一起核对（目标 ID 相同、按操作取对应的 result）。各操作见 docs/protocol.md。",
       "requires": "这台机器的后端有 coda/work-environment@4：直接调 list，答得出就有。coda/control@1:protocols 有意不列它，不能凭那份清单判断。访客见 environment-visitor-contents；拒绝跨机、插件、会话及好友。",
       "request": {"contentType": "application/json", "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4Call"}},
       "response": {
@@ -5595,7 +5595,7 @@
         {
           "status": 400,
           "code": "invalid_state",
-          "when": "上层已写死、这一项没传到本层、依赖的字段还没选；删根环境；工作区回收失败，环境保留，可以重试。",
+          "when": "上层已写死、这一项没传到本层、依赖的字段还没选；删根环境，或单独删跟随已登记目录的环境层；重置根环境；工作区回收失败，环境保留，可以重试。",
           "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
         },
         {"status": 401, "code": "unauthorized", "when": "令牌无效。"},
@@ -5633,7 +5633,7 @@
         {
           "status": 409,
           "code": "instance_in_use",
-          "when": "write 移除本层的一个实例，而它被上层或本层列为必需，或正在被用，什么也没做。details 说是哪个实例、被什么挡住。",
+          "when": "write 或 reset 移除本层的一个实例，而它被上层或本层列为必需，或正在被用，什么也没做。details 说是哪个实例、被什么挡住。",
           "schema": {"$ref": "https://coda.pub/client/common.schema.json#/$defs/env4RefusalBody"}
         },
         {
@@ -5645,6 +5645,22 @@
       ],
       "source": ["backend/src/transport/http.mjs", "backend/src/components/protocols/calls.mjs"],
       "examples": [
+        {
+          "name": "把一层恢复默认",
+          "request": {
+            "method": "POST",
+            "path": "/v1/calls",
+            "body": {
+              "record": {"kind": "coda/work-environment@4", "id": "env-patrol"},
+              "operation": "reset",
+              "input": {"id": "env-patrol", "revision": "1"},
+              "requestId": "call-reset",
+              "parent": {"kind": "devices", "id": "macos:55555555-5555-5555-5555-555555555555"},
+              "awaited": true
+            }
+          },
+          "response": {"status": 200, "body": {"result": {"id": "env-patrol", "revision": "2", "spec": {"parentId": "env-harbor", "name": "夜间巡检", "instances": []}}}}
+        },
         {
           "name": "环境树",
           "request": {
