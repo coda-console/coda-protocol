@@ -568,6 +568,8 @@ olderDefinition(loaded); // 改写成三个旧键，发给还不认识 capabilit
 - `scope` 是 `space` 或 `local`，省略即 `space`。`space`：发布为空间里这台机器的物理模型服务，`url` 必填，与 6.32.0 及以前完全一致。`local`：只在本机作为不带机器哈希的稳定名逻辑入口提供，不进空间目录、不跨机交付；`url` 可以不写，模块运行时用 `coda.modelServices.registerLocal(id, { url, revision? })` 登记本机的回环地址与模型目录 revision；写了就是静态地址。
 - `key` 不受 `scope` 限制；`local` 入口通常不配 `key`。其余键与形状不变。
 - 6.65.0 起可写 `ownerOnly`（开或关，省略即 `false`，与原来一致）。`true` 表示这个本机模型服务只交给本机机主本人的会话使用：受限访客会话与借出的隔离运行时拿不到它，也不能把它的模型设成访客邀请或授权的默认值、锁定值。用于背后走好友授权的服务（如好友分享给机主本人的模型），免得把授权转授给第三方。`ownerOnly: true` 须同时写明 `scope: "local"`：`scope` 省略或为 `space` 都拒绝（「ownerOnly 为 true 时须写明 scope: local」）。由宿主执行，插件只声明；要宿主照办，插件须提升 `engines.coda` 到支持 `ownerOnly` 的 API Level（由 Coda 宿主同批提升），旧宿主不认这个键。
+- **用量由 Coda 记**。会话和插件用 Coda 给的地址调模型服务时，Coda 的入口按每次答复里写的用量记一次，调用方不用报。所以服务要照接口的写法把用量写进答复：OpenAI Chat 写 `usage`（流式的，请求带了 `stream_options: {"include_usage": true}` 就写在最后），Responses 写 `response.usage`，Anthropic 写 `message.usage` 与 `usage`，Gemini 写 `usageMetadata`。没写的不记，Coda 不估算。
+- 6.115.0 起，服务可在答复头写 `x-coda-usage: estimated`，说明答复里的用量是估的（例如背后是网页，没有真实数字）。Coda 见到它就不记，也不把这个头传给调用方；不认它的旧宿主照常收下。
 - 模块里的 `coda.modelServices`（Trial）：`listPhysical({ api? })` 列空间里全部物理模型服务（只含 `scope` 为 `space` 的，绝不含 `local`），`registerLocal` 登记本插件的 `local` 入口，`onPhysicalChanged` 在列表变化时回调；类型见 `PhysicalModelService`、`LocalModelServiceHandle`。
 - 6.67.0 起 `coda.modelServices.provide(id, { api, title, url, incarnation, revision?, keySet? })`（Core API Level 81）：插件在运行时登记本机的空间物理模型服务，不必写进清单。返回 `ProvidedModelServiceHandle`：`{ id, api, name, service, ready, update(), dispose() }`。
   - 只登记 `space` 范围；`api` 只能是 `openai-completions`、`openai-responses`、`anthropic-messages`；`url` 必须是本机回环的 `http` 地址（规则见下）。

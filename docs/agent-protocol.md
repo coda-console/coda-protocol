@@ -368,9 +368,20 @@ Agent 报的是新用掉的 token（增量），Coda 据此按时间、按模型
 | `session/prompt` 错误的 `error.data._meta.coda.usage` | 这次失败前用掉的，见[执行失败](#执行失败) | 只计 Token，不计回合 |
 | [`_coda/wait`](#_codawait) 报告的 `usage` | Agent 在一轮之外处理活动时用掉、没有随任何 `session/prompt` 答复或错误报过的 | 只计 Token，不计回合 |
 
-成功答复的 `usage` 在 `result` 顶层，不放 `_meta`，Coda 不解析 `result._meta.usage`；JSON-RPC 错误没有这样的位置，才放在 `_meta.coda` 里。三处都可选，没报就没有这份用量，不代表用了 0。
+成功答复的 `usage` 在 `result` 顶层，不放 `_meta`，Coda 不解析 `result._meta.usage`；JSON-RPC 错误没有这样的位置，才放在 `_meta.coda` 里。没有用掉就不带这个字段。没带只表示没报，不代表用了 0。
 
-这三处是批量上报，账只认它们。一轮还没结束时给人看的数另走[实时用量](#实时用量)（`_meta.coda.liveUsage`），它不入账，不替代也不减少这三处。
+**谁来记账**。每次模型调用只记一次，看它怎么走：
+
+| 怎么走 | 谁记 | Agent 要做的 |
+| --- | --- | --- |
+| 经 Coda 的模型服务（`CODA_MODEL_PROVIDERS` 给的地址） | Coda 的模型服务入口，按每次答复里的用量记 | 照报，并写明 `service`。Coda 用它显示这一轮用了多少，不再入账 |
+| 用 Agent 自己的登录直连厂商，或用户自填的地址 | Coda 看不到，只能按 Agent 报的记 | **必须报**。没报的回合会标成「没报用量」，不当成用了 0 |
+
+- 算作走了模型服务的：写了 `service` 的；顶层写了 `service` 时，分项里只写 `model` 标签的；`asked` 是 Coda 服务里的模型 ID（`models/<服务>/<模型>`）的。其余按直连入账。
+- 所以走模型服务却不写 `service`，又给了别的模型名的，会和入口记的重复，必须写。
+- 借来的 Agent（它在别的机器上跑）、后端还不会在入口记账的、后端升级时正跑着的旧会话，仍全部按 Agent 报的入账。Agent 不用区分，照上面报就行。
+
+这三处是批量上报，Agent 报的用量只按它们入账。一轮还没结束时给人看的数另走[实时用量](#实时用量)（`_meta.coda.liveUsage`），它不入账，不替代也不减少这三处。
 
 ```json
 {"jsonrpc":"2.0","id":7,"result":{"stopReason":"end_turn","usage":{"inputTokens":1200,"outputTokens":480,"cachedReadTokens":53000,"cachedWriteTokens":null,"totalTokens":54680,"thoughtTokens":150,"breakdown":[{"model":"claude-sonnet-5-5","at":"2026-12-31T23:58:41Z","inputTokens":700,"outputTokens":300,"cachedReadTokens":20000},{"model":"claude-sonnet-5-5","at":"2027-01-01T00:03:05Z","inputTokens":300,"outputTokens":100,"cachedReadTokens":30000},{"model":"claude-haiku-5-5","inputTokens":200,"outputTokens":80,"cachedReadTokens":3000}]}}}
@@ -426,6 +437,7 @@ Agent 在一轮当中就用 `session/update` 报出用量。**它只供显示，
 - **覆盖，不累加**：后一个整个替换前一个。丢一条、重发一条都不影响结果。
 - 只报将来会随批量上报交出去的。例如压缩上下文用掉的现在不报，这里也不能报，否则轮末数字会往下掉。
 - 归属口径与这个 Agent 的批量上报一致，子 Agent 会话的也是。
+- 走 Coda 模型服务的部分也照样写进来，Agent 不用区分。由入口记账的会话，Coda 收下后会去掉这部分：入口已经随每次请求入账了。
 - 跨了几个 UTC 10 分钟时，与批量上报一样用 `breakdown` 的 `at` 分段，按「身份 + UTC 10 分钟」合并。同一批 token 在这里标的时段，要和之后批量上报里标的一致。
 - 没带 `at`（以及 `at` 读不出）的部分，Coda 按收到这条的时刻算时段；批量上报里没带的记在入账时刻。所以发实时用量的 Agent，跨了 UTC 10 分钟时，实时与批量两处都要带 `at`，否则入账时数字会挪段。
 - 隐私要求与批量上报相同：只有身份、时间与计数。
