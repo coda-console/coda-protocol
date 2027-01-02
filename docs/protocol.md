@@ -331,7 +331,7 @@ const body = writeFrames(frames, { heartbeatMs: 15000 });
 | `streams` | 可选，不重复的流名数组，归这组管的流 |
 | `events` | 可选，至少一项、不重复的事件名数组，归这组管的事件；插件在 `uses` 或 `optionalUses` 里写了这组，就是订了组里全部事件 |
 | `read` | 可选，布尔，管不管读这个协议的记录（get、list、watch）。写记录只许实现方，不分给插件 |
-| `sessions` | 可选，布尔，为 true 表示这组里的操作与流开放给会话（会话经工具调用），不只是开放给插件 |
+| `sessions` | 可选，布尔，为 true 表示把这组里的操作与流做成会话的 MCP 工具。不写或为 false 只是不做成工具，不是不许会话发起，见「统一的能力声明」的归一 |
 
 不许有别的键。写了 `permissions` 的定义还要满足（`definitionProblem` 查）：每个操作、每条流、每个事件最多属于一组；组里列的操作都在 `operations` 里，列的流都在 `streams` 里，列的事件都在 `events` 里；每组至少管一样东西（有操作、有流、有事件，或 `read` 为 true）；有 `events` 的组只放事件：`events` 至少一项，且不能再出现 `operations`、`streams`、`read`、`sessions` 这几个键，写成 `[]` 或 `false` 也不行；写了 `sessions` 的组（不论 true 还是 false）必须至少有一个操作或一条流，只有 `read` 不够。**不在任何组里的操作、流和事件不对插件开放**，只有 Coda 自己和它的客户端调；不写 `permissions` 的定义照旧合法，那时整个协议都不对插件开放。
 
@@ -462,9 +462,9 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 ```json
 "capabilities": {
   "manage": {"title": "管理", "operations": ["stop"], "read": true, "carriers": ["plugin", "host"], "trial": true},
-  "write": {"title": "读写这本记忆", "operations": ["note"], "carriers": ["session", "client"]},
+  "write": {"title": "读写这本记忆", "operations": ["note"], "carriers": ["client", "session"]},
   "fetch": {
-    "title": "取这个插件", "streams": ["archive"], "carriers": ["client", "host"],
+    "title": "取这个插件", "streams": ["archive"], "carriers": ["client", "session", "host"],
     "grantable": {
       "conditions": {"type": "object", "properties": {"tree": {"type": "string"}}, "additionalProperties": false},
       "give": {"agents": false, "install": {"label": "安装到此机器"}}
@@ -477,7 +477,7 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 | --- | --- |
 | `title` | 必填，给人看的一句话 |
 | `operations`、`streams`、`events`、`read` | 放行什么，至少写一个。三个数组写了就至少一项，`read` 只能写 `true` |
-| `carriers` | 必填，允许哪些载体发起，至少一种，不重复。这是代码上限，不是人群 |
+| `carriers` | 必填，允许哪些载体发起，至少一种，不重复；写了 `client` 就要写 `session`。这是代码上限，不是人群 |
 | `trial` | 可选，是否试行，只影响展示；`carriers` 里有 `plugin` 才能写 |
 | `grantable` | 可选，写了才能授给别人，可以是 `{}`。里面可写 `conditions`、`give`，规则见「好友共享能力」 |
 
@@ -485,12 +485,14 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 
 | 载体 | 是什么 |
 | --- | --- |
-| `client` | 人在原生客户端直接发起 |
-| `session` | 会话里的工具调用 |
+| `client` | 人在原生客户端直接发起。与 `session` 是同一个面，不能只写它 |
+| `session` | 会话里的 Agent 替人发起：做成工具的经工具，没做成的经控制面。可以不带 `client` |
 | `plugin` | 插件模块、插件页面与流程步骤，另受清单 `uses` 约束 |
 | `host` | 宿主自己的后台工作 |
 
-- 有 `events` 的能力只放事件，载体只能是 `plugin`、`host`，不能写 `grantable`。
+- **写了 `client` 就要写 `session`**：人能做的，替他做事的 Agent 也能提，所以没有「只能由人发起」这种声明，写出来 Schema、`definitionProblem` 与 `loadDefinition` 都拒绝。要限制，就让这个操作要审批。反过来只写 `session` 可以，如 `["plugin", "session", "host"]`。
+- `carriers` 里有 `session` 只说会话能不能发起，不表示做成会话的 MCP 工具。
+- 有 `events` 的能力只放事件（会话没有订阅的路），载体只能是 `plugin`、`host`，不能写 `grantable`。写了 `client` 或 `session`，不论成不成对，Schema、`definitionProblem` 与 `loadDefinition` 都拒绝。
 - 可授出的能力只放 `operations`、`streams`，不能有 `read`。
 - 不同能力可以列同一个操作、流或事件，如 `tell` 与 `wake` 都带 `withdraw`。有其中一项就能用它。
 - 没有记录的协议（只有 `events`）只能写放事件的能力。
@@ -512,7 +514,7 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 
 每种受众至多 50 项。`owner` 与 `friend` 共用授权簿，不能同写在一项里。没有记录的协议只能把事件开放给 `plugin`。
 
-它与插件清单的 `contributes.capabilities`（流程用的能力名数组）只是同名，互不相干。`audiences` 写法从 API Level 108 起可用。`carriers` 写法从 6.116.0 起能通过校验，但后端还没按它放行；插件要等支持它的 API Level 并写进 `engines.coda` 后才能用。本包自带的定义仍用旧键。
+它与插件清单的 `contributes.capabilities`（流程用的能力名数组）只是同名，互不相干。`audiences` 写法从 API Level 108 起可用。`carriers` 写法从 6.116.0 起能通过校验，`client` 须带 `session` 从 6.117.0 起，但后端还没按它放行；插件要等支持它的 API Level 并写进 `engines.coda` 后才能用。本包自带的定义仍用旧键。
 
 **归一**　`@coda-console/protocol/capabilities`（`capabilities.mjs`，类型在 `capabilities.d.mts`；`@coda-console/protocol/protocol` 也导出同一组函数）把三种写法读成同一种行：
 
@@ -529,26 +531,28 @@ olderDefinition(loaded); // 改写成三个旧键，发给还不认识 capabilit
 
 | 来源 | `id` | `carriers` | `grantable` |
 | --- | --- | --- | --- |
-| `plugin`、`permissions` | `<能力名>#plugin` | `plugin`、`host`，写了 `sessions: true` 再加 `session` | `null` |
-| `owner`、`resourceCapabilities` | `<能力名>#owner` | `client` | `null` |
+| `plugin`、`permissions` | `<能力名>#plugin` | `plugin`、`session`、`host` | `null` |
+| `owner`、`resourceCapabilities` | `<能力名>#owner` | `client`、`session` | `null` |
 | `friend`、`friendCapabilities` | `<能力名>#friend` | 四种都有 | 原来的 `conditions` 与 `give`，没写的是 `null` |
 
 - **同名不合并**：旧键允许同一个名字在不同受众下开放不同的东西。归一后各成一行，各自只有原来的操作、流、事件与 `read`。
 - `capabilitiesOpening` 可按 `carrier`、`name`、`operation`、`stream`、`event`、`read` 查，写几项就同时满足几项。一项没写、写了不认识的键或空值（含空文本），都抛 `TypeError`，不会当成没有限制。
-- **`sessions: true` 只开放操作与流**：由 `plugin` 受众来的行，`carriers` 里有 `session` 也不向会话开放 `read` 与 `events`，`capabilitiesOpening` 照此回答。按动作判断时用它，不要自己拿 `carriers` 与 `read` 去比。用 `carriers` 写的能力没有这条例外，写了什么就开放什么。
+- **`sessions` 只管做不做成工具**：由 `plugin` 受众来的行都向会话开放操作、流与 `read`，写没写 `sessions` 都一样；原值留在行的 `sessions` 上，为 `true` 才把操作与流做成会话的 MCP 工具。用 `carriers` 写的行 `sessions` 是 `false`。
+- **会话不能订事件**：由 `plugin` 受众来的事件行，`carriers` 里也有 `session`，但 `capabilitiesOpening` 从不把它给会话。按动作判断时用它，不要自己拿 `carriers` 与 `events` 去比。
 - `grantedCapability` 用来读只存了能力名的授权账：先找 `friend` 行，或用 `carriers` 写且可授出的行，没有再找 `owner` 行，从不给 `plugin` 行。找到 `owner` 行只说明旧授权指的是它，能不能新授出要看 `grantable`。
-- `capabilitiesFor`、`capabilityFor` 按受众查，只看得到较早写法的行。行里的 `sessions`、`conditions`、`give` 也是为它们的调用方留的，后两个与 `grantable` 里的相同。新代码看 `carriers` 与 `grantable`。
+- `capabilitiesFor`、`capabilityFor` 按受众查，只看得到较早写法的行。行里的 `conditions`、`give` 也是为它们的调用方留的，与 `grantable` 里的相同。谁能发起看 `carriers`，能不能授出看 `grantable`。
 - `loadDefinition` 只认自己给出的对象，已装载的原样返回。别处写的 `capabilityRows`，包括把装载结果摊开复制的，一律抛 `TypeError`；要改就改原始定义再装载。
 
-**发给旧机器**　`olderDefinition` 只在这时用，结果 6.104.0 的校验都收。较早的两种写法，没写 `give.install` 的，投影后再归一与原来相等。用 `carriers` 写的，只有旧键恰好开放给同样几种载体时才写出去，其余整项省略，只会少开放，不会多开放：
+**发给旧机器**　`olderDefinition` 只在这时用，结果 6.104.0 的校验都收。较早的两种写法，没写 `give.install` 的，投影后再归一与原来相等。用 `carriers` 写的，只有旧键不会多开放给别的载体时才写出去，其余整项省略，只会少开放，不会多开放。认识 `carriers` 的机器会把 `permissions` 也向会话开放，不要发给它：
 
 | 新写法 | 写成 |
 | --- | --- |
 | `plugin`、`host`，不可授出 | `permissions` |
-| `plugin`、`host`、`session`，不可授出，有操作或流 | `permissions`，带 `sessions: true`；其中的 `read` 旧机器不向会话开放 |
+| `plugin`、`session`、`host`，不可授出 | `permissions`，不带 `sessions`；旧机器上会话用不了它 |
 | 四种载体，可授出 | `friendCapabilities` |
-| 其他，如 `["client"]`、`["session", "client"]` | 省略 |
+| 其他，如 `["client", "session"]`、`["session"]`，或四种载体但不可授出 | 省略 |
 
+- 从不写 `sessions: true`：旧机器会因此给会话多出工具，而 `carriers` 只说能不能发起。
 - 不可授出的能力从不写成 `resourceCapabilities`：旧机器允许按那里的名字签发授权。
 - 旧键里一个操作、流或事件只能属于一个权限组。几项能力共用时，先声明的写出去，后面的整项省略。每个旧键至多写 50 项，超出的省略。
 - `give.install` 旧机器不认识，三种写法里都不发。去掉它后 `give` 没有别的动作，这项能力就整项省略；只去掉 `give` 会让旧机器把它当成普通授权，不再要求机主在自己的客户端上给出，也不在重新加好友后作废。

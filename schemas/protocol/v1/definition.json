@@ -56,7 +56,7 @@
       "additionalProperties": {"$ref": "#/$defs/friendCapability"}
     },
     "capabilities": {
-      "description": "能力：能力名 → 能做什么（操作、流、事件、读记录）、允许哪类程序载体发起（carriers）、能不能授给别人（grantable）。它取代 permissions、resourceCapabilities、friendCapabilities 三个旧键；同一份定义只能用一种写法，写了它就不能再写任何一个旧键，空对象也不行。至多 150 项，与三个旧键各 50 项相加一样多；一个名字只有一份内容，不同能力可以列同一个操作、流或事件。旧键与较早的 audiences 写法照旧可用：只要有一项写了 audiences，整份就是那种写法，各项都不能再写 carriers、grantable，每种受众至多 50 项。引用、各载体与各受众的限制由 definitionProblem 查",
+      "description": "能力：能力名 → 能做什么（操作、流、事件、读记录）、允许哪类程序载体发起（carriers，写了 client 就要写 session）、能不能授给别人（grantable）。它取代 permissions、resourceCapabilities、friendCapabilities 三个旧键；同一份定义只能用一种写法，写了它就不能再写任何一个旧键，空对象也不行。至多 150 项，与三个旧键各 50 项相加一样多；一个名字只有一份内容，不同能力可以列同一个操作、流或事件。旧键与较早的 audiences 写法照旧可用：只要有一项写了 audiences，整份就是那种写法，各项都不能再写 carriers、grantable，每种受众至多 50 项。引用、各载体与各受众的限制由 definitionProblem 查",
       "type": "object",
       "maxProperties": 150,
       "propertyNames": {"$ref": "#/$defs/operationName"},
@@ -117,7 +117,7 @@
       "additionalProperties": false
     },
     "permissionGroup": {
-      "description": "一个权限组：title 是给用户看的一句话，说这组让插件能做什么；trial 标这组是试行的；operations 是归这组管的操作；streams 是归这组管的流；events 是归这组管的事件，插件在 uses 或 optionalUses 里写了这组就是订了组里全部事件，有 events 的组只放事件（不能再写 operations、streams、read、sessions 这几个键）；read 管不管读这个协议的记录（get、list、watch）；sessions 为 true 表示这组里的操作与流开放给会话（会话经工具调用），不只是开放给插件，写了 sessions 的组须至少有一个操作或一条流；写记录只许实现方，不分给插件",
+      "description": "一个权限组：title 是给用户看的一句话，说这组让插件能做什么；trial 标这组是试行的；operations 是归这组管的操作；streams 是归这组管的流；events 是归这组管的事件，插件在 uses 或 optionalUses 里写了这组就是订了组里全部事件，有 events 的组只放事件（不能再写 operations、streams、read、sessions 这几个键）；read 管不管读这个协议的记录（get、list、watch）；会话能发起这组里的操作与流、能读它的记录，但不能订事件；sessions 为 true 只表示把操作与流做成会话的 MCP 工具，没做成工具的经控制面发起，写了 sessions 的组须至少有一个操作或一条流；写记录只许实现方，不分给插件",
       "type": "object",
       "properties": {
         "title": {"$ref": "#/$defs/title"},
@@ -126,7 +126,7 @@
         "streams": {"type": "array", "maxItems": 50, "uniqueItems": true, "items": {"$ref": "#/$defs/operationName"}, "description": "归这组管的流名，不重复"},
         "events": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": {"$ref": "#/$defs/eventName"}, "description": "归这组管的事件名，不重复；有 events 的组不能再有 operations、streams、read、sessions 这几个键"},
         "read": {"type": "boolean", "description": "管不管读这个协议的记录（get、list、watch）"},
-        "sessions": {"type": "boolean", "description": "为 true 表示这组里的操作与流开放给会话（会话经工具调用），不只是开放给插件；写了这个键的组须至少有一个操作或一条流（只有 read 不够），有 events 的组不能写这个键"}
+        "sessions": {"type": "boolean", "description": "为 true 表示把这组里的操作与流做成会话的 MCP 工具；不写或为 false 只是不做成工具，会话照样能经控制面发起；写了这个键的组须至少有一个操作或一条流（只有 read 不够），有 events 的组不能写这个键"}
       },
       "required": ["title"],
       "additionalProperties": false
@@ -143,7 +143,7 @@
     "mixed": {"description": "不能与 capabilities 同时写，同一份定义只能用一种写法", "not": {}},
     "mixedForms": {"description": "不能与 audiences 同时写，同一份定义只能用一种写法", "not": {}},
     "carriedCapability": {
-      "description": "一项能力：title 是给人看的一句话；operations、streams、events、read 说放行什么，至少写一个；carriers 说允许哪类程序载体发起，是代码上限，不是人群；写了 grantable 才能授给别人",
+      "description": "一项能力：title 是给人看的一句话；operations、streams、events、read 说放行什么，至少写一个；carriers 说允许哪类程序载体发起，是代码上限，不是人群，不能声明成只由人发起；写了 grantable 才能授给别人",
       "type": "object",
       "properties": {
         "title": {"$ref": "#/$defs/title"},
@@ -151,7 +151,7 @@
         "streams": {"$ref": "#/$defs/capability/properties/streams"},
         "events": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": {"$ref": "#/$defs/eventName"}, "description": "可订阅的事件名，不重复，都在本定义的 events 里；载体只能是 plugin、host，且不与 operations、streams、read、grantable 同写"},
         "read": {"const": true, "description": "只能写 true，表示读这个协议的记录（get、list、watch）；不能与 grantable 同写"},
-        "carriers": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["client", "session", "plugin", "host"], "description": "载体只能是 client、session、plugin、host"}, "description": "允许哪类程序载体发起，至少一种，不重复：client 是人在原生客户端直接发起；session 是会话里的工具调用；plugin 是插件模块、插件页面与流程步骤，另受清单 uses 约束；host 是宿主自己的后台工作。由宿主按入口判定，调用方不能自报"},
+        "carriers": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["client", "session", "plugin", "host"], "description": "载体只能是 client、session、plugin、host"}, "description": "允许哪类程序载体发起，至少一种，不重复：client 是人在原生客户端直接发起；session 是会话里的 Agent 替人发起，它与 client 是同一个面，写了 client 就要写 session，只写 session 可以；plugin 是插件模块、插件页面与流程步骤，另受清单 uses 约束；host 是宿主自己的后台工作。由宿主按入口判定，调用方不能自报"},
         "trial": {"type": "boolean", "description": "是否试行：只影响展示，不影响能否调用；carriers 里有 plugin 才能写"},
         "grantable": {
           "description": "写了才能经资源授权（coda/resource-grant@1）授给别人，可以是空对象；conditions 是授出时须附的条件的 JSON Schema，give 是怎样经 @ 给出去，规则与 friendCapabilities 的同名键相同；这项能力不能有 events、read",
@@ -159,6 +159,12 @@
           "properties": {"conditions": {"$ref": "#/$defs/schema"}, "give": {"$ref": "#/$defs/give"}},
           "additionalProperties": false
         }
+      },
+      "if": {"required": ["events"]},
+      "then": {"properties": {"carriers": {"description": "有 events 的能力，载体只能是 plugin、host", "not": {"contains": {"enum": ["client", "session"]}}}}},
+      "else": {
+        "if": {"properties": {"carriers": {"contains": {"const": "client"}}}},
+        "then": {"properties": {"carriers": {"description": "写了 client 就要写 session：人能做的，替他做事的 Agent 也能提；要限制，就让这个操作要审批", "contains": {"const": "session"}}}}
       },
       "required": ["title", "carriers"],
       "anyOf": [{"required": ["operations"]}, {"required": ["streams"]}, {"required": ["events"]}, {"required": ["read"]}],
@@ -185,7 +191,7 @@
               "type": "object",
               "properties": {
                 "trial": {"type": "boolean", "description": "是否试行：只影响展示，不影响能否调用"},
-                "sessions": {"type": "boolean", "description": "为 true 表示操作与流也开放给会话；写了这个键的能力须至少有一个操作或一条流，有 events 的能力不能写这个键"}
+                "sessions": {"type": "boolean", "description": "为 true 表示把操作与流做成会话的 MCP 工具；不写或为 false 只是不做成工具，会话照样能经控制面发起；写了这个键的能力须至少有一个操作或一条流，有 events 的能力不能写这个键"}
               },
               "additionalProperties": false
             },

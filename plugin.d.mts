@@ -107,8 +107,9 @@ export interface CallerOrigin {
  * missing `principal` must never be read as a guest holding write permission.
  *
  * It says who, never what kind of person: the host has judged at its entrance whether the call may be made, so a handler
- * keeps apart what is different people's by `subject` and does not ask whether the person is this machine's own. What only some
- * callers may do is declared by the protocol (`capabilities`: `carriers`, `grantable`).
+ * keeps apart what is different people's by `subject` and does not ask whether the person is this machine's own. Which programs
+ * may start a thing, and whether it may be granted, is declared by the protocol (`capabilities`: `carriers`, `grantable`). Nothing
+ * is declared for people alone: with `client` goes `session`, and what is to be held back asks for approval.
  * A native resource operation requires a verified native source as well. To check a lost write reply the same subject
  * re-signs the request to the original holder with the same record, operation and requestId, `lookupOnly: true` and
  * `input: {}`. The host reads the retained outcome without invoking the handler, even when no outcome is found.

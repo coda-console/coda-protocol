@@ -2,6 +2,33 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.117.0 — 2027-01-02
+
+人能发起的，替他做事的会话也能发起：能力不能再声明成只由人发起。6.116.0 的 `carriers` 写法还没有后端和插件在用，这里直接改掉。稳定面（`stable/`）未变。
+
+**能力声明**
+
+- `carriers` 写了 `client` 就要写 `session`，否则 Schema、`definitionProblem` 与 `loadDefinition` 都拒绝，并写明怎么改。要限制，就让操作要审批。只写 `session` 不带 `client` 照旧可以。
+- 有 `events` 的能力，载体仍只能是 `plugin`、`host`。写了 `client` 或 `session`（不论成不成对），以前只有 `definitionProblem` 拒绝，现在 Schema 与 `loadDefinition` 也拒绝，三处报同一个原因。
+- **兼容**：6.116.0 收下的 `["client"]`、`["client", "host"]` 这类写法，现在要补上 `session`。三个旧键和 `audiences` 写法照旧都收。
+
+**归一**
+
+- `plugin`（`permissions`）来的行，`carriers` 一律是 `plugin`、`session`、`host`；`owner`（`resourceCapabilities`）来的是 `client`、`session`；`friend` 来的不变。
+- `sessions` 原样留在行上，只表示做不做成会话的 MCP 工具，不再决定会话能不能发起。
+- `capabilitiesOpening` 向会话放行权限组的读记录。事件仍不放行，会话没有订阅的路；只问 `carrier: 'session'` 时，放事件的组也不再列出。
+
+**降写**
+
+- `olderDefinition` 对较早的两种写法结果不变。
+- 用 `carriers` 写的 `plugin`、`session`、`host`（不可授出）写成 `permissions`，不再带 `sessions: true`：旧机器上会话用不了它，也不会多出工具。只放读记录的原来省略，现在同样写出。
+- 认识 `carriers` 的机器会把 `permissions` 也向会话开放，所以降写结果只发给不认识 `capabilities` 的机器。
+
+**升级要改**
+
+- 靠行上的 `carriers` 里有没有 `session` 判断要不要做成会话工具的代码，改看 `sessions`。
+- 向量 `capabilities` 的 `rows` 与 `older` 跟着改，`refused` 新增写了 `client` 没写 `session`，以及有 `events` 又写了 `client` 的各种情况。
+
 ## 6.116.0 — 2027-01-02
 
 协议定义的能力可以按程序载体声明，不再写给哪类人；插件看到的调用人不再带「是不是机主」。稳定面（`stable/`）未变。后端还没按新写法放行，插件暂时不要用。
