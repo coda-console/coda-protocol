@@ -10,13 +10,15 @@
 
 - `capabilities` 的每项可写 `carriers`（`client`、`session`、`plugin`、`host`，至少一种）、`trial` 与 `grantable`（`conditions`、`give`），写了 `grantable` 才能授给别人。见[统一的能力声明](docs/protocol.md#统一的能力声明)。
 - 三个旧键和 `capabilities` 加 `audiences` 照旧可用。三种写法在同一份定义里不能混用。
+- 用 `carriers` 写的至多 150 项，不同能力可以列同一个操作、流或事件。
 - `give` 新增 `install: { label }`，与 `open`、`agents: true` 三者至少有一个。一个种类仍至多一项能力写 `give`。
 
 **归一与降写**
 
 - 每行新增 `id`、`carriers`、`grantable`，原有字段都在。较早写法的同名能力按受众各成一行，不合并。用 `carriers` 写的行 `audience` 是 `null`，`capabilitiesFor`、`capabilityFor` 查不到它。
-- 新增 `CAPABILITY_CARRIERS`、`capabilitiesOpening`（按载体、名字、操作、流、事件、读记录查）与 `grantedCapability`（读只存了能力名的授权账：先 `friend`，后 `owner`，跳过 `plugin`）。
-- `olderDefinition` 对较早的写法结果不变。用 `carriers` 写的，旧键不能对同样几种载体说出来的整项省略，`give.install` 也不发，旧机器只会少开放，不会多开放。
+- 新增 `CAPABILITY_CARRIERS`、`capabilitiesOpening`（按载体、名字、操作、流、事件、读记录查；旧的 `sessions: true` 只向会话开放操作与流，不开放读记录）与 `grantedCapability`（读只存了能力名的授权账：先 `friend`，后 `owner`，跳过 `plugin`）。
+- `olderDefinition` 对较早的写法结果不变。用 `carriers` 写的，旧键不能对同样几种载体说出来的整项省略，旧机器只会少开放，不会多开放。不可授出的能力从不写成 `resourceCapabilities`，因为旧机器允许按它签发授权。几项能力共用一个操作时，只发先声明的那项。
+- 三种写法里的 `give.install` 都不发；`give` 只有它时整项省略，不会变成没有 `give` 的普通授权。
 - 向量 `capabilities` 的各行跟着多了三个字段，新增 `carried` 段。
 
 **插件类型**

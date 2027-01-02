@@ -56,13 +56,13 @@
       "additionalProperties": {"$ref": "#/$defs/friendCapability"}
     },
     "capabilities": {
-      "description": "能力：能力名 → 能做什么（操作、流、事件、读记录）、允许哪类程序载体发起（carriers）、能不能授给别人（grantable）。它取代 permissions、resourceCapabilities、friendCapabilities 三个旧键；同一份定义只能用一种写法，写了它就不能再写任何一个旧键，空对象也不行。至多 50 项，一个名字只有一份内容。旧键与较早的 audiences 写法照旧可用：只要有一项写了 audiences，整份就是那种写法，各项都不能再写 carriers、grantable，每种受众至多 50 项。引用、各载体与各受众的限制由 definitionProblem 查",
+      "description": "能力：能力名 → 能做什么（操作、流、事件、读记录）、允许哪类程序载体发起（carriers）、能不能授给别人（grantable）。它取代 permissions、resourceCapabilities、friendCapabilities 三个旧键；同一份定义只能用一种写法，写了它就不能再写任何一个旧键，空对象也不行。至多 150 项，与三个旧键各 50 项相加一样多；一个名字只有一份内容，不同能力可以列同一个操作、流或事件。旧键与较早的 audiences 写法照旧可用：只要有一项写了 audiences，整份就是那种写法，各项都不能再写 carriers、grantable，每种受众至多 50 项。引用、各载体与各受众的限制由 definitionProblem 查",
       "type": "object",
       "maxProperties": 150,
       "propertyNames": {"$ref": "#/$defs/operationName"},
       "if": {"not": {"additionalProperties": {"not": {"required": ["audiences"]}}}},
       "then": {"additionalProperties": {"$ref": "#/$defs/capability"}},
-      "else": {"maxProperties": 50, "additionalProperties": {"$ref": "#/$defs/carriedCapability"}}
+      "else": {"additionalProperties": {"$ref": "#/$defs/carriedCapability"}}
     }
   },
   "required": ["name"],

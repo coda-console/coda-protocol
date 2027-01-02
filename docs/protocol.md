@@ -492,9 +492,9 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 
 - 有 `events` 的能力只放事件，载体只能是 `plugin`、`host`，不能写 `grantable`。
 - 可授出的能力只放 `operations`、`streams`，不能有 `read`。
-- 给 `plugin` 载体又不可授出的能力里，每个操作、流、事件至多属于一项，与权限组相同。
+- 不同能力可以列同一个操作、流或事件，如 `tell` 与 `wake` 都带 `withdraw`。有其中一项就能用它。
 - 没有记录的协议（只有 `events`）只能写放事件的能力。
-- 至多 50 项，一个名字只有一份内容。
+- 至多 150 项，与三个旧键各 50 项相加一样多；一个名字只有一份内容。
 - `conditions: false` 不等于没写：它是合法的 JSON Schema，任何取值都不合，所以这项能力授不出去。
 
 **两种较早的写法照旧可用**，三种不能混用：
@@ -534,23 +534,24 @@ olderDefinition(loaded); // 改写成三个旧键，发给还不认识 capabilit
 | `friend`、`friendCapabilities` | `<能力名>#friend` | 四种都有 | 原来的 `conditions` 与 `give`，没写的是 `null` |
 
 - **同名不合并**：旧键允许同一个名字在不同受众下开放不同的东西。归一后各成一行，各自只有原来的操作、流、事件与 `read`。
-- `capabilitiesOpening` 可按 `carrier`、`name`、`operation`、`stream`、`event`、`read` 查，写几项就同时满足几项。一项没写、写了不认识的键或空值，都抛 `TypeError`，不会当成没有限制。
+- `capabilitiesOpening` 可按 `carrier`、`name`、`operation`、`stream`、`event`、`read` 查，写几项就同时满足几项。一项没写、写了不认识的键或空值（含空文本），都抛 `TypeError`，不会当成没有限制。
+- **`sessions: true` 只开放操作与流**：由 `plugin` 受众来的行，`carriers` 里有 `session` 也不向会话开放 `read` 与 `events`，`capabilitiesOpening` 照此回答。按动作判断时用它，不要自己拿 `carriers` 与 `read` 去比。用 `carriers` 写的能力没有这条例外，写了什么就开放什么。
 - `grantedCapability` 用来读只存了能力名的授权账：先找 `friend` 行，或用 `carriers` 写且可授出的行，没有再找 `owner` 行，从不给 `plugin` 行。找到 `owner` 行只说明旧授权指的是它，能不能新授出要看 `grantable`。
 - `capabilitiesFor`、`capabilityFor` 按受众查，只看得到较早写法的行。行里的 `sessions`、`conditions`、`give` 也是为它们的调用方留的，后两个与 `grantable` 里的相同。新代码看 `carriers` 与 `grantable`。
 - `loadDefinition` 只认自己给出的对象，已装载的原样返回。别处写的 `capabilityRows`，包括把装载结果摊开复制的，一律抛 `TypeError`；要改就改原始定义再装载。
 
-**发给旧机器**　`olderDefinition` 只在这时用，结果 6.104.0 的校验都收。较早的两种写法，投影后再归一与原来相等。用 `carriers` 写的，只有旧键恰好开放给同样几种载体时才写出去，其余整项省略，只会少开放，不会多开放：
+**发给旧机器**　`olderDefinition` 只在这时用，结果 6.104.0 的校验都收。较早的两种写法，没写 `give.install` 的，投影后再归一与原来相等。用 `carriers` 写的，只有旧键恰好开放给同样几种载体时才写出去，其余整项省略，只会少开放，不会多开放：
 
 | 新写法 | 写成 |
 | --- | --- |
 | `plugin`、`host`，不可授出 | `permissions` |
-| `plugin`、`host`、`session`，不可授出，有操作或流 | `permissions`，带 `sessions: true` |
-| `client`，不可授出，只有一个操作 | `resourceCapabilities` |
-| `client` 加上前两行之一，不可授出，只有一个操作 | 两个键各写一项 |
+| `plugin`、`host`、`session`，不可授出，有操作或流 | `permissions`，带 `sessions: true`；其中的 `read` 旧机器不向会话开放 |
 | 四种载体，可授出 | `friendCapabilities` |
-| 其他，如 `["session", "client"]` | 省略 |
+| 其他，如 `["client"]`、`["session", "client"]` | 省略 |
 
-`give.install` 旧机器不认识，三种写法里都不发；去掉它后没有别的动作，就不写 `give`。
+- 不可授出的能力从不写成 `resourceCapabilities`：旧机器允许按那里的名字签发授权。
+- 旧键里一个操作、流或事件只能属于一个权限组。几项能力共用时，先声明的写出去，后面的整项省略。每个旧键至多写 50 项，超出的省略。
+- `give.install` 旧机器不认识，三种写法里都不发。去掉它后 `give` 没有别的动作，这项能力就整项省略；只去掉 `give` 会让旧机器把它当成普通授权，不再要求机主在自己的客户端上给出，也不在重新加好友后作废。
 
 共用测试向量是 `vectors/capabilities.json`，说明见 [`vectors/README.md`](../vectors/README.md)。
 

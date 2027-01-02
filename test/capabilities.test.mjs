@@ -201,8 +201,11 @@ test('Coda\'s own definitions stay in the older keys, hold, and are the same loa
 
 // What rows open, one by one: each thing, by each carrier, and whether it may be granted.
 const KINDS = { operations: 'operation', streams: 'stream', events: 'event' };
-const opened = rows => new Set(rows.flatMap(({ name, carriers, grantable, read, ...row }) => carriers.flatMap(carrier =>
-  [...Object.keys(KINDS).flatMap(key => row[key].map(each => `${key} ${each}`)), ...(read ? ['read'] : [])].map(what => `${name} ${carrier} ${grantable !== null} ${what}`))));
+const opened = rows => new Set(rows.flatMap(row => row.carriers.flatMap(carrier =>
+  [...Object.entries(KINDS).flatMap(([key, kind]) => row[key].map(each => ({ [kind]: each }))), ...(row.read ? [{ read: true }] : [])]
+    .filter(asked => capabilitiesOpening([row], { carrier, ...asked }).length).map(asked => `${row.name} ${carrier} ${row.grantable !== null} ${JSON.stringify(asked)}`))));
+// What an older Coda lets a grant be made of (its backend's `declared`, assembly/friends.mjs): a friend's capability, or the owner's.
+const grantedByOlder = (definition, name) => definition.friendCapabilities?.[name] ?? definition.resourceCapabilities?.[name] ?? null;
 const given = { agents: false, install: { label: '安装' } };
 
 test('written with carriers, a capability is one row, and is sent to an older Coda only as far as its keys say the same', () => {
@@ -210,7 +213,8 @@ test('written with carriers, a capability is one row, and is sent to an older Co
     assert.equal(definitionProblem(definition), null, name);
     assert.equal(shaped(definition), true, name);
     assert.equal(manifestProblem(manifest(definition)), null, name);
-    assert.equal(ownedProtocolsProblem(manifest(definition)), null, name);
+    // `coda/…` is the host's own, in no plugin's manifest
+    if (definition.name.startsWith('observe/')) assert.equal(ownedProtocolsProblem(manifest(definition)), null, name);
     assert.deepEqual(normalizeCapabilities(definition), rows, name);
     assert.ok(isDeepFrozen(normalizeCapabilities(definition)), name);
     const loaded = loadDefinition(definition);
@@ -240,10 +244,14 @@ test('of every set of carriers, an older Coda opens nothing to a carrier it was 
     assert.ok(!('capabilities' in older) && !JSON.stringify(older).includes('install'), name);
     const before = opened(rows), after = opened(back);
     for (const each of after) assert.ok(before.has(each), `${name}: ${each}`);
+    // no grant may be made of it there that may not here; and what is handed over (`give`) stays what is handed over, or is not there
+    const grantedThere = grantedByOlder(older, 'one');
+    if (!term.grantable) assert.equal(grantedThere, null, name);
+    if (term.grantable?.give && grantedThere) assert.ok(grantedThere.give, name);
     if (!after.size) { assert.deepEqual(older, all, name); continue; }
-    // what is sent at all is sent whole: the same carriers, the same things, the same conditions
+    // what is sent at all is sent whole: the same carriers, the same things, the same conditions; but for records, which an older Coda opens to no session
     sent++;
-    assert.deepEqual(after, before, name);
+    assert.deepEqual(after, new Set([...before].filter(each => !(each.includes(' session ') && each.includes('"read"')))), name);
     for (const { conditions } of back) assert.deepEqual(conditions, rows[0].conditions, name);
   }
   assert.ok(taken > 200 && sent > 10, `${taken} ${sent}`);
@@ -257,19 +265,67 @@ test('memory\'s book, of sessions and the client, never leaves as a permission g
   assert.deepEqual(older.operations, base.operations);
 });
 
-test('give.install is taken in every way, told on the row, and never sent, an older Coda refusing it', () => {
-  const look = { title: '查看', operations: ['look'] }, grantable = { give: given };
-  for (const definition of [{ ...base, friendCapabilities: { look: { ...look, ...grantable } } }, { ...base, capabilities: { look: { ...look, audiences: { friend: grantable } } } },
-    { ...base, capabilities: { look: { ...look, carriers: [...CAPABILITY_CARRIERS], grantable } } }]) {
-    assert.equal(definitionProblem(definition), null);
-    for (const each of [definition, loadDefinition(definition)]) {
-      const [row] = normalizeCapabilities(each), older = olderDefinition(each);
-      assert.deepEqual(row.grantable, { conditions: null, give: given });
-      assert.deepEqual(older, { ...base, friendCapabilities: { look } });
-      assert.equal(baseline.definitionProblem(older), null);
-    }
+test('what only the client may do and may not be granted is not sent: an older Coda makes grants of what its owner calls', () => {
+  const look = { title: '查看', operations: ['look'] };
+  for (const carriers of [['client'], ['client', 'plugin', 'host'], ['client', 'session', 'plugin', 'host'], ['client', 'session']]) {
+    const definition = { ...base, capabilities: { look: { ...look, carriers } } };
+    assert.equal(grantedCapability(normalizeCapabilities(definition), 'look'), null);
+    for (const each of [definition, loadDefinition(definition)]) assert.deepEqual(olderDefinition(each), base, carriers.join());
   }
-  assert.notEqual(baseline.definitionProblem({ ...base, friendCapabilities: { look: { ...look, ...grantable } } }), null);
+  // written for the owner it was so already, and goes as it was
+  for (const definition of [{ ...base, resourceCapabilities: { look } }, { ...base, capabilities: { look: { ...look, audiences: { owner: {} } } } }])
+    assert.deepEqual(grantedByOlder(olderDefinition(loadDefinition(definition)), 'look'), look);
+});
+
+test('give.install is taken in every way and never sent: with nothing else to do the capability is left out, not sent as one with no give', () => {
+  const look = { title: '查看', operations: ['look'] };
+  const ways = give => [{ ...base, friendCapabilities: { look: { ...look, give } } }, { ...base, capabilities: { look: { ...look, audiences: { friend: { give } } } } },
+    { ...base, capabilities: { look: { ...look, carriers: [...CAPABILITY_CARRIERS], grantable: { give } } } }];
+  for (const [give, left] of [[given, null], [{ ...given, note: '会装上' }, null], [{ ...given, agents: true }, { agents: true }],
+    [{ ...given, open: { view: 'inbox', label: '打开' } }, { agents: false, open: { view: 'inbox', label: '打开' } }]])
+    for (const definition of ways(give)) {
+      assert.equal(definitionProblem(definition), null);
+      for (const each of [definition, loadDefinition(definition)]) {
+        const [row] = normalizeCapabilities(each), older = olderDefinition(each);
+        assert.deepEqual(row.grantable, { conditions: null, give });
+        assert.deepEqual(older, left ? { ...base, friendCapabilities: { look: { ...look, give: left } } } : base);
+        assert.equal(baseline.definitionProblem(older), null);
+      }
+    }
+  assert.notEqual(baseline.definitionProblem(ways(given)[0]), null);
+});
+
+test('coda/thread@1\'s tell and wake, which share withdraw and delivery, may be written with carriers; streams and events may be shared too', () => {
+  const { definition, rows } = vectors.carried.find(({ definition: { name } }) => name === 'coda/thread@1');
+  for (const operation of ['withdraw', 'delivery']) assert.deepEqual(capabilitiesOpening(rows, { carrier: 'plugin', operation }).map(({ id }) => id), ['tell', 'wake']);
+  assert.deepEqual(capabilitiesOpening(rows, { carrier: 'plugin', operation: 'wake' }).map(({ id }) => id), ['wake']);
+  assert.deepEqual(loadDefinition(definition).capabilityRows, rows);
+  const events = { 'inbox.closed': { payload: {} } }, carriers = ['plugin', 'host'];
+  const shared = { ...base, events, capabilities: { a: { title: '甲', streams: ['log'], carriers }, b: { title: '乙', streams: ['log'], operations: ['stop'], carriers },
+    c: { title: '丙', events: ['inbox.closed'], carriers }, d: { title: '丁', events: ['inbox.closed'], carriers } } };
+  assert.equal(definitionProblem(shared), null);
+  // in the older keys each is in one group: the first keeps it, and nothing of the later goes, neither what only it has
+  assert.deepEqual(Object.keys(olderDefinition(shared).permissions), ['a', 'c']);
+  assert.equal(baseline.definitionProblem(olderDefinition(shared)), null);
+  // the host's own in the older keys, which share already, are sent as they are
+  const older = { ...base, permissions: { a: { title: '甲', operations: ['look', 'stop'] }, b: { title: '乙', operations: ['stop'] } } };
+  assert.deepEqual(olderDefinition(loadDefinition(older)), older);
+});
+
+test('coda/plugin-source@1 as proposed: fetched by the client and the host alone, granted with its tree, and unknown to an older Coda', () => {
+  const { definition, rows } = vectors.carried.find(({ definition: { name } }) => name === 'coda/plugin-source@1');
+  const loaded = loadDefinition(definition), [fetch] = loaded.capabilityRows;
+  assert.equal(definitionProblem(definition, { namespace: 'coda' }), null);
+  assert.deepEqual(loaded.capabilityRows, rows);
+  for (const carrier of CAPABILITY_CARRIERS)
+    assert.deepEqual(capabilitiesOpening(loaded.capabilityRows, { carrier, stream: 'archive' }), ['client', 'host'].includes(carrier) ? [fetch] : [], carrier);
+  assert.equal(grantedCapability(loaded.capabilityRows, 'fetch'), fetch);
+  assert.deepEqual(fetch.grantable.give, { agents: false, install: { label: '安装到此机器' } });
+  const check = compileFriendConditions(fetch.grantable.conditions);
+  for (const [value, holds] of [[{}, true], [{ tree: 'abc' }, true], [{ tree: 1 }, false], [{ commit: 'abc' }, false]]) assert.equal(check(value), holds);
+  const older = olderDefinition(loaded);
+  assert.deepEqual(Object.keys(older).filter(key => ['capabilities', 'capabilityRows', ...OLDER].includes(key)), []);
+  assert.equal(grantedByOlder(older, 'fetch'), null);
 });
 
 test('three audiences of one name keep what is each one\'s, under an id of its own, and a grant of the name is of one', () => {
@@ -300,8 +356,27 @@ test('rows are found by what they open, and what is asked with nothing in it is 
   assert.deepEqual(ids({ stream: 'log', carrier: 'host', operation: 'stop' }), ['act#plugin']);
   assert.deepEqual(ids({ event: 'inbox.closed' }), ['closed#plugin']);
   assert.deepEqual(ids({ read: true }), ['act#plugin']);
-  for (const asked of [{}, { carrier: undefined }, { carrier: 'owner' }, { operation: undefined }, { read: false }, { operations: 'look' }, { toString: 'look' }])
-    assert.throws(() => capabilitiesOpening(rows, asked), TypeError, JSON.stringify(asked));
+  const empty = ['carrier', 'name', 'operation', 'stream', 'event'].flatMap(key => [{ [key]: '' }, { [key]: undefined }, { carrier: 'client', [key]: '' }]);
+  for (const asked of [...empty, {}, { carrier: 'owner' }, { read: false }, { read: undefined }, { operations: 'look' }, { toString: 'look' }, { [Symbol('name')]: 'act' },
+    { carrier: 'client', [Symbol('name')]: 'act' }, Object.defineProperty({ carrier: 'client' }, 'operations', { value: 'look' })])
+    assert.throws(() => capabilitiesOpening(rows, asked), TypeError);
+});
+
+test('a group open to sessions opens them its operations and streams, never its records or events', () => {
+  const { older, unified } = vectors.same.find(({ older: { name } }) => name === 'observe/query@1');
+  for (const definition of [older, unified]) {
+    const rows = normalizeCapabilities(definition), ids = asked => capabilitiesOpening(rows, asked).map(({ id }) => id);
+    assert.ok(rows[0].carriers.includes('session') && rows[0].read);
+    for (const asked of [{ read: true }, { read: true, operation: 'range' }, { read: true, name: 'read' }]) assert.deepEqual(ids({ carrier: 'session', ...asked }), []);
+    for (const carrier of ['plugin', 'host']) assert.deepEqual(ids({ carrier, read: true }), ['read#plugin'], carrier);
+    for (const operation of ['range', 'top-growth', 'status']) assert.deepEqual(ids({ carrier: 'session', operation }), ['read#plugin'], operation);
+    assert.deepEqual(ids({ carrier: 'session' }), ['read#plugin']);
+  }
+  // the keys alone do not say so of a row made by hand; written with carriers, records are opened to whom they are written for
+  const made = capabilityRow('plugin', 'made', { title: '订阅', events: ['inbox.closed'], sessions: true });
+  assert.deepEqual(capabilitiesOpening([made], { carrier: 'session', event: 'inbox.closed' }), []);
+  const carried = normalizeCapabilities({ ...base, capabilities: { read: { title: '读', read: true, carriers: ['session'] } } });
+  assert.equal(capabilitiesOpening(carried, { carrier: 'session', read: true }).length, 1);
 });
 
 test('audiences with carriers or grantable is refused by the schema, the manifest and wherever it is taken in', () => {
@@ -315,7 +390,28 @@ test('audiences with carriers or grantable is refused by the schema, the manifes
     for (const take of [loadDefinition, normalizeCapabilities, olderDefinition]) assert.throws(() => take(definition), { name: 'TypeError', message: `${base.name}.${message}` });
   }
   const many = count => ({ ...base, capabilities: Object.fromEntries(Array.from({ length: count }, (_, index) => [`c-${index}`, { ...look, carriers: ['client'] }])) });
-  assert.equal(definitionProblem(many(50)), null);
-  assert.equal(baseline.definitionProblem(olderDefinition(many(50))), null);
-  assert.match(definitionProblem(many(51)), /^协议定义\.capabilities：/);
+  for (const count of [50, 51, 150]) {
+    assert.equal(definitionProblem(many(count)), null, `${count}`);
+    assert.equal(ownedProtocolsProblem(manifest(many(count))), null, `${count}`);
+  }
+  assert.match(definitionProblem(many(151)), /^协议定义\.capabilities：/);
+});
+
+test('every older definition, fifty of each key, can be written with carriers, and no more leaves than an older key takes', () => {
+  const names = (prefix, entry) => Object.fromEntries(Array.from({ length: 50 }, (_, index) => [`${prefix}-${index}`, entry(index)]));
+  const operations = names('op', () => ({ input: {}, result: {} })), one = index => ({ title: '项', operations: [`op-${index}`] });
+  const older = { ...base, operations, permissions: names('group', one), resourceCapabilities: names('own', one), friendCapabilities: names('share', one) };
+  assert.equal(definitionProblem(older), null);
+  const definition = { ...base, operations, capabilities: Object.fromEntries(normalizeCapabilities(older).map(({ name, title, operations: opens, carriers, grantable }) =>
+    [name, { title, operations: opens, carriers, ...(grantable ? { grantable: {} } : {}) }])) };
+  assert.equal(definitionProblem(definition), null);
+  assert.deepEqual(opened(normalizeCapabilities(definition)), opened(normalizeCapabilities(older)));
+  const { resourceCapabilities: _, ...left } = older;
+  assert.deepEqual(olderDefinition(definition), left);
+  for (const [key, entry] of [['permissions', { read: true, carriers: ['plugin', 'host'] }], ['friendCapabilities', { operations: ['op-0'], carriers: [...CAPABILITY_CARRIERS], grantable: {} }]]) {
+    const many = { ...base, operations, capabilities: Object.fromEntries(Array.from({ length: 51 }, (_, index) => [`c-${index}`, { title: '项', ...entry }])) };
+    assert.equal(definitionProblem(many), null, key);
+    assert.deepEqual(Object.keys(olderDefinition(many)[key]), Array.from({ length: 50 }, (_, index) => `c-${index}`));
+    assert.equal(baseline.definitionProblem(olderDefinition(many)), null, key);
+  }
 });

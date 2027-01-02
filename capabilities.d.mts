@@ -25,7 +25,7 @@ export interface CapabilityRow {
   readonly streams: readonly string[];
   readonly events: readonly string[];
   readonly read: boolean;
-  /** 允许哪些载体发起，至少一种。 */
+  /** 允许哪些载体发起，至少一种。audience 为 plugin 的行里，session 只放行操作与流，不放行 read 与 events；按动作查用 capabilitiesOpening。 */
   readonly carriers: readonly CapabilityCarrier[];
   /** null 是不能授给别人。conditions 为 null 是没声明；为 false 是合法的 JSON Schema，任何取值都不合。 */
   readonly grantable: { readonly conditions: object | boolean | null; readonly give: CapabilityGive | null } | null;
@@ -41,7 +41,7 @@ export interface CapabilityRow {
 export type LoadedDefinition<T extends object = object> =
   Readonly<Omit<T, 'capabilities' | 'permissions' | 'resourceCapabilities' | 'friendCapabilities' | 'capabilityRows'>> & { readonly capabilityRows: readonly CapabilityRow[] };
 
-/** 要查的各项，同时满足；至少写一项，不能写 undefined。 */
+/** 要查的各项，同时满足；至少写一项，不能写 undefined 或空文本。 */
 export interface CapabilityQuery {
   readonly carrier?: CapabilityCarrier;
   readonly name?: string;
@@ -69,5 +69,5 @@ export function capabilitiesOpening(rows: readonly CapabilityRow[], asked: Capab
 export function grantedCapability(rows: readonly CapabilityRow[], name: string): CapabilityRow | null;
 /** 装载入口。已装载的原样返回；混写或自己写了 capabilityRows 抛 TypeError。 */
 export function loadDefinition<T extends object>(definition: T): LoadedDefinition<T>;
-/** 改写成三个旧键，只用于发给还不认识 capabilities 的机器。旧键说不出的载体组合与 give.install 省略，只会少开放，不会多开放。 */
+/** 改写成三个旧键，只用于发给还不认识 capabilities 的机器。旧键说不出的能力与只有 give.install 的能力整项省略，只会少开放，不会多开放。 */
 export function olderDefinition(definition: object): object;

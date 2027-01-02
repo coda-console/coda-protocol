@@ -108,17 +108,20 @@ const ASKED = Object.freeze({
   operation: ({ operations }, operation) => operations.includes(operation), stream: ({ streams }, stream) => streams.includes(stream),
   event: ({ events }, event) => events.includes(event), read: ({ read }) => read,
 });
+// A permission group's `sessions` opens its operations and streams to sessions, never its records nor its events.
+const closedTo = ({ audience }, { carrier, event, read }) => audience === 'plugin' && carrier === 'session' && (event !== undefined || read !== undefined);
 // The rows that open all that is asked, of whichever way they were written. What is asked is said in full: a key not known, or one
 // with nothing in it, would find more than was meant, so it is an error.
 export function capabilitiesOpening(rows, asked) {
-  const asks = Object.entries(asked);
-  if (!asks.length) throw new TypeError('要查什么能力：至少写 carrier、name、operation、stream、event、read 中的一个');
-  for (const [key, value] of asks) {
-    if (!Object.hasOwn(ASKED, key)) throw new TypeError(`能力不能按「${key}」查`);
-    if (key === 'read' ? value !== true : typeof value !== 'string') throw new TypeError(`能力的 ${key} 要写${key === 'read' ? ' true' : '文本'}`);
+  const keys = Reflect.ownKeys(asked);
+  if (!keys.length) throw new TypeError('要查什么能力：至少写 carrier、name、operation、stream、event、read 中的一个');
+  for (const key of keys) {
+    if (!Object.hasOwn(ASKED, key)) throw new TypeError(`能力不能按「${String(key)}」查`);
+    const value = asked[key];
+    if (key === 'read' ? value !== true : typeof value !== 'string' || !value) throw new TypeError(`能力的 ${key} 要写${key === 'read' ? ' true' : '不为空的文本'}`);
     if (key === 'carrier' && !CAPABILITY_CARRIERS.includes(value)) throw new TypeError(`没有这种载体：${value}`);
   }
-  return rows.filter(each => asks.every(([key, value]) => ASKED[key](each, value)));
+  return rows.filter(each => !closedTo(each, asked) && keys.every(key => ASKED[key](each, asked[key])));
 }
 // The capability a grant names, which holds its name alone: the friend's of that name, or the owner's, or one written with
 // `carriers` that may be granted. Never a plugin's: a permission group of the same name opens other things. An owner's may be
@@ -136,21 +139,35 @@ export function loadDefinition(definition) {
   return loaded;
 }
 
-// What of a row the older keys can say, as rows of their audiences. One of an audience is said as it is. One written with
-// `carriers` is said only where a key opens it to those very carriers, and is left out otherwise, never said as something near:
-// `["session", "client"]` as a permission group with `sessions` would open it to plugins and the host as well.
-function olderRows(each) {
-  const { audience, name, carriers, operations, streams, events, read, trial, grantable } = each;
-  if (audience !== null) return [each];
-  if (grantable) return carriers.length === CAPABILITY_CARRIERS.length ? [row('friend', name, each, grantable)] : [];
-  const [client, session, plugin, host] = CAPABILITY_CARRIERS.map(carrier => carriers.includes(carrier));
-  if (plugin !== host || (session && !(plugin && operations.length + streams.length))) return [];
-  if (client && (operations.length !== 1 || streams.length || events.length || read)) return [];
-  return [...(plugin ? [row('plugin', name, each, { trial, sessions: session })] : []), ...(client ? [row('owner', name, each, {})] : [])];
-}
-// `give` as an older Coda knows it: with no `install`, and none at all when that was all there was to do.
+// `give` as an older Coda knows it: with no `install`; null when that leaves nothing to do.
 function olderGive({ install: _i, ...give }) {
   return give.open || give.agents ? give : null;
+}
+// What of a row the older keys can say, as a row of their audiences, or null: then it is left out, never said as something near.
+// - Given only to install, it is left out whole. Sent with no `give`, an older Coda would grant it as what is never handed over:
+//   without asking for the owner's own client, and in force still once the friend was removed and made again.
+// - Written with `carriers`, it is said only where a key opens it to those very carriers: `["session", "client"]` as a permission
+//   group with `sessions` would open it to plugins and the host as well.
+// - Never as `resourceCapabilities`: an older Coda lets a grant be made of what is there, and this was written not to be granted.
+function olderRow(each) {
+  const { audience, name, carriers, operations, streams, trial, grantable, give } = each;
+  if (give && !olderGive(give)) return null;
+  if (audience !== null) return each;
+  if (grantable) return carriers.length === CAPABILITY_CARRIERS.length ? row('friend', name, each, grantable) : null;
+  const [client, session, plugin, host] = CAPABILITY_CARRIERS.map(carrier => carriers.includes(carrier));
+  return plugin && host && !client && (!session || operations.length + streams.length) ? row('plugin', name, each, { trial, sessions: session }) : null;
+}
+// Of rows written with `carriers`, those one older key takes together: fifty at most, and in `permissions` each operation, stream
+// and event in one group. The first that has it keeps it, and a later one is left out whole.
+const OLDER_MAX = 50;
+function olderTogether(rows) {
+  const taken = new Set();
+  return rows.filter(each => {
+    const opens = each.audience === 'plugin' ? ['operations', 'streams', 'events'].flatMap(key => each[key].map(name => `${key} ${name}`)) : [];
+    if (opens.some(one => taken.has(one))) return false;
+    for (const one of opens) taken.add(one);
+    return true;
+  }).slice(0, OLDER_MAX);
 }
 
 // The same definition in the older keys, for where it leaves for a machine whose Coda knows no other, and nowhere else. Of one
@@ -160,9 +177,9 @@ export function olderDefinition(definition) {
   const rows = normalizeCapabilities(definition);
   if (!LOADED.has(definition) && !Object.hasOwn(definition, 'capabilities') && !rows.some(({ give }) => give?.install)) return definition;
   const { capabilities: _c, capabilityRows: _r, permissions: _p, resourceCapabilities: _o, friendCapabilities: _f, ...rest } = definition;
-  const older = rows.flatMap(olderRows);
+  const older = rows.map(olderRow).filter(Boolean), carried = rows.some(({ audience }) => audience === null);
   for (const audience of CAPABILITY_AUDIENCES) {
-    const own = capabilitiesFor(older, audience);
+    const said = capabilitiesFor(older, audience), own = carried ? olderTogether(said) : said;
     if (own.length) rest[OLDER[audience]] = Object.fromEntries(own.map(each => [each.name, olderEntry(each)]));
   }
   return rest;

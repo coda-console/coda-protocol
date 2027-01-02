@@ -312,21 +312,16 @@ function unifiedProblem(definition, where) {
     .replace(/^\.(?:permissions|resourceCapabilities|friendCapabilities)\./, '.capabilities.');
 }
 
-// Written as `capabilities` with `carriers`. What a plugin asks for by name (`uses`) tells one group of each operation, stream and
-// event, so these sit in at most one capability of the `plugin` carrier; one that may be granted is beside it and may name them
-// again, as `friendCapabilities` may beside `permissions`. What is granted is operations and streams of a record alone.
+// Written as `capabilities` with `carriers`. Capabilities may name the same operation, stream or event (`tell` and `wake` both with
+// `withdraw`): whoever has one of them has what it opens. What is granted is operations and streams of a record alone.
 function carriedProblem(definition, where) {
   const { operations = {}, streams = {}, events = {}, capabilities } = definition;
-  const things = { operations: ['操作', operations, new Map()], streams: ['流', streams, new Map()], events: ['事件', events, new Map()] };
+  const things = { operations: ['操作', operations], streams: ['流', streams], events: ['事件', events] };
   let given = null;
   for (const [name, { carriers, trial, grantable, ...does }] of Object.entries(capabilities)) {
-    const at = `${where}.capabilities.${name}`, grouped = carriers.includes('plugin') && !grantable;
-    for (const [key, [label, defined, owner]] of Object.entries(things)) for (const [index, each] of (does[key] ?? []).entries()) {
+    const at = `${where}.capabilities.${name}`;
+    for (const [key, [label, defined]] of Object.entries(things)) for (const [index, each] of (does[key] ?? []).entries())
       if (!Object.hasOwn(defined, each)) return `${at}.${key}[${index}]：没有${label}「${each}」`;
-      if (!grouped) continue;
-      if (owner.has(each)) return `${at}.${key}[${index}]：${label}「${each}」已经属于能力「${owner.get(each)}」，给 plugin 载体又不可授出的能力里，一个${label}只能属于一项`;
-      owner.set(each, name);
-    }
     if (does.events && (does.operations || does.streams || does.read)) return `${at}：有 events 的能力只放事件，不能再写 operations、streams、read`;
     if (does.events && carriers.some(carrier => carrier !== 'plugin' && carrier !== 'host')) return `${at}.carriers：有 events 的能力，载体只能是 plugin、host`;
     if (does.read && !protocolHasRecords(definition)) return `${at}.read：没有记录的协议（没写 spec、status）不能有读记录的能力`;
