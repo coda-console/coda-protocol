@@ -1753,7 +1753,7 @@
       "dependentRequired": {"placement": ["path"], "path": ["placement"]}
     },
     "env4Removal": {
-      "description": "现在能不能删。blockers 空才能删；workspaceCount 是删除时要回收的工作区的会话数，只用来提醒。",
+      "description": "删之前要给人看的。blockers 列出下层、有效授权和在用定时：有下层就删不掉，其余的删了随它一起没，客户端先让人看过、处理过再删；workspaceCount 是删除时要回收的工作区的会话数，只用来提醒。",
       "type": "object",
       "additionalProperties": false,
       "required": ["blockers", "workspaceCount"],
