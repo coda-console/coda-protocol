@@ -73,12 +73,16 @@ function mixedProblem(capabilities, where) {
   }
   return null;
 }
-// The client and sessions are one face: nothing is declared for people alone. Of events it is not said here, which neither may have.
-function clientAloneProblem(capabilities, where) {
+// The client and sessions are one face: nothing is declared for people alone. Events neither may have, so there it is not asked that
+// one be written beside the other.
+function carriersProblem(capabilities, where) {
   if (!holds(capabilities)) return null;
-  for (const [name, entry] of Object.entries(capabilities))
-    if (Array.isArray(entry?.carriers) && !entry.events && entry.carriers.includes('client') && !entry.carriers.includes('session'))
-      return `${where}.capabilities.${name}.carriers：写了 client 就要写 session：人能做的，替他做事的 Agent 也能提。请补上 session；要限制，就让这个操作要审批`;
+  for (const [name, entry] of Object.entries(capabilities)) {
+    if (!Array.isArray(entry?.carriers)) continue;
+    const client = entry.carriers.includes('client'), session = entry.carriers.includes('session'), at = `${where}.capabilities.${name}.carriers`;
+    if (entry.events !== undefined && (client || session)) return `${at}：有 events 的能力，载体只能是 plugin、host`;
+    if (client && !session) return `${at}：写了 client 就要写 session：人能做的，替他做事的 Agent 也能提。请补上 session；要限制，就让这个操作要审批`;
+  }
   return null;
 }
 // Two ways at once are never read: which one holds would be a guess. Nor are rows `loadDefinition` did not put there.
@@ -86,7 +90,7 @@ export function capabilityFormProblem(definition, where = '协议定义') {
   if (definition === null || typeof definition !== 'object') return null;
   const older = Object.values(OLDER).filter(key => Object.hasOwn(definition, key));
   if (Object.hasOwn(definition, 'capabilities') && older.length) return `${where}：capabilities 不能与 ${older.join('、')} 同时写，只能用一种写法`;
-  const written = mixedProblem(definition.capabilities, where) ?? clientAloneProblem(definition.capabilities, where);
+  const written = mixedProblem(definition.capabilities, where) ?? carriersProblem(definition.capabilities, where);
   if (written) return written;
   return Object.hasOwn(definition, 'capabilityRows') && !LOADED.has(definition)
     ? `${where}：capabilityRows 只由 loadDefinition 给出，不能自己写` : null;

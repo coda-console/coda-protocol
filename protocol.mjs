@@ -323,7 +323,6 @@ function carriedProblem(definition, where) {
     for (const [key, [label, defined]] of Object.entries(things)) for (const [index, each] of (does[key] ?? []).entries())
       if (!Object.hasOwn(defined, each)) return `${at}.${key}[${index}]：没有${label}「${each}」`;
     if (does.events && (does.operations || does.streams || does.read)) return `${at}：有 events 的能力只放事件，不能再写 operations、streams、read`;
-    if (does.events && carriers.some(carrier => carrier !== 'plugin' && carrier !== 'host')) return `${at}.carriers：有 events 的能力，载体只能是 plugin、host`;
     if (does.read && !protocolHasRecords(definition)) return `${at}.read：没有记录的协议（没写 spec、status）不能有读记录的能力`;
     if (trial !== undefined && !carriers.includes('plugin')) return `${at}.trial：carriers 里有 plugin 才能写 trial`;
     if (!grantable) continue;

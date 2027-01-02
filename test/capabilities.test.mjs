@@ -422,6 +422,21 @@ test('carriers with the client and no session are refused by the schema, the che
   }
 });
 
+test('every set of carriers, with events and without, is taken or refused alike by the schema, the check, the manifest and wherever it is taken in, for one reason', async t => {
+  const sets = Array.from({ length: 15 }, (_, index) => CAPABILITY_CARRIERS.filter((_, bit) => index + 1 & 1 << bit));
+  for (const does of [{ operations: ['stop'] }, { events: ['inbox.closed'] }]) for (const carriers of sets) await t.test(`${Object.keys(does)}: ${carriers}`, () => {
+    const definition = { ...base, events: { 'inbox.closed': { payload: {} } }, capabilities: { it: { title: '它', ...does, carriers } } };
+    const client = carriers.includes('client'), session = carriers.includes('session');
+    const reason = does.events ? client || session ? '有 events 的能力，载体只能是 plugin、host' : null : client && !session ? '写了 client 就要写 session' : null;
+    const thrown = take => { try { take(definition); return null; } catch (error) { assert.equal(error.name, 'TypeError'); return error.message; } };
+    const said = { definitionProblem: definitionProblem(definition), manifestProblem: manifestProblem(manifest(definition)),
+      ...Object.fromEntries([loadDefinition, normalizeCapabilities, olderDefinition].map(take => [take.name, thrown(take)])) };
+    assert.deepEqual({ schema: shaped(definition), ...Object.fromEntries(Object.entries(said).map(([by, problem]) => [by, problem === null])) },
+      { schema: !reason, ...Object.fromEntries(Object.keys(said).map(by => [by, !reason])) });
+    if (reason) for (const [by, problem] of Object.entries(said)) assert.ok(problem.includes(`.capabilities.it.carriers：${reason}`), `${by}：${problem}`);
+  });
+});
+
 test('audiences with carriers or grantable is refused by the schema, the manifest and wherever it is taken in', () => {
   const look = { title: '查看', operations: ['look'] }, audienced = { ...look, audiences: { friend: {} } };
   for (const [key, capabilities] of [['a.carriers', { a: { ...audienced, carriers: ['client', 'session'] } }], ['a.grantable', { a: { ...audienced, grantable: {} } }],

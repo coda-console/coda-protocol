@@ -9,6 +9,7 @@
 **能力声明**
 
 - `carriers` 写了 `client` 就要写 `session`，否则 Schema、`definitionProblem` 与 `loadDefinition` 都拒绝，并写明怎么改。要限制，就让操作要审批。只写 `session` 不带 `client` 照旧可以。
+- 有 `events` 的能力，载体仍只能是 `plugin`、`host`。写了 `client` 或 `session`（不论成不成对），以前只有 `definitionProblem` 拒绝，现在 Schema 与 `loadDefinition` 也拒绝，三处报同一个原因。
 - **兼容**：6.116.0 收下的 `["client"]`、`["client", "host"]` 这类写法，现在要补上 `session`。三个旧键和 `audiences` 写法照旧都收。
 
 **归一**
@@ -26,7 +27,7 @@
 **升级要改**
 
 - 靠行上的 `carriers` 里有没有 `session` 判断要不要做成会话工具的代码，改看 `sessions`。
-- 向量 `capabilities` 的 `rows` 与 `older` 跟着改，`refused` 新增写了 `client` 没写 `session` 的各种情况。
+- 向量 `capabilities` 的 `rows` 与 `older` 跟着改，`refused` 新增写了 `client` 没写 `session`，以及有 `events` 又写了 `client` 的各种情况。
 
 ## 6.116.0 — 2027-01-02
 

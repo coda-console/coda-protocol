@@ -51,7 +51,7 @@ export interface CapabilityQuery {
   readonly read?: true;
 }
 
-/** capabilities 与旧键混写、audiences 与 carriers 或 grantable 混写、carriers 写了 client 没写 session，或自己写了 capabilityRows 时，是给人看的一句中文；否则 null。 */
+/** capabilities 与旧键混写、audiences 与 carriers 或 grantable 混写、carriers 写了 client 没写 session、有 events 却写了 client 或 session，或自己写了 capabilityRows 时，是给人看的一句中文；否则 null。 */
 export function capabilityFormProblem(definition: unknown, where?: string): string | null;
 /** 按旧键里的写法造一行。 */
 export function capabilityRow(audience: CapabilityAudience, name: string, entry: object): CapabilityRow;

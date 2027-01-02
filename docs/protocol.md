@@ -492,7 +492,7 @@ compileFriendConditions({ type: 'object', 'x-example': {} }); // 抛 TypeError�
 
 - **写了 `client` 就要写 `session`**：人能做的，替他做事的 Agent 也能提，所以没有「只能由人发起」这种声明，写出来 Schema、`definitionProblem` 与 `loadDefinition` 都拒绝。要限制，就让这个操作要审批。反过来只写 `session` 可以，如 `["plugin", "session", "host"]`。
 - `carriers` 里有 `session` 只说会话能不能发起，不表示做成会话的 MCP 工具。
-- 有 `events` 的能力只放事件（会话没有订阅的路），载体只能是 `plugin`、`host`，不能写 `grantable`。
+- 有 `events` 的能力只放事件（会话没有订阅的路），载体只能是 `plugin`、`host`，不能写 `grantable`。写了 `client` 或 `session`，不论成不成对，Schema、`definitionProblem` 与 `loadDefinition` 都拒绝。
 - 可授出的能力只放 `operations`、`streams`，不能有 `read`。
 - 不同能力可以列同一个操作、流或事件，如 `tell` 与 `wake` 都带 `withdraw`。有其中一项就能用它。
 - 没有记录的协议（只有 `events`）只能写放事件的能力。

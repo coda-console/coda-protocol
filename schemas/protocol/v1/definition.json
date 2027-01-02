@@ -160,8 +160,12 @@
           "additionalProperties": false
         }
       },
-      "if": {"not": {"required": ["events"]}, "properties": {"carriers": {"contains": {"const": "client"}}}},
-      "then": {"properties": {"carriers": {"description": "写了 client 就要写 session：人能做的，替他做事的 Agent 也能提；要限制，就让这个操作要审批", "contains": {"const": "session"}}}},
+      "if": {"required": ["events"]},
+      "then": {"properties": {"carriers": {"description": "有 events 的能力，载体只能是 plugin、host", "not": {"contains": {"enum": ["client", "session"]}}}}},
+      "else": {
+        "if": {"properties": {"carriers": {"contains": {"const": "client"}}}},
+        "then": {"properties": {"carriers": {"description": "写了 client 就要写 session：人能做的，替他做事的 Agent 也能提；要限制，就让这个操作要审批", "contains": {"const": "session"}}}}
+      },
       "required": ["title", "carriers"],
       "anyOf": [{"required": ["operations"]}, {"required": ["streams"]}, {"required": ["events"]}, {"required": ["read"]}],
       "additionalProperties": false
