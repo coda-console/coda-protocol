@@ -294,7 +294,7 @@ async function show(note, label) {
 - 后台模块正在处理某个会话的 Agent 发来的调用时，用 `delivery` 查别台机器上的会话会得到 `forbidden`。
 - 115 上没有这两个操作，会得到 `not_found`。插件离了它们不能用的，把清单的 `engines.coda` 写成 116：更早的 Coda 就不会装上它。
 
-<!-- 生成：coda/thread@1 f2fd9e93 -->
+<!-- 生成：coda/thread@1 da3fc6d2 -->
 
 ### 权限组 `read`：查看你的会话：标题、所在目录、用的 Agent 与是否归档
 
@@ -598,7 +598,7 @@ const all = await response.text();
 
 一条记录是用户在这台机器上加进 Coda 的一个目录，ID 是目录 ID。只有这台机器的，不给目录在磁盘上的路径。
 
-<!-- 生成：coda/project@1 644182ae -->
+<!-- 生成：coda/project@1 b68490b6 -->
 
 ### 权限组 `read`：查看目录名与分支
 
@@ -648,7 +648,7 @@ repository-identity(): { identity: null | string }
 
 一条记录是一个输入框里选的模式和参数，读不到用户正在打的字。会话的输入框，ID 就是会话 ID；还没开始的新任务，ID 是 `new:<目录 ID>`。没用过模式的输入框没有记录，`get` 得到 `null`。只有这台机器的。
 
-<!-- 生成：coda/composer@1 0f10f5a3 -->
+<!-- 生成：coda/composer@1 7f0a717e -->
 
 ### 权限组 `read`：查看输入框里选的模式与参数
 
@@ -685,7 +685,7 @@ status: {
 
 一条记录是空间里的一台机器，ID 是机器 ID。空间是用户连在一起的几台机器，别台的也读得到。
 
-<!-- 生成：coda/machine@1 af63745e -->
+<!-- 生成：coda/machine@1 4c83f2ab -->
 
 ### 权限组 `read`：查看空间里的机器
 
@@ -703,6 +703,7 @@ spec: {
   os?: string
   chroot?: string
   release?: string
+  apiLevel?: number
   channel?: string
   capabilities?: string[]
   notes?: string
@@ -730,7 +731,7 @@ status: {
 
 一条记录是这台机器装的一个插件，ID 是插件 ID。只有这台机器的。
 
-<!-- 生成：coda/plugin@1 9cf197bc -->
+<!-- 生成：coda/plugin@1 c6733f68 -->
 
 ### 权限组 `read`：查看这台机器装了哪些插件
 
@@ -784,7 +785,7 @@ status: {
 
 Mac 上有一条记录，ID 是这台机器的 ID，说 macOS 的版本，如 `27.0`。别的系统上没有记录。只有这台机器的。
 
-<!-- 生成：coda/macos@1 691177c7 -->
+<!-- 生成：coda/macos@1 b153aef7 -->
 
 ### 权限组 `read`：查看本机的 macOS 版本
 
@@ -805,7 +806,7 @@ status: {}
 
 这台机器上用掉的 Token。只有一条记录，ID 固定是 `local`；数字用 `buckets` 读。插件自己调了模型，用 `report` 记进来。
 
-<!-- 生成：coda/usage@1 5a4d2a06 -->
+<!-- 生成：coda/usage@1 9046f52a -->
 
 ### 权限组 `read`：查看本机的 Token 用量统计
 
@@ -950,7 +951,7 @@ for await (const frame of coda.frames.read(live.body, { maxBytes: 16 * 1024 * 10
 
 一条记录是一台机器上一个 Agent 账号的额度，由 Agent 报给 Coda。空间里别台的也读得到。
 
-<!-- 生成：coda/agent-quota@1 50c302cd -->
+<!-- 生成：coda/agent-quota@1 6f1cad9b -->
 
 ### 权限组 `read`：查看各台 Agent 账号的额度
 
