@@ -805,7 +805,7 @@ status: {}
 
 这台机器上用掉的 Token。只有一条记录，ID 固定是 `local`；数字用 `buckets` 读。插件自己调了模型，用 `report` 记进来。
 
-<!-- 生成：coda/usage@1 ffbca685 -->
+<!-- 生成：coda/usage@1 5a4d2a06 -->
 
 ### 权限组 `read`：查看本机的 Token 用量统计
 
@@ -818,14 +818,14 @@ spec: { bucketMs: number; capabilities?: { [name: string]: boolean } }
 status: { settlementSeq: number; receiptSeq: number }
 ```
 
-**`buckets`**（只读查询，用 `query`，API Level 4 起）：按时间读 Token 用量，每 10 分钟、每个人、每个 Agent、每个模型一行，新的在前。超过 limit 行时 truncated 为 true。from 不能大于 to，一次最多 90 天。scope 为 app 时不能写 agent。
+**`buckets`**（只读查询，用 `query`，API Level 4 起）：按时间读 Token 用量，每 10 分钟、每个人、每个 Agent、每个模型一行，新的在前。超过 limit 行时 truncated 为 true。from 不能大于 to，一次最多 90 天。scope 不写是 agent：会话的。app 是插件的，每行带插件 ID（app）；没署名的模型服务调用也在这里，app 是 coda。friend 是好友用本机模型服务的，person 是那位好友，别的 scope 都不含它，它也不算进任何人的用量；spec.capabilities.friendScope 为 true 才有。scope 为 app 或 friend 时不能写 agent。
 
 ```ts
 buckets(input: {
   from: number  // 整数；0–Number.MAX_SAFE_INTEGER
   to: number  // 整数；0–Number.MAX_SAFE_INTEGER
   person?: string  // 空字符串是这台机器的机主，还没有可以对外说的身份；至多 200 字
-  scope?: 'agent' | 'app'
+  scope?: 'agent' | 'app' | 'friend'
   agent?: string  // 不能全是空白；1–100 字
   service?: string  // 不能全是空白；1–200 字
   asked?: string  // 不能全是空白；1–200 字
