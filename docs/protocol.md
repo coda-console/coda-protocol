@@ -1002,11 +1002,21 @@ status：`state` 必填，`active`、`disabled`（可重新启用）或 `retired
 | `contents` | `{id,answers?}` | 机主得 `env4Contents`，访客得 `env4VisitorContents` | 答案变了带 `answers` 再读，`open` 随之变。`open` 必有 |
 | `act` | `{revision,action}` | `{id,revision}` | `switch-layer`、`switch-instance`、`switch-item`、`write-field`；`mode` 为 `ask` 时不带 `value` |
 | `write` | `{id,revision,spec}` | `{id,revision,spec}` | `revision:null` 是新建，ID 由客户端生成。更新发整层：没有 ID 的实例是新增，没写的本层实例是移除；不能移除时拒绝 `instance_in_use` |
-| `remove` | `{id,revision}` | `{id}` | 挂在里面的东西、密钥、定时、工作区、给访客的授权和没认领的邀请随它一起没。还有下层时拒绝 `environment_in_use`，`details` 是最新的 `removal`；旧后端在还有有效授权或在用定时时也这样拒绝 |
+| `remove` | `{id,revision}` | `{id}` | 挂在里面的东西、密钥、定时、工作区、给访客的授权和没认领的邀请随它一起没。机器根和跟随已登记目录的环境层不能单独删除（`invalid_state`）：目录环境走 `coda/project@1` 的移除目录，目录和它的层成对删除；自建的非根环境照旧单独删除。还有下层时拒绝 `environment_in_use`，`details` 是最新的 `removal`；旧后端在还有有效授权或在用定时时也这样拒绝 |
+| `reset` | `{id,revision}` | `{id,revision,spec}` | 把非根的一层恢复成干净的默认层，见下文「重置」 |
 | `write-secrets` | `{id,revision,instanceId,changes[]}` | `{id,revision}` | 值是非空字符串，null 清除；表格单元格另带 `row`、`column` |
 | `sources` | `{}`、`{path}`、`{id}` 或 `{environmentId,kinds[]}` | `{sources[]}`；`{id}` 得 `{branches,default}` | 四种问法不能混用。前两种只列目录和仓，行里没有 `kind`；带 `kinds` 的按类别列，见下文「候选」。候选从来源行的 `configuration` 取。`{id}` 只为兼容 |
 
-**拒绝**　形状是 `env4Refusal`。都可能是 `forbidden`、`invalid_input`；已有的层可能是 `not_found`、`revision_conflict`。上层写死、项没传到本层、依赖没选、删根、工作区回收失败是 `invalid_state`；能定位到字段的带 `details:{parameter,field}`。`write` 移除本层的一个实例，而它被上层或本层列为必需，或正在被用，是 `instance_in_use`：什么也没做（`effects:"none"`），`message` 直接给人看，`details:{instanceId,blockers[]}`，每个 `blocker` 是 `{kind,id,name,summary?}`，`kind` 为 `required`（要求它的那一层）或 `in_use`（用着它的定时、流程等）。先处理完再重试，客户端不自己拆。`instanceId` 必须是这次移除的一个：持有机拿旧 `revision` 那一层的实例集合，减去提交的 `spec.instances`，差集就是这次要移除的，只在其中找。`in_use` 的 `blocker` 要在这次写入之后仍然存在；同一次 `write` 里一起移除的定时不挡住它的目标。6.110.0 以前的后端对增装或卸载挂载以外的实例答 `unsupported`。
+**拒绝**　形状是 `env4Refusal`。都可能是 `forbidden`、`invalid_input`；已有的层可能是 `not_found`、`revision_conflict`。上层写死、项没传到本层、依赖没选、`remove` 机器根或跟随已登记目录的环境层、`reset` 机器根、工作区回收失败是 `invalid_state`；能定位到字段的带 `details:{parameter,field}`。`write` 或 `reset` 移除本层的一个实例，而它被上层或本层列为必需，或正在被用（`reset` 清掉本层的必需列表，挡住它的是下层的要求和在用），是 `instance_in_use`：什么也没做（`effects:"none"`），`message` 直接给人看，`details:{instanceId,blockers[]}`，每个 `blocker` 是 `{kind,id,name,summary?}`，`kind` 为 `required`（要求它的那一层）或 `in_use`（用着它的定时、流程等）。先处理完再重试，客户端不自己拆。`instanceId` 必须是这次移除的一个：持有机拿旧 `revision` 那一层的实例集合，减去提交的 `spec.instances`（`reset` 减去重置后留下的），差集就是这次要移除的，只在其中找。`in_use` 的 `blocker` 要在这次写入之后仍然存在；同一次 `write` 或 `reset` 里一起移除的定时不挡住它的目标。6.110.0 以前的后端对增装或卸载挂载以外的实例答 `unsupported`。
+
+**重置**　`reset({id,revision})` 把一条非根环境恢复成干净的默认层。
+
+- **保留**：上级（`parentId`）、名称、下层环境。这一层是已登记目录对应的环境层时，还保留它默认的那项目录挂载（这个目录，原目录放法）。
+- **清掉**：本层另外挂的插件和定时、开关覆写（`switches`）、参数声明（`parameters`）与填值（`fills`）、`icon`、`summary`、`instructions`、`requires`。
+- **拒绝**：机器根不能重置（`invalid_state`）。下层把要清掉的实例列为必需，或重置后仍有东西在用它，拒绝 `instance_in_use`；`revision` 对不上是 `revision_conflict`。被拒绝时什么也没做。
+- **回包**：同 `write`，给新的 `revision` 和重置后的整层 `spec`，不用再读一次。
+
+它是写操作，要审批：定义里不标 `safe`、`idempotent`，也没有免审批的标记。重发按调用信封的 `requestId` 去重。
 
 **整层保存**　客户端以读到的原始 JSON `spec` 为底稿，只改编辑过的键，不认识的键（顶层、实例、参数声明里）原样带回；持有机不得丢掉。新增的实例不带 ID，由持有机给。移除本层的任何实例都是从 `instances` 删掉那一项，引用它的开关由持有机清理，客户端不用管，留在 `switches` 里也不算错。加参数时按 `parameterTypes[].fields` 一次写好声明和 `defaults`；`defaults` 只给默认值，写死由下层 `fills` 表达。只有 `choice` 类型带 `options`，它的字段是 `value`。
 

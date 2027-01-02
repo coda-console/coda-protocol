@@ -54,7 +54,7 @@ test('the definition is made of the client\'s own, compiles by itself and is no 
   assert.equal(definitionProblem(environment), null);
   assert.equal(environment.name, KIND);
   assert.equal(CORE_PROTOCOLS[KIND], undefined);
-  assert.deepEqual(Object.keys(environment.operations), ['list', 'contents', 'act', 'write', 'remove', 'write-secrets', 'sources']);
+  assert.deepEqual(Object.keys(environment.operations), ['list', 'contents', 'act', 'write', 'remove', 'reset', 'write-secrets', 'sources']);
   assert.deepEqual(common.$defs.env4Icon, plugin.$defs.symbolIcon);
 });
 
@@ -268,6 +268,33 @@ test('an instance in use is told of to an update of its layer alone, and is one 
   refused(call('write', unmount.request), { error: { ...error, details: sections.remove.blocked.refusals.environment_in_use.details } });
 });
 
+test('a reset is a write that asks for approval: asked as a removal is, answered as a write is', () => {
+  const { reset, remove, write } = environment.operations;
+  // Neither mark, and nothing that spares it approval: so it is a write, not sent again by itself, and approved.
+  assert.deepEqual(Object.keys(reset), ['description', 'input', 'result']);
+  assert.deepEqual(common.$defs.env4ResetInput, common.$defs.env4RemoveInput);
+  assert.deepEqual(common.$defs.env4ResetInput.required, ['id', 'revision']);
+  assert.equal(common.$defs.env4ResetInput.additionalProperties, false);
+  assert.deepEqual(reset.result, write.result);
+  assert.match(remove.description, /机器根和跟随已登记目录的环境层不能单独删除（invalid_state）/);
+
+  const { plain, directory, blocked, root } = sections.reset, request = call('reset', plain.request);
+  assert.equal(request.record.id, plain.request.id);
+  assert.equal(environmentCallProblem({ ...request, record: { ...request.record, id: holder } }), '调用目标与输入不符');
+  assert.equal(environmentCallProblem(request, { result: plain.success }, { holder }), null);
+  assert.equal(typeof environmentCallProblem(request, { result: { id: plain.success.id, revision: '2' } }), 'string', 'no layer');
+  assert.equal(typeof environmentCallProblem(request, undefined, { holder, visitor: true }), 'string');
+  assert.equal(environmentCallProblem(call('reset', root.request), { error: root.refusals.invalid_state }, { holder }), null);
+  const [mounted] = directory.success.spec.instances, twice = { ...directory.success, spec: { ...directory.success.spec, instances: [mounted, mounted] } };
+  assert.equal(environmentCallProblem(call('reset', directory.request), { result: twice }), '重复的实例 ID');
+
+  // An instance in use is told of to a reset too, and to neither a removal nor a creation; a removal's own refusal is not a reset's.
+  const { instance_in_use: inUse } = blocked.refusals, asked = call('reset', blocked.request);
+  assert.equal(environmentCallProblem(asked, { error: inUse }, { holder }), null);
+  assert.equal(typeof environmentCallProblem(call('remove', blocked.request), { error: inUse }), 'string');
+  assert.equal(typeof environmentCallProblem(asked, { error: sections.remove.blocked.refusals.environment_in_use }), 'string');
+});
+
 test('unknown keys of a layer are kept: valid as sent and as answered', () => {
   const { request, success } = sections.write.preserveUnknown;
   assert.deepEqual(success.spec.viewHints, request.spec.viewHints);
@@ -295,6 +322,9 @@ test('the types take every shared sample', () => {
   refuses('T.SourcesExchange', { input: mountable.request, result: branches.success });
   refuses('T.SourcesResult<{ id: string }>', list.success);
   for (const { instance: { source, ...instance }, ...row } of mountable.success.sources) refuses('T.SourceRow', { ...row, instance });
+  refuses("T.Operations['reset']['input']", { id: sections.reset.plain.request.id });
+  refuses("T.Operations['reset']['input']", { ...sections.reset.plain.request, spec: {} });
+  refuses("T.Operations['reset']['result']", { id: 'env-patrol', revision: '2' });
   takes('T.VisitorContents', sections.visitor.contents.success);
   takes('T.OpenRequest', sections.submissions.post.request);
   for (const { success: { thread } } of Object.values(sections.sessions).filter(({ success }) => success.thread)) {

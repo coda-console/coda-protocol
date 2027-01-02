@@ -1251,7 +1251,7 @@
       }
     },
     "remove": {
-      "description": "删除一层，连同挂在里面的东西、密钥、定时、工作区、给访客的授权和没认领的邀请。还有下层时拒绝 environment_in_use。",
+      "description": "删除一层，连同挂在里面的东西、密钥、定时、工作区、给访客的授权和没认领的邀请。机器根和跟随已登记目录的环境层不能单独删除（invalid_state）：目录环境走 coda/project@1 的移除目录，两者成对删除；自建的非根环境照旧单独删除。还有下层时拒绝 environment_in_use。",
       "input": {
         "type": "object",
         "$ref": "#/$defs/env4RemoveInput",
@@ -1284,6 +1284,211 @@
             "pattern": "^[^\\u0000\\r\\n]+$"
           },
           "env4RemoveResult": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"$ref": "#/$defs/env4Id"}}}
+        }
+      }
+    },
+    "reset": {
+      "description": "把一条非根环境恢复成干净的默认层：清掉本层另外挂的插件和定时、开关覆写、参数声明与填值、图标、简介、说明和必需列表，保留上级、名称和下层环境，已登记目录对应的层还保留它默认的原目录挂载。机器根拒绝 invalid_state；下层要求或仍在用要清掉的实例时拒绝 instance_in_use，什么也没做。",
+      "input": {
+        "type": "object",
+        "$ref": "#/$defs/env4ResetInput",
+        "$defs": {
+          "env4Id": {
+            "description": "coda/work-environment@4 的环境 ID。同一台机器内唯一，客户端以持有机加 ID 作键。新建时由客户端生成。",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\u0000\\r\\n]+$"
+          },
+          "env4ResetInput": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "revision"],
+            "properties": {"id": {"$ref": "#/$defs/env4Id"}, "revision": {"$ref": "#/$defs/env4Revision"}}
+          },
+          "env4Revision": {"description": "持有机发出的不透明字符串。只原样带回，不排序、不增算。", "type": "string", "minLength": 1}
+        }
+      },
+      "result": {
+        "type": "object",
+        "$ref": "#/$defs/env4WriteResult",
+        "$defs": {
+          "env4BuiltinSource": {
+            "description": "宿主内置、可重复挂载的类型，如 timer。重验：类型存在，配置里引用的目标有效。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "type"],
+            "properties": {"kind": {"const": "builtin"}, "type": {"type": "string", "minLength": 1}}
+          },
+          "env4ConfigEntry": {
+            "description": "实例的一项配置：值、绑到参数，或密钥标记。密钥的值不在这里。",
+            "oneOf": [
+              {"type": "object", "additionalProperties": false, "required": ["value"], "properties": {"value": true}},
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["parameter", "type"],
+                "properties": {"parameter": {"type": "string", "minLength": 1}, "type": {"type": "string", "minLength": 1}}
+              },
+              {"type": "object", "additionalProperties": false, "required": ["secret"], "properties": {"secret": {"const": true}}}
+            ]
+          },
+          "env4Icon": {
+            "type": "object",
+            "properties": {
+              "symbol": {"description": "SF Symbols 的符号名，如 key.fill", "type": "string", "maxLength": 100, "pattern": "^[a-z0-9]+(\\.[a-z0-9]+)*$"},
+              "color": {
+                "description": "底色：系统色 red、orange、yellow、green、mint、teal、cyan、blue、indigo、purple、pink、brown、gray 之一",
+                "enum": ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink", "brown", "gray"]
+              }
+            },
+            "required": ["symbol", "color"],
+            "additionalProperties": false
+          },
+          "env4Id": {
+            "description": "coda/work-environment@4 的环境 ID。同一台机器内唯一，客户端以持有机加 ID 作键。新建时由客户端生成。",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\u0000\\r\\n]+$"
+          },
+          "env4InstalledSource": {
+            "description": "本机已装的插件。packageVersion 与 sourceRef 至少有一项。重验：还装着，版本或来源对得上。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+              "kind": {"const": "installed-plugin"},
+              "packageVersion": {"type": "string", "minLength": 1},
+              "sourceRef": {"type": "string", "minLength": 1}
+            },
+            "anyOf": [
+              {"type": "object", "required": ["packageVersion"], "properties": {"packageVersion": true}},
+              {"type": "object", "required": ["sourceRef"], "properties": {"sourceRef": true}}
+            ]
+          },
+          "env4Instance": {
+            "type": "object",
+            "required": ["plugin"],
+            "properties": {
+              "id": {"description": "持有机分配。新增的实例省略它。", "type": "string", "minLength": 1},
+              "plugin": {"type": "string", "minLength": 1},
+              "name": {"$ref": "#/$defs/env4Name"},
+              "config": {"type": "object", "additionalProperties": {"$ref": "#/$defs/env4ConfigEntry"}},
+              "source": {
+                "description": "是对象时说明来自哪个候选（env4InstanceSource）。不是对象的是旧草稿自带的扩展键，原样收下、原样带回，不作重验的线索。",
+                "if": {"type": "object"},
+                "then": {"$ref": "#/$defs/env4InstanceSource"}
+              }
+            }
+          },
+          "env4InstanceSource": {
+            "description": "这个实例从哪个候选来。它是持有机 write 时重验的线索，不是许可。以前存下的实例没有它。",
+            "oneOf": [
+              {"$ref": "#/$defs/env4PathSource"},
+              {"$ref": "#/$defs/env4InstalledSource"},
+              {"$ref": "#/$defs/env4SharedSource"},
+              {"$ref": "#/$defs/env4BuiltinSource"}
+            ]
+          },
+          "env4Name": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\n\\r]*\\S[^\\n\\r]*$"},
+          "env4Parameter": {
+            "description": "本层声明的参数。type 是 parameterTypes 里的 ID，创建后不变。只有 choice 类型带 options，至少一项，ID 互不相同。defaults 只给默认值，写死由下层 fills 表达。",
+            "type": "object",
+            "required": ["name", "type"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "type": {"type": "string", "minLength": 1},
+              "options": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "name"],
+                  "properties": {"id": {"type": "string", "minLength": 1}, "name": {"type": "string", "minLength": 1}}
+                }
+              },
+              "defaults": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["value"],
+                  "properties": {"value": {"$ref": "#/$defs/env4Value"}, "with": {"$ref": "#/$defs/env4Value"}}
+                }
+              }
+            },
+            "if": {"type": "object", "properties": {"type": {"const": "choice"}}},
+            "then": {"type": "object", "required": ["options"], "properties": {"options": true}},
+            "else": {"type": "object", "properties": {"options": false}}
+          },
+          "env4Path": {"description": "持有机上的绝对路径。", "type": "string", "minLength": 1, "pattern": "^/[^\\u0000]*$"},
+          "env4PathSource": {
+            "description": "本机的目录或仓。重验：目录还在，仍是同一个仓。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "path"],
+            "properties": {
+              "kind": {"enum": ["directory", "repository"]},
+              "path": {"$ref": "#/$defs/env4Path"},
+              "projectId": {"description": "没登记的是 null。", "type": ["string", "null"], "minLength": 1}
+            }
+          },
+          "env4Revision": {"description": "持有机发出的不透明字符串。只原样带回，不排序、不增算。", "type": "string", "minLength": 1},
+          "env4SharedSource": {
+            "description": "别的机器分享来的插件。重验：授权此刻有效。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "providerMachineId", "grantRef"],
+            "properties": {
+              "kind": {"const": "shared-plugin"},
+              "providerMachineId": {"type": "string", "minLength": 1},
+              "grantRef": {"type": "string", "minLength": 1}
+            }
+          },
+          "env4Spec": {
+            "description": "一层的完整定义。不认识的键（顶层、实例、参数声明里）原样保留：客户端以读到的原始 JSON 为底稿只改编辑过的键，持有机不得丢掉，只校验自己认识的。可选文本清空时省略键。根没有 parentId。",
+            "type": "object",
+            "required": ["name", "instances"],
+            "properties": {
+              "parentId": {"$ref": "#/$defs/env4Id"},
+              "name": {"$ref": "#/$defs/env4Name"},
+              "icon": {"$ref": "#/$defs/env4Icon"},
+              "summary": {"$ref": "#/$defs/env4Name"},
+              "instructions": {"type": "string", "minLength": 1},
+              "instances": {"type": "array", "items": {"$ref": "#/$defs/env4Instance"}},
+              "requires": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "switches": {"description": "只由 act 改；write 原样带回。移除挂载时连带的开关由持有机清理，客户端不用管。", "type": "object"},
+              "parameters": {"type": "array", "items": {"$ref": "#/$defs/env4Parameter"}},
+              "fills": {
+                "description": "上层声明的参数在本层的取值：{参数名: {字段 ID: 取值}}。",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["value"],
+                    "properties": {"value": {"$ref": "#/$defs/env4Value"}, "fixed": {"type": "boolean"}, "with": {"$ref": "#/$defs/env4Value"}}
+                  }
+                }
+              }
+            }
+          },
+          "env4StoredSpec": {
+            "description": "存下的一层：每个实例都有 ID。",
+            "allOf": [{"$ref": "#/$defs/env4Spec"}],
+            "type": "object",
+            "properties": {"instances": {"type": "array", "items": {"type": "object", "required": ["id"], "properties": {"id": true}}}}
+          },
+          "env4Value": {"description": "参数字段的值；有候选的填候选 ID。", "anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}]},
+          "env4WriteResult": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "revision", "spec"],
+            "properties": {"id": {"$ref": "#/$defs/env4Id"}, "revision": {"$ref": "#/$defs/env4Revision"}, "spec": {"$ref": "#/$defs/env4StoredSpec"}}
+          }
         }
       }
     },

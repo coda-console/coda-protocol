@@ -2,6 +2,26 @@
 
 版本规矩见 README 的[「版本」一节](README.md#版本)。协议自己的大版本写在协议名里（如 `coda/run@1`），与 npm 包版本、插件清单的 v2 独立；更早的版本见 git 历史。
 
+## 6.118.0 — 2027-01-02
+
+环境（`coda/work-environment@4`）多一个写操作 `reset`，把一层恢复成干净的默认层；写清哪些层不能用 `remove` 单独删除。只增不减，稳定面（`stable/`）未变。后端还没实现，客户端暂时不要用。
+
+**重置**
+
+- 新增 `reset({id,revision})`，回包同 `write`：`{id,revision,spec}`。它不标 `safe`、`idempotent`，是要审批的写操作。
+- 保留上级、名称、下层环境，以及已登记目录对应的层默认的原目录挂载；清掉另外挂的插件和定时、开关覆写、参数声明与填值、图标、简介、说明和必需列表。机器根回 `invalid_state`，挡住时回 `instance_in_use`，版本不对回 `revision_conflict`。
+- `client/common.schema.json` 新增 `env4ResetInput`，`env4Call` 收 `reset`；类型 `Operations` 多 `reset`；向量 `work-environment-v4` 新增 `reset` 段与相应的 `invalid`。
+
+**删除**
+
+- 操作说明与文档写明：机器根和跟随已登记目录的环境层不能单独删除，回 `invalid_state`；目录环境走 `coda/project@1` 的移除目录，两者成对删除。自建的非根环境照旧。
+
+**升级要改**
+
+- 后端要实现 `reset`，并让 `remove` 拒绝目录对应的环境层。
+- `instance_in_use` 除了更新一层的 `write`，现在也答 `reset`；`environmentCallProblem` 照此核对。
+- 按段列举向量 `work-environment-v4` 的代码要认 `reset` 段。
+
 ## 6.117.0 — 2027-01-02
 
 人能发起的，替他做事的会话也能发起：能力不能再声明成只由人发起。6.116.0 的 `carriers` 写法还没有后端和插件在用，这里直接改掉。稳定面（`stable/`）未变。

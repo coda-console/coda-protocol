@@ -2076,6 +2076,12 @@
       "properties": {"id": {"$ref": "#/$defs/env4Id"}, "revision": {"$ref": "#/$defs/env4Revision"}}
     },
     "env4RemoveResult": {"type": "object", "additionalProperties": false, "required": ["id"], "properties": {"id": {"$ref": "#/$defs/env4Id"}}},
+    "env4ResetInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "revision"],
+      "properties": {"id": {"$ref": "#/$defs/env4Id"}, "revision": {"$ref": "#/$defs/env4Revision"}}
+    },
     "env4WriteSecretsInput": {
       "description": "value 是非空字符串，null 清除。key 是配置项的 key；表格的单元格另给 row（行 ID）和 column（列的 key）。",
       "type": "object",
@@ -2280,7 +2286,7 @@
           "required": ["kind", "id"],
           "properties": {"kind": {"const": "coda/work-environment@4"}, "id": {"$ref": "#/$defs/env4Id"}}
         },
-        "operation": {"enum": ["list", "contents", "act", "write", "remove", "write-secrets", "sources"]},
+        "operation": {"enum": ["list", "contents", "act", "write", "remove", "reset", "write-secrets", "sources"]},
         "input": {"type": "object"},
         "requestId": {"$ref": "#/$defs/requestId"},
         "parent": {
@@ -2313,6 +2319,10 @@
           "then": {"type": "object", "properties": {"input": {"$ref": "#/$defs/env4RemoveInput"}}}
         },
         {
+          "if": {"type": "object", "properties": {"operation": {"const": "reset"}}},
+          "then": {"type": "object", "properties": {"input": {"$ref": "#/$defs/env4ResetInput"}}}
+        },
+        {
           "if": {"type": "object", "properties": {"operation": {"const": "write-secrets"}}},
           "then": {"type": "object", "properties": {"input": {"$ref": "#/$defs/env4WriteSecretsInput"}}}
         },
@@ -2330,7 +2340,7 @@
       "properties": {"parameter": {"type": "string", "minLength": 1}, "field": {"type": "string", "minLength": 1}}
     },
     "env4Refusal": {
-      "description": "@4 操作与环境开场的拒绝。environment_in_use 恒带最新的 details（同 removal）；instance_in_use 只答 write 移除本层实例，恒带 details（哪个实例、被什么挡住）；能定位到字段的带 {parameter, field}；其余不带。message 与 details 不含密钥。",
+      "description": "@4 操作与环境开场的拒绝。environment_in_use 恒带最新的 details（同 removal）；instance_in_use 只答 write 移除本层实例与 reset，恒带 details（哪个实例、被什么挡住）；能定位到字段的带 {parameter, field}；其余不带。message 与 details 不含密钥。",
       "type": "object",
       "required": ["code", "message"],
       "properties": {

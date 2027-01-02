@@ -49,7 +49,7 @@ export type ShownInstance = {
   placement?: 'workspace'; path?: string;
 };
 export type Removal = { blockers: { kind: 'child' | 'grant' | 'schedule'; id: string; name: string; summary?: string }[]; workspaceCount: number };
-/** Why an instance of the layer cannot be taken out of it (`instance_in_use`, of `write` alone). */
+/** Why an instance of the layer cannot be taken out of it (`instance_in_use`, of `write` and `reset` alone). */
 export type InstanceUse = { instanceId: string; blockers: { kind: 'required' | 'in_use'; id: string; name: string; summary?: string }[] };
 export type Contents = {
   layer: string; revision: string; spec: StoredSpec; path: { id: string; name: string }[]; switch: Switch;
@@ -101,6 +101,8 @@ export interface Operations {
   /** `revision` null makes the environment. */
   write: { input: { id: string; revision: string | null; spec: Spec }; result: { id: string; revision: string; spec: StoredSpec } };
   remove: { input: { id: string; revision: string }; result: { id: string } };
+  /** Puts a layer that is not the root back to a bare one; `spec` is the layer as it is left. */
+  reset: { input: { id: string; revision: string }; result: { id: string; revision: string; spec: StoredSpec } };
   'write-secrets': { input: { id: string; revision: string; instanceId: string; changes: SecretChange[] }; result: { id: string; revision: string } };
   /** Which answer goes with which way of asking: `SourcesExchange`. */
   sources: { input: SourcesExchange['input']; result: SourcesExchange['result'] };
